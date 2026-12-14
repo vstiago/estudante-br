@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import gzip
 import json
+import urllib.error
+from http.client import HTTPMessage
 from pathlib import Path
 from typing import Any
 
@@ -255,4 +257,68 @@ def test_update_sisu_snapshot_sha256_verification_and_check_only(
     responses["https://mock/manifest.json"] = json.dumps(remote_manifest_bad).encode("utf-8")
     with pytest.raises(ValueError, match="SHA-256"):
         snapshot.update_sisu_snapshot(cache_dir=cache_dir)
+    assert compute_sha256(cache_dir / snapshot.CATALOG_FILENAME) == good_sha
+
+
+def test_update_sisu_snapshot_atom_fallback_on_api_403_and_direct_tag(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cache_dir = tmp_path / "cache"
+    payload_cat = _REPO_ROOT / "tests" / "fixtures" / "sisu_sample.json.gz"
+    gz_bytes = payload_cat.read_bytes()
+    good_sha = compute_sha256(payload_cat)
+
+    remote_manifest = {
+        "schema_version": "1.0",
+        "generated_at": "2026-12-14T08:14:27Z",
+        "filename": "sisu-catalog.json.gz",
+        "sha256": good_sha,
+        "size_bytes": len(gz_bytes),
+        "total_ofertas": 50,
+        "total_ies": 10,
+        "total_ufs": 5,
+        "edicoes_oferta": [2025],
+        "edicoes_corte": [2024, 2025],
+        "fonte": "Mock Atom Fallback",
+    }
+    atom_xml = (
+        b'<?xml version="1.0" encoding="UTF-8"?>'
+        b'<feed xmlns="http://www.w3.org/2005/Atom">'
+        b"<entry>"
+        b'<link rel="alternate" type="text/html" '
+        b'href="https://github.com/vstiago/estudante-br/releases/tag/data-sisu-2026.12"/>'
+        b"</entry>"
+        b"</feed>"
+    )
+
+    base_dl = "https://github.com/vstiago/estudante-br/releases/download/data-sisu-2026.12"
+    seen_urls: list[str] = []
+
+    def fake_get(url: str) -> bytes:
+        seen_urls.append(url)
+        if url.endswith("/releases"):
+            raise urllib.error.HTTPError(url, 403, "Forbidden", hdrs=HTTPMessage(), fp=None)
+        if url.endswith("/releases.atom"):
+            return atom_xml
+        if url == f"{base_dl}/manifest.json":
+            return json.dumps(remote_manifest).encode("utf-8")
+        if url == f"{base_dl}/sisu-catalog.json.gz":
+            return gz_bytes
+        raise AssertionError(f"URL inesperada: {url}")
+
+    monkeypatch.setattr(snapshot, "_http_get_bytes", fake_get)
+
+    res_atom = snapshot.update_sisu_snapshot(cache_dir=cache_dir, check_only=True)
+    assert res_atom.tag_release == "data-sisu-2026.12"
+    assert res_atom.sha256_novo == good_sha
+
+    seen_urls.clear()
+    res_direct = snapshot.update_sisu_snapshot(
+        tag="data-sisu-2026.12",
+        cache_dir=cache_dir,
+        check_only=False,
+    )
+    assert res_direct.atualizado is True
+    assert all("/api.github.com/" not in u for u in seen_urls)
     assert compute_sha256(cache_dir / snapshot.CATALOG_FILENAME) == good_sha

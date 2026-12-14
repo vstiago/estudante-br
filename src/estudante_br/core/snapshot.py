@@ -7,7 +7,9 @@ import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
+import urllib.error
 import urllib.request
 from functools import lru_cache
 from importlib import resources
@@ -159,6 +161,44 @@ def _http_get_bytes(url: str) -> bytes:
         return data
 
 
+def _direct_release_assets(repo: str, tag: str) -> dict[str, str]:
+    base = f"https://github.com/{repo}/releases/download/{tag}"
+    return {
+        MANIFEST_FILENAME: f"{base}/{MANIFEST_FILENAME}",
+        CATALOG_FILENAME: f"{base}/{CATALOG_FILENAME}",
+    }
+
+
+def _discover_release_assets(repo: str, tag: str | None) -> tuple[str, dict[str, str]]:
+    """Localiza tag e URLs dos assets via tag direta, API REST do GitHub ou fallback Atom."""
+    if tag is not None:
+        return tag, _direct_release_assets(repo, tag)
+
+    try:
+        releases_raw = json.loads(
+            _http_get_bytes(f"https://api.github.com/repos/{repo}/releases").decode("utf-8")
+        )
+        if isinstance(releases_raw, list):
+            for rel in releases_raw:
+                rel_tag = str(rel.get("tag_name") or "")
+                if rel_tag.startswith("data-sisu-") and not rel.get("draft"):
+                    assets = {
+                        str(a.get("name")): str(a.get("browser_download_url"))
+                        for a in rel.get("assets", [])
+                    }
+                    if MANIFEST_FILENAME in assets and CATALOG_FILENAME in assets:
+                        return rel_tag, assets
+    except (urllib.error.URLError, json.JSONDecodeError, ValueError) as exc:
+        logger.info("API REST de releases indisponível (%s); usando feed Atom.", exc)
+
+    atom_text = _http_get_bytes(f"https://github.com/{repo}/releases.atom").decode("utf-8")
+    for match_tag in re.findall(r"/releases/tag/([^\"'<>\s/]+)", atom_text):
+        if match_tag.startswith("data-sisu-"):
+            return match_tag, _direct_release_assets(repo, match_tag)
+
+    raise LookupError("Nenhuma release de dados SISU (`data-sisu-*`) encontrada no repositório.")
+
+
 def update_sisu_snapshot(
     repo: str = DEFAULT_GITHUB_REPO,
     tag: str | None = None,
@@ -169,42 +209,13 @@ def update_sisu_snapshot(
     resolved_cache = cache_dir or get_default_cache_dir()
     _, current_manifest, current_source = load_sisu_catalog(cache_dir=resolved_cache)
 
-    releases_raw = json.loads(
-        _http_get_bytes(f"https://api.github.com/repos/{repo}/releases").decode("utf-8")
-    )
-    if not isinstance(releases_raw, list):
-        raise RuntimeError("Resposta inesperada da API de Releases do GitHub.")
-
-    target_release: dict[str, Any] | None = None
-    for rel in releases_raw:
-        rel_tag = str(rel.get("tag_name") or "")
-        if tag is not None:
-            if rel_tag == tag:
-                target_release = rel
-                break
-        elif rel_tag.startswith("data-sisu-") and not rel.get("draft"):
-            target_release = rel
-            break
-
-    if target_release is None:
-        raise LookupError(
-            "Nenhuma release de dados SISU (`data-sisu-*`) encontrada no repositório."
-        )
-
-    assets = {
-        str(a.get("name")): str(a.get("browser_download_url"))
-        for a in target_release.get("assets", [])
-    }
+    rel_tag, assets = _discover_release_assets(repo=repo, tag=tag)
     if MANIFEST_FILENAME not in assets or CATALOG_FILENAME not in assets:
-        raise LookupError(
-            f"Release {target_release.get('tag_name')} não contém "
-            f"{CATALOG_FILENAME} e {MANIFEST_FILENAME}."
-        )
+        raise LookupError(f"Release {rel_tag} não contém {CATALOG_FILENAME} e {MANIFEST_FILENAME}.")
 
     remote_manifest = SnapshotManifest.model_validate_json(
         _http_get_bytes(assets[MANIFEST_FILENAME]).decode("utf-8")
     )
-    rel_tag = str(target_release["tag_name"])
 
     if remote_manifest.sha256 == current_manifest.sha256:
         return SnapshotUpdateResult(
