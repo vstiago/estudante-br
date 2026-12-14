@@ -110,6 +110,30 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             "(Portarias INEP nº 7 e nº 15/2026), rotas EJA/PROEJA e Pé-de-Meia EJA."
         ),
     ),
+    ToolPageSpec(
+        slug="frequencia",
+        title="Frequência Escolar (60%/75%/80%), Afastamentos e Novo Ensino Médio — estudante-br",
+        description=(
+            "Compare os pisos de frequência escolar (60%, 75% LDB e 80% Pé-de-Meia), confira "
+            "afastamentos amparados por lei e valide carga horária da Lei nº 14.945/2024."
+        ),
+    ),
+    ToolPageSpec(
+        slug="basica",
+        title="Corte Etário (31/03), Vaga, Inclusão/AEE (LBI) e Lei do Celular — estudante-br",
+        description=(
+            "Consulte corte etário de 31/03 sem PII, exigibilidade de vaga (STF Tema 548), "
+            "direitos de Educação Inclusiva/AEE (ADI 5357) e exceções da Lei nº 15.100/2025."
+        ),
+    ),
+    ToolPageSpec(
+        slug="material-escolar",
+        title="Auditor de Lista de Material (Lei 12.886) e Escudo Escola Privada — estudante-br",
+        description=(
+            "Audite offline listas de material escolar contra itens de uso coletivo e práticas "
+            "abusivas do CDC, e consulte direitos em escolas privadas pela Lei nº 9.870/1999."
+        ),
+    ),
 )
 
 

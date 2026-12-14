@@ -12,6 +12,33 @@ from pydantic import BaseModel, ValidationError
 
 from estudante_br import __version__
 from estudante_br.acesso.fies_simulador import FiesSimulacaoInput, simular_fies_financeiro
+from estudante_br.basica import (
+    AfastamentoLegalInput,
+    CorteEtarioInput,
+    EscolaPrivadaInput,
+    EtapaFrequencia,
+    EtapaMaterial,
+    FrequenciaInput,
+    InclusaoAeeInput,
+    Lei15100Input,
+    MaterialEscolarInput,
+    ModalidadeNem,
+    MomentoEscolar,
+    MotivoAfastamento,
+    NovoEnsinoMedioInput,
+    PublicoAee,
+    SituacaoEscolaPrivada,
+    TipoEscola,
+    UnidadeFrequencia,
+    auditar_lista_material,
+    avaliar_frequencia_multi_regra,
+    calcular_corte_etario_e_vaga,
+    conferir_carga_novo_ensino_medio,
+    verificar_afastamento_legal,
+    verificar_escola_privada,
+    verificar_inclusao_aee,
+    verificar_lei_15100_dispositivos,
+)
 from estudante_br.core.money import format_brl
 from estudante_br.core.params import list_competencias, load_params
 from estudante_br.core.snapshot import load_sisu_catalog, update_sisu_snapshot
@@ -1008,6 +1035,336 @@ def cmd_rotas_eja(
     top = res.rotas_recomendadas[0].codigo if res.rotas_recomendadas else "nenhuma"
     lines = [
         f"Rota principal: {top} | Pé-de-Meia EJA potencial: {res.potencial_pe_de_meia_eja}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("frequencia")
+@click.option(
+    "--etapa",
+    type=click.Choice(["pre_escola", "fundamental", "medio", "eja_medio", "tecnico_integrado"]),
+    default="medio",
+)
+@click.option("--unidade", type=click.Choice(["aulas", "dias", "horas"]), default="aulas")
+@click.option("--total", required=True, help="Total de aulas, dias ou horas previstas.")
+@click.option("--faltas", default="0", help="Faltas acumuladas.")
+@click.option("--amparadas", default="0", help="Faltas cobertas por afastamento legal.")
+@click.option("--pe-de-meia", is_flag=True, help="Recebe Pé-de-Meia (exige 80%).")
+@click.option("--bolsa-familia", is_flag=True, help="Família no Bolsa Família.")
+@click.option("--idade", type=int, default=None, help="Idade do estudante.")
+@click.option("--partiu-if", is_flag=True, help="Participa do Programa Partiu IF (75%).")
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_frequencia(
+    etapa: str,
+    unidade: str,
+    total: str,
+    faltas: str,
+    amparadas: str,
+    pe_de_meia: bool,
+    bolsa_familia: bool,
+    idade: int | None,
+    partiu_if: bool,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Frequência escolar multi-regra (60%, 75% LDB e 80% Pé-de-Meia)."""
+    res = avaliar_frequencia_multi_regra(
+        FrequenciaInput(
+            etapa=cast(EtapaFrequencia, etapa),
+            unidade=cast(UnidadeFrequencia, unidade),
+            total_previsto=_dec_req(total),
+            faltas_acumuladas=_dec_req(faltas),
+            faltas_amparadas_lei=_dec_req(amparadas),
+            recebe_pe_de_meia=pe_de_meia,
+            recebe_bolsa_familia=bolsa_familia,
+            idade_estudante=idade,
+            participa_partiu_if=partiu_if,
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Frequência apurada: {res.frequencia_atual_pct}% | Situação: {res.situacao_geral}",
+        f"Pisos -> 60%: {res.atende_60} | 75%: {res.atende_75} | 80%: {res.atende_80}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("afastamento")
+@click.option(
+    "--motivo",
+    type=click.Choice(["saude_exercicios_domiciliares", "gestante", "guarda_religiosa"]),
+    required=True,
+)
+@click.option("--mes-gestacao", type=int, default=None, help="Mês gestacional (1 a 9).")
+@click.option("--atestado/--sem-atestado", default=True)
+@click.option("--publica/--privada", default=True)
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_afastamento(
+    motivo: str,
+    mes_gestacao: int | None,
+    atestado: bool,
+    publica: bool,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Afastamentos legais amparados (DL 1.044/69, Gestante Lei 6.202 e Guarda Religiosa)."""
+    res = verificar_afastamento_legal(
+        AfastamentoLegalInput(
+            motivo=cast(MotivoAfastamento, motivo),
+            mes_gestacao=mes_gestacao,
+            possui_atestado_ou_declaracao=atestado,
+            instituicao_publica=publica,
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Motivo: {res.motivo} | Exige CID no atestado: {res.exige_cid_no_atestado}",
+        f"Taxa de 2ª chamada proibida: {res.cobrar_taxa_segunda_chamada_proibido}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("novo-em")
+@click.option(
+    "--modalidade",
+    type=click.Choice(["regular", "tecnico_integrado"]),
+    default="regular",
+)
+@click.option("--fgb", required=True, type=int, help="Horas de Formação Geral Básica nos 3 anos.")
+@click.option("--itinerario", required=True, type=int, help="Horas de itinerários ou técnico.")
+@click.option("--cnct", type=int, default=None, help="Carga mínima CNCT do curso técnico.")
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_novo_em(
+    modalidade: str,
+    fgb: int,
+    itinerario: int,
+    cnct: int | None,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Conferência de carga horária do Novo Ensino Médio (Lei nº 14.945/2024)."""
+    res = conferir_carga_novo_ensino_medio(
+        NovoEnsinoMedioInput(
+            modalidade=cast(ModalidadeNem, modalidade),
+            horas_fgb_ofertadas=fgb,
+            horas_itinerario_ou_tecnico_ofertadas=itinerario,
+            curso_tecnico_cnct_horas=cnct,
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Conforme Lei 14.945: {res.conforme_lei_14945} | Total: {res.total_ofertado}h/"
+        f"{res.total_minimo_exigido}h",
+        f"FGB mínima exigida: {res.fgb_minima_exigida}h",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("corte-etario")
+@click.option("--ano-nascimento", required=True, type=int, help="Apenas o ano de nascimento.")
+@click.option("--ate-31-marco/--apos-31-marco", default=True)
+@click.option("--ano-letivo", type=int, default=2027)
+@click.option("--transferencia", is_flag=True, help="Já cursava etapa anterior.")
+@click.option("--transporte", is_flag=True, help="Necessita transporte escolar gratuito.")
+@click.option("--vaga-negada", is_flag=True, help="Vaga negada ou fila sem atendimento.")
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_corte_etario(
+    ano_nascimento: int,
+    ate_31_marco: bool,
+    ano_letivo: int,
+    transferencia: bool,
+    transporte: bool,
+    vaga_negada: bool,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Corte etário de 31/03 (Res. CNE/CEB 2/2018) e direito à vaga (STF Tema 548)."""
+    res = calcular_corte_etario_e_vaga(
+        CorteEtarioInput(
+            ano_nascimento=ano_nascimento,
+            aniversario_ate_31_marco=ate_31_marco,
+            ano_letivo_alvo=ano_letivo,
+            ja_cursava_etapa_anterior_em_transferencia=transferencia,
+            precisa_transporte_escolar=transporte,
+            vaga_negada_ou_fila_espera=vaga_negada,
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Idade em {res.data_corte}: {res.idade_em_31_marco} | Etapa: {res.etapa_indicada}",
+        f"Obrigatório família: {res.ensino_obrigatorio_para_familia} | "
+        f"Dever Estado: {res.dever_estado_vaga_imediato}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("inclusao-aee")
+@click.option("--escola", type=click.Choice(["publica", "privada"]), default="publica")
+@click.option(
+    "--publico",
+    type=click.Choice(["deficiencia", "tea", "altas_habilidades", "em_investigacao"]),
+    default="tea",
+)
+@click.option("--apoio", is_flag=True, help="Necessita profissional de apoio escolar.")
+@click.option("--recusa-vaga", is_flag=True, help="Escola recusou inscrição/vaga.")
+@click.option("--taxa-extra", is_flag=True, help="Escola cobrou sobretaxa pela inclusão.")
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_inclusao_aee(
+    escola: str,
+    publico: str,
+    apoio: bool,
+    recusa_vaga: bool,
+    taxa_extra: bool,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Direitos de Inclusão Escolar, AEE e vedação de taxa extra (LBI e STF ADI 5357)."""
+    res = verificar_inclusao_aee(
+        InclusaoAeeInput(
+            tipo_escola=cast(TipoEscola, escola),
+            publico_alvo_aee=cast(PublicoAee, publico),
+            necessita_profissional_apoio=apoio,
+            escola_recusou_vaga=recusa_vaga,
+            escola_cobrou_taxa_extra=taxa_extra,
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Taxa extra proibida: {res.cobranca_taxa_extra_proibida} | "
+        f"Exige laudo para iniciar AEE: {res.exige_laudo_para_iniciar_aee}",
+        f"Violação grave relatada: {res.tem_violacao_grave}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("lei-15100")
+@click.option(
+    "--momento",
+    type=click.Choice(
+        ["sala_de_aula", "recreio_intervalo", "entrada_saida", "atividade_pedagogica_autorizada"]
+    ),
+    default="recreio_intervalo",
+)
+@click.option("--pedagogico", is_flag=True, help="Uso pedagógico autorizado pelo docente.")
+@click.option("--acessibilidade", is_flag=True, help="Uso para acessibilidade/inclusão.")
+@click.option("--saude", is_flag=True, help="Uso por condição de saúde.")
+@click.option("--perigo", is_flag=True, help="Emergência, perigo ou força maior.")
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_lei_15100(
+    momento: str,
+    pedagogico: bool,
+    acessibilidade: bool,
+    saude: bool,
+    perigo: bool,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Regras e exceções da Lei nº 15.100/2025 (aparelhos eletrônicos na escola)."""
+    res = verificar_lei_15100_dispositivos(
+        Lei15100Input(
+            momento_escolar=cast(MomentoEscolar, momento),
+            autorizacao_docente_pedagogica=pedagogico,
+            uso_acessibilidade_ou_inclusao=acessibilidade,
+            uso_condicao_saude=saude,
+            situacao_perigo_ou_forca_maior=perigo,
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Uso permitido: {res.uso_permitido} | {res.resumo_regra}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("material-escolar")
+@click.option("--texto", default=None, help="Lista em texto (itens separados por ';' ou linha).")
+@click.option("-i", "--item", "itens", multiple=True, help="Item individual (pode repetir).")
+@click.option(
+    "--etapa",
+    type=click.Choice(["creche", "pre_escola", "fundamental", "medio"]),
+    default="fundamental",
+)
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_material_escolar(
+    texto: str | None,
+    itens: tuple[str, ...],
+    etapa: str,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Auditor offline zero-PII de lista de material escolar (Lei 12.886/2013 + CDC)."""
+    res = auditar_lista_material(
+        MaterialEscolarInput(
+            itens_texto=texto,
+            itens=list(itens),
+            etapa=cast(EtapaMaterial, etapa),
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Auditados: {res.total_itens_analisados} | Proibidos: {res.total_proibidos} | "
+        f"Alertas CDC: {res.total_alertas} | Permitidos: {res.total_permitidos}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("escola-privada")
+@click.option(
+    "--situacao",
+    type=click.Choice(
+        [
+            "retencao_documentos",
+            "sancao_pedagogica_inadimplencia",
+            "reajuste_anuidade",
+            "desistencia_antes_aulas",
+            "rematricula_inadimplente",
+        ]
+    ),
+    required=True,
+)
+@click.option("--dias-planilha", type=int, default=None, help="Dias de antecedência da planilha.")
+@click.option("--valor-pago", default=None, help="Valor pago antecipado em desistência.")
+@click.option("--pct-retencao", default=None, help="Percentual de retenção cobrado pela escola.")
+@click.option("--inadimplente-anterior", is_flag=True, help="Débito do período letivo anterior.")
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_escola_privada(
+    situacao: str,
+    dias_planilha: int | None,
+    valor_pago: str | None,
+    pct_retencao: str | None,
+    inadimplente_anterior: bool,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Escudo de direitos em escola privada (Lei nº 9.870/1999 e CDC)."""
+    res = verificar_escola_privada(
+        EscolaPrivadaInput(
+            situacao=cast(SituacaoEscolaPrivada, situacao),
+            dias_antecedencia_planilha=dias_planilha,
+            valor_pago_antecipado=_dec_opt(valor_pago),
+            percentual_retencao_exigido=_dec_opt(pct_retencao),
+            inadimplencia_no_ano_anterior=inadimplente_anterior,
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Prática ilegal/abusiva: {res.pratica_ilegal_ou_abusiva} | {res.enquadramento_legal}",
         f"Aviso legal: {res.aviso_legal}",
     ]
     _emit_model(res, as_json, lines)

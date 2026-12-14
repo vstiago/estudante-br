@@ -12,6 +12,48 @@ from estudante_br.acesso.fies_simulador import FiesSimulacaoInput, FiesSimulacao
 from estudante_br.acesso.fies_simulador import (
     simular_fies_financeiro as _simular_fies_financeiro,
 )
+from estudante_br.basica import (
+    AfastamentoLegalInput,
+    AfastamentoLegalResult,
+    CorteEtarioInput,
+    CorteEtarioResult,
+    EscolaPrivadaInput,
+    EscolaPrivadaResult,
+    FrequenciaInput,
+    FrequenciaResult,
+    InclusaoAeeInput,
+    InclusaoAeeResult,
+    Lei15100Input,
+    Lei15100Result,
+    MaterialEscolarInput,
+    MaterialEscolarResult,
+    NovoEnsinoMedioInput,
+    NovoEnsinoMedioResult,
+)
+from estudante_br.basica import (
+    auditar_lista_material as _auditar_lista_material,
+)
+from estudante_br.basica import (
+    avaliar_frequencia_multi_regra as _avaliar_frequencia_multi_regra,
+)
+from estudante_br.basica import (
+    calcular_corte_etario_e_vaga as _calcular_corte_etario_e_vaga,
+)
+from estudante_br.basica import (
+    conferir_carga_novo_ensino_medio as _conferir_carga_novo_ensino_medio,
+)
+from estudante_br.basica import (
+    verificar_afastamento_legal as _verificar_afastamento_legal,
+)
+from estudante_br.basica import (
+    verificar_escola_privada as _verificar_escola_privada,
+)
+from estudante_br.basica import (
+    verificar_inclusao_aee as _verificar_inclusao_aee,
+)
+from estudante_br.basica import (
+    verificar_lei_15100_dispositivos as _verificar_lei_15100_dispositivos,
+)
 from estudante_br.core.params import list_competencias, load_params
 from estudante_br.core.snapshot import load_sisu_catalog
 from estudante_br.direitos.aprendiz import AprendizInput, AprendizResult
@@ -73,18 +115,19 @@ _READ_ONLY_ANNOTATIONS = ToolAnnotations(
 
 
 def create_mcp_server() -> MCPServer:
-    """Cria e configura o MCPServer com todas as 12 tools read-only e resources."""
+    """Cria e configura o MCPServer com todas as 20 tools read-only e resources."""
     server = MCPServer(
         name="estudante-br",
         title="estudante-br (Direitos e Acesso Estudantil BR)",
         description=(
             "Motor determinístico offline e zero-PII: SISU, Cotas, FIES, IFs/ETEC, "
-            "EJA/ENCCEJA, PNAES, estágio, aprendiz e CIE."
+            "EJA/ENCCEJA, Educação Básica (Frequência, Corte 31/03, AEE, Material), "
+            "PNAES, estágio, aprendiz e CIE."
         ),
         instructions=(
             "Todas as ferramentas operam 100% offline sobre parâmetros TOML versionados e catálogo "
             "compacto do SISU embutido. Nunca envie CPF, NIS, número de inscrição do ENEM, RG, "
-            "matrícula, nome completo ou e-mail — entradas com PII serão rejeitadas."
+            "matrícula, nome completo, telefone, CID ou e-mail - entradas com PII serão rejeitadas."
         ),
         website_url="https://vstiago.github.io/estudante-br/",
         version=__version__,
@@ -149,6 +192,48 @@ def create_mcp_server() -> MCPServer:
     def orientar_rotas_eja(entrada: RotasEjaInput) -> RotasEjaResult:
         """Identifica rotas oficiais EJA, PROEJA, ENCCEJA e Certificação ENEM por idade."""
         return _orientar_rotas_eja(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def avaliar_frequencia_multi_regra(entrada: FrequenciaInput) -> FrequenciaResult:
+        """Compara simultaneamente pisos de frequência de 60%, 75% (LDB) e 80% (Pé-de-Meia)."""
+        return _avaliar_frequencia_multi_regra(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def verificar_afastamento_legal(entrada: AfastamentoLegalInput) -> AfastamentoLegalResult:
+        """Verifica regime de exercícios domiciliares (DL 1.044/69, gestante e guarda religiosa)."""
+        return _verificar_afastamento_legal(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def conferir_carga_novo_ensino_medio(
+        entrada: NovoEnsinoMedioInput,
+    ) -> NovoEnsinoMedioResult:
+        """Confere horas de FGB e itinerário/técnico na Lei nº 14.945/2024 (Novo Ensino Médio)."""
+        return _conferir_carga_novo_ensino_medio(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def calcular_corte_etario_e_vaga(entrada: CorteEtarioInput) -> CorteEtarioResult:
+        """Calcula etapa pelo corte de 31/03 (Res. CNE/CEB 2/2018) e roteiro de vaga (Tema 548)."""
+        return _calcular_corte_etario_e_vaga(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def verificar_inclusao_aee(entrada: InclusaoAeeInput) -> InclusaoAeeResult:
+        """Verifica direitos de Inclusão Escolar, AEE, apoio e vedação de taxa extra (LBI)."""
+        return _verificar_inclusao_aee(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def verificar_lei_15100_dispositivos(entrada: Lei15100Input) -> Lei15100Result:
+        """Consulta restrições e exceções legais (saúde/inclusão/pedagógico) da Lei 15.100/2025."""
+        return _verificar_lei_15100_dispositivos(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def auditar_lista_material(entrada: MaterialEscolarInput) -> MaterialEscolarResult:
+        """Audita lista de material escolar offline (Lei nº 12.886/2013 e CDC) com guarda PII."""
+        return _auditar_lista_material(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def verificar_escola_privada(entrada: EscolaPrivadaInput) -> EscolaPrivadaResult:
+        """Avalia direitos em escola privada: documentos, sanções, planilha e desistência."""
+        return _verificar_escola_privada(entrada)
 
     @server.resource(
         "estudante-br://parametros/{competencia}",

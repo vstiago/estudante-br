@@ -282,6 +282,109 @@ def test_cli_all_subcommands_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert rotas_data["potencial_pe_de_meia_eja"] is True
     assert rotas_data["rotas_recomendadas"][0]["codigo"] == "proeja_tecnico_if"
 
+    freq = runner.invoke(
+        cli.main,
+        [
+            "frequencia",
+            "--etapa",
+            "medio",
+            "--total",
+            "1000",
+            "--faltas",
+            "210",
+            "--pe-de-meia",
+            "--json",
+        ],
+    )
+    assert freq.exit_code == 0
+    assert json.loads(freq.output)["zona_critica_pe_de_meia"] is True
+
+    afast = runner.invoke(
+        cli.main,
+        ["afastamento", "--motivo", "gestante", "--mes-gestacao", "8", "--json"],
+    )
+    assert afast.exit_code == 0
+    assert json.loads(afast.output)["exige_cid_no_atestado"] is False
+
+    nem = runner.invoke(
+        cli.main,
+        [
+            "novo-em",
+            "--modalidade",
+            "tecnico_integrado",
+            "--fgb",
+            "1800",
+            "--itinerario",
+            "1200",
+            "--cnct",
+            "1200",
+            "--json",
+        ],
+    )
+    assert nem.exit_code == 0
+    assert json.loads(nem.output)["conforme_lei_14945"] is True
+
+    corte = runner.invoke(
+        cli.main,
+        [
+            "corte-etario",
+            "--ano-nascimento",
+            "2023",
+            "--ate-31-marco",
+            "--ano-letivo",
+            "2027",
+            "--json",
+        ],
+    )
+    assert corte.exit_code == 0
+    assert json.loads(corte.output)["codigo_etapa"] == "pre_escola"
+
+    aee = runner.invoke(
+        cli.main,
+        ["inclusao-aee", "--escola", "privada", "--publico", "tea", "--taxa-extra", "--json"],
+    )
+    assert aee.exit_code == 0
+    assert json.loads(aee.output)["tem_violacao_grave"] is True
+
+    l15 = runner.invoke(
+        cli.main,
+        ["lei-15100", "--momento", "recreio_intervalo", "--saude", "--json"],
+    )
+    assert l15.exit_code == 0
+    assert json.loads(l15.output)["uso_permitido"] is True
+
+    mat = runner.invoke(
+        cli.main,
+        [
+            "material-escolar",
+            "-i",
+            "2 rolos de papel higienico",
+            "-i",
+            "1 caixa de giz de cera",
+            "--etapa",
+            "fundamental",
+            "--json",
+        ],
+    )
+    assert mat.exit_code == 0
+    assert json.loads(mat.output)["total_proibidos"] == 1
+
+    esc_priv = runner.invoke(
+        cli.main,
+        [
+            "escola-privada",
+            "--situacao",
+            "desistencia_antes_aulas",
+            "--valor-pago",
+            "1500",
+            "--pct-retencao",
+            "30",
+            "--json",
+        ],
+    )
+    assert esc_priv.exit_code == 0
+    assert json.loads(esc_priv.output)["pratica_ilegal_ou_abusiva"] is True
+
     monkeypatch.setattr(
         cli,
         "update_sisu_snapshot",
@@ -313,7 +416,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None
 
     async def _run() -> dict[str, Any]:
         tools = await server.list_tools()
-        assert len(tools) == 12
+        assert len(tools) == 20
         for tool in tools:
             assert tool.annotations is not None
             assert tool.annotations.read_only_hint is True
@@ -377,6 +480,22 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None
         assert etec_res.structured_content is not None
         assert etec_res.structured_content["nota_final"] == "50.85"
 
+        freq_res = await server.call_tool(
+            "avaliar_frequencia_multi_regra",
+            {
+                "entrada": {
+                    "etapa": "medio",
+                    "total_previsto": "1000",
+                    "faltas_acumuladas": "210",
+                    "recebe_pe_de_meia": True,
+                }
+            },
+        )
+        assert isinstance(freq_res, CallToolResult)
+        assert freq_res.is_error is False
+        assert freq_res.structured_content is not None
+        assert freq_res.structured_content["zona_critica_pe_de_meia"] is True
+
         with pytest.raises(ToolError):
             await server.call_tool(
                 "classificar_cotas_sisu",
@@ -402,16 +521,24 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None
 
     out = asyncio.run(_run())
     assert out["tool_names"] == [
+        "auditar_lista_material",
         "avaliar_certificacao_eja",
+        "avaliar_frequencia_multi_regra",
+        "calcular_corte_etario_e_vaga",
         "calcular_direitos_aprendiz",
         "calcular_direitos_estagio",
         "calcular_vestibulinho_etec",
         "classificar_cotas_sisu",
         "classificar_cotas_tecnico",
+        "conferir_carga_novo_ensino_medio",
         "consultar_meia_entrada_e_passe_livre",
         "orientar_rotas_eja",
         "simular_fies_financeiro",
         "simular_sisu_multi_enem",
+        "verificar_afastamento_legal",
+        "verificar_escola_privada",
+        "verificar_inclusao_aee",
+        "verificar_lei_15100_dispositivos",
         "verificar_partiu_if",
         "verificar_pnaes_e_acumulo_bolsas",
     ]
@@ -433,7 +560,7 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert init_res.server_info.name == "estudante-br"
 
             tools_res = await session.list_tools()
-            assert len(tools_res.tools) == 12
+            assert len(tools_res.tools) == 20
 
             call_res = await session.call_tool(
                 "calcular_direitos_estagio",
@@ -471,14 +598,25 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert eja_res.structured_content is not None
             assert eja_res.structured_content["status_geral"] == "certificado_conclusao"
 
-            err_res = await session.call_tool(
-                "consultar_meia_entrada_e_passe_livre",
+            mat_res = await session.call_tool(
+                "auditar_lista_material",
                 {
                     "entrada": {
-                        "nivel_ensino": "graduacao",
-                        "idade": 22,
-                        "uf": "SP",
-                        "email": "estudante@exemplo.br",
+                        "itens_texto": "2 rolos de papel higienico\n1 caixa de giz de cera",
+                        "etapa": "fundamental",
+                    }
+                },
+            )
+            assert mat_res.is_error is False
+            assert mat_res.structured_content is not None
+            assert mat_res.structured_content["total_proibidos"] == 1
+
+            err_res = await session.call_tool(
+                "auditar_lista_material",
+                {
+                    "entrada": {
+                        "itens_texto": "Contato secretaria: (11) 98765-4321\n1 caderno",
+                        "etapa": "fundamental",
                     }
                 },
             )

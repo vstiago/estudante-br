@@ -1,6 +1,6 @@
 # estudante-br
 
-> **v0.2.0** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`)** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (ensino superior, ensino técnico/IFs/ETEC, EJA/ENCCEJA, estágio e aprendizagem).  
+> **v0.3.0** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`)** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (educação básica/escolar, ensino superior, ensino técnico/IFs/ETEC, EJA/ENCCEJA, estágio e aprendizagem).  
 > Acesse o Web App offline: **https://vstiago.github.io/estudante-br/** · Planejamento: [docs/WBS.md](docs/WBS.md) · [Issues](https://github.com/vstiago/estudante-br/issues)
 
 ---
@@ -8,10 +8,10 @@
 ## Como Usar
 
 ### 1. No Navegador (PWA 100% Offline, Sem Cadastro)
-Acesse **https://vstiago.github.io/estudante-br/** (com filtro por perfil ou rota direta para `/sisu/`, `/cotas/`, `/fies/`, `/bolsas/`, `/tecnico/`, `/eja/`, `/estagio/`, `/aprendiz/`, `/meia-entrada/`):
-- **Catálogo nacional pré-cacheado:** após o primeiro acesso, o Service Worker mantém o catálogo completo do SISU (6.863 ofertas em 26 UFs) e todas as **9 calculadoras** funcionando mesmo sem internet.
+Acesse **https://vstiago.github.io/estudante-br/** (com filtro por perfil ou rota direta para `/sisu/`, `/cotas/`, `/fies/`, `/bolsas/`, `/tecnico/`, `/eja/`, `/frequencia/`, `/basica/`, `/material-escolar/`, `/estagio/`, `/aprendiz/`, `/meia-entrada/`):
+- **Catálogo nacional pré-cacheado:** após o primeiro acesso, o Service Worker mantém o catálogo completo do SISU (6.863 ofertas em 26 UFs) e todas as **12 calculadoras** funcionando mesmo sem internet.
 - **Zero-PII no navegador:** nenhum dado sai do dispositivo; há botão de 1 clique **"Apagar meus dados locais"** no cabeçalho.
-- **Paridade Python ↔ JS verificada em CI:** todas as regras financeiras, cotas, pontuação acrescida e médias ponderadas usam aritmética decimal exata (`BigInt` `ROUND_HALF_UP`) com saída idêntica ao núcleo Python.
+- **Paridade Python ↔ JS verificada em CI:** todas as regras financeiras, cotas, pontuação acrescida, frequência/carga horária e médias ponderadas usam aritmética decimal exata (`BigInt` `ROUND_HALF_UP`) com saída idêntica ao núcleo Python.
 
 ### 2. Via CLI ou Python (`uvx estudante-br`)
 
@@ -33,6 +33,16 @@ uvx estudante-br etec --acertos 45 --afrodescendente --escola-publica --pcd
 # EJA, ENCCEJA & Certificação pelo ENEM (Portarias INEP nº 7 e nº 15/2026)
 uvx estudante-br certificacao --exame enem_medio --idade 21 --lc 580 --ch 590 --cn 460 --mt 440 --red 480 --uf SP
 uvx estudante-br rotas-eja --idade 22 --escolaridade fundamental_completo --tecnico --trabalha --cadunico --uf SP
+
+# Educação Básica (Frequência 60/75/80%, Novo EM, Corte Etário, AEE/LBI, Lei 15.100, Material e Escola Privada)
+uvx estudante-br frequencia --dadas 200 --faltas 42 --pe-de-meia
+uvx estudante-br afastamento --tipo gestacao --mes-gestacao 8
+uvx estudante-br novo-em --fgb 2400 --itinerario 600 --tecnico
+uvx estudante-br corte-etario --anos 6 --mes-aniversario 3 --dia-aniversario 31
+uvx estudante-br inclusao-aee --necessidade-aee --recusa-vaga
+uvx estudante-br lei-15100 --etapa medio --contexto saude_acessibilidade
+uvx estudante-br material-escolar -i "2 cadernos marca Tilibra" -i "1 pincel para quadro branco"
+uvx estudante-br escola-privada --valor-pago 1500 --percentual-retido 30 --dias-antes 30
 
 # Simular FIES / FIES Social, PNAES/bolsas, Estágio, Jovem Aprendiz e Meia-Entrada
 uvx estudante-br fies --mensalidade 2400 --renda 1500 --pessoas 3 --cadunico
@@ -58,7 +68,7 @@ uvx estudante-br update-data
 }
 ```
 
-Expõe **12 ferramentas `read_only` Zero-PII** (`simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `avaliar_certificacao_eja`, `orientar_rotas_eja`) e os resources `estudante-br://parametros/{competencia}` e `estudante-br://catalogo-sisu/manifesto`.
+Expõe **20 ferramentas `read_only` Zero-PII** (`simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `avaliar_certificacao_eja`, `orientar_rotas_eja`, `calcular_frequencia_e_alertas`, `consultar_afastamento_escolar`, `validar_carga_novo_ensino_medio`, `verificar_corte_etario_e_vaga`, `auditar_direito_inclusao_aee`, `consultar_lei_celulares_escola`, `auditar_lista_material_escolar`, `simular_escudo_escola_privada`) e os resources `estudante-br://parametros/{competencia}` e `estudante-br://catalogo-sisu/manifesto`.
 
 ---
 
@@ -89,7 +99,7 @@ uv run pytest -v
 
 | Projeto | Foco | Relação com `estudante-br` |
 |---|---|---|
-| [`vstiago/direitos-br`](https://github.com/vstiago/direitos-br) | Benefícios sociais gerais, Bolsa Família, BPC/LOAS, CLT/IRPF, Pé-de-Meia EM/EJA e Isenção ENEM/ENCCEJA | **Cross-link:** `estudante-br` foca na camada educacional/trabalhista estudantil (SISU, cotas, FIES, Técnico/IF/ETEC, Partiu IF, EJA/ENCCEJA, PNAES, Estágio, Aprendiz e CIE/DNE). |
+| [`vstiago/direitos-br`](https://github.com/vstiago/direitos-br) | Benefícios sociais gerais, Bolsa Família, BPC/LOAS, CLT/IRPF, Pé-de-Meia EM/EJA e Isenção ENEM/ENCCEJA | **Cross-link:** `estudante-br` foca na camada educacional/trabalhista estudantil (Educação Básica/Frequência/AEE/Lei 15.100/Material, SISU, cotas, FIES, Técnico/IF/ETEC, Partiu IF, EJA/ENCCEJA, PNAES, Estágio, Aprendiz e CIE/DNE). |
 | [`vstiago/mei-br`](https://github.com/vstiago/mei-br) | Microempreendedor Individual e ME (Anexo XI, DASN, NFS-e, LC 238/2026) | Referência irmã de PWA modular offline Zero-PII e paridade Python/JS. |
 | [`vstiago/atlas-risco-br`](https://github.com/vstiago/atlas-risco-br) | Motor local de risco climático e desastres (GeoParquet / DuckDB / MCP v2) | Referência irmã de pipeline ETL separado em GitHub Releases. |
 

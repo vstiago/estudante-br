@@ -6,7 +6,7 @@
     <title>estudante-br — Simuladores 100% Offline e Zero-PII para Estudantes</title>
     <meta
       name="description"
-      content="Plataforma gratuita, offline no navegador e Zero-PII (LGPD-by-design): SISU Multi-ENEM (2024–2026), Lei de Cotas, FIES, Técnico/IF/ETEC, Partiu IF, EJA/ENCCEJA/Certificação ENEM, PNAES, Estágio, Jovem Aprendiz e Meia-Entrada."
+      content="Plataforma gratuita, offline no navegador e Zero-PII (LGPD-by-design): SISU Multi-ENEM, Lei de Cotas, FIES, Técnico/IF/ETEC, EJA/ENCCEJA, Educação Básica (Frequência 60/75/80%, Corte 31/03, AEE/LBI, Lei 15.100, Material Escolar), PNAES, Estágio, Jovem Aprendiz e Meia-Entrada."
     />
     <meta
       property="og:title"
@@ -14,7 +14,7 @@
     />
     <meta
       property="og:description"
-      content="Simule SISU Multi-ENEM, Lei de Cotas 14.723/2023, FIES/ProUni, ETEC/IFs/Partiu IF, EJA/ENCCEJA, PNAES, Estágio, Jovem Aprendiz e Meia-Entrada sem cadastro e sem enviar CPF ou número do ENEM."
+      content="Simule SISU, Cotas 14.723, FIES, ETEC/IFs, EJA/ENCCEJA, Frequência Escolar (Pé-de-Meia), Corte 31/03, AEE, Lei 15.100, Material Escolar, Estágio e Meia-Entrada sem cadastro e Zero-PII."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://vstiago.github.io/estudante-br/" />
@@ -74,7 +74,10 @@
           <span class="profile-bar-label">Seu momento:</span>
           <div class="profile-pills">
             <button type="button" class="profile-pill active" data-profile-filter="todos" aria-pressed="true">
-              Todos (9)
+              Todos (12)
+            </button>
+            <button type="button" class="profile-pill" data-profile-filter="basica" aria-pressed="false">
+              Educação Básica &amp; Escola
             </button>
             <button type="button" class="profile-pill" data-profile-filter="universidade" aria-pressed="false">
               ENEM · SISU · FIES
@@ -115,6 +118,18 @@
             <span class="tab-title">EJA · ENCCEJA</span>
             <span class="tab-sub">Certificação &amp; Rotas</span>
           </button>
+          <button type="button" role="tab" id="tab-frequencia" data-tab="frequencia" data-profile="basica tecnico eja" aria-controls="panel-frequencia" aria-selected="false" class="tab-btn">
+            <span class="tab-title">Frequência &amp; NEM</span>
+            <span class="tab-sub">60% · 75% · 80% · 14.945</span>
+          </button>
+          <button type="button" role="tab" id="tab-basica" data-tab="basica" data-profile="basica" aria-controls="panel-basica" aria-selected="false" class="tab-btn">
+            <span class="tab-title">Corte · AEE · Lei 15.100</span>
+            <span class="tab-sub">31/03 · Inclusão · Escola</span>
+          </button>
+          <button type="button" role="tab" id="tab-material-escolar" data-tab="material-escolar" data-profile="basica" aria-controls="panel-material-escolar" aria-selected="false" class="tab-btn">
+            <span class="tab-title">Material &amp; Privada</span>
+            <span class="tab-sub">Lei 12.886 · Lei 9.870</span>
+          </button>
           <button type="button" role="tab" id="tab-estagio" data-tab="estagio" data-profile="universidade tecnico eja trabalho" aria-controls="panel-estagio" aria-selected="false" class="tab-btn">
             <span class="tab-title">Lei do Estágio</span>
             <span class="tab-sub">Recesso · Fraude CLT</span>
@@ -123,7 +138,7 @@
             <span class="tab-title">Jovem Aprendiz</span>
             <span class="tab-sub">Piso · FGTS 2% · BPC</span>
           </button>
-          <button type="button" role="tab" id="tab-meia-entrada" data-tab="meia-entrada" data-profile="universidade tecnico eja trabalho" aria-controls="panel-meia-entrada" aria-selected="false" class="tab-btn">
+          <button type="button" role="tab" id="tab-meia-entrada" data-tab="meia-entrada" data-profile="basica universidade tecnico eja trabalho" aria-controls="panel-meia-entrada" aria-selected="false" class="tab-btn">
             <span class="tab-title">Meia-Entrada</span>
             <span class="tab-sub">CIE/DNE · ID Jovem · UF</span>
           </button>
@@ -840,6 +855,383 @@
             </div>
           </form>
           <div id="eja-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 10. Frequência, Afastamentos & Novo Ensino Médio -->
+      <section id="panel-frequencia" role="tabpanel" aria-labelledby="tab-frequencia" hidden>
+        <div class="panel-grid">
+          <form id="form-frequencia" class="sheet calc-form">
+            <h2>Frequência Escolar (60% / 75% / 80%), Afastamentos &amp; Novo EM</h2>
+            <p class="sheet-lead">
+              Compare simultaneamente os pisos da LDB (60% pré-escola, 75% fundamental/médio) e do
+              Pé-de-Meia (80% mensal), confira afastamentos amparados por lei e valide cargas da Lei
+              nº 14.945/2024.
+            </p>
+            <div class="submode-bar" role="group" aria-label="Modo frequência e ensino médio">
+              <button
+                type="button"
+                class="submode-btn active"
+                id="freq-submode-faltas"
+                data-freq-mode="faltas"
+                aria-pressed="true"
+              >
+                Frequência 60/75/80%
+              </button>
+              <button
+                type="button"
+                class="submode-btn"
+                id="freq-submode-afastamento"
+                data-freq-mode="afastamento"
+                aria-pressed="false"
+              >
+                Afastamentos Legais
+              </button>
+              <button
+                type="button"
+                class="submode-btn"
+                id="freq-submode-nem"
+                data-freq-mode="nem"
+                aria-pressed="false"
+              >
+                Novo Ensino Médio
+              </button>
+            </div>
+
+            <div id="freq-group-faltas">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="freq-etapa">Etapa de ensino</label>
+                  <select id="freq-etapa">
+                    <option value="pre_escola">Pré-escola (4–5 anos · piso 60%)</option>
+                    <option value="fundamental">Ensino Fundamental (piso 75%)</option>
+                    <option value="medio" selected>Ensino Médio (LDB 75% · Pé-de-Meia 80%)</option>
+                    <option value="eja_medio">EJA Ensino Médio (75% · Pé-de-Meia 80%)</option>
+                    <option value="tecnico_integrado">Técnico Integrado ao Médio</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="freq-unidade">Unidade informada</label>
+                  <select id="freq-unidade">
+                    <option value="aulas" selected>Aulas</option>
+                    <option value="dias">Dias letivos</option>
+                    <option value="horas">Horas-relógio</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="freq-total">Total previsto no período</label>
+                  <input id="freq-total" type="number" min="1" step="0.01" value="1000" />
+                </div>
+                <div class="field">
+                  <label for="freq-faltas">Faltas acumuladas</label>
+                  <input id="freq-faltas" type="number" min="0" step="0.01" value="210" />
+                </div>
+                <div class="field">
+                  <label for="freq-amparadas">Faltas amparadas por lei</label>
+                  <input id="freq-amparadas" type="number" min="0" step="0.01" value="0" />
+                </div>
+                <div class="field">
+                  <label for="freq-idade">Idade (opcional, p/ Bolsa Família)</label>
+                  <input id="freq-idade" type="number" min="0" max="120" step="1" value="16" />
+                </div>
+                <div class="field full checkbox-stack">
+                  <label class="check-row"><input id="freq-pedemeia" type="checkbox" checked /><span>Recebe Pé-de-Meia (alerta zona crítica 75%–79,9% para parcela de R$ 200)</span></label>
+                  <label class="check-row"><input id="freq-bolsafam" type="checkbox" /><span>Família acompanhada na condicionalidade do Bolsa Família</span></label>
+                  <label class="check-row"><input id="freq-partiuif" type="checkbox" /><span>Participa do Programa Partiu IF (piso mensal de 75%)</span></label>
+                </div>
+              </div>
+            </div>
+
+            <div id="freq-group-afastamento" hidden>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="freq-afast-motivo">Motivo legal do afastamento</label>
+                  <select id="freq-afast-motivo">
+                    <option value="saude_exercicios_domiciliares" selected>
+                      Saúde / Exercícios domiciliares (DL 1.044/1969)
+                    </option>
+                    <option value="gestante">Estudante gestante (Lei nº 6.202/1975)</option>
+                    <option value="guarda_religiosa">
+                      Guarda religiosa / escusa de consciência (Lei nº 13.796/2019)
+                    </option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="freq-afast-mes-gestacao">Mês gestacional (se gestante, 1–9)</label>
+                  <input
+                    id="freq-afast-mes-gestacao"
+                    type="number"
+                    min="1"
+                    max="9"
+                    step="1"
+                    value="8"
+                  />
+                </div>
+                <div class="field full checkbox-stack">
+                  <label class="check-row"><input id="freq-afast-doc" type="checkbox" checked /><span>Possui atestado médico simples (sem CID obrigatório) ou declaração</span></label>
+                  <label class="check-row"><input id="freq-afast-publica" type="checkbox" checked /><span>Instituição pública de ensino</span></label>
+                </div>
+              </div>
+            </div>
+
+            <div id="freq-group-nem" hidden>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="freq-nem-modalidade">Modalidade do Ensino Médio</label>
+                  <select id="freq-nem-modalidade">
+                    <option value="regular" selected>Ensino Médio Regular (2.400h + 600h)</option>
+                    <option value="tecnico_integrado">Técnico Integrado (Lei 14.945/2024)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="freq-nem-fgb">Horas FGB nos 3 anos</label>
+                  <input id="freq-nem-fgb" type="number" min="0" max="10000" step="1" value="2400" />
+                </div>
+                <div class="field">
+                  <label for="freq-nem-itinerario">Horas Itinerários / Técnico</label>
+                  <input
+                    id="freq-nem-itinerario"
+                    type="number"
+                    min="0"
+                    max="10000"
+                    step="1"
+                    value="600"
+                  />
+                </div>
+                <div class="field">
+                  <label for="freq-nem-cnct">Carga CNCT (opcional, se técnico integrado)</label>
+                  <input
+                    id="freq-nem-cnct"
+                    type="number"
+                    min="0"
+                    max="5000"
+                    step="1"
+                    placeholder="Ex.: 800, 1000 ou 1200"
+                  />
+                </div>
+              </div>
+            </div>
+          </form>
+          <div id="frequencia-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 11. Corte Etário (31/03), Inclusão/AEE & Lei 15.100 -->
+      <section id="panel-basica" role="tabpanel" aria-labelledby="tab-basica" hidden>
+        <div class="panel-grid">
+          <form id="form-basica" class="sheet calc-form">
+            <h2>Corte Etário (31/03), Inclusão/AEE &amp; Lei do Celular</h2>
+            <p class="sheet-lead">
+              Verifique a etapa exata pelo corte de 31/03 (Zero-PII: sem dia de nascimento nem nome),
+              direitos de Inclusão/AEE sem taxa extra (LBI/ADI 5357) e exceções da Lei nº 15.100/2025.
+            </p>
+            <div class="submode-bar" role="group" aria-label="Modo educação básica">
+              <button
+                type="button"
+                class="submode-btn active"
+                id="basica-submode-corte"
+                data-basica-mode="corte"
+                aria-pressed="true"
+              >
+                Corte Etário 31/03 &amp; Vaga
+              </button>
+              <button
+                type="button"
+                class="submode-btn"
+                id="basica-submode-aee"
+                data-basica-mode="aee"
+                aria-pressed="false"
+              >
+                Inclusão &amp; AEE (LBI)
+              </button>
+              <button
+                type="button"
+                class="submode-btn"
+                id="basica-submode-lei15100"
+                data-basica-mode="lei15100"
+                aria-pressed="false"
+              >
+                Lei 15.100 (Aparelhos)
+              </button>
+            </div>
+
+            <div id="basica-group-corte">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="basica-ano-nasc">Ano de nascimento (somente ano)</label>
+                  <input
+                    id="basica-ano-nasc"
+                    type="number"
+                    min="1990"
+                    max="2035"
+                    step="1"
+                    value="2021"
+                  />
+                </div>
+                <div class="field">
+                  <label for="basica-ano-alvo">Ano letivo alvo</label>
+                  <input
+                    id="basica-ano-alvo"
+                    type="number"
+                    min="2024"
+                    max="2035"
+                    step="1"
+                    value="2027"
+                  />
+                </div>
+                <div class="field full checkbox-stack">
+                  <label class="check-row"><input id="basica-ate-31-marco" type="checkbox" checked /><span>Fez ou fará aniversário até 31/03 do ano letivo (inclusive)</span></label>
+                  <label class="check-row"><input id="basica-transferencia" type="checkbox" /><span>Já cursava etapa anterior em escola de origem (regra de continuidade)</span></label>
+                  <label class="check-row"><input id="basica-transporte" type="checkbox" /><span>Precisa de transporte escolar público gratuito (LDB art. 4º, VIII)</span></label>
+                  <label class="check-row"><input id="basica-vaga-negada" type="checkbox" /><span>Vaga negada ou em fila de espera (acionar STF Tema 548)</span></label>
+                </div>
+              </div>
+            </div>
+
+            <div id="basica-group-aee" hidden>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="basica-aee-escola">Rede da escola</label>
+                  <select id="basica-aee-escola">
+                    <option value="publica" selected>Escola Pública</option>
+                    <option value="privada">Escola Privada</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="basica-aee-publico">Público-alvo do AEE</label>
+                  <select id="basica-aee-publico">
+                    <option value="tea" selected>Transtorno do Espectro Autista (TEA)</option>
+                    <option value="deficiencia">Pessoa com Deficiência</option>
+                    <option value="altas_habilidades">Altas Habilidades / Superdotação</option>
+                    <option value="em_investigacao">Em investigação diagnóstica (sem laudo fechado)</option>
+                  </select>
+                </div>
+                <div class="field full checkbox-stack">
+                  <label class="check-row"><input id="basica-aee-apoio" type="checkbox" checked /><span>Necessita profissional de apoio escolar (mediador/cuidador)</span></label>
+                  <label class="check-row"><input id="basica-aee-recusa" type="checkbox" /><span>Escola recusou vaga / sugeriu troca por falta de estrutura</span></label>
+                  <label class="check-row"><input id="basica-aee-taxa" type="checkbox" /><span>Escola cobrou sobretaxa ou valor extra pela inclusão / apoio</span></label>
+                </div>
+              </div>
+            </div>
+
+            <div id="basica-group-lei15100" hidden>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="basica-disp-momento">Momento na escola</label>
+                  <select id="basica-disp-momento">
+                    <option value="recreio_intervalo" selected>Recreio ou intervalo</option>
+                    <option value="sala_de_aula">Sala de aula</option>
+                    <option value="atividade_pedagogica_autorizada">
+                      Atividade pedagógica autorizada
+                    </option>
+                    <option value="entrada_saida">Entrada / saída da escola</option>
+                  </select>
+                </div>
+                <div class="field full checkbox-stack">
+                  <label class="check-row"><input id="basica-disp-pedagogico" type="checkbox" /><span>Autorização expressa do professor para fins estritamente pedagógicos</span></label>
+                  <label class="check-row"><input id="basica-disp-acessibilidade" type="checkbox" /><span>Acessibilidade, inclusão ou tecnologia assistiva</span></label>
+                  <label class="check-row"><input id="basica-disp-saude" type="checkbox" /><span>Condição de saúde (ex.: monitoramento contínuo de glicemia/diabetes)</span></label>
+                  <label class="check-row"><input id="basica-disp-perigo" type="checkbox" /><span>Situação de perigo, emergência ou força maior</span></label>
+                </div>
+              </div>
+            </div>
+          </form>
+          <div id="basica-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 12. Auditor de Material Escolar & Escudo Escola Privada -->
+      <section id="panel-material-escolar" role="tabpanel" aria-labelledby="tab-material-escolar" hidden>
+        <div class="panel-grid">
+          <form id="form-material-escolar" class="sheet calc-form">
+            <h2>Auditor de Material Escolar &amp; Escudo Escola Privada</h2>
+            <p class="sheet-lead">
+              Audite sua lista de material 100% offline contra itens de uso coletivo proibidos
+              (Lei nº 12.886/2013), marca/venda casada e excessos (CDC), ou consulte direitos em
+              escolas privadas (Lei nº 9.870/1999).
+            </p>
+            <div class="submode-bar" role="group" aria-label="Modo material e escola privada">
+              <button
+                type="button"
+                class="submode-btn active"
+                id="mat-submode-lista"
+                data-mat-mode="lista"
+                aria-pressed="true"
+              >
+                Auditor Lista (Lei 12.886)
+              </button>
+              <button
+                type="button"
+                class="submode-btn"
+                id="mat-submode-privada"
+                data-mat-mode="privada"
+                aria-pressed="false"
+              >
+                Escudo Escola Privada
+              </button>
+            </div>
+
+            <div id="mat-group-lista">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="mat-etapa">Etapa escolar da lista</label>
+                  <select id="mat-etapa">
+                    <option value="creche">Creche / Berçário (admite fralda/lenço pessoal)</option>
+                    <option value="pre_escola">Pré-escola</option>
+                    <option value="fundamental" selected>Ensino Fundamental</option>
+                    <option value="medio">Ensino Médio</option>
+                  </select>
+                </div>
+                <div class="field full">
+                  <label for="mat-lista-texto">
+                    Itens da lista (um por linha — NÃO cole nome, CPF, telefone ou código CID)
+                  </label>
+                  <textarea id="mat-lista-texto" rows="6">2 rolos de papel higiênico
+1 caixa de giz de cera 12 cores
+2 cadernos marca Tilibra
+3 resmas de papel sulfite A4
+1 pincel para quadro branco</textarea>
+                </div>
+              </div>
+            </div>
+
+            <div id="mat-group-privada" hidden>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="mat-priv-situacao">Situação enfrentada na escola privada</label>
+                  <select id="mat-priv-situacao">
+                    <option value="retencao_documentos">Retenção de histórico / transferência</option>
+                    <option value="sancao_pedagogica_inadimplencia">
+                      Proibição de provas / exposição por atraso
+                    </option>
+                    <option value="reajuste_anuidade">Reajuste de anuidade / planilha (45 dias)</option>
+                    <option value="desistencia_antes_aulas" selected>
+                      Desistência antes do início das aulas
+                    </option>
+                    <option value="rematricula_inadimplente">
+                      Renovação para o ano seguinte com débito
+                    </option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="mat-priv-dias">Dias de antecedência da planilha</label>
+                  <input id="mat-priv-dias" type="number" min="0" max="365" step="1" value="30" />
+                </div>
+                <div class="field">
+                  <label for="mat-priv-valor">Valor pago antecipado (R$)</label>
+                  <input id="mat-priv-valor" type="number" min="0" step="0.01" value="1500" />
+                </div>
+                <div class="field">
+                  <label for="mat-priv-pct">Percentual de retenção cobrado (%)</label>
+                  <input id="mat-priv-pct" type="number" min="0" max="100" step="0.1" value="30" />
+                </div>
+                <div class="field full checkbox-stack">
+                  <label class="check-row"><input id="mat-priv-inadimplente" type="checkbox" /><span>Há débito em aberto do período letivo anterior</span></label>
+                </div>
+              </div>
+            </div>
+          </form>
+          <div id="material-escolar-result" class="sheet" aria-live="polite"></div>
         </div>
       </section>
     </main>
