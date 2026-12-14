@@ -1,0 +1,90 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "estudante-br"
+version = "0.1.0"
+description = "Plataforma determinística, 100% offline e zero-PII (PWA + Python/CLI + MCP v2) para estudantes brasileiros."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "vstiago" }]
+keywords = [
+  "estudante",
+  "sisu",
+  "enem",
+  "fies",
+  "prouni",
+  "cotas",
+  "pnaes",
+  "estagio",
+  "jovem-aprendiz",
+  "meia-entrada",
+  "civic-tech",
+  "mcp",
+  "pydantic",
+  "zero-pii",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Education",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Typing :: Typed",
+]
+dependencies = [
+  "pydantic>=2.10,<3",
+  "mcp>=2.3.0,<3",
+  "click>=8.1",
+]
+
+[project.optional-dependencies]
+etl = [
+  "duckdb>=2.0.1",
+  "openpyxl>=3.1",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "ruff>=0.8",
+  "mypy>=1.13",
+]
+
+[project.urls]
+Homepage = "https://github.com/vstiago/estudante-br"
+Repository = "https://github.com/vstiago/estudante-br"
+Documentation = "https://vstiago.github.io/estudante-br/"
+Issues = "https://github.com/vstiago/estudante-br/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/estudante_br"]
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+  "src/estudante_br",
+  "pyproject.toml",
+  "README.md",
+  "LICENSE",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+disallow_any_generics = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

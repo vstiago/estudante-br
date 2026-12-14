@@ -1,0 +1,99 @@
+[meta]
+competencia = "2026-12"
+vigencia_inicio = "2026-01-01"
+provisional = false
+base_legal_sm = "Decreto nº 12.797, de 23 de dezembro de 2025"
+nota_provisoria = ""
+
+[salario_minimo]
+mensal = "1621.00"
+diario = "54.04"
+horario = "7.37"
+
+[cotas]
+teto_baixa_renda_sm = "1.0"
+idade_minima_certificacao_enem_encceja = 18
+ordem_cascata = ["AC", "LI_EP", "LI_PCD", "LI_Q", "LI_PPI", "LB_EP", "LB_PCD", "LB_Q", "LB_PPI"]
+
+[fies]
+teto_renda_regular_sm = "3.0"
+piso_renda_familiar_total_sm = "1.0"
+teto_renda_social_sm = "0.5"
+teto_fg_fies_sm = "1.5"
+percentual_minimo_regular = "0.50"
+percentual_maximo_social = "1.00"
+teto_semestral_medicina = "78000.00"
+teto_semestral_demais = "42983.70"
+piso_semestral = "300.00"
+teto_amortizacao_renda = "0.13"
+nota_minima_enem_media = 450
+ano_minimo_enem = 2010
+proibe_cobranca_excedente_teto = true
+teto_reajuste_ipca = true
+
+[prouni]
+teto_integral_sm = "1.5"
+teto_parcial_sm = "3.0"
+nota_minima_enem_media = 450
+edicoes_enem_aceitas = 2
+
+[pe_de_meia_licenciaturas]
+nota_minima_enem_media_simples = 650
+valor_saque_mensal = "700.00"
+valor_poupanca_mensal = "350.00"
+prazo_ingresso_rede_publica_anos = 5
+
+[pnaes]
+teto_prioridade_pae_sm = "1.0"
+teto_prioridade_absoluta_sm = "0.5"
+pbp_geral_mensal = "700.00"
+pbp_indigena_quilombola_mensal = "1400.00"
+pbp_carga_horaria_minima_dia = 5
+pbp_teto_acumulo_auxilios_sm = "1.5"
+pbp_tolerancia_semestres_geral = 2
+pbp_tolerancia_semestres_iq = 4
+
+[bolsas]
+pibic_mensal = "700.00"
+pibid_mensal = "700.00"
+capes_mestrado_mensal = "2100.00"
+capes_doutorado_mensal = "3100.00"
+
+[bolsa_familia]
+linha_pobreza_per_capita = "218.00"
+regra_protecao_teto_per_capita = "706.00"
+regra_protecao_fator = "0.50"
+retorno_garantido_meses = 36
+
+[estagio]
+horas_dia_especial_eja = 4
+horas_semana_especial_eja = 20
+horas_dia_regular = 6
+horas_semana_regular = 30
+horas_semana_alternancia_ppc = 40
+reducao_provas_minima = "0.50"
+duracao_maxima_meses = 24
+recesso_anual_dias = 30
+max_estagiarios_por_supervisor = 10
+cota_pcd_percentual = "0.10"
+cota_negros_federal_percentual = "0.30"
+penalidade_reincidencia_anos = 2
+
+[aprendiz]
+idade_minima = 14
+idade_maxima = 24
+duracao_maxima_meses = 24
+horas_dia_padrao = 6
+horas_dia_ef_completo = 8
+fgts_aliquota = "0.02"
+semanas_mes_dsr = "5.0"
+bpc_acumulo_maximo_meses = 24
+
+[meia_entrada]
+desconto_percentual = "0.50"
+cota_ingressos_percentual = "0.40"
+cie_validade_mes = 3
+cie_validade_dia = 31
+id_jovem_idade_minima = 15
+id_jovem_idade_maxima = 29
+id_jovem_teto_renda_familiar_sm = "2.0"

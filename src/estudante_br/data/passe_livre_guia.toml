@@ -1,0 +1,120 @@
+# Guia informativo de Passe Livre Estudantil e Meia-Tarifa Urbana/Intermunicipal.
+# IMPORTANTE: Não existe Passe Livre Estudantil federal unificado no transporte urbano;
+# cada estado, DF e município define regras, renda e cotas próprias.
+
+[[estados]]
+uf = "SP"
+programa = "Passe Livre / Meia-Tarifa Estudantil (SPTrans, EMTU e CPTM/Metrô)"
+esfera = "estadual"
+resumo = "Na Região Metropolitana de São Paulo, há gratuidade (Passe Livre) para baixa renda e meia-tarifa (50%) para demais estudantes regulares matriculados."
+criterio_tipico = "Passe Livre: renda familiar per capita <= 1,5 salário mínimo (ou ProUni/FIES/cotas em públicas); Meia-Tarifa: matrícula ativa cadastrada pela instituição de ensino."
+canal_oficial = "SPTrans (Bilhete Único Estudante) / EMTU-SP / DNE-SP"
+url_oficial = "https://www.sptrans.com.br/atendimento/bilhete-unico-estudante/"
+
+[[estados]]
+uf = "RJ"
+programa = "Passe Livre Universitário / Bilhete Único Intermunicipal e Gratuidade Escolar (Riocard)"
+esfera = "estadual"
+resumo = "No município do Rio há gratuidade para estudantes da rede pública e programas locais; universitários cotistas/baixa renda e ProUni têm regras específicas municipais e intermunicipais."
+criterio_tipico = "Rede pública municipal/estadual ou baixa renda/cotista/ProUni com cadastro validado pela escola/IES no sistema Riocard."
+canal_oficial = "Riocard Mais / Secretaria Municipal de Transportes RJ"
+url_oficial = "https://www.cartaoriocard.com.br/"
+
+[[estados]]
+uf = "MG"
+programa = "Cartão BHBUS Benefício / Meia-Passagem e Programas Municipais"
+esfera = "municipal"
+resumo = "Em Minas Gerais não há Passe Livre estadual único; prefeituras como Belo Horizonte operam programas próprios para rede pública e baixa renda."
+criterio_tipico = "Varia por município (em BH exige residência + distância mínima escola/casa e matrícula na rede pública ou programas sociais)."
+canal_oficial = "Portal de Serviços PBH / BHTrans (ou prefeitura local)"
+url_oficial = "https://servicos.pbh.gov.br/"
+
+[[estados]]
+uf = "DF"
+programa = "Passe Livre Estudantil do Distrito Federal (BRB Mobilidade)"
+esfera = "distrital"
+resumo = "Garante gratuidade no transporte público coletivo (ônibus e metrô do DF) no trajeto residência–instituição de ensino."
+criterio_tipico = "Morar a mais de 1 km da instituição de ensino no DF, com matrícula regular ativa enviada pela escola/IES (limite de acessos mensais conforme lei distrital)."
+canal_oficial = "Portal Passe Livre Estudantil DF (SEMOB / BRB Mobilidade)"
+url_oficial = "https://passelivre.brb.com.br/"
+
+[[estados]]
+uf = "BA"
+programa = "Meia Passagem Estudantil Salvador (SalvadorCARD) e Redes Municipais"
+esfera = "municipal"
+resumo = "Em Salvador e principais cidades baianas garante desconto de 50% na tarifa urbana; não há Passe Livre irrestrito estadual urbano."
+criterio_tipico = "Matrícula regular em instituição credenciada com atualização cadastral anual no sistema da concessionária local."
+canal_oficial = "SalvadorCARD / SEMOB Salvador"
+url_oficial = "https://www.salvadorcard.com.br/"
+
+[[estados]]
+uf = "RS"
+programa = "Passe Livre Estudantil RS (Intermunicipal Metropolitano e Urbano)"
+esfera = "estadual"
+resumo = "Programa estadual que custeia transporte intermunicipal dentro de regiões metropolitanas/aglomerações urbanas para estudantes de baixa renda."
+criterio_tipico = "Renda familiar per capita <= 1,5 salário mínimo e estudo em município distinto da residência (comprovação via entidades estudantis/Metroplan)."
+canal_oficial = "Portal rs.gov.br — Passe Livre Estudantil"
+url_oficial = "https://www.rs.gov.br/"
+
+[[estados]]
+uf = "PR"
+programa = "Cartão Transporte Universitário / Tarifa Reduzida Municipal (URBS Curitiba e Municípios)"
+esfera = "municipal"
+resumo = "Regras variam por cidade; Curitiba e municípios paranaenses oferecem isenção ou subsídio para programas específicos de baixa renda e ensino médio/técnico."
+criterio_tipico = "Residência municipal e critérios socioeconômicos (ex.: CadÚnico) ou rede pública estadual/municipal."
+canal_oficial = "URBS Curitiba / Prefeituras Municipais"
+url_oficial = "https://www.urbs.curitiba.pr.gov.br/"
+
+[[estados]]
+uf = "PE"
+programa = "Passe Livre Estudantil RMR (Grande Recife Consórcio) / VEM Estudantil"
+esfera = "metropolitano"
+resumo = "Na Região Metropolitana do Recife, garante meia-tarifa (50%) no VEM Estudantil e Passe Livre para estudantes da rede pública/programas estaduais."
+criterio_tipico = "VEM Estudantil com carteira estudantil validada pela instituição de ensino; Passe Livre para critérios da rede pública estadual."
+canal_oficial = "Grande Recife Consórcio de Transporte / VEM"
+url_oficial = "https://www.granderecife.pe.gov.br/"
+
+[[estados]]
+uf = "CE"
+programa = "Carteira Estudantil / Bilhete Único / Passe Livre Fortaleza (ETUFOR)"
+esfera = "municipal"
+resumo = "Em Fortaleza, estudantes cadastrados têm meia-passagem e cota de Passe Livre Estudantil vinculada a critérios da rede pública e ensino superior local."
+criterio_tipico = "Carteira estudantil válida e confirmação de matrícula pela instituição de ensino."
+canal_oficial = "ETUFOR — Prefeitura de Fortaleza"
+url_oficial = "https://www.fortaleza.ce.gov.br/"
+
+[[estados]]
+uf = "GO"
+programa = "Passe Livre Estudantil (PLE — Goiás / RMTC Goiânia)"
+esfera = "estadual"
+resumo = "Programa estadual do Governo de Goiás que concede passagens gratuitas diárias na Grande Goiânia, Anápolis e Rio Verde para alunos regulares."
+criterio_tipico = "Matrícula regular na rede pública ou privada (incluindo ensino superior) nos municípios abrangidos e recadastramento semestral no portal estadual."
+canal_oficial = "Portal Expresso Goiás — Passe Livre Estudantil"
+url_oficial = "https://www.go.gov.br/"
+
+[[estados]]
+uf = "PA"
+programa = "Meia-Passagem / Passe Livre Estudantil (SEMOB Belém / ARCON)"
+esfera = "municipal"
+resumo = "Garante meia-passagem municipal/intermunicipal e gratuidade específica conforme legislação local de Belém e cidades polo."
+criterio_tipico = "Carteira estudantil emitida após envio da relação de matriculados pela escola ou IES."
+canal_oficial = "SEMOB Belém"
+url_oficial = "https://semob.belem.pa.gov.br/"
+
+[[estados]]
+uf = "AM"
+programa = "Passe Livre Estudantil Manaus / Meia-Passagem (Sinetram)"
+esfera = "municipal"
+resumo = "Em Manaus, o programa municipal/estadual oferece créditos mensais gratuitos para rede pública e tarifa reduzida estudantil."
+criterio_tipico = "Cadastro estudantil no sistema local e atendimento ao critério de rede pública ou renda do programa vigente."
+canal_oficial = "IMMU Manaus / Sinetram"
+url_oficial = "https://immu.manaus.am.gov.br/"
+
+[[estados]]
+uf = "SC"
+programa = "Passe Estudantil Municipal / Meia-Tarifa (Florianópolis e Cidades Polo)"
+esfera = "municipal"
+resumo = "Benefício definido por lei municipal (ex.: Cartão Estudante em Florianópolis com desconto de 50% ou gratuidade social via CadÚnico)."
+criterio_tipico = "Matrícula ativa presencial em instituição localizada na cidade/região + comprovante de residência."
+canal_oficial = "Passe Rápido Florianópolis / Prefeituras Locais"
+url_oficial = "https://www.pmf.sc.gov.br/"

@@ -1,0 +1,111 @@
+# Checklists documentais e matriz oficial de remanejamento da Lei nº 12.711/2012
+# (redação Lei nº 14.723/2023, Decreto nº 11.781/2023, Portarias MEC nº 18/2012, 2.027/2023, 1.127/2024 e 704/2025).
+
+[modalidades]
+AC = "Ampla Concorrência (todos os candidatos disputam aqui primeiro, antes das reservas de vagas)."
+LI_EP = "Ensino médio integral em escola pública ou comunitária do campo conveniada, independentemente de renda."
+LI_PCD = "Ensino médio integral em escola pública ou comunitária do campo conveniada, independentemente de renda, Pessoa com Deficiência (PcD)."
+LI_Q = "Ensino médio integral em escola pública ou comunitária do campo conveniada, independentemente de renda, autodeclarado quilombola."
+LI_PPI = "Ensino médio integral em escola pública ou comunitária do campo conveniada, independentemente de renda, autodeclarado preto, pardo ou indígena."
+LB_EP = "Ensino médio integral em escola pública ou comunitária do campo conveniada, com renda familiar bruta per capita <= 1 salário mínimo."
+LB_PCD = "Ensino médio integral em escola pública ou comunitária do campo conveniada, com renda familiar bruta per capita <= 1 salário mínimo, Pessoa com Deficiência (PcD)."
+LB_Q = "Ensino médio integral em escola pública ou comunitária do campo conveniada, com renda familiar bruta per capita <= 1 salário mínimo, autodeclarado quilombola."
+LB_PPI = "Ensino médio integral em escola pública ou comunitária do campo conveniada, com renda familiar bruta per capita <= 1 salário mínimo, autodeclarado preto, pardo ou indígena."
+
+# Anexo oficial da Portaria MEC nº 704, de 17 de outubro de 2025 (8x7 + AC ao final)
+[remanejamento]
+LB_PPI = ["LB_Q", "LB_PCD", "LB_EP", "LI_PPI", "LI_Q", "LI_PCD", "LI_EP", "AC"]
+LB_Q = ["LB_PPI", "LB_PCD", "LB_EP", "LI_PPI", "LI_Q", "LI_PCD", "LI_EP", "AC"]
+LB_PCD = ["LB_PPI", "LB_Q", "LB_EP", "LI_PPI", "LI_Q", "LI_PCD", "LI_EP", "AC"]
+LB_EP = ["LB_PPI", "LB_Q", "LB_PCD", "LI_PPI", "LI_Q", "LI_PCD", "LI_EP", "AC"]
+LI_PPI = ["LB_PPI", "LB_Q", "LB_PCD", "LB_EP", "LI_Q", "LI_PCD", "LI_EP", "AC"]
+LI_Q = ["LB_PPI", "LB_Q", "LB_PCD", "LB_EP", "LI_PPI", "LI_PCD", "LI_EP", "AC"]
+LI_PCD = ["LB_PPI", "LB_Q", "LB_PCD", "LB_EP", "LI_PPI", "LI_Q", "LI_EP", "AC"]
+LI_EP = ["LB_PPI", "LB_Q", "LB_PCD", "LB_EP", "LI_PPI", "LI_Q", "LI_PCD", "AC"]
+
+[checklists.escolaridade]
+categoria = "Escolaridade em Escola Pública (obrigatório para todas as cotas)"
+observacao = "Ter cursado integralmente o Ensino Médio na rede pública (federal, estadual ou municipal). Qualquer período em escola privada, mesmo com bolsa 100%, impede o uso das cotas da Lei nº 12.711/2012."
+itens = [
+  "Histórico escolar completo do Ensino Médio (1º, 2º e 3º anos) comprovando realização integral em escola pública.",
+  "Certificado de conclusão do Ensino Médio (ou declaração de conclusão provisória conforme edital da IES).",
+  "Documento oficial de identificação com foto e CPF do candidato.",
+]
+
+[checklists.escolaridade_campo]
+categoria = "Escola Comunitária do Campo Conveniada (Lei nº 14.723/2023)"
+observacao = "Modalidade incluída pela Lei nº 14.723/2023 e regulamentada pela Portaria MEC nº 1.127/2024."
+itens = [
+  "Histórico escolar integral em escola comunitária que atue no âmbito da educação do campo.",
+  "Declaração ou comprovante do convênio vigente entre a escola comunitária e o poder público durante todo o Ensino Médio cursado.",
+]
+
+[checklists.escolaridade_encceja]
+categoria = "Certificação via ENCCEJA / Exame Estadual (Portaria MEC nº 704/2025)"
+observacao = "Exige idade mínima de 18 anos na data do exame (LDB art. 38, II) e não ter cursado o Ensino Médio em instituição privada."
+itens = [
+  "Certificado oficial de conclusão do Ensino Médio emitido via ENCCEJA, exame estadual ou regra aplicável do INEP.",
+  "Declaração assinada (próprio punho ou modelo da IES) de que não cursou nenhuma série/etapa do Ensino Médio em escola privada.",
+]
+
+[checklists.renda_cadunico]
+categoria = "Comprovação de Renda <= 1 SM via CadÚnico (LB_*)"
+observacao = "Comprovante do CadÚnico atualizado simplifica ou dispensa parte dos holerites na maioria das IFES (verifique o edital de matrícula)."
+itens = [
+  "Folha Resumo do Cadastro Único ou comprovante de cadastramento emitido pelo CRAS/Gov.br com data de atualização válida (<= 24 meses).",
+  "Identificação oficial e CPF de todos os membros do grupo familiar declarados no CadÚnico.",
+  "Documentos complementares eventualmente solicitados pelo edital específico da IES para conferência de renda recente.",
+]
+
+[checklists.renda_geral]
+categoria = "Comprovação Documental de Renda Familiar Bruta <= 1 SM (LB_*)"
+observacao = "Aplicável aos últimos 3 meses anteriores à inscrição para o estudante e todos os moradores do mesmo domicílio que contribuam ou dependam da renda familiar (Portaria Normativa MEC nº 18/2012)."
+itens = [
+  "RG/CPF de todos os moradores maiores de 18 anos e certidão de nascimento/RG dos menores.",
+  "Assalariados: CTPS atualizada + 3 últimos contracheques + extratos bancários dos últimos 3 meses + declaração de IRPF (ou comprovante de isenção).",
+  "Autônomos / Informais / MEI / Rurais: extratos bancários 3 meses + guias INSS/DAS/DECORE ou declaração de renda média mensal + notas fiscais de produtor rural, quando aplicável.",
+  "Aposentados / Pensionistas / Beneficiários INSS: extrato HISCRE mais recente do Meu INSS + extratos bancários dos 3 últimos meses.",
+  "Desempregados / Nunca trabalharam: CTPS sem vínculo ativo + rescisão contratual / seguro-desemprego dos últimos 12 meses + declaração de ausência de renda.",
+]
+
+[checklists.renda_republica]
+categoria = "Moradia Provisória em República, Pensão ou Casa do Estudante"
+observacao = "Colegas de república ou pensão NÃO entram na composição da renda familiar; declara-se o núcleo familiar de origem."
+itens = [
+  "Documentação de identificação e renda dos membros do núcleo familiar de origem (pais/responsáveis que mantêm ou compõem a família).",
+  "Comprovante dos valores mensais recebidos dos familiares para manutenção na cidade de estudo (quando aplicável).",
+]
+
+[checklists.ppi_preto_pardo]
+categoria = "Autodeclaração Preto ou Pardo + Banca de Heteroidentificação (LB_PPI / LI_PPI)"
+observacao = "A verificação complementar considera exclusivamente o critério fenotípico do candidato (Portaria MEC nº 2.027/2023)."
+itens = [
+  "Autodeclaração étnico-racial preenchida e assinada no sistema/formulário da IES.",
+  "Comparecimento presencial ou telepresencial obrigatório à Comissão/Banca de Heteroidentificação da IES na data convocada.",
+]
+
+[checklists.ppi_indigena]
+categoria = "Candidato Indígena (LB_PPI / LI_PPI)"
+observacao = "A comprovação indígena observa pertencimento comunitário e registro administrativo, sem banca fenotípica de cor."
+itens = [
+  "Autodeclaração como indígena assinada pelo candidato.",
+  "Registro Administrativo de Nascimento de Indígena (RANI) e/ou declaração de pertencimento e vínculo assinada por lideranças indígenas reconhecidas pela comunidade (conforme edital da IES).",
+]
+
+[checklists.quilombola]
+categoria = "Candidato Quilombola (LB_Q / LI_Q)"
+observacao = "Modalidade específica para quilombolas instituída pela Lei nº 14.723/2023."
+itens = [
+  "Autodeclaração de pertencimento étnico-racial quilombola.",
+  "Declaração de pertencimento assinada por lideranças ou associação representativa da comunidade quilombola.",
+  "Certidão de autodefinição da comunidade emitida pela Fundação Cultural Palmares (quando exigida no edital da IES).",
+]
+
+[checklists.pcd]
+categoria = "Pessoa com Deficiência — PcD (LB_PCD / LI_PCD)"
+observacao = "Passa por validação documental e, em regra, avaliação por equipe multiprofissional/biopsicossocial da IES."
+itens = [
+  "Laudo médico atualizado (em regra emitido nos últimos 12 meses, salvo deficiências permanentes reconhecidas em edital) com descrição clínica e código CID-10/11.",
+  "Exames complementares comprobatórios compatíveis com a deficiência (ex.: audiometria, acuidade/campimetria visual, avaliação neuropsicológica/psicossocial para TEA ou deficiência intelectual).",
+  "Comparecimento à perícia/avaliação multiprofissional convocada pela instituição de ensino.",
+]

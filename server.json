@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.vstiago/estudante-br",
+  "title": "estudante-br",
+  "description": "Plataforma determinística, 100% offline e zero-PII para estudantes brasileiros (SISU, Cotas, FIES, PNAES, Estágio, Aprendiz e Meia-Entrada).",
+  "version": "0.1.0",
+  "websiteUrl": "https://vstiago.github.io/estudante-br/",
+  "repository": {
+    "url": "https://github.com/vstiago/estudante-br",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "estudante-br",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "serve"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
