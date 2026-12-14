@@ -14,6 +14,24 @@ from scripts.build_web_pages import TOOL_PAGES, build_site, validate_web_integri
 from scripts.export_web_params import export_web_assets
 
 from estudante_br.acesso.fies_simulador import FiesSimulacaoInput, simular_fies_financeiro
+from estudante_br.basica import (
+    AfastamentoLegalInput,
+    CorteEtarioInput,
+    EscolaPrivadaInput,
+    FrequenciaInput,
+    InclusaoAeeInput,
+    Lei15100Input,
+    MaterialEscolarInput,
+    NovoEnsinoMedioInput,
+    auditar_lista_material,
+    avaliar_frequencia_multi_regra,
+    calcular_corte_etario_e_vaga,
+    conferir_carga_novo_ensino_medio,
+    verificar_afastamento_legal,
+    verificar_escola_privada,
+    verificar_inclusao_aee,
+    verificar_lei_15100_dispositivos,
+)
 from estudante_br.core.zero_pii import FORBIDDEN_PII_KEYS
 from estudante_br.direitos.aprendiz import AprendizInput, calcular_direitos_aprendiz
 from estudante_br.direitos.estagio import EstagioInput, calcular_direitos_estagio
@@ -311,6 +329,73 @@ def test_python_js_exact_numerical_and_categorical_parity() -> None:
         uf="SP",
         competencia="2026-12",
     )
+    freq_case = FrequenciaInput(
+        etapa="medio",
+        unidade="aulas",
+        total_previsto=Decimal("1000"),
+        faltas_acumuladas=Decimal("220"),
+        faltas_amparadas_lei=Decimal("19"),
+        recebe_pe_de_meia=True,
+        recebe_bolsa_familia=True,
+        idade_estudante=16,
+        competencia="2026-12",
+    )
+    afastamento_case = AfastamentoLegalInput(
+        motivo="gestante",
+        mes_gestacao=8,
+        possui_atestado_ou_declaracao=True,
+        competencia="2026-12",
+    )
+    nem_case = NovoEnsinoMedioInput(
+        modalidade="tecnico_integrado",
+        horas_fgb_ofertadas=1800,
+        horas_itinerario_ou_tecnico_ofertadas=1200,
+        curso_tecnico_cnct_horas=1200,
+        competencia="2026-12",
+    )
+    corte_case = CorteEtarioInput(
+        ano_nascimento=2021,
+        aniversario_ate_31_marco=False,
+        ano_letivo_alvo=2027,
+        ja_cursava_etapa_anterior_em_transferencia=True,
+        precisa_transporte_escolar=True,
+        vaga_negada_ou_fila_espera=True,
+        competencia="2026-12",
+    )
+    aee_case = InclusaoAeeInput(
+        tipo_escola="privada",
+        publico_alvo_aee="tea",
+        necessita_profissional_apoio=True,
+        escola_recusou_vaga=False,
+        escola_cobrou_taxa_extra=True,
+        competencia="2026-12",
+    )
+    lei15100_case = Lei15100Input(
+        momento_escolar="recreio_intervalo",
+        autorizacao_docente_pedagogica=False,
+        uso_acessibilidade_ou_inclusao=False,
+        uso_condicao_saude=True,
+        situacao_perigo_ou_forca_maior=False,
+        competencia="2026-12",
+    )
+    material_case = MaterialEscolarInput(
+        itens_texto=(
+            "2 rolos de papel higienico\n"
+            "1 caixa de giz de cera\n"
+            "2 pinceis para quadro branco\n"
+            "3 resmas de papel sulfite A4\n"
+            "1 caderno marca Tilibra\n"
+            "1 pacote de fralda descartavel"
+        ),
+        etapa="fundamental",
+        competencia="2026-12",
+    )
+    escola_priv_case = EscolaPrivadaInput(
+        situacao="desistencia_antes_aulas",
+        valor_pago_antecipado=Decimal("1875.50"),
+        percentual_retencao_exigido=Decimal("25.00"),
+        competencia="2026-12",
+    )
 
     py_sisu_1 = simular_sisu_multi_enem(sisu_case_1)
     py_sisu_2 = simular_sisu_multi_enem(sisu_case_2)
@@ -329,6 +414,14 @@ def test_python_js_exact_numerical_and_categorical_parity() -> None:
     py_cert_enem_sp = avaliar_certificacao_eja(cert_enem_sp_case)
     py_cert_enem_df = avaliar_certificacao_eja(cert_enem_df_case)
     py_rotas_eja = orientar_rotas_eja(rotas_eja_case)
+    py_freq = avaliar_frequencia_multi_regra(freq_case)
+    py_afast = verificar_afastamento_legal(afastamento_case)
+    py_nem = conferir_carga_novo_ensino_medio(nem_case)
+    py_corte = calcular_corte_etario_e_vaga(corte_case)
+    py_aee = verificar_inclusao_aee(aee_case)
+    py_lei15100 = verificar_lei_15100_dispositivos(lei15100_case)
+    py_material = auditar_lista_material(material_case)
+    py_escola_priv = verificar_escola_privada(escola_priv_case)
 
     node_payload = {
         "sisu1": sisu_case_1.model_dump(mode="json"),
@@ -348,6 +441,14 @@ def test_python_js_exact_numerical_and_categorical_parity() -> None:
         "certEnemSp": cert_enem_sp_case.model_dump(mode="json"),
         "certEnemDf": cert_enem_df_case.model_dump(mode="json"),
         "rotasEja": rotas_eja_case.model_dump(mode="json"),
+        "freq": freq_case.model_dump(mode="json"),
+        "afast": afastamento_case.model_dump(mode="json"),
+        "nem": nem_case.model_dump(mode="json"),
+        "corte": corte_case.model_dump(mode="json"),
+        "aee": aee_case.model_dump(mode="json"),
+        "lei15100": lei15100_case.model_dump(mode="json"),
+        "material": material_case.model_dump(mode="json"),
+        "escolaPriv": escola_priv_case.model_dump(mode="json"),
     }
 
     node_script = """
@@ -367,6 +468,20 @@ import {
   calcularVestibulinhoEtec,
 } from "./web/js/tecnico.js";
 import { avaliarCertificacaoEja, orientarRotasEja } from "./web/js/eja.js";
+import {
+  avaliarFrequenciaMultiRegra,
+  verificarAfastamentoLegal,
+  conferirCargaNovoEnsinoMedio,
+} from "./web/js/frequencia.js";
+import {
+  calcularCorteEtarioEVaga,
+  verificarInclusaoAee,
+  verificarLei15100Dispositivos,
+} from "./web/js/basica.js";
+import {
+  auditarListaMaterial,
+  verificarEscolaPrivada,
+} from "./web/js/material-escolar.js";
 
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
 const paramsData = JSON.parse(fs.readFileSync(path.resolve("web/data/params.json"), "utf8"));
@@ -378,6 +493,7 @@ const p27 = paramsData.parametros["2027-01"];
 const cks = paramsData.cotas_checklists;
 const vg = paramsData.vestibulinhos_guia;
 const ce = paramsData.certificadoras_enem;
+const matRegras = paramsData.material_escolar_regras;
 const out = {
   sisu1: simularSisuMultiEnem(input.sisu1, catalog, p26, cks),
   sisu2: simularSisuMultiEnem(input.sisu2, catalog, p26, cks),
@@ -396,9 +512,19 @@ const out = {
   certEnemSp: avaliarCertificacaoEja(input.certEnemSp, p26, ce),
   certEnemDf: avaliarCertificacaoEja(input.certEnemDf, p26, ce),
   rotasEja: orientarRotasEja(input.rotasEja, p26, ce),
+  freq: avaliarFrequenciaMultiRegra(input.freq, p26),
+  afast: verificarAfastamentoLegal(input.afast, p26),
+  nem: conferirCargaNovoEnsinoMedio(input.nem, p26),
+  corte: calcularCorteEtarioEVaga(input.corte, p26),
+  aee: verificarInclusaoAee(input.aee, p26),
+  lei15100: verificarLei15100Dispositivos(input.lei15100, p26),
+  material: auditarListaMaterial(input.material, p26, matRegras),
+  escolaPriv: verificarEscolaPrivada(input.escolaPriv, p26),
   piiHits: {
     cpf: detectPII("123.456.789-01"),
     enem: detectPII("251012345678"),
+    fone: detectPII("Contato: (11) 98765-4321"),
+    cid: detectPII("Laudo CID-10: F84.0"),
     clean: detectPII("Engenharia de Computação SP"),
   },
 };
@@ -614,7 +740,77 @@ console.log(JSON.stringify(out));
         r.prioridade for r in py_rotas_eja.rotas_recomendadas
     ]
 
+    # Educação Básica — Frequência, Afastamentos & Novo Ensino Médio (#20)
+    assert (
+        Decimal(str(js["freq"]["frequencia_atual_pct"])).quantize(Decimal("0.01"))
+        == py_freq.frequencia_atual_pct
+    )
+    assert js["freq"]["atende_60"] == py_freq.atende_60
+    assert js["freq"]["atende_75"] == py_freq.atende_75
+    assert js["freq"]["atende_80"] == py_freq.atende_80
+    assert js["freq"]["zona_critica_pe_de_meia"] == py_freq.zona_critica_pe_de_meia
+    assert js["freq"]["situacao_geral"] == py_freq.situacao_geral
+    assert [
+        Decimal(str(p["max_faltas_permitidas"])).quantize(Decimal("0.01"))
+        for p in js["freq"]["pisos"]
+    ] == [p.max_faltas_permitidas for p in py_freq.pisos]
+
+    assert js["afast"]["amparado_regime_especial"] == py_afast.amparado_regime_especial
+    assert js["afast"]["exige_cid_no_atestado"] == py_afast.exige_cid_no_atestado
+    assert js["afast"]["duracao_padrao_meses"] == py_afast.duracao_padrao_meses
+
+    assert js["nem"]["conforme_lei_14945"] == py_nem.conforme_lei_14945
+    assert js["nem"]["fgb_minima_exigida"] == py_nem.fgb_minima_exigida
+    assert js["nem"]["total_minimo_exigido"] == py_nem.total_minimo_exigido
+    assert js["nem"]["regra_articulacao_300h_aplicavel"] == py_nem.regra_articulacao_300h_aplicavel
+
+    # Educação Básica — Corte Etário, AEE & Lei 15.100 (#21)
+    assert js["corte"]["idade_em_31_marco"] == py_corte.idade_em_31_marco
+    assert js["corte"]["codigo_etapa"] == py_corte.codigo_etapa
+    assert js["corte"]["etapa_indicada"] == py_corte.etapa_indicada
+    assert (
+        js["corte"]["ensino_obrigatorio_para_familia"] == py_corte.ensino_obrigatorio_para_familia
+    )
+    assert js["corte"]["dever_estado_vaga_imediato"] == py_corte.dever_estado_vaga_imediato
+
+    assert js["aee"]["tem_violacao_grave"] == py_aee.tem_violacao_grave
+    assert js["aee"]["cobranca_taxa_extra_proibida"] == py_aee.cobranca_taxa_extra_proibida
+    assert js["aee"]["exige_laudo_para_iniciar_aee"] == py_aee.exige_laudo_para_iniciar_aee
+
+    assert js["lei15100"]["uso_permitido"] == py_lei15100.uso_permitido
+    assert js["lei15100"]["excecoes_aplicaveis"] == py_lei15100.excecoes_aplicaveis
+
+    # Educação Básica — Auditor Material Escolar & Escola Privada (#22)
+    assert js["material"]["total_proibidos"] == py_material.total_proibidos
+    assert js["material"]["total_alertas"] == py_material.total_alertas
+    assert js["material"]["total_permitidos"] == py_material.total_permitidos
+    assert [i["status"] for i in js["material"]["itens_auditados"]] == [
+        i.status for i in py_material.itens_auditados
+    ]
+    assert [i["codigo_regra"] for i in js["material"]["itens_auditados"]] == [
+        i.codigo_regra for i in py_material.itens_auditados
+    ]
+    assert js["material"]["modelo_solicitacao_anonima"] == py_material.modelo_solicitacao_anonima
+
+    assert js["escolaPriv"]["pratica_ilegal_ou_abusiva"] == py_escola_priv.pratica_ilegal_ou_abusiva
+    assert (
+        Decimal(str(js["escolaPriv"]["valor_referencia_max_10pct"])).quantize(Decimal("0.01"))
+        == py_escola_priv.valor_referencia_max_10pct
+    )
+    assert (
+        Decimal(str(js["escolaPriv"]["valor_retencao_exigido"])).quantize(Decimal("0.01"))
+        == py_escola_priv.valor_retencao_exigido
+    )
+    assert (
+        Decimal(str(js["escolaPriv"]["valor_restituicao_minima_referencia"])).quantize(
+            Decimal("0.01")
+        )
+        == py_escola_priv.valor_restituicao_minima_referencia
+    )
+
     # Zero-PII JS
     assert len(js["piiHits"]["cpf"]) >= 1
     assert len(js["piiHits"]["enem"]) >= 1
+    assert len(js["piiHits"]["fone"]) >= 1
+    assert len(js["piiHits"]["cid"]) >= 1
     assert js["piiHits"]["clean"] == []

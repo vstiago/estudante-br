@@ -185,6 +185,30 @@ class EjaParams(BaseModel):
     pe_de_meia_eja_idade_maxima: int
 
 
+class BasicaParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    frequencia_minima_pre_escola_pct: Decimal
+    frequencia_minima_ldb_pct: Decimal
+    frequencia_minima_pe_de_meia_pct: Decimal
+    pe_de_meia_parcela_frequencia_mensal: Decimal
+    gestante_meses_exercicios_domiciliares: int
+    gestante_mes_inicio_direito: int
+    nem_regular_fgb_horas: int
+    nem_regular_itinerario_horas: int
+    nem_regular_total_horas: int
+    nem_tecnico_fgb_padrao_horas: int
+    nem_tecnico_fgb_minimo_cnct_horas: int
+    nem_tecnico_cnct_horas_corte_1800: int
+    nem_tecnico_total_minimo_horas: int
+    corte_etario_mes: int
+    corte_etario_dia: int
+    corte_etario_pre_escola_idade: int
+    corte_etario_fundamental_idade: int
+    escola_privada_prazo_planilha_dias: int
+    escola_privada_retencao_referencia_max_pct: Decimal
+
+
 class EstudanteParams(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -202,6 +226,7 @@ class EstudanteParams(BaseModel):
     meia_entrada: MeiaEntradaParams
     tecnico: TecnicoParams
     eja: EjaParams
+    basica: BasicaParams
 
 
 class ChecklistGrupoToml(BaseModel):
@@ -313,6 +338,68 @@ class CertificadorasEnemData(BaseModel):
         return None
 
 
+class MaterialGeralToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    lei_principal: str
+    url_lei: str
+    url_cdc: str
+
+
+class ItemPermitidoToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    termo: str
+    categoria: str
+
+
+class ItemProibidoToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: str
+    categoria: str
+    termos: list[str]
+    motivo: str
+
+
+class ItemCondicionalCrecheToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: str
+    termos: list[str]
+    motivo_fora_creche: str
+
+
+class PadraoAbusivoCdcToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: str
+    tipo: Literal["marca_especifica", "venda_casada_ou_taxa"]
+    termos: list[str]
+    motivo: str
+
+
+class ItemLimiteQuantidadeToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: str
+    termos: list[str]
+    limite_unidades: int
+    limite_pacotes: int
+    motivo: str
+
+
+class MaterialEscolarRegrasData(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    geral: MaterialGeralToml
+    itens_permitidos_explicitos: list[ItemPermitidoToml]
+    itens_proibidos: list[ItemProibidoToml]
+    itens_condicionais_creche: list[ItemCondicionalCrecheToml]
+    padroes_abusivos_cdc: list[PadraoAbusivoCdcToml]
+    itens_limite_quantidade: list[ItemLimiteQuantidadeToml]
+
+
 def list_competencias() -> list[str]:
     """Lista em ordem crescente as competências TOML disponíveis no pacote."""
     data_dir = resources.files("estudante_br.data")
@@ -389,8 +476,20 @@ def load_certificadoras_enem() -> CertificadorasEnemData:
     return CertificadorasEnemData.model_validate(tomllib.loads(raw))
 
 
+@lru_cache(maxsize=1)
+def load_material_escolar_regras() -> MaterialEscolarRegrasData:
+    """Carrega regras do Auditor de Lista de Material Escolar (Lei 12.886/2013 e CDC)."""
+    raw = (
+        resources.files("estudante_br.data")
+        .joinpath("material_escolar_regras.toml")
+        .read_text(encoding="utf-8")
+    )
+    return MaterialEscolarRegrasData.model_validate(tomllib.loads(raw))
+
+
 __all__ = [
     "AprendizParams",
+    "BasicaParams",
     "BolsaFamiliaParams",
     "BolsasParams",
     "CertificadoraUfToml",
@@ -404,8 +503,15 @@ __all__ = [
     "EstudanteParams",
     "EtecConfigToml",
     "FiesParams",
+    "ItemCondicionalCrecheToml",
+    "ItemLimiteQuantidadeToml",
+    "ItemPermitidoToml",
+    "ItemProibidoToml",
+    "MaterialEscolarRegrasData",
+    "MaterialGeralToml",
     "MeiaEntradaParams",
     "MetaParams",
+    "PadraoAbusivoCdcToml",
     "PasseLivreEstado",
     "PasseLivreGuiaData",
     "PeDeMeiaLicenciaturasParams",
@@ -418,6 +524,7 @@ __all__ = [
     "list_competencias",
     "load_certificadoras_enem",
     "load_cotas_checklists",
+    "load_material_escolar_regras",
     "load_params",
     "load_passe_livre_guia",
     "load_vestibulinhos_guia",

@@ -123,3 +123,24 @@ enem_certificacao_nota_minima_area = "450.0"
 enem_certificacao_nota_minima_redacao = "500.0"
 pe_de_meia_eja_idade_minima = 19
 pe_de_meia_eja_idade_maxima = 24
+
+[basica]
+frequencia_minima_pre_escola_pct = "60.0"
+frequencia_minima_ldb_pct = "75.0"
+frequencia_minima_pe_de_meia_pct = "80.0"
+pe_de_meia_parcela_frequencia_mensal = "200.00"
+gestante_meses_exercicios_domiciliares = 3
+gestante_mes_inicio_direito = 8
+nem_regular_fgb_horas = 2400
+nem_regular_itinerario_horas = 600
+nem_regular_total_horas = 3000
+nem_tecnico_fgb_padrao_horas = 2100
+nem_tecnico_fgb_minimo_cnct_horas = 1800
+nem_tecnico_cnct_horas_corte_1800 = 800
+nem_tecnico_total_minimo_horas = 3000
+corte_etario_mes = 3
+corte_etario_dia = 31
+corte_etario_pre_escola_idade = 4
+corte_etario_fundamental_idade = 6
+escola_privada_prazo_planilha_dias = 45
+escola_privada_retencao_referencia_max_pct = "10.0"

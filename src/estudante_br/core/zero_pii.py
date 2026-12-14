@@ -77,6 +77,14 @@ _PII_VALUE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Inscrição ENEM (12 dígitos)", re.compile(r"\b2\d{11}\b")),
     ("RG formatado", re.compile(r"\b\d{1,2}\.\d{3}\.\d{3}-[\dxX]\b")),
     ("e-mail", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+    (
+        "telefone/celular",
+        re.compile(r"\b(?:\+?55\s?)?\(?\d{2}\)?\s?9?\d{4}-\d{4}\b"),
+    ),
+    (
+        "código CID",
+        re.compile(r"\bCID[-\s]?(?:10|11)?\s*:?\s*[A-Z]\d{2}(?:\.\d)?\b", re.IGNORECASE),
+    ),
 )
 
 

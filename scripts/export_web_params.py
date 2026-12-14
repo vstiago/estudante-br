@@ -13,6 +13,7 @@ from estudante_br.core.params import (
     list_competencias,
     load_certificadoras_enem,
     load_cotas_checklists,
+    load_material_escolar_regras,
     load_params,
     load_passe_livre_guia,
     load_vestibulinhos_guia,
@@ -40,6 +41,7 @@ def build_params_payload(root: Path = ROOT) -> dict[str, Any]:
         "passe_livre_guia": load_passe_livre_guia().model_dump(mode="json"),
         "vestibulinhos_guia": load_vestibulinhos_guia().model_dump(mode="json"),
         "certificadoras_enem": load_certificadoras_enem().model_dump(mode="json"),
+        "material_escolar_regras": load_material_escolar_regras().model_dump(mode="json"),
         "catalogo_manifest": catalogo_manifest,
     }
 

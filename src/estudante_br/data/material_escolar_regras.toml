@@ -1,0 +1,311 @@
+# Regras oficiais do Auditor de Lista de Material Escolar (Lei nº 12.886/2013 + CDC)
+# Termos padronizados sem acentos (comparados após foldText / remoção de acentos NFKD).
+
+[geral]
+lei_principal = "Lei nº 12.886/2013 (altera Lei nº 9.870/1999, art. 1º, § 7º) e CDC (Lei nº 8.078/1990, arts. 39, I e V, e 51)"
+url_lei = "https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/lei/l12886.htm"
+url_cdc = "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm"
+
+[[itens_permitidos_explicitos]]
+termo = "giz de cera"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "lapis de cor"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "lapis grafite"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "caderno"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "borracha"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "apontador"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "regua"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "tesoura sem ponta"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "estojo"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "mochila"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "lancheira"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "garrafa"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "squeeze"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "compasso"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "transferidor"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "esquadro"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "dicionario"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "livro didatico"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "livro paradidatico"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "agenda escolar"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "pasta com elastico"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "pasta catalogo"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "marca-texto"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "marca texto"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "canetinha"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "pincel escolar"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "pincel artistico"
+categoria = "uso_individual"
+
+[[itens_permitidos_explicitos]]
+termo = "pincel chato"
+categoria = "uso_individual"
+
+[[itens_proibidos]]
+codigo = "papel_higienico"
+categoria = "higiene_coletiva"
+termos = ["papel higienico", "papeis higienicos", "rolo higienico", "rolos higienicos"]
+motivo = "Item de higiene de uso coletivo da escola; custeio incluido na anuidade/mensalidade (Lei nº 12.886/2013)."
+
+[[itens_proibidos]]
+codigo = "sabonete"
+categoria = "higiene_coletiva"
+termos = ["sabonete", "sabonete liquido"]
+motivo = "Item de higiene de uso coletivo; vedada exigencia na lista do aluno (Lei nº 12.886/2013)."
+
+[[itens_proibidos]]
+codigo = "sabao_detergente"
+categoria = "limpeza_coletiva"
+termos = ["sabao em po", "sabao liquido", "detergente", "lava-loucas", "sabao em barra"]
+motivo = "Material de limpeza de uso coletivo e infraestrutura escolar (Lei nº 12.886/2013)."
+
+[[itens_proibidos]]
+codigo = "alcool"
+categoria = "limpeza_enfermaria"
+termos = ["alcool em gel", "alcool gel", "alcool 70", "alcool liquido", "alcool etilico"]
+motivo = "Insumo de higienizacao coletiva ou enfermaria; responsabilidade da instituicao de ensino."
+
+[[itens_proibidos]]
+codigo = "agua_sanitaria_desinfetante"
+categoria = "limpeza_coletiva"
+termos = ["agua sanitaria", "candida", "desinfetante", "multiuso", "limpador"]
+motivo = "Produto de limpeza predial de uso coletivo (Lei nº 12.886/2013)."
+
+[[itens_proibidos]]
+codigo = "esponja_pano_saco"
+categoria = "limpeza_coletiva"
+termos = ["esponja", "pano de chao", "pano de limpeza", "flanela", "saco de lixo", "saco plastico de lixo"]
+motivo = "Utensilio de conservacao e limpeza escolar de uso coletivo."
+
+[[itens_proibidos]]
+codigo = "descartaveis_refeitorio"
+categoria = "uso_coletivo"
+termos = ["copo descartavel", "copos descartaveis", "prato descartavel", "pratos descartaveis", "talher descartavel", "talheres descartaveis", "guardanapo"]
+motivo = "Descartaveis para lanchonete, eventos ou copa escolar constituem material de uso coletivo."
+
+[[itens_proibidos]]
+codigo = "papel_toalha"
+categoria = "higiene_coletiva"
+termos = ["papel toalha", "papeis toalha", "toalha de papel", "papel-toalha"]
+motivo = "Insumo de higiene coletiva dos banheiros e dependencias da escola."
+
+[[itens_proibidos]]
+codigo = "giz_lousa"
+categoria = "material_docente_coletivo"
+termos = ["giz branco", "giz escolar", "giz para quadro", "giz antialergico", "giz"]
+motivo = "Giz de lousa e material de consumo docente/sala de aula de uso coletivo (nao confundir com giz de cera individual)."
+
+[[itens_proibidos]]
+codigo = "marcador_quadro_apagador"
+categoria = "material_docente_coletivo"
+termos = [
+  "pincel para quadro",
+  "pinceis para quadro",
+  "pincel de quadro",
+  "pinceis de quadro",
+  "pincel atomico",
+  "pinceis atomicos",
+  "marcador de quadro",
+  "marcador para quadro",
+  "caneta para quadro",
+  "caneta de lousa",
+  "apagador",
+]
+motivo = "Marcadores de lousa branca e apagadores pertencem ao expediente docente e infraestrutura da escola."
+
+[[itens_proibidos]]
+codigo = "impressao_toner"
+categoria = "material_administrativo"
+termos = ["toner", "cartucho de tinta", "tinta para impressora", "tinta de impressora", "refil de impressora"]
+motivo = "Insumo de impressao administrativa da secretaria e professores (uso coletivo)."
+
+[[itens_proibidos]]
+codigo = "grampeador_clipes"
+categoria = "material_administrativo"
+termos = ["grampeador", "grampo para grampeador", "grampos de grampeador", "clipe", "clipes"]
+motivo = "Material de escritorio/secretaria de uso administrativo e coletivo."
+
+[[itens_proibidos]]
+codigo = "estilete_carimbo"
+categoria = "material_administrativo"
+termos = ["estilete", "carimbo", "almofada de carimbo", "tinta de carimbo"]
+motivo = "Insumo administrativo/docente (e estilete oferece risco em faixa etaria infantil)."
+
+[[itens_proibidos]]
+codigo = "arquivo_midia"
+categoria = "material_administrativo"
+termos = ["pasta suspensa", "cd-r", "dvd-r", "midia cd", "midia dvd", "pen drive", "pendrive"]
+motivo = "Item de arquivo ou suporte digital de uso administrativo/coletivo."
+
+[[itens_proibidos]]
+codigo = "pilhas_baterias"
+categoria = "infraestrutura_coletiva"
+termos = ["pilha", "pilhas", "bateria"]
+motivo = "Insumo energetico para equipamentos coletivos da escola."
+
+[[itens_proibidos]]
+codigo = "enfermaria_medicamentos"
+categoria = "enfermaria"
+termos = ["medicamento", "remedio", "algodao", "band-aid", "curativo", "esparadrapo", "gaze"]
+motivo = "Material de primeiros socorros e enfermaria e obrigacao da instituicao de ensino."
+
+[[itens_proibidos]]
+codigo = "plastificacao_encadernacao"
+categoria = "material_administrativo"
+termos = ["plastico para plastificacao", "polaseal", "espiral para encadernacao"]
+motivo = "Insumo de acabamento grafico e secretaria escolar (uso coletivo)."
+
+[[itens_proibidos]]
+codigo = "fitas_administrativas"
+categoria = "uso_coletivo"
+termos = ["fita dupla face", "fita crepe", "fita adesiva larga", "fita durex larga"]
+motivo = "Fitas de fixacao predial, murais e embalagens pertencem ao estoque de uso coletivo da escola."
+
+[[itens_condicionais_creche]]
+codigo = "fralda"
+termos = ["fralda", "fraldas", "fralda descartavel"]
+motivo_fora_creche = "Fraldas sao admitidas apenas na creche/bercario como item de higiene pessoal da crianca; fora dessa etapa, caracteriza exigencia coletiva indevida."
+
+[[itens_condicionais_creche]]
+codigo = "lenco_umedecido"
+termos = ["lenco umedecido", "lencos umedecidos"]
+motivo_fora_creche = "Lencos umedecidos sao admitidos apenas na creche/bercario para uso individual do bebe; nas demais etapas, configuram item de higiene coletiva."
+
+[[padroes_abusivos_cdc]]
+codigo = "marca_especifica"
+tipo = "marca_especifica"
+termos = [
+  "marca ",
+  "somente marca",
+  "obrigatorio marca",
+  "faber-castell",
+  "faber castell",
+  "tilibra",
+  "stabilo",
+  "acrilex",
+  "chamex",
+  "post-it",
+  "sharpie",
+  "pritt",
+  "maped",
+  "canson",
+  " bic",
+  "bic ",
+]
+motivo = "A escola nao pode exigir marca especifica de material escolar (CDC art. 39, I e V), devendo aceitar similares com especificacao equivalente."
+
+[[padroes_abusivos_cdc]]
+codigo = "venda_casada_ou_taxa"
+tipo = "venda_casada_ou_taxa"
+termos = [
+  "comprar na escola",
+  "adquirir na escola",
+  "na secretaria",
+  "livraria conveniada",
+  "exclusivo na escola",
+  "loja da escola",
+  "taxa de material",
+  "taxa de papelaria",
+  "taxa de xerox",
+  "taxa de copia",
+  "taxa de impressao",
+]
+motivo = "E vedada a venda casada (compra obrigatoria na escola/fornecedor exclusivo) ou cobranca generica de taxa em dinheiro sem opcao de entrega de itens (CDC art. 39, I; Lei nº 12.886/2013)."
+
+[[itens_limite_quantidade]]
+codigo = "papel_sulfite"
+termos = ["papel sulfite", "folha sulfite", "sulfite", "papel a4", "chamequinho", "papel oficio"]
+limite_unidades = 500
+limite_pacotes = 1
+motivo = "Quantidades acima de 1 resma (500 folhas) por aluno indicam uso coletivo/administrativo excessivo (Lei nº 12.886/2013); solicite justificativa pedagogica detalhada."
+
+[[itens_limite_quantidade]]
+codigo = "cola"
+termos = ["cola branca", "cola bastao", "cola liquida"]
+limite_unidades = 5
+limite_pacotes = 2
+motivo = "Solicitacao de grandes volumes de cola sem plano de uso individual detalhado deve ser esclarecida pela escola."
+
+[[itens_limite_quantidade]]
+codigo = "papeis_artisticos"
+termos = ["cartolina", "papel crepom", "folha de eva", "placa de eva", "papel celofane", "papel cartao"]
+limite_unidades = 10
+limite_pacotes = 2
+motivo = "Volumes elevados de papeis artisticos/EVA sem cronograma de projeto individual do aluno podem indicar rateio de decoracao coletiva."

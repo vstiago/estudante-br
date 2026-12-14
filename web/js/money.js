@@ -27,6 +27,15 @@ export const AVISO_LEGAL_TECNICO_EJA =
   "calendários, bancas e documentação variam por edital da instituição certificadora ou " +
   "escola técnica; confirme sempre no edital oficial.";
 
+export const AVISO_LEGAL_BASICA =
+  "Resultado informativo baseado exclusivamente na legislação educacional e consumerista federal " +
+  "(LDB Lei nº 9.394/1996, Lei nº 14.945/2024, Lei nº 14.818/2024, Decreto-Lei nº 1.044/1969, " +
+  "Lei nº 6.202/1975, Lei nº 13.796/2019, Res. CNE/CEB nº 2/2018, ECA, LBI Lei nº 13.146/2015, " +
+  "Lei nº 15.100/2025, Lei nº 12.886/2013, Lei nº 9.870/1999 e CDC) aplicada aos dados " +
+  "anônimos declarados. Normas estaduais/municipais, regimentos escolares ou contratos podem " +
+  "prever condições adicionais; não substitui atendimento da secretaria de educação, " +
+  "Conselho Tutelar, Procon ou Defensoria Pública.";
+
 export const FORBIDDEN_PII_KEYS = new Set([
   "cpf",
   "nis",
@@ -95,6 +104,8 @@ const PII_PATTERNS = [
   ["Inscrição ENEM (12 dígitos)", /\b2\d{11}\b/],
   ["RG formatado", /\b\d{1,2}\.\d{3}\.\d{3}-[\dxX]\b/],
   ["e-mail", /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/],
+  ["telefone/celular", /\b(?:\+?55\s?)?\(?\d{2}\)?\s?9?\d{4}-\d{4}\b/],
+  ["código CID", /\bCID[-\s]?(?:10|11)?\s*:?\s*[A-Z]\d{2}(?:\.\d)?\b/i],
 ];
 
 export function parseBigScaled(val, targetScale = DEC_SCALE) {
