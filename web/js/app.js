@@ -1,22 +1,38 @@
 /**
  * Orquestrador principal do PWA 100% Offline e Zero-PII do estudante-br.
- * Conecta as 7 calculadoras ES modules, WAI-ARIA tabs, guarda Zero-PII e armazenamento local.
+ * Conecta as 9 calculadoras ES modules, filtro por perfil, WAI-ARIA tabs, guarda Zero-PII e armazenamento local.
  */
 
 import { calcularDireitosAprendiz } from "./aprendiz.js";
 import { verificarPnaesEAcumuloBolsas } from "./bolsas.js";
 import { classificarCotasSisu } from "./cotas.js";
+import { avaliarCertificacaoEja, orientarRotasEja } from "./eja.js";
 import { calcularDireitosEstagio } from "./estagio.js";
 import { simularFiesFinanceiro } from "./fies.js";
 import { consultarMeiaEntradaEPasseLivre } from "./meia-entrada.js";
 import { detectPII, formatBRL } from "./money.js";
 import { loadSisuCatalog, simularSisuMultiEnem } from "./sisu-simulador.js";
+import {
+  calcularVestibulinhoEtec,
+  classificarCotasTecnico,
+  verificarPartiuIf,
+} from "./tecnico.js";
 
 const STORAGE_KEY = "estudante_br_state_v1";
 const CHECKLIST_KEY = "estudante_br_checklist_v1";
 const THEME_KEY = "estudante_br_theme_v1";
 
-const TAB_SLUGS = ["sisu", "cotas", "fies", "bolsas", "estagio", "aprendiz", "meia-entrada"];
+const TAB_SLUGS = [
+  "sisu",
+  "cotas",
+  "fies",
+  "bolsas",
+  "tecnico",
+  "eja",
+  "estagio",
+  "aprendiz",
+  "meia-entrada",
+];
 
 const SITUACAO_LABELS = {
   acima_do_corte: ["Acima do corte", "badge-green"],
@@ -125,6 +141,9 @@ class EstudanteApp {
     this.catalogData = null;
     this.catalogError = null;
     this.activeTab = "sisu";
+    this.activeProfile = "todos";
+    this.tecMode = "etec";
+    this.ejaMode = "certificacao";
     this.checklistState = loadJsonStorage(CHECKLIST_KEY, {});
     this.enemEditions = [
       { ano: 2026, linguagens: "680", humanas: "690", natureza: "670", matematica: "740", redacao: "880", treineiro: false },
@@ -246,6 +265,9 @@ class EstudanteApp {
       for (const form of document.querySelectorAll("form.calc-form")) {
         form.reset();
       }
+      this.setProfile("todos");
+      this.setTecMode("etec");
+      this.setEjaMode("certificacao");
       this.renderEnemEditions();
       this.runAllNonCatalogCalculators();
       if (this.catalogData) this.runSisu();
@@ -262,20 +284,23 @@ class EstudanteApp {
 
   bindTabs() {
     const tabBtns = [...document.querySelectorAll('[role="tab"]')];
-    tabBtns.forEach((btn, idx) => {
+    tabBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
         const slug = btn.getAttribute("data-tab");
         if (slug) this.selectTab(slug, true);
       });
       btn.addEventListener("keydown", (ev) => {
+        const visibleTabs = tabBtns.filter((b) => !b.hidden);
+        const curIdx = visibleTabs.indexOf(btn);
+        if (visibleTabs.length === 0 || curIdx < 0) return;
         let nextIdx = null;
-        if (ev.key === "ArrowRight") nextIdx = (idx + 1) % tabBtns.length;
-        else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + tabBtns.length) % tabBtns.length;
+        if (ev.key === "ArrowRight") nextIdx = (curIdx + 1) % visibleTabs.length;
+        else if (ev.key === "ArrowLeft") nextIdx = (curIdx - 1 + visibleTabs.length) % visibleTabs.length;
         else if (ev.key === "Home") nextIdx = 0;
-        else if (ev.key === "End") nextIdx = tabBtns.length - 1;
+        else if (ev.key === "End") nextIdx = visibleTabs.length - 1;
         if (nextIdx !== null) {
           ev.preventDefault();
-          const target = tabBtns[nextIdx];
+          const target = visibleTabs[nextIdx];
           const slug = target.getAttribute("data-tab");
           target.focus();
           if (slug) this.selectTab(slug, true);
@@ -304,6 +329,18 @@ class EstudanteApp {
 
   selectTab(slug, updateHash) {
     if (!TAB_SLUGS.includes(slug)) return;
+    const requestedTab = document.querySelector(`[role="tab"][data-tab="${slug}"]`);
+    if (requestedTab && requestedTab.hidden) {
+      this.activeProfile = "todos";
+      document.querySelectorAll('[role="tab"]').forEach((tab) => {
+        tab.hidden = false;
+      });
+      document.querySelectorAll("[data-profile-filter]").forEach((btn) => {
+        const isTodos = btn.getAttribute("data-profile-filter") === "todos";
+        btn.classList.toggle("active", isTodos);
+        btn.setAttribute("aria-pressed", isTodos ? "true" : "false");
+      });
+    }
     this.activeTab = slug;
     for (const btn of document.querySelectorAll('[role="tab"]')) {
       const active = btn.getAttribute("data-tab") === slug;
@@ -372,6 +409,9 @@ class EstudanteApp {
         }
       }
     }
+    if (saved.activeProfile) this.setProfile(saved.activeProfile);
+    if (saved.tecMode) this.setTecMode(saved.tecMode);
+    if (saved.ejaMode) this.setEjaMode(saved.ejaMode);
   }
 
   saveState() {
@@ -392,6 +432,9 @@ class EstudanteApp {
     const comp = document.getElementById("competencia-select")?.value;
     saveJsonStorage(STORAGE_KEY, {
       competencia: comp,
+      activeProfile: this.activeProfile,
+      tecMode: this.tecMode,
+      ejaMode: this.ejaMode,
       enemEditions: this.enemEditions,
       fields,
     });
@@ -540,6 +583,34 @@ class EstudanteApp {
     wireForm("form-estagio", () => this.runEstagio());
     wireForm("form-aprendiz", () => this.runAprendiz());
     wireForm("form-meia-entrada", () => this.runMeiaEntrada());
+    wireForm("form-tecnico", () => this.runTecnico());
+    wireForm("form-eja", () => this.runEja());
+
+    document.querySelectorAll("[data-profile-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const profile = btn.getAttribute("data-profile-filter") || "todos";
+        this.setProfile(profile);
+        this.saveState();
+      });
+    });
+
+    document.querySelectorAll("[data-tec-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-tec-mode") || "etec";
+        this.setTecMode(mode);
+        this.saveState();
+        this.runTecnico();
+      });
+    });
+
+    document.querySelectorAll("[data-eja-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-eja-mode") || "certificacao";
+        this.setEjaMode(mode);
+        this.saveState();
+        this.runEja();
+      });
+    });
   }
 
   runAllNonCatalogCalculators() {
@@ -549,6 +620,8 @@ class EstudanteApp {
     this.runEstagio();
     this.runAprendiz();
     this.runMeiaEntrada();
+    this.runTecnico();
+    this.runEja();
   }
 
   readCotasInput() {
@@ -1018,6 +1091,400 @@ class EstudanteApp {
       </div>
       ${plHtml}
       ${renderAlerts(res.alertas, "alert-amber")}
+      ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+    `;
+  }
+
+  setProfile(profile) {
+    const valid = new Set(["todos", "universidade", "tecnico", "eja", "trabalho"]);
+    const target = valid.has(profile) ? profile : "todos";
+    this.activeProfile = target;
+
+    document.querySelectorAll("[data-profile-filter]").forEach((btn) => {
+      const isActive = btn.getAttribute("data-profile-filter") === target;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    let activeStillVisible = false;
+    let firstVisibleSlug = null;
+
+    tabs.forEach((tab) => {
+      const profiles = (tab.getAttribute("data-profile") || "").split(/\s+/).filter(Boolean);
+      const visible = target === "todos" || profiles.includes(target);
+      tab.hidden = !visible;
+      if (visible && !firstVisibleSlug) {
+        firstVisibleSlug = tab.getAttribute("data-tab");
+      }
+      if (visible && tab.getAttribute("data-tab") === this.activeTab) {
+        activeStillVisible = true;
+      }
+    });
+
+    if (!activeStillVisible && firstVisibleSlug) {
+      this.selectTab(firstVisibleSlug, false);
+    }
+  }
+
+  setTecMode(mode) {
+    const valid = new Set(["etec", "cotas", "partiu"]);
+    const target = valid.has(mode) ? mode : "etec";
+    this.tecMode = target;
+
+    document.querySelectorAll("[data-tec-mode]").forEach((btn) => {
+      const active = btn.getAttribute("data-tec-mode") === target;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    ["etec", "cotas", "partiu"].forEach((key) => {
+      const group = document.getElementById(`tec-group-${key}`);
+      if (group) group.hidden = key !== target;
+    });
+  }
+
+  setEjaMode(mode) {
+    const valid = new Set(["certificacao", "rotas"]);
+    const target = valid.has(mode) ? mode : "certificacao";
+    this.ejaMode = target;
+
+    document.querySelectorAll("[data-eja-mode]").forEach((btn) => {
+      const active = btn.getAttribute("data-eja-mode") === target;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    ["certificacao", "rotas"].forEach((key) => {
+      const group = document.getElementById(`eja-group-${key}`);
+      if (group) group.hidden = key !== target;
+    });
+  }
+
+  runTecnico() {
+    const out = document.getElementById("tecnico-result");
+    if (!out || !this.paramsData) return;
+    const params = this.getActiveParams();
+    const val = (id) => document.getElementById(id)?.value ?? "";
+    const chk = (id) => Boolean(document.getElementById(id)?.checked);
+
+    if (this.tecMode === "cotas") {
+      const res = classificarCotasTecnico(
+        {
+          fundamental_publico_integral: chk("tec-cotas-fundamental") && !chk("tec-cotas-privado"),
+          escola_comunitaria_campo_conveniada: chk("tec-cotas-comunitaria"),
+          certificacao_encceja_fundamental: chk("tec-cotas-encceja"),
+          idade: val("tec-cotas-idade") || null,
+          estudante_menor_de_18: chk("tec-cotas-menor18"),
+          cursou_fundamental_privado: chk("tec-cotas-privado"),
+          renda_familiar_bruta_mensal: val("tec-cotas-renda") || "0",
+          pessoas_familia: val("tec-cotas-pessoas") || "1",
+          autodeclarado_ppi: val("tec-cotas-ppi") || "nenhum",
+          quilombola: chk("tec-cotas-quilombola"),
+          pcd: chk("tec-cotas-pcd"),
+          possui_cadunico_atualizado: chk("tec-cotas-cadunico"),
+          modalidade_tecnico: val("tec-cotas-modalidade") || "integrado",
+        },
+        params,
+        this.paramsData.cotas_checklists,
+      );
+
+      const checklistHtml = (res.checklist_documental || [])
+        .map(
+          (blk) => `
+          <div class="checklist-group">
+            <h4>${esc(blk.categoria)}</h4>
+            <p class="checklist-obs">${esc(blk.observacao || "")}</p>
+            <ul>${(blk.itens || []).map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
+          </div>`,
+        )
+        .join("");
+
+      out.innerHTML = `
+        <div class="badges-row" style="margin-bottom:0.75rem">
+          <span class="badge ${res.atende_criterio_escola ? "badge-green" : "badge-red"}">
+            ${esc(res.modalidade_mais_especifica)}
+          </span>
+          <span class="badge ${res.atende_baixa_renda ? "badge-blue" : "badge-amber"}">
+            ${res.atende_baixa_renda ? "Baixa renda <= 1 SM" : "Acima de 1 SM (LI_*)"}
+          </span>
+        </div>
+        <div class="kpi-strip">
+          <div class="kpi-box"><div class="kpi-label">Modalidade alvo</div><div class="kpi-val">${esc(res.modalidade_mais_especifica)}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Renda per capita</div><div class="kpi-val">${esc(formatBRL(res.renda_per_capita))}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Teto Lei 14.723</div><div class="kpi-val">${esc(formatBRL(res.teto_baixa_renda))}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Cascata</div><div class="kpi-val" style="font-size:0.9rem">${esc((res.modalidades_elegiveis_em_cascata || []).join(" → "))}</div></div>
+        </div>
+        <div class="alert-box alert-blue">${esc(res.explicacao_cascata)}</div>
+        ${renderAlerts(res.alertas, "alert-amber")}
+        <h3 style="margin:1rem 0 0.5rem;font-size:0.98rem">Checklist documental para matrícula no IF</h3>
+        ${checklistHtml}
+        ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+      `;
+      return;
+    }
+
+    if (this.tecMode === "partiu") {
+      const res = verificarPartiuIf(
+        {
+          matriculado_9_ano_publica: chk("tec-partiu-9ano"),
+          fundamental_integral_escola_publica: chk("tec-partiu-publico"),
+          renda_familiar_bruta_mensal: val("tec-partiu-renda") || "0",
+          pessoas_familia: val("tec-partiu-pessoas") || "1",
+          autodeclarado_ppi: val("tec-partiu-ppi") || "nenhum",
+          quilombola: chk("tec-partiu-quilombola"),
+          pcd: chk("tec-partiu-pcd"),
+          possui_cadunico_atualizado: chk("tec-partiu-cadunico"),
+        },
+        params,
+      );
+
+      const sitMap = {
+        prioritario_partiu_if: ["Prioritário Partiu IF", "badge-green"],
+        escola_publica_sem_criterio_prioritario: ["Pública (sem critério prioritário)", "badge-amber"],
+        inelegivel: ["Inelegível ao Partiu IF", "badge-red"],
+      };
+      const [sitLabel, sitCls] = sitMap[res.situacao] || [res.situacao, "badge-blue"];
+
+      out.innerHTML = `
+        <div class="badges-row" style="margin-bottom:0.75rem">
+          <span class="badge ${sitCls}">${esc(sitLabel)}</span>
+          ${(res.grupos_prioritarios || []).map((g) => `<span class="badge badge-blue">${esc(g)}</span>`).join("")}
+        </div>
+        <div class="kpi-strip">
+          <div class="kpi-box"><div class="kpi-label">Ajuda de custo</div><div class="kpi-val">${esc(formatBRL(res.ajuda_custo_mensal))}/mês</div></div>
+          <div class="kpi-box"><div class="kpi-label">Duração</div><div class="kpi-val">${esc(String(res.duracao_meses))} meses</div></div>
+          <div class="kpi-box"><div class="kpi-label">Total estimado</div><div class="kpi-val">${esc(formatBRL(res.valor_total_estimado))}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Carga / Freq. mín.</div><div class="kpi-val">${esc(String(res.carga_horaria_horas))}h · ${esc(String(res.frequencia_minima_percentual))}%</div></div>
+          <div class="kpi-box"><div class="kpi-label">Renda per capita</div><div class="kpi-val">${esc(formatBRL(res.renda_per_capita))}</div></div>
+        </div>
+        ${renderAlerts(res.alertas, "alert-amber")}
+        ${
+          res.checklist_documental?.length
+            ? `<div class="checklist-group"><h4>Documentos típicos nos editais dos IFs</h4><ul>${res.checklist_documental
+                .map((i) => `<li>${esc(i)}</li>`)
+                .join("")}</ul></div>`
+            : ""
+        }
+        ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+      `;
+      return;
+    }
+
+    // Submodo padrão: Vestibulinho ETEC & Redes Estaduais
+    const res = calcularVestibulinhoEtec(
+      {
+        acertos: val("tec-etec-acertos") || 0,
+        total_questoes: val("tec-etec-total") || 50,
+        modalidade_curso: val("tec-etec-modalidade") || "ensino_medio_integrado",
+        afrodescendente: chk("tec-etec-afro"),
+        escolaridade_publica_fundamental_6_ao_9: chk("tec-etec-publica"),
+        nota_prova_aptidao: val("tec-etec-aptidao") || null,
+        pcd: chk("tec-etec-pcd"),
+        vagas_turma: val("tec-etec-vagas") || 40,
+        uf_referencia: val("tec-etec-uf") || null,
+      },
+      params,
+      this.paramsData.vestibulinhos_guia,
+    );
+
+    const bonusPct = Math.round(Number(res.percentual_bonus_total || 0) * 100);
+    const redesHtml = (res.redes_estaduais_uf || [])
+      .map(
+        (r) => `
+        <div class="offer-item">
+          <div class="offer-top">
+            <h4 class="offer-title">${esc(r.sigla)} — ${esc(r.nome)}</h4>
+            <span class="badge badge-blue">${esc(r.uf)}</span>
+          </div>
+          <div class="offer-meta">${esc(r.forma_ingresso)}</div>
+          <p style="margin:0 0 0.4rem;font-size:0.84rem">${esc(r.acoes_afirmativas)}</p>
+          ${r.url_oficial ? `<a href="${esc(r.url_oficial)}" target="_blank" rel="noopener">Portal oficial ↗</a>` : ""}
+        </div>`,
+      )
+      .join("");
+
+    out.innerHTML = `
+      <div class="badges-row" style="margin-bottom:0.75rem">
+        <span class="badge ${res.pontuacao_acrescida_aplicavel ? "badge-green" : "badge-blue"}">
+          ${res.pontuacao_acrescida_aplicavel ? `Bônus +${bonusPct}% (${res.fator_multiplicador}x)` : "Sem pontuação acrescida nesta modalidade"}
+        </span>
+        <span class="badge badge-blue">${esc(res.formula_aplicada)}</span>
+        ${res.supera_maximo_prova ? '<span class="badge badge-amber">Nota supera máximo bruto (regra válida!)</span>' : ""}
+      </div>
+      <div class="kpi-strip">
+        <div class="kpi-box"><div class="kpi-label">Nota base</div><div class="kpi-val">${esc(String(res.nota_base))}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Fator bônus</div><div class="kpi-val">${esc(String(res.fator_multiplicador))}x</div></div>
+        <div class="kpi-box"><div class="kpi-label">Nota final ETEC</div><div class="kpi-val">${esc(String(res.nota_final))}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Ganho (+%)</div><div class="kpi-val">+${esc(String(res.ganho_pontuacao_acrescida))}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Vagas PcD turma</div><div class="kpi-val">${esc(String(res.vagas_reservadas_pcd_turma))}</div></div>
+      </div>
+      ${renderAlerts(res.alertas, "alert-amber")}
+      ${redesHtml ? `<h3 style="margin:1rem 0 0.5rem;font-size:0.98rem">Redes técnicas públicas de referência</h3><div class="offers-list">${redesHtml}</div>` : ""}
+      ${
+        res.criterios_desempate?.length
+          ? `<div class="checklist-group" style="margin-top:0.75rem"><h4>Critérios de desempate</h4><ul>${res.criterios_desempate
+              .map((c) => `<li>${esc(c)}</li>`)
+              .join("")}</ul></div>`
+          : ""
+      }
+      ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+    `;
+  }
+
+  runEja() {
+    const out = document.getElementById("eja-result");
+    if (!out || !this.paramsData) return;
+    const params = this.getActiveParams();
+    const val = (id) => document.getElementById(id)?.value ?? "";
+    const chk = (id) => Boolean(document.getElementById(id)?.checked);
+
+    const renderUfBox = (ufInfo) => {
+      if (!ufInfo) return "";
+      const cls = ufInfo.secretaria_emite_enem === false ? "alert-red" : "alert-blue";
+      return `
+        <div class="alert-box ${cls}">
+          <strong>${esc(ufInfo.uf)} — ${esc(ufInfo.secretaria_estadual)}</strong> ·
+          Canal recomendado: <strong>${esc(ufInfo.canal_recomendado)}</strong><br />
+          <span>${esc(ufInfo.observacao)}</span>
+          ${ufInfo.url_referencia ? `<br /><small><a href="${esc(ufInfo.url_referencia)}" target="_blank" rel="noopener">Norma / orientação oficial ↗</a></small>` : ""}
+        </div>`;
+    };
+
+    const renderCrossLinks = (links) =>
+      (links || [])
+        .map(
+          (lk) => `
+          <div class="alert-box alert-green">
+            <strong>${esc(lk.projeto)} · ${esc(lk.ferramenta)}</strong><br />
+            <span>${esc(lk.descricao)}</span>
+            ${lk.url ? ` <a href="${esc(lk.url)}" target="_blank" rel="noopener">Acessar ↗</a>` : ""}
+          </div>`,
+        )
+        .join("");
+
+    if (this.ejaMode === "rotas") {
+      const res = orientarRotasEja(
+        {
+          idade: Number(val("eja-rotas-idade") || 18),
+          escolaridade_atual: val("eja-rotas-esc") || "fundamental_completo",
+          deseja_curso_tecnico: chk("eja-rotas-tecnico"),
+          trabalha_ou_sem_tempo_diurno: chk("eja-rotas-trabalha"),
+          cadunico_ativo: chk("eja-rotas-cadunico"),
+          uf: val("eja-rotas-uf") || null,
+        },
+        params,
+        this.paramsData.certificadoras_enem,
+      );
+
+      const rotasHtml = (res.rotas_recomendadas || [])
+        .map(
+          (rt) => `
+          <div class="offer-item">
+            <div class="offer-top">
+              <h4 class="offer-title">${esc(rt.nome)}</h4>
+              <span class="badge ${rt.elegivel_agora ? "badge-green" : "badge-amber"}">
+                ${rt.elegivel_agora ? "Disponível agora" : `Falta(m) ${esc(String(rt.anos_faltantes))} ano(s) (mín. ${esc(String(rt.idade_minima_exigida))}+)`}
+              </span>
+            </div>
+            <p style="margin:0 0 0.35rem;font-size:0.86rem">${esc(rt.resumo)}</p>
+            <div class="offer-meta">
+              Base: ${esc(rt.base_legal)}
+              ${rt.url_oficial ? ` · <a href="${esc(rt.url_oficial)}" target="_blank" rel="noopener">Portal oficial ↗</a>` : ""}
+            </div>
+          </div>`,
+        )
+        .join("");
+
+      out.innerHTML = `
+        <div class="badges-row" style="margin-bottom:0.75rem">
+          <span class="badge badge-blue">${esc(res.nivel_objetivo)}</span>
+          ${res.pode_certificar_direto_medio_18_mais ? '<span class="badge badge-green">Certificação direta 18+ liberada</span>' : ""}
+          ${res.potencial_pe_de_meia_eja ? '<span class="badge badge-green">Potencial Pé-de-Meia EJA (19–24)</span>' : ""}
+        </div>
+        ${renderUfBox(res.orientacao_certificadora_uf)}
+        ${renderAlerts(res.alertas, "alert-amber")}
+        <div class="offers-list">${rotasHtml}</div>
+        ${renderCrossLinks(res.cross_links)}
+        ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+      `;
+      return;
+    }
+
+    // Submodo padrão: Certificação ENCCEJA & ENEM
+    const elim = [];
+    if (chk("eja-cert-elim-lc")) elim.push("linguagens");
+    if (chk("eja-cert-elim-ch")) elim.push("humanas");
+    if (chk("eja-cert-elim-cn")) elim.push("natureza");
+    if (chk("eja-cert-elim-mt")) elim.push("matematica");
+
+    const res = avaliarCertificacaoEja(
+      {
+        exame: val("eja-cert-exame") || "enem_medio",
+        idade_data_primeira_prova: Number(val("eja-cert-idade") || 18),
+        indicou_certificacao_inscricao: chk("eja-cert-indicou"),
+        nota_linguagens: val("eja-cert-lc") || null,
+        nota_humanas: val("eja-cert-ch") || null,
+        nota_natureza: val("eja-cert-cn") || null,
+        nota_matematica: val("eja-cert-mt") || null,
+        nota_redacao: val("eja-cert-red") || null,
+        areas_ja_eliminadas: elim,
+        uf: val("eja-cert-uf") || null,
+      },
+      params,
+      this.paramsData.certificadoras_enem,
+    );
+
+    const stMap = {
+      certificado_completo: ["Certificação completa atingida", "badge-green"],
+      declaracao_parcial: ["Declaração parcial de proficiência", "badge-amber"],
+      sem_eliminacao_nesta_edicao: ["Sem área eliminada nesta edição", "badge-red"],
+      inelegivel_requisitos: ["Requisitos mínimos não atendidos", "badge-red"],
+    };
+    const [stLabel, stCls] = stMap[res.status_geral] || [res.status_geral, "badge-blue"];
+    const areaBadge = {
+      aprovada_nesta_edicao: ["Aprovada", "badge-green"],
+      eliminada_anteriormente: ["Eliminada", "badge-blue"],
+      pendente: ["Pendente", "badge-red"],
+      nao_informada: ["Sem nota", "badge-amber"],
+    };
+
+    const rowsHtml = (res.areas_detalhadas || [])
+      .map((a) => {
+        const [lbl, cls] = areaBadge[a.status] || [a.status, "badge-blue"];
+        const notaTxt = a.nota !== null && a.nota !== undefined ? String(a.nota) : "—";
+        return `
+          <tr>
+            <td><strong>${esc(a.nome_exibicao)}</strong><br /><small style="color:var(--ink-muted)">${esc(a.observacao)}</small></td>
+            <td class="num"><strong>${esc(notaTxt)}</strong><br /><small style="color:var(--ink-muted)">mín. ${esc(String(a.nota_minima_exigida))}</small></td>
+            <td><span class="badge ${cls}">${esc(lbl)}</span></td>
+          </tr>`;
+      })
+      .join("");
+
+    out.innerHTML = `
+      <div class="badges-row" style="margin-bottom:0.75rem">
+        <span class="badge ${stCls}">${esc(stLabel)}</span>
+        <span class="badge ${res.habilita_cotas_lei_14723 ? "badge-green" : "badge-blue"}">
+          ${res.habilita_cotas_lei_14723 ? "Habilita cotas Lei 14.723 (se s/ privada)" : "Conferir etapa/escola privada"}
+        </span>
+      </div>
+      <div class="kpi-strip">
+        <div class="kpi-box"><div class="kpi-label">Etapa</div><div class="kpi-val">${res.etapa_certificada === "ensino_medio" ? "Médio" : "Fundamental"}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Idade mín.</div><div class="kpi-val">${esc(String(res.idade_minima_exigida))}+ (${res.atende_idade ? "OK" : "Abaixo"})</div></div>
+        <div class="kpi-box"><div class="kpi-label">Piso / área</div><div class="kpi-val">${esc(String(res.nota_minima_area))} pts</div></div>
+        <div class="kpi-box"><div class="kpi-label">Redação</div><div class="kpi-val">${res.redacao_nota !== null ? esc(String(res.redacao_nota)) : "—"} / ${esc(String(res.nota_minima_redacao))}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Parciais</div><div class="kpi-val">${esc(String((res.areas_para_declaracao_parcial || []).length))} área(s)</div></div>
+      </div>
+      ${renderUfBox(res.orientacao_certificadora_uf)}
+      ${renderAlerts(res.alertas, "alert-amber")}
+      <div class="table-scroll" style="margin:0.75rem 0">
+        <table class="data-table">
+          <thead><tr><th>Área do conhecimento</th><th>Nota / Mín.</th><th>Situação</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      ${renderCrossLinks(res.cross_links)}
       ${renderCitations(res.citacoes_legais, res.aviso_legal)}
     `;
   }

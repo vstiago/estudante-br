@@ -30,10 +30,39 @@ from estudante_br.direitos.pnaes_bolsas import PnaesBolsasInput, PnaesBolsasResu
 from estudante_br.direitos.pnaes_bolsas import (
     verificar_pnaes_e_acumulo_bolsas as _verificar_pnaes_e_acumulo_bolsas,
 )
+from estudante_br.eja.certificacao import (
+    CertificacaoEjaInput,
+    CertificacaoEjaResult,
+    RotasEjaInput,
+    RotasEjaResult,
+)
+from estudante_br.eja.certificacao import (
+    avaliar_certificacao_eja as _avaliar_certificacao_eja,
+)
+from estudante_br.eja.certificacao import (
+    orientar_rotas_eja as _orientar_rotas_eja,
+)
 from estudante_br.sisu.cotas import CotasInput, CotasResult
 from estudante_br.sisu.cotas import classificar_cotas_sisu as _classificar_cotas_sisu
 from estudante_br.sisu.engine import SisuSimulacaoInput, SisuSimulacaoResult
 from estudante_br.sisu.engine import simular_sisu_multi_enem as _simular_sisu_multi_enem
+from estudante_br.tecnico.acesso import (
+    CotasTecnicoInput,
+    CotasTecnicoResult,
+    PartiuIfInput,
+    PartiuIfResult,
+    VestibulinhoEtecInput,
+    VestibulinhoEtecResult,
+)
+from estudante_br.tecnico.acesso import (
+    calcular_vestibulinho_etec as _calcular_vestibulinho_etec,
+)
+from estudante_br.tecnico.acesso import (
+    classificar_cotas_tecnico as _classificar_cotas_tecnico,
+)
+from estudante_br.tecnico.acesso import (
+    verificar_partiu_if as _verificar_partiu_if,
+)
 
 _READ_ONLY_ANNOTATIONS = ToolAnnotations(
     read_only_hint=True,
@@ -44,13 +73,13 @@ _READ_ONLY_ANNOTATIONS = ToolAnnotations(
 
 
 def create_mcp_server() -> MCPServer:
-    """Cria e configura a instância do MCPServer com todas as 7 tools read-only e resources."""
+    """Cria e configura o MCPServer com todas as 12 tools read-only e resources."""
     server = MCPServer(
         name="estudante-br",
         title="estudante-br (Direitos e Acesso Estudantil BR)",
         description=(
-            "Motor determinístico, 100% offline e zero-PII para simulador SISU Multi-ENEM, "
-            "Nova Lei de Cotas, FIES, PNAES/bolsas, estágio, jovem aprendiz e meia-entrada."
+            "Motor determinístico offline e zero-PII: SISU, Cotas, FIES, IFs/ETEC, "
+            "EJA/ENCCEJA, PNAES, estágio, aprendiz e CIE."
         ),
         instructions=(
             "Todas as ferramentas operam 100% offline sobre parâmetros TOML versionados e catálogo "
@@ -95,6 +124,31 @@ def create_mcp_server() -> MCPServer:
     def consultar_meia_entrada_e_passe_livre(entrada: MeiaEntradaInput) -> MeiaEntradaResult:
         """Consulta regras de Meia-Entrada (CIE/DNE), ID Jovem e Passe Livre estadual."""
         return _consultar_meia_entrada_e_passe_livre(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def classificar_cotas_tecnico(entrada: CotasTecnicoInput) -> CotasTecnicoResult:
+        """Classifica cotas no Técnico Federal (Lei 14.723/2023, art. 4º) e checklist."""
+        return _classificar_cotas_tecnico(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def verificar_partiu_if(entrada: PartiuIfInput) -> PartiuIfResult:
+        """Verifica elegibilidade ao cursinho preparatório Partiu IF e ajuda de custo MEC."""
+        return _verificar_partiu_if(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def calcular_vestibulinho_etec(entrada: VestibulinhoEtecInput) -> VestibulinhoEtecResult:
+        """Calcula nota final da ETEC com Pontuação Acrescida (+3%/+10%/+13%) e cota PcD."""
+        return _calcular_vestibulinho_etec(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def avaliar_certificacao_eja(entrada: CertificacaoEjaInput) -> CertificacaoEjaResult:
+        """Avalia certificado e declaração parcial no ENCCEJA e ENEM (Portaria INEP 7/2026)."""
+        return _avaliar_certificacao_eja(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def orientar_rotas_eja(entrada: RotasEjaInput) -> RotasEjaResult:
+        """Identifica rotas oficiais EJA, PROEJA, ENCCEJA e Certificação ENEM por idade."""
+        return _orientar_rotas_eja(entrada)
 
     @server.resource(
         "estudante-br://parametros/{competencia}",

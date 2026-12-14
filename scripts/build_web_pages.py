@@ -94,6 +94,22 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             "(CadÚnico e transporte interestadual) e guia estadual/municipal de Passe Livre."
         ),
     ),
+    ToolPageSpec(
+        slug="tecnico",
+        title="Ensino Técnico, Institutos Federais, ETEC e Partiu IF — estudante-br",
+        description=(
+            "Calcule Pontuação Acrescida ETEC-SP (+3%/+10%), cotas da Lei nº 14.723/2023 nos "
+            "Institutos Federais, Programa Partiu IF (9º ano) e guia de redes técnicas estaduais."
+        ),
+    ),
+    ToolPageSpec(
+        slug="eja",
+        title="EJA, ENCCEJA e Certificação pelo ENEM — estudante-br",
+        description=(
+            "Verifique certificação completa ou declaração parcial no ENCCEJA e retorno do ENEM "
+            "(Portarias INEP nº 7 e nº 15/2026), rotas EJA/PROEJA e Pé-de-Meia EJA."
+        ),
+    ),
 )
 
 

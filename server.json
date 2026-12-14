@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.vstiago/estudante-br",
   "title": "estudante-br",
-  "description": "Zero-PII offline para estudantes BR: SISU Multi-ENEM, Cotas, FIES, PNAES, estágio, aprendiz e CIE.",
-  "version": "0.1.0",
+  "description": "Zero-PII offline p/ estudantes BR: SISU, Cotas, FIES, IFs/ETEC, EJA/ENCCEJA, PNAES, estágio e CIE.",
+  "version": "0.2.0",
   "websiteUrl": "https://vstiago.github.io/estudante-br/",
   "repository": {
     "url": "https://github.com/vstiago/estudante-br",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "estudante-br",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "runtimeHint": "uvx",
       "packageArguments": [
         {

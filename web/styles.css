@@ -664,6 +664,17 @@ main {
   white-space: nowrap;
 }
 
+@media (max-width: 540px) {
+  .data-table th,
+  .data-table td {
+    padding: 0.36rem 0.3rem;
+  }
+  .data-table td .badge {
+    white-space: normal;
+    text-align: center;
+  }
+}
+
 .checklist-group {
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);
@@ -748,6 +759,90 @@ details.legal-drawer summary {
 .ecosystem-link strong {
   display: block;
   color: var(--civic-green);
+}
+
+.profile-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  padding-top: 0.55rem;
+}
+
+.profile-bar-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+}
+
+.profile-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.profile-pill {
+  appearance: none;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  border-radius: 999px;
+  padding: 0.28rem 0.72rem;
+  font-size: 0.79rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.profile-pill:hover {
+  border-color: var(--civic-green-border);
+  color: var(--ink-primary);
+}
+
+.profile-pill.active,
+.profile-pill[aria-pressed="true"] {
+  background: var(--civic-green);
+  border-color: var(--civic-green);
+  color: #ffffff;
+}
+
+.submode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.65rem 0 0.95rem;
+  padding: 0.3rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+}
+
+.submode-btn {
+  flex: 1 1 150px;
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-secondary);
+  border-radius: calc(var(--radius-md) - 2px);
+  padding: 0.45rem 0.65rem;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.submode-btn:hover {
+  color: var(--ink-primary);
+}
+
+.submode-btn.active,
+.submode-btn[aria-pressed="true"] {
+  background: var(--bg-surface);
+  border-color: var(--civic-green-border);
+  color: var(--civic-green);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
 [hidden] {

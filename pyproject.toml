@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "estudante-br"
-version = "0.1.0"
+version = "0.2.0"
 description = "Plataforma determinística, 100% offline e zero-PII (PWA + Python/CLI + MCP v2) para estudantes brasileiros."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -21,6 +21,10 @@ keywords = [
   "estagio",
   "jovem-aprendiz",
   "meia-entrada",
+  "etec",
+  "instituto-federal",
+  "encceja",
+  "eja",
   "civic-tech",
   "mcp",
   "pydantic",

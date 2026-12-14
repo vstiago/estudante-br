@@ -27,12 +27,27 @@ from estudante_br.direitos.pnaes_bolsas import (
     TipoBolsaOuVinculo,
     verificar_pnaes_e_acumulo_bolsas,
 )
+from estudante_br.eja import (
+    AreaCode,
+    CertificacaoEjaInput,
+    RotasEjaInput,
+    avaliar_certificacao_eja,
+    orientar_rotas_eja,
+)
 from estudante_br.mcp_server import run_stdio
 from estudante_br.sisu.cotas import CotasInput, classificar_cotas_sisu
 from estudante_br.sisu.engine import (
     NotasEnemEdicao,
     SisuSimulacaoInput,
     simular_sisu_multi_enem,
+)
+from estudante_br.tecnico import (
+    CotasTecnicoInput,
+    PartiuIfInput,
+    VestibulinhoEtecInput,
+    calcular_vestibulinho_etec,
+    classificar_cotas_tecnico,
+    verificar_partiu_if,
 )
 
 
@@ -624,6 +639,375 @@ def cmd_meia_entrada(
     lines = [
         f"CIE/DNE: {res.direito_meia_entrada_estudante} | "
         f"ID Jovem: {res.direito_meia_entrada_id_jovem}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+def _narrow_ppi(val: str) -> Literal["nenhum", "preto", "pardo", "indigena"]:
+    mapping: dict[str, Literal["nenhum", "preto", "pardo", "indigena"]] = {
+        "nenhum": "nenhum",
+        "preto": "preto",
+        "pardo": "pardo",
+        "indigena": "indigena",
+    }
+    return mapping[val]
+
+
+@main.command("cotas-tecnico")
+@click.option(
+    "--fundamental-publico/--no-fundamental-publico",
+    default=True,
+    help="Cursou integralmente o fundamental em escola pública.",
+)
+@click.option(
+    "--comunitaria-campo",
+    is_flag=True,
+    help="Escola comunitária do campo conveniada (Lei 14.945/2024).",
+)
+@click.option(
+    "--encceja-fundamental",
+    is_flag=True,
+    help="Concluiu o fundamental via ENCCEJA.",
+)
+@click.option("--idade", type=int, default=None, help="Idade do estudante.")
+@click.option(
+    "--menor-18/--maior-18",
+    "menor_18",
+    default=True,
+    help="Estudante menor de 18 anos (checklist de responsável legal).",
+)
+@click.option(
+    "--fundamental-privado",
+    is_flag=True,
+    help="Cursou qualquer parte do fundamental em escola privada.",
+)
+@click.option("--renda", required=True, help="Renda familiar bruta mensal (ex.: 2000).")
+@click.option("--pessoas", required=True, type=int, help="Pessoas na família.")
+@click.option(
+    "--ppi",
+    type=click.Choice(["nenhum", "preto", "pardo", "indigena"]),
+    default="nenhum",
+)
+@click.option("--quilombola", is_flag=True)
+@click.option("--pcd", is_flag=True)
+@click.option("--cadunico", is_flag=True)
+@click.option(
+    "--modalidade",
+    type=click.Choice(["integrado", "concomitante", "subsequente", "proeja"]),
+    default="integrado",
+)
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_cotas_tecnico(
+    fundamental_publico: bool,
+    comunitaria_campo: bool,
+    encceja_fundamental: bool,
+    idade: int | None,
+    menor_18: bool,
+    fundamental_privado: bool,
+    renda: str,
+    pessoas: int,
+    ppi: str,
+    quilombola: bool,
+    pcd: bool,
+    cadunico: bool,
+    modalidade: str,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Elegibilidade a cotas da Lei 14.723/2023 nos Institutos Federais."""
+    mod_map: dict[str, Literal["integrado", "concomitante", "subsequente", "proeja"]] = {
+        "integrado": "integrado",
+        "concomitante": "concomitante",
+        "subsequente": "subsequente",
+        "proeja": "proeja",
+    }
+    res = classificar_cotas_tecnico(
+        CotasTecnicoInput(
+            fundamental_publico_integral=fundamental_publico and not fundamental_privado,
+            escola_comunitaria_campo_conveniada=comunitaria_campo,
+            certificacao_encceja_fundamental=encceja_fundamental,
+            idade=idade,
+            estudante_menor_de_18=menor_18,
+            cursou_fundamental_privado=fundamental_privado,
+            renda_familiar_bruta_mensal=_dec_req(renda),
+            pessoas_familia=pessoas,
+            autodeclarado_ppi=_narrow_ppi(ppi),
+            quilombola=quilombola,
+            pcd=pcd,
+            possui_cadunico_atualizado=cadunico,
+            modalidade_tecnico=mod_map[modalidade],
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Elegível cotas IF: {res.atende_criterio_escola} | "
+        f"Modalidade: {res.modalidade_mais_especifica}",
+        f"Renda per capita: R$ {res.renda_per_capita} (teto R$ {res.teto_baixa_renda})",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("partiu-if")
+@click.option(
+    "--matriculado-9-publica/--nao-matriculado-9-publica",
+    "matriculado_9_ano",
+    default=True,
+    help="Matriculado no 9o ano do Ensino Fundamental em escola pública.",
+)
+@click.option(
+    "--fundamental-publico/--fundamental-privado",
+    default=True,
+    help="Cursou integralmente o fundamental em escola pública.",
+)
+@click.option("--renda", required=True, help="Renda familiar bruta mensal.")
+@click.option("--pessoas", required=True, type=int, help="Pessoas na família.")
+@click.option(
+    "--ppi",
+    type=click.Choice(["nenhum", "preto", "pardo", "indigena"]),
+    default="nenhum",
+)
+@click.option("--quilombola", is_flag=True)
+@click.option("--pcd", is_flag=True)
+@click.option("--cadunico", is_flag=True)
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_partiu_if(
+    matriculado_9_ano: bool,
+    fundamental_publico: bool,
+    renda: str,
+    pessoas: int,
+    ppi: str,
+    quilombola: bool,
+    pcd: bool,
+    cadunico: bool,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Elegibilidade e auxílio do Programa Partiu IF (Portaria MEC 1.169/2024)."""
+    res = verificar_partiu_if(
+        PartiuIfInput(
+            matriculado_9_ano_publica=matriculado_9_ano,
+            fundamental_integral_escola_publica=fundamental_publico,
+            renda_familiar_bruta_mensal=_dec_req(renda),
+            pessoas_familia=pessoas,
+            autodeclarado_ppi=_narrow_ppi(ppi),
+            quilombola=quilombola,
+            pcd=pcd,
+            possui_cadunico_atualizado=cadunico,
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Situação Partiu IF: {res.situacao} | Ajuda de custo: R$ {res.ajuda_custo_mensal}",
+        f"Parcelas: {res.duracao_meses} meses | Total est.: R$ {res.valor_total_estimado}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("etec")
+@click.option("--acertos", required=True, type=int, help="Quantidade de acertos na prova.")
+@click.option("--total-questoes", type=int, default=50, help="Total de questões válidas.")
+@click.option(
+    "--modalidade",
+    type=click.Choice(["ensino_medio_integrado", "tecnico_modular", "especializacao_tecnica"]),
+    default="ensino_medio_integrado",
+)
+@click.option("--afrodescendente", is_flag=True, help="Bônus de +3% afrodescendente.")
+@click.option(
+    "--escola-publica",
+    is_flag=True,
+    help="Bônus de +10% escolaridade pública integral (6o ao 9o ano).",
+)
+@click.option("--aptidao", default=None, help="Nota da prova de aptidão (0 a 100), se houver.")
+@click.option("--pcd", is_flag=True, help="Reserva de vagas PcD.")
+@click.option("--vagas", type=int, default=40, help="Vagas da turma para estimativa de reserva.")
+@click.option("--uf", default="SP", help="UF para referências de redes técnicas.")
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_etec(
+    acertos: int,
+    total_questoes: int,
+    modalidade: str,
+    afrodescendente: bool,
+    escola_publica: bool,
+    aptidao: str | None,
+    pcd: bool,
+    vagas: int,
+    uf: str | None,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Nota do Vestibulinho ETEC-SP (acréscimos 3%/10%) e guias estaduais."""
+    mod_map: dict[
+        str,
+        Literal["ensino_medio_integrado", "tecnico_modular", "especializacao_tecnica"],
+    ] = {
+        "ensino_medio_integrado": "ensino_medio_integrado",
+        "tecnico_modular": "tecnico_modular",
+        "especializacao_tecnica": "especializacao_tecnica",
+    }
+    res = calcular_vestibulinho_etec(
+        VestibulinhoEtecInput(
+            acertos=acertos,
+            total_questoes=total_questoes,
+            modalidade_curso=mod_map[modalidade],
+            afrodescendente=afrodescendente,
+            escolaridade_publica_fundamental_6_ao_9=escola_publica,
+            nota_prova_aptidao=_dec_opt(aptidao),
+            pcd=pcd,
+            vagas_turma=vagas,
+            uf_referencia=uf,
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Nota base: {res.nota_base} | Fator: {res.fator_multiplicador} | "
+        f"Nota final: {res.nota_final}",
+        f"Vagas PcD estimadas: {res.vagas_reservadas_pcd_turma} de {vagas}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("certificacao")
+@click.option(
+    "--exame",
+    type=click.Choice(["encceja_fundamental", "encceja_medio", "enem_medio"]),
+    default="encceja_medio",
+)
+@click.option("--idade", required=True, type=int, help="Idade na data da primeira prova.")
+@click.option(
+    "--indicou-certificacao/--nao-indicou-certificacao",
+    default=True,
+    help="Indicou opção de certificação na inscrição (ENEM).",
+)
+@click.option("--lc", "--linguagens", "linguagens", default=None, help="Nota em Linguagens.")
+@click.option("--ch", "--humanas", "humanas", default=None, help="Nota em Ciências Humanas.")
+@click.option("--cn", "--natureza", "natureza", default=None, help="Nota em Ciências da Natureza.")
+@click.option("--mt", "--matematica", "matematica", default=None, help="Nota em Matemática.")
+@click.option("--red", "--redacao", "redacao", default=None, help="Nota na Redação.")
+@click.option(
+    "--eliminada",
+    "areas_eliminadas",
+    multiple=True,
+    type=click.Choice(["linguagens", "humanas", "natureza", "matematica"]),
+    help="Área já eliminada em edição anterior (pode repetir).",
+)
+@click.option("--uf", default=None, help="UF da certificação (ex.: SP, DF).")
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_certificacao(
+    exame: str,
+    idade: int,
+    indicou_certificacao: bool,
+    linguagens: str | None,
+    humanas: str | None,
+    natureza: str | None,
+    matematica: str | None,
+    redacao: str | None,
+    areas_eliminadas: tuple[str, ...],
+    uf: str | None,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Certificação EJA via ENCCEJA e retorno do ENEM (Portaria INEP 179/2025)."""
+    exame_map: dict[str, Literal["encceja_fundamental", "encceja_medio", "enem_medio"]] = {
+        "encceja_fundamental": "encceja_fundamental",
+        "encceja_medio": "encceja_medio",
+        "enem_medio": "enem_medio",
+    }
+    area_map: dict[str, AreaCode] = {
+        "linguagens": "linguagens",
+        "humanas": "humanas",
+        "natureza": "natureza",
+        "matematica": "matematica",
+    }
+    res = avaliar_certificacao_eja(
+        CertificacaoEjaInput(
+            exame=exame_map[exame],
+            idade_data_primeira_prova=idade,
+            indicou_certificacao_inscricao=indicou_certificacao,
+            nota_linguagens=_dec_opt(linguagens),
+            nota_humanas=_dec_opt(humanas),
+            nota_natureza=_dec_opt(natureza),
+            nota_matematica=_dec_opt(matematica),
+            nota_redacao=_dec_opt(redacao),
+            areas_ja_eliminadas=[area_map[a] for a in areas_eliminadas],
+            uf=uf,
+            competencia=competencia,
+        )
+    )
+    lines = [
+        f"Status: {res.status_geral} | Etapa: {res.etapa_certificada}",
+        f"Parciais: {', '.join(res.areas_para_declaracao_parcial) or 'nenhuma'}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("rotas-eja")
+@click.option("--idade", required=True, type=int, help="Idade atual.")
+@click.option(
+    "--escolaridade",
+    type=click.Choice(
+        [
+            "fundamental_incompleto",
+            "fundamental_completo",
+            "medio_incompleto",
+            "medio_completo",
+        ]
+    ),
+    required=True,
+)
+@click.option("--tecnico", is_flag=True, help="Deseja cursar Ensino Médio integrado a técnico.")
+@click.option("--trabalha", is_flag=True, help="Trabalha ou sem disponibilidade diurna.")
+@click.option("--cadunico", is_flag=True, help="Família com CadÚnico ativo.")
+@click.option("--uf", default=None, help="UF de residência.")
+@click.option("--competencia", default="2026-12")
+@click.option("--json", "as_json", is_flag=True)
+def cmd_rotas_eja(
+    idade: int,
+    escolaridade: str,
+    tecnico: bool,
+    trabalha: bool,
+    cadunico: bool,
+    uf: str | None,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Rotas EJA, PROEJA e Pé-de-Meia EJA (LDB arts. 37-38 e Lei 14.818/2024)."""
+    esc_map: dict[
+        str,
+        Literal[
+            "fundamental_incompleto",
+            "fundamental_completo",
+            "medio_incompleto",
+            "medio_completo",
+        ],
+    ] = {
+        "fundamental_incompleto": "fundamental_incompleto",
+        "fundamental_completo": "fundamental_completo",
+        "medio_incompleto": "medio_incompleto",
+        "medio_completo": "medio_completo",
+    }
+    res = orientar_rotas_eja(
+        RotasEjaInput(
+            idade=idade,
+            escolaridade_atual=esc_map[escolaridade],
+            deseja_curso_tecnico=tecnico,
+            trabalha_ou_sem_tempo_diurno=trabalha,
+            cadunico_ativo=cadunico,
+            uf=uf,
+            competencia=competencia,
+        )
+    )
+    top = res.rotas_recomendadas[0].codigo if res.rotas_recomendadas else "nenhuma"
+    lines = [
+        f"Rota principal: {top} | Pé-de-Meia EJA potencial: {res.potencial_pe_de_meia_eja}",
         f"Aviso legal: {res.aviso_legal}",
     ]
     _emit_model(res, as_json, lines)

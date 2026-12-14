@@ -57,10 +57,10 @@ estudante-br
 ├── 7. Janela Oficial Janeiro/2027 [M2: v0.1.1 / Normativa 2027-01 ⏳]
 │   └── 7.1 Decreto Salário Mínimo 2027 & Snapshot Oficial Oferta SISU 2027 (sisu-api) ... [#14 ⏳]
 │
-├── 8. Acesso Técnico, EJA & Navegação Multi-Perfil [M3: v0.2.0 📋]
-│   ├── 8.1 Técnico Federal (Cotas IFs Lei 14.723), `Partiu IF` & ETEC Pontuação Acrescida [#17 📋]
-│   ├── 8.2 EJA & Certificação: ENCCEJA, ENEM (Portaria INEP 7/2026) & Rotas EJA/PROEJA .. [#18 📋]
-│   └── 8.3 Navegação Multi-Perfil no PWA, CLI, MCP v0.2 & Publicação (`v0.2.0`) .......... [#19 📋]
+├── 8. Acesso Técnico, EJA & Navegação Multi-Perfil [M3: v0.2.0 ✅]
+│   ├── 8.1 Técnico Federal (Cotas IFs Lei 14.723), `Partiu IF` & ETEC Pontuação Acrescida [#17 ✅]
+│   ├── 8.2 EJA & Certificação: ENCCEJA, ENEM (Portaria INEP 7/2026) & Rotas EJA/PROEJA .. [#18 ✅]
+│   └── 8.3 Navegação Multi-Perfil no PWA, CLI, MCP v0.2 & Publicação (`v0.2.0`) .......... [#19 ✅]
 │
 ├── 9. Educação Básica, Frequência & Direitos Escolares [M4: v0.3.0 📋]
 │   ├── 9.1 Calculadora Faltas (60%/75%/80%), Afastamentos & Novo Ensino Médio (Lei 14.945) [#20 📋]
@@ -98,9 +98,9 @@ estudante-br
 | **5.2** | [#12](https://github.com/vstiago/estudante-br/issues/12) | ✅ | PWA 100% Offline (Opção A: Catálogo Brasil Inteiro Pré-Cacheado), Zero-PII Estrito & Acessibilidade WAI-ARIA | `v0.1.0` | Alta | [#3](https://github.com/vstiago/estudante-br/issues/3), [#5](https://github.com/vstiago/estudante-br/issues/5)–[#10](https://github.com/vstiago/estudante-br/issues/10) |
 | **6.1** | [#13](https://github.com/vstiago/estudante-br/issues/13) | ✅ | QA End-to-End (Mobile/Offline/Zero-PII), GitHub Pages, PyPI & Official MCP Registry (`v0.1.0`) | `v0.1.0` | Alta | [#11](https://github.com/vstiago/estudante-br/issues/11), [#12](https://github.com/vstiago/estudante-br/issues/12) |
 | **7.1** | [#14](https://github.com/vstiago/estudante-br/issues/14) | ⏳ | Atualização Normativa 2027: Decreto do Salário Mínimo 2027 & Snapshot Oficial Oferta SISU 2027 (`sisu-api`) | `v0.1.1 / Normativa 2027-01` | Alta | [#4](https://github.com/vstiago/estudante-br/issues/4), [#13](https://github.com/vstiago/estudante-br/issues/13) |
-| **8.1** | [#17](https://github.com/vstiago/estudante-br/issues/17) | 📋 | Acesso Técnico Federal & Vestibulinhos: Cotas IFs/CEFET/CPII (`Lei 14.723`), `Partiu IF` & ETEC Pontuação Acrescida | `v0.2.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#6](https://github.com/vstiago/estudante-br/issues/6), [#13](https://github.com/vstiago/estudante-br/issues/13) |
-| **8.2** | [#18](https://github.com/vstiago/estudante-br/issues/18) | 📋 | EJA & Certificação Acelerada: ENCCEJA, Certificação ENEM (`Portaria INEP 7/2026`) & Orientador de Rotas EJA | `v0.2.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#13](https://github.com/vstiago/estudante-br/issues/13) |
-| **8.3** | [#19](https://github.com/vstiago/estudante-br/issues/19) | 📋 | Navegação Multi-Perfil no PWA, CLI, MCP v0.2 & Publicação (`v0.2.0`) | `v0.2.0` | Alta | [#17](https://github.com/vstiago/estudante-br/issues/17), [#18](https://github.com/vstiago/estudante-br/issues/18) |
+| **8.1** | [#17](https://github.com/vstiago/estudante-br/issues/17) | ✅ | Acesso Técnico Federal & Vestibulinhos: Cotas IFs/CEFET/CPII (`Lei 14.723`), `Partiu IF` & ETEC Pontuação Acrescida | `v0.2.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#6](https://github.com/vstiago/estudante-br/issues/6), [#13](https://github.com/vstiago/estudante-br/issues/13) |
+| **8.2** | [#18](https://github.com/vstiago/estudante-br/issues/18) | ✅ | EJA & Certificação Acelerada: ENCCEJA, Certificação ENEM (`Portaria INEP 7/2026`) & Orientador de Rotas EJA | `v0.2.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#13](https://github.com/vstiago/estudante-br/issues/13) |
+| **8.3** | [#19](https://github.com/vstiago/estudante-br/issues/19) | ✅ | Navegação Multi-Perfil no PWA, CLI, MCP v0.2 & Publicação (`v0.2.0`) | `v0.2.0` | Alta | [#17](https://github.com/vstiago/estudante-br/issues/17), [#18](https://github.com/vstiago/estudante-br/issues/18) |
 | **9.1** | [#20](https://github.com/vstiago/estudante-br/issues/20) | 📋 | Calculadora Multi-Regra de Faltas (`60%/75%/80%`), Afastamentos Legais & Novo Ensino Médio (`Lei 14.945/2024`) | `v0.3.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#19](https://github.com/vstiago/estudante-br/issues/19) |
 | **9.2** | [#21](https://github.com/vstiago/estudante-br/issues/21) | 📋 | Corte Etário (`31/03`), Direito à Vaga, Inclusão/AEE (LBI) & Lei dos Celulares (`Lei 15.100/2025`) | `v0.3.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#19](https://github.com/vstiago/estudante-br/issues/19) |
 | **9.3** | [#22](https://github.com/vstiago/estudante-br/issues/22) | 📋 | Auditor de Lista de Material Escolar (`Lei 12.886/2013`) & Escudo Escola Privada (`Lei 9.870/1999`) | `v0.3.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#19](https://github.com/vstiago/estudante-br/issues/19) |
@@ -119,7 +119,7 @@ estudante-br
 |---|---|---|---|---|
 | **`v0.1.0` — MVP Pré-ENEM/SISU 2027** | Dez/2026 (entregue em 14/12/2026) | ✅ Entregue | `#1`–`#13` (`WBS 1`–`6`) | Motor Multi-ENEM SISU, Cotas `14.723`, FIES, PNAES/Bolsas, Estágio, Aprendiz, Meia-Entrada, CLI, MCP `stdio`, PWA 100% offline, PyPI & MCP Registry |
 | **`v0.1.1 / Normativa 2027-01`** | Dez/2026–18/01/2027 | ⏳ Aguardando MEC/DOU | `#14` (`WBS 7.1`) | SM 2027 definitivo em `2027-01.toml` (`provisional = false`) + snapshot oficial oferta SISU 2027 via `sisu-api` |
-| **`v0.2.0` — Técnico, EJA & UX Multi-Perfil** | Até 15/01/2027 (timing Vestibulinho ETEC 11/01 & ENCCEJA/ENEM) | 📋 Planejada | `#17`–`#19` (`WBS 8.1`–`8.3`) | Cotas Técnico Federal (`14.723`), `Partiu IF`, Pontuação Acrescida ETEC, Verificador ENCCEJA + Certificação ENEM (`Portaria 7/2026`), Rotas EJA e PWA Multi-Perfil |
+| **`v0.2.0` — Técnico, EJA & UX Multi-Perfil** | Dez/2026 (entregue em 14/12/2026) | ✅ Entregue | `#17`–`#19` (`WBS 8.1`–`8.3`) | Cotas Técnico Federal (`14.723`), `Partiu IF`, Pontuação Acrescida ETEC, Verificador ENCCEJA + Certificação ENEM (`Portaria 7/2026`), Rotas EJA/PROEJA, PWA Multi-Perfil (9 módulos) e 12 tools MCP |
 | **`v0.3.0` — Educação Básica & Direitos Escolares** | Fev/2027 (Volta às Aulas) | 📋 Planejada | `#20`–`#23` (`WBS 9.1`–`9.4`) | Calculadora Faltas (`60%/75%/80%`) + Afastamentos + Novo Ensino Médio (`14.945`), Corte Etário (`31/03`) + AEE/LBI + Lei Celular (`15.100`), Auditor Lista Material (`12.886`) & Escola Privada (`9.870`) |
 | **`v0.4.0` — Catálogos Oficiais & Qualidade** | Mar–Abr/2027 | 📋 Planejada | `#15`, `#24`, `#25` (`WBS 10.1`–`10.3`) | Qualidade Superior e-MEC/INEP (ENADE/CPC/IGC) + Docs por IES, Catálogo Técnico/Rede Federal (CNCT 5ª ed. + PNP + Demanda ETEC) e Escolas Básicas por UF (Censo Escolar + IDEB) |
 | **`v0.5.0` — Estudo Offline Opt-In (SM-2)** | Mai–Jun/2027 | 📋 Planejada | `#16`, `#26` (`WBS 11.1`–`11.2`) | Simulado offline + Caderno de Erros zero-PII + Revisão Espaçada SM-2 + especificação `.estudante-pack.json.gz` com auditoria LDA (ENEM, ENCCEJA, Vestibulinhos) |

@@ -6,7 +6,7 @@
     <title>estudante-br — Simuladores 100% Offline e Zero-PII para Estudantes</title>
     <meta
       name="description"
-      content="Plataforma gratuita, offline no navegador e Zero-PII (LGPD-by-design): Simulador SISU Multi-ENEM 2027 (2024–2026), Nova Lei de Cotas, FIES, PNAES/Bolsas, Estágio, Jovem Aprendiz e Meia-Entrada."
+      content="Plataforma gratuita, offline no navegador e Zero-PII (LGPD-by-design): SISU Multi-ENEM (2024–2026), Lei de Cotas, FIES, Técnico/IF/ETEC, Partiu IF, EJA/ENCCEJA/Certificação ENEM, PNAES, Estágio, Jovem Aprendiz e Meia-Entrada."
     />
     <meta
       property="og:title"
@@ -14,7 +14,7 @@
     />
     <meta
       property="og:description"
-      content="Simule SISU Multi-ENEM, Lei de Cotas 14.723/2023, FIES/ProUni, PNAES, Estágio, Jovem Aprendiz e Meia-Entrada sem cadastro e sem enviar CPF ou número do ENEM."
+      content="Simule SISU Multi-ENEM, Lei de Cotas 14.723/2023, FIES/ProUni, ETEC/IFs/Partiu IF, EJA/ENCCEJA, PNAES, Estágio, Jovem Aprendiz e Meia-Entrada sem cadastro e sem enviar CPF ou número do ENEM."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://vstiago.github.io/estudante-br/" />
@@ -70,32 +70,60 @@
 
     <nav class="tabs-shell no-print" aria-label="Calculadoras estudantis">
       <div class="wrap">
+        <div class="profile-bar" role="group" aria-label="Filtrar calculadoras por perfil de estudante">
+          <span class="profile-bar-label">Seu momento:</span>
+          <div class="profile-pills">
+            <button type="button" class="profile-pill active" data-profile-filter="todos" aria-pressed="true">
+              Todos (9)
+            </button>
+            <button type="button" class="profile-pill" data-profile-filter="universidade" aria-pressed="false">
+              ENEM · SISU · FIES
+            </button>
+            <button type="button" class="profile-pill" data-profile-filter="tecnico" aria-pressed="false">
+              Ensino Técnico · IF · ETEC
+            </button>
+            <button type="button" class="profile-pill" data-profile-filter="eja" aria-pressed="false">
+              EJA · ENCCEJA · Certificação
+            </button>
+            <button type="button" class="profile-pill" data-profile-filter="trabalho" aria-pressed="false">
+              Estágio · Aprendiz · Direitos
+            </button>
+          </div>
+        </div>
         <div class="tabs-list" role="tablist" aria-label="Módulos do estudante-br">
-          <button type="button" role="tab" id="tab-sisu" data-tab="sisu" aria-controls="panel-sisu" aria-selected="true" class="tab-btn">
+          <button type="button" role="tab" id="tab-sisu" data-tab="sisu" data-profile="universidade" aria-controls="panel-sisu" aria-selected="true" class="tab-btn">
             <span class="tab-title">SISU Multi-ENEM</span>
             <span class="tab-sub">2024 · 2025 · 2026</span>
           </button>
-          <button type="button" role="tab" id="tab-cotas" data-tab="cotas" aria-controls="panel-cotas" aria-selected="false" class="tab-btn">
+          <button type="button" role="tab" id="tab-cotas" data-tab="cotas" data-profile="universidade" aria-controls="panel-cotas" aria-selected="false" class="tab-btn">
             <span class="tab-title">Lei de Cotas</span>
             <span class="tab-sub">Cascata &amp; Checklist</span>
           </button>
-          <button type="button" role="tab" id="tab-fies" data-tab="fies" aria-controls="panel-fies" aria-selected="false" class="tab-btn">
+          <button type="button" role="tab" id="tab-fies" data-tab="fies" data-profile="universidade" aria-controls="panel-fies" aria-selected="false" class="tab-btn">
             <span class="tab-title">FIES &amp; ProUni</span>
             <span class="tab-sub">Social · Teto Res. 63</span>
           </button>
-          <button type="button" role="tab" id="tab-bolsas" data-tab="bolsas" aria-controls="panel-bolsas" aria-selected="false" class="tab-btn">
+          <button type="button" role="tab" id="tab-bolsas" data-tab="bolsas" data-profile="universidade tecnico trabalho" aria-controls="panel-bolsas" aria-selected="false" class="tab-btn">
             <span class="tab-title">PNAES &amp; Bolsas</span>
             <span class="tab-sub">Acúmulo · PBP · CadÚnico</span>
           </button>
-          <button type="button" role="tab" id="tab-estagio" data-tab="estagio" aria-controls="panel-estagio" aria-selected="false" class="tab-btn">
+          <button type="button" role="tab" id="tab-tecnico" data-tab="tecnico" data-profile="tecnico eja" aria-controls="panel-tecnico" aria-selected="false" class="tab-btn">
+            <span class="tab-title">Técnico · IF · ETEC</span>
+            <span class="tab-sub">ETEC · Cotas · Partiu IF</span>
+          </button>
+          <button type="button" role="tab" id="tab-eja" data-tab="eja" data-profile="eja" aria-controls="panel-eja" aria-selected="false" class="tab-btn">
+            <span class="tab-title">EJA · ENCCEJA</span>
+            <span class="tab-sub">Certificação &amp; Rotas</span>
+          </button>
+          <button type="button" role="tab" id="tab-estagio" data-tab="estagio" data-profile="universidade tecnico eja trabalho" aria-controls="panel-estagio" aria-selected="false" class="tab-btn">
             <span class="tab-title">Lei do Estágio</span>
             <span class="tab-sub">Recesso · Fraude CLT</span>
           </button>
-          <button type="button" role="tab" id="tab-aprendiz" data-tab="aprendiz" aria-controls="panel-aprendiz" aria-selected="false" class="tab-btn">
+          <button type="button" role="tab" id="tab-aprendiz" data-tab="aprendiz" data-profile="tecnico trabalho" aria-controls="panel-aprendiz" aria-selected="false" class="tab-btn">
             <span class="tab-title">Jovem Aprendiz</span>
             <span class="tab-sub">Piso · FGTS 2% · BPC</span>
           </button>
-          <button type="button" role="tab" id="tab-meia-entrada" data-tab="meia-entrada" aria-controls="panel-meia-entrada" aria-selected="false" class="tab-btn">
+          <button type="button" role="tab" id="tab-meia-entrada" data-tab="meia-entrada" data-profile="universidade tecnico eja trabalho" aria-controls="panel-meia-entrada" aria-selected="false" class="tab-btn">
             <span class="tab-title">Meia-Entrada</span>
             <span class="tab-sub">CIE/DNE · ID Jovem · UF</span>
           </button>
@@ -478,6 +506,340 @@
             </div>
           </form>
           <div id="meia-entrada-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 8. Ensino Técnico, IF & ETEC -->
+      <section id="panel-tecnico" role="tabpanel" aria-labelledby="tab-tecnico" hidden>
+        <div class="panel-grid">
+          <form id="form-tecnico" class="sheet calc-form">
+            <h2>Ensino Técnico, Institutos Federais &amp; ETEC</h2>
+            <p class="sheet-lead">
+              Simule a pontuação acrescida da ETEC-SP (+3% / +10%), confira cotas da Lei nº
+              14.723/2023 nos Institutos Federais (ensino integrado/subsequente) e verifique
+              elegibilidade ao Programa Partiu IF (9º ano, ajuda de R$ 200/mês).
+            </p>
+            <div class="submode-bar" role="group" aria-label="Modo técnico">
+              <button
+                type="button"
+                class="submode-btn active"
+                id="tec-submode-etec"
+                data-tec-mode="etec"
+                aria-pressed="true"
+              >
+                Vestibulinho ETEC &amp; Redes
+              </button>
+              <button
+                type="button"
+                class="submode-btn"
+                id="tec-submode-cotas"
+                data-tec-mode="cotas"
+                aria-pressed="false"
+              >
+                Cotas IF (Lei 14.723)
+              </button>
+              <button
+                type="button"
+                class="submode-btn"
+                id="tec-submode-partiu"
+                data-tec-mode="partiu"
+                aria-pressed="false"
+              >
+                Partiu IF (9º ano)
+              </button>
+            </div>
+
+            <div id="tec-group-etec">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="tec-etec-acertos">Acertos na prova</label>
+                  <input id="tec-etec-acertos" type="number" min="0" max="100" step="1" value="42" />
+                </div>
+                <div class="field">
+                  <label for="tec-etec-total">Total de questões válidas</label>
+                  <input id="tec-etec-total" type="number" min="1" max="100" step="1" value="50" />
+                </div>
+                <div class="field">
+                  <label for="tec-etec-modalidade">Modalidade ETEC</label>
+                  <select id="tec-etec-modalidade">
+                    <option value="ensino_medio_integrado" selected>
+                      Ensino Médio Integrado ao Técnico / M-Tec
+                    </option>
+                    <option value="tecnico_modular">Técnico Modular (concomitante/subsequente)</option>
+                    <option value="especializacao_tecnica">Especialização Técnica</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="tec-etec-aptidao">Nota de aptidão (opcional, 0–100)</label>
+                  <input
+                    id="tec-etec-aptidao"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    placeholder="Opcional"
+                  />
+                </div>
+                <div class="field">
+                  <label for="tec-etec-vagas">Vagas da turma</label>
+                  <input id="tec-etec-vagas" type="number" min="1" max="200" step="1" value="40" />
+                </div>
+                <div class="field">
+                  <label for="tec-etec-uf">UF (guia de redes técnicas)</label>
+                  <select id="tec-etec-uf">
+                    <option value="SP" selected>SP — ETEC/CPS &amp; COTUCA/COTIL</option>
+                    <option value="RJ">RJ — FAETEC &amp; CEFET-RJ</option>
+                    <option value="MG">MG — CEFET-MG &amp; IFs MG</option>
+                    <option value="RS">RS — CIMOL, Liberato &amp; IFRS</option>
+                    <option value="PR">PR — CEEP &amp; IFPR</option>
+                    <option value="SC">SC — CEDUP &amp; IFSC</option>
+                    <option value="BA">BA — CETEP / EP &amp; IFBA</option>
+                    <option value="CE">CE — EEEPs Ceará &amp; IFCE</option>
+                    <option value="PE">PE — ETEs Pernambuco &amp; IFPE</option>
+                    <option value="DF">DF — CEP Escola Técnica &amp; IFB</option>
+                    <option value="GO">GO — COTEC Goiás &amp; IFG</option>
+                    <option value="AM">AM — CETAM &amp; IFAM</option>
+                    <option value="ES">ES — CEET Vasco Coutinho &amp; IFES</option>
+                    <option value="PA">PA — EETEPAs &amp; IFPA</option>
+                  </select>
+                </div>
+                <div class="field full checkbox-stack">
+                  <label class="check-row"><input id="tec-etec-afro" type="checkbox" /><span>Autodeclarado afrodescendente (+3%)</span></label>
+                  <label class="check-row"><input id="tec-etec-publica" type="checkbox" checked /><span>Escolaridade integral 6º ao 9º ano em escola pública (+10%)</span></label>
+                  <label class="check-row"><input id="tec-etec-pcd" type="checkbox" /><span>Candidato PcD (Lei Estadual SP nº 18.167/2025)</span></label>
+                </div>
+              </div>
+            </div>
+
+            <div id="tec-group-cotas" hidden>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="tec-cotas-modalidade">Modalidade técnica no IF/CEFET</label>
+                  <select id="tec-cotas-modalidade">
+                    <option value="integrado" selected>Técnico Integrado ao Médio</option>
+                    <option value="concomitante">Técnico Concomitante</option>
+                    <option value="subsequente">Técnico Subsequente (pós-Médio)</option>
+                    <option value="proeja">PROEJA (Integrado para EJA)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="tec-cotas-renda">Renda familiar bruta mensal (R$)</label>
+                  <input
+                    id="tec-cotas-renda"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value="2000"
+                  />
+                </div>
+                <div class="field">
+                  <label for="tec-cotas-pessoas">Moradores na casa</label>
+                  <input id="tec-cotas-pessoas" type="number" min="1" max="30" step="1" value="4" />
+                </div>
+                <div class="field">
+                  <label for="tec-cotas-ppi">Autodeclaração étnico-racial</label>
+                  <select id="tec-cotas-ppi">
+                    <option value="nenhum">Não se aplica / Outro</option>
+                    <option value="pardo" selected>Pardo(a)</option>
+                    <option value="preto">Preto(a)</option>
+                    <option value="indigena">Indígena</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="tec-cotas-idade">Idade (opcional)</label>
+                  <input id="tec-cotas-idade" type="number" min="10" max="99" step="1" value="14" />
+                </div>
+                <div class="field full checkbox-stack">
+                  <label class="check-row"><input id="tec-cotas-fundamental" type="checkbox" checked /><span>Cursou integralmente o Ensino Fundamental em escola pública</span></label>
+                  <label class="check-row"><input id="tec-cotas-comunitaria" type="checkbox" /><span>Escola comunitária do campo conveniada (Lei 14.945/2024)</span></label>
+                  <label class="check-row"><input id="tec-cotas-encceja" type="checkbox" /><span>Concluiu o Fundamental via ENCCEJA</span></label>
+                  <label class="check-row"><input id="tec-cotas-privado" type="checkbox" /><span>Cursou qualquer parte do Fundamental em escola privada</span></label>
+                  <label class="check-row"><input id="tec-cotas-menor18" type="checkbox" checked /><span>Estudante menor de 18 anos (checklist de responsável legal)</span></label>
+                  <label class="check-row"><input id="tec-cotas-quilombola" type="checkbox" /><span>Comunidade quilombola</span></label>
+                  <label class="check-row"><input id="tec-cotas-pcd" type="checkbox" /><span>Pessoa com Deficiência (PcD)</span></label>
+                  <label class="check-row"><input id="tec-cotas-cadunico" type="checkbox" /><span>Família com CadÚnico atualizado</span></label>
+                </div>
+              </div>
+            </div>
+
+            <div id="tec-group-partiu" hidden>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="tec-partiu-renda">Renda familiar bruta mensal (R$)</label>
+                  <input
+                    id="tec-partiu-renda"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value="1800"
+                  />
+                </div>
+                <div class="field">
+                  <label for="tec-partiu-pessoas">Moradores na casa</label>
+                  <input id="tec-partiu-pessoas" type="number" min="1" max="30" step="1" value="3" />
+                </div>
+                <div class="field">
+                  <label for="tec-partiu-ppi">Autodeclaração étnico-racial</label>
+                  <select id="tec-partiu-ppi">
+                    <option value="nenhum">Não se aplica / Outro</option>
+                    <option value="preto" selected>Preto(a)</option>
+                    <option value="pardo">Pardo(a)</option>
+                    <option value="indigena">Indígena</option>
+                  </select>
+                </div>
+                <div class="field full checkbox-stack">
+                  <label class="check-row"><input id="tec-partiu-9ano" type="checkbox" checked /><span>Matriculado no 9º ano do Ensino Fundamental em escola pública</span></label>
+                  <label class="check-row"><input id="tec-partiu-publico" type="checkbox" checked /><span>Fundamental cursado integralmente em escola pública</span></label>
+                  <label class="check-row"><input id="tec-partiu-quilombola" type="checkbox" /><span>Quilombola</span></label>
+                  <label class="check-row"><input id="tec-partiu-pcd" type="checkbox" /><span>Pessoa com Deficiência (PcD)</span></label>
+                  <label class="check-row"><input id="tec-partiu-cadunico" type="checkbox" /><span>Possui CadÚnico atualizado</span></label>
+                </div>
+              </div>
+            </div>
+          </form>
+          <div id="tecnico-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 9. EJA, ENCCEJA & Certificação ENEM -->
+      <section id="panel-eja" role="tabpanel" aria-labelledby="tab-eja" hidden>
+        <div class="panel-grid">
+          <form id="form-eja" class="sheet calc-form">
+            <h2>EJA, ENCCEJA &amp; Certificação pelo ENEM</h2>
+            <p class="sheet-lead">
+              Verifique certificação completa ou declarações parciais no ENCCEJA e no retorno da
+              Certificação pelo ENEM (Portarias INEP nº 7 e nº 15/2026), além de rotas EJA,
+              PROEJA e Pé-de-Meia EJA.
+            </p>
+            <div class="submode-bar" role="group" aria-label="Modo EJA e Certificação">
+              <button
+                type="button"
+                class="submode-btn active"
+                id="eja-submode-certificacao"
+                data-eja-mode="certificacao"
+                aria-pressed="true"
+              >
+                Certificação ENCCEJA &amp; ENEM
+              </button>
+              <button
+                type="button"
+                class="submode-btn"
+                id="eja-submode-rotas"
+                data-eja-mode="rotas"
+                aria-pressed="false"
+              >
+                Rotas EJA &amp; PROEJA
+              </button>
+            </div>
+
+            <div id="eja-group-certificacao">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="eja-cert-exame">Exame certificador</label>
+                  <select id="eja-cert-exame">
+                    <option value="enem_medio" selected>
+                      ENEM Certificação (Médio, 18+)
+                    </option>
+                    <option value="encceja_medio">ENCCEJA Ensino Médio (18+)</option>
+                    <option value="encceja_fundamental">ENCCEJA Fundamental (15+)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="eja-cert-idade">Idade na data da 1ª prova</label>
+                  <input id="eja-cert-idade" type="number" min="10" max="100" step="1" value="21" />
+                </div>
+                <div class="field">
+                  <label for="eja-cert-uf">UF (secretaria certificadora / IF)</label>
+                  <select id="eja-cert-uf">
+                    <option value="">Todas / Outra UF</option>
+                    <option value="SP" selected>SP (SEDUC-SP vs IFSP)</option>
+                    <option value="DF">DF (SEEDF — aceita ENEM+ENCCEJA)</option>
+                    <option value="RJ">RJ</option>
+                    <option value="MG">MG</option>
+                    <option value="BA">BA</option>
+                    <option value="CE">CE</option>
+                    <option value="PE">PE</option>
+                    <option value="PR">PR</option>
+                    <option value="RS">RS</option>
+                    <option value="SC">SC</option>
+                    <option value="GO">GO</option>
+                    <option value="ES">ES</option>
+                    <option value="AM">AM</option>
+                    <option value="PA">PA</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="eja-cert-lc">Linguagens e Códigos</label>
+                  <input id="eja-cert-lc" type="number" min="0" max="1000" step="0.1" value="580" />
+                </div>
+                <div class="field">
+                  <label for="eja-cert-ch">Ciências Humanas</label>
+                  <input id="eja-cert-ch" type="number" min="0" max="1000" step="0.1" value="590" />
+                </div>
+                <div class="field">
+                  <label for="eja-cert-cn">Ciências da Natureza</label>
+                  <input id="eja-cert-cn" type="number" min="0" max="1000" step="0.1" value="460" />
+                </div>
+                <div class="field">
+                  <label for="eja-cert-mt">Matemática</label>
+                  <input id="eja-cert-mt" type="number" min="0" max="1000" step="0.1" value="440" />
+                </div>
+                <div class="field">
+                  <label for="eja-cert-red">Redação</label>
+                  <input id="eja-cert-red" type="number" min="0" max="1000" step="0.1" value="480" />
+                </div>
+                <div class="field full checkbox-stack">
+                  <label class="check-row"><input id="eja-cert-indicou" type="checkbox" checked /><span>Indicou intenção de certificação na inscrição (obrigatório no ENEM)</span></label>
+                  <label class="check-row"><input id="eja-cert-elim-lc" type="checkbox" /><span>Área Linguagens já eliminada em edição anterior</span></label>
+                  <label class="check-row"><input id="eja-cert-elim-ch" type="checkbox" /><span>Área Humanas já eliminada em edição anterior</span></label>
+                  <label class="check-row"><input id="eja-cert-elim-cn" type="checkbox" /><span>Área Natureza já eliminada em edição anterior</span></label>
+                  <label class="check-row"><input id="eja-cert-elim-mt" type="checkbox" /><span>Área Matemática já eliminada em edição anterior</span></label>
+                </div>
+              </div>
+            </div>
+
+            <div id="eja-group-rotas" hidden>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="eja-rotas-idade">Idade atual</label>
+                  <input id="eja-rotas-idade" type="number" min="10" max="100" step="1" value="22" />
+                </div>
+                <div class="field">
+                  <label for="eja-rotas-esc">Escolaridade atual</label>
+                  <select id="eja-rotas-esc">
+                    <option value="fundamental_incompleto">Fundamental incompleto</option>
+                    <option value="fundamental_completo" selected>Fundamental completo</option>
+                    <option value="medio_incompleto">Ensino Médio incompleto</option>
+                    <option value="medio_completo">Ensino Médio completo</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="eja-rotas-uf">UF de residência</label>
+                  <select id="eja-rotas-uf">
+                    <option value="">Outra UF / Geral</option>
+                    <option value="SP" selected>SP (IFSP &amp; CEEJAs)</option>
+                    <option value="DF">DF (SEEDF / IFB)</option>
+                    <option value="RJ">RJ</option>
+                    <option value="MG">MG</option>
+                    <option value="BA">BA</option>
+                    <option value="CE">CE</option>
+                    <option value="PE">PE</option>
+                    <option value="PR">PR</option>
+                    <option value="RS">RS</option>
+                    <option value="SC">SC</option>
+                    <option value="GO">GO</option>
+                    <option value="ES">ES</option>
+                  </select>
+                </div>
+                <div class="field full checkbox-stack">
+                  <label class="check-row"><input id="eja-rotas-tecnico" type="checkbox" checked /><span>Deseja cursar Ensino Médio integrado a técnico gratuito (PROEJA)</span></label>
+                  <label class="check-row"><input id="eja-rotas-trabalha" type="checkbox" checked /><span>Trabalha ou precisa de horário noturno / flexível</span></label>
+                  <label class="check-row"><input id="eja-rotas-cadunico" type="checkbox" checked /><span>Família inscrita no CadÚnico (verifica Pé-de-Meia EJA)</span></label>
+                </div>
+              </div>
+            </div>
+          </form>
+          <div id="eja-result" class="sheet" aria-live="polite"></div>
         </div>
       </section>
     </main>

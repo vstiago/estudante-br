@@ -183,6 +183,105 @@ def test_cli_all_subcommands_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert meia_data["direito_meia_entrada_estudante"] is True
     assert meia_data["direito_meia_entrada_id_jovem"] is True
 
+    cotas_tec = runner.invoke(
+        cli.main,
+        [
+            "cotas-tecnico",
+            "--fundamental-publico",
+            "--renda",
+            "2000",
+            "--pessoas",
+            "4",
+            "--ppi",
+            "pardo",
+            "--json",
+        ],
+    )
+    assert cotas_tec.exit_code == 0
+    assert json.loads(cotas_tec.output)["modalidade_mais_especifica"] == "LB_PPI"
+
+    partiu_if = runner.invoke(
+        cli.main,
+        [
+            "partiu-if",
+            "--matriculado-9-publica",
+            "--renda",
+            "1800",
+            "--pessoas",
+            "3",
+            "--ppi",
+            "preto",
+            "--json",
+        ],
+    )
+    assert partiu_if.exit_code == 0
+    assert json.loads(partiu_if.output)["situacao"] == "prioritario_partiu_if"
+
+    etec = runner.invoke(
+        cli.main,
+        [
+            "etec",
+            "--acertos",
+            "45",
+            "--afrodescendente",
+            "--escola-publica",
+            "--pcd",
+            "--json",
+        ],
+    )
+    assert etec.exit_code == 0
+    etec_data = json.loads(etec.output)
+    assert etec_data["nota_final"] == "50.85"
+    assert etec_data["supera_maximo_prova"] is True
+
+    cert = runner.invoke(
+        cli.main,
+        [
+            "certificacao",
+            "--exame",
+            "enem_medio",
+            "--idade",
+            "21",
+            "--lc",
+            "580",
+            "--ch",
+            "590",
+            "--cn",
+            "460",
+            "--mt",
+            "440",
+            "--red",
+            "480",
+            "--uf",
+            "SP",
+            "--json",
+        ],
+    )
+    assert cert.exit_code == 0
+    cert_data = json.loads(cert.output)
+    assert cert_data["status_geral"] == "declaracao_parcial"
+    assert cert_data["areas_para_declaracao_parcial"] == ["humanas", "natureza"]
+
+    rotas_eja = runner.invoke(
+        cli.main,
+        [
+            "rotas-eja",
+            "--idade",
+            "20",
+            "--escolaridade",
+            "medio_incompleto",
+            "--tecnico",
+            "--cadunico",
+            "--uf",
+            "SP",
+            "--json",
+        ],
+    )
+    assert rotas_eja.exit_code == 0
+    rotas_data = json.loads(rotas_eja.output)
+    assert rotas_data["potencial_pe_de_meia_eja"] is True
+    assert rotas_data["rotas_recomendadas"][0]["codigo"] == "proeja_tecnico_if"
+
     monkeypatch.setattr(
         cli,
         "update_sisu_snapshot",
@@ -214,7 +313,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None
 
     async def _run() -> dict[str, Any]:
         tools = await server.list_tools()
-        assert len(tools) == 7
+        assert len(tools) == 12
         for tool in tools:
             assert tool.annotations is not None
             assert tool.annotations.read_only_hint is True
@@ -263,6 +362,21 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None
         assert sisu_res.structured_content is not None
         assert sisu_res.structured_content["total_ofertas_filtradas"] > 0
 
+        etec_res = await server.call_tool(
+            "calcular_vestibulinho_etec",
+            {
+                "entrada": {
+                    "acertos": 45,
+                    "afrodescendente": True,
+                    "escolaridade_publica_fundamental_6_ao_9": True,
+                }
+            },
+        )
+        assert isinstance(etec_res, CallToolResult)
+        assert etec_res.is_error is False
+        assert etec_res.structured_content is not None
+        assert etec_res.structured_content["nota_final"] == "50.85"
+
         with pytest.raises(ToolError):
             await server.call_tool(
                 "classificar_cotas_sisu",
@@ -288,12 +402,17 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None
 
     out = asyncio.run(_run())
     assert out["tool_names"] == [
+        "avaliar_certificacao_eja",
         "calcular_direitos_aprendiz",
         "calcular_direitos_estagio",
+        "calcular_vestibulinho_etec",
         "classificar_cotas_sisu",
+        "classificar_cotas_tecnico",
         "consultar_meia_entrada_e_passe_livre",
+        "orientar_rotas_eja",
         "simular_fies_financeiro",
         "simular_sisu_multi_enem",
+        "verificar_partiu_if",
         "verificar_pnaes_e_acumulo_bolsas",
     ]
     assert json.loads(out["param_text"])["parametros"]["salario_minimo"]["mensal"] == "1621.00"
@@ -314,7 +433,7 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert init_res.server_info.name == "estudante-br"
 
             tools_res = await session.list_tools()
-            assert len(tools_res.tools) == 7
+            assert len(tools_res.tools) == 12
 
             call_res = await session.call_tool(
                 "calcular_direitos_estagio",
@@ -331,6 +450,26 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert call_res.is_error is False
             assert call_res.structured_content is not None
             assert call_res.structured_content["dias_recesso_total_acumulado"] == 30
+
+            eja_res = await session.call_tool(
+                "avaliar_certificacao_eja",
+                {
+                    "entrada": {
+                        "exame": "enem_medio",
+                        "idade_data_primeira_prova": 19,
+                        "indicou_certificacao_inscricao": True,
+                        "nota_linguagens": "500",
+                        "nota_humanas": "500",
+                        "nota_natureza": "500",
+                        "nota_matematica": "500",
+                        "nota_redacao": "600",
+                        "uf": "SP",
+                    }
+                },
+            )
+            assert eja_res.is_error is False
+            assert eja_res.structured_content is not None
+            assert eja_res.structured_content["status_geral"] == "certificado_conclusao"
 
             err_res = await session.call_tool(
                 "consultar_meia_entrada_e_passe_livre",
