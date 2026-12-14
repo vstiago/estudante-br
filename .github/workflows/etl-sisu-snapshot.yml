@@ -5,6 +5,14 @@ on:
     - cron: "17 6 * 12,1 *"
   workflow_dispatch:
     inputs:
+      source:
+        description: "Origem do snapshot (sisu_api ao vivo ou embedded já validado)"
+        type: choice
+        options:
+          - sisu_api
+          - embedded
+        required: true
+        default: "sisu_api"
       edition_year:
         description: "Ano da edição SISU ativa na API oficial (ex.: 2027)"
         required: true
@@ -40,14 +48,28 @@ jobs:
           enable-cache: true
 
       - name: Install ETL dependencies
+        if: ${{ inputs.source != 'embedded' }}
         run: uv sync --frozen --extra etl
 
       - name: Fetch live sisu-api snapshot and merge historical cutoffs
+        if: ${{ inputs.source != 'embedded' }}
         run: |
           uv run python -m etl.fetch_sisu_api \
             --edition-year "${{ inputs.edition_year || '2027' }}" \
             --base-catalog src/estudante_br/data/catalogs/sisu-catalog.json.gz \
             --output-dir etl/dist \
+            --min-offers "${{ inputs.min_offers || '5000' }}"
+
+      - name: Stage and validate embedded SISU catalog snapshot
+        if: ${{ inputs.source == 'embedded' }}
+        run: |
+          uv sync --frozen --no-dev
+          mkdir -p etl/dist
+          cp src/estudante_br/data/catalogs/sisu-catalog.json.gz etl/dist/
+          cp src/estudante_br/data/catalogs/manifest.json etl/dist/
+          uv run python -m etl.validate_snapshot \
+            --catalog etl/dist/sisu-catalog.json.gz \
+            --manifest etl/dist/manifest.json \
             --min-offers "${{ inputs.min_offers || '5000' }}"
 
       - name: Publish GitHub Release data snapshot
