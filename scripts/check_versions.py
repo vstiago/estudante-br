@@ -33,6 +33,13 @@ def check_versions(root: Path = ROOT) -> list[str]:
         )
 
     server_data = json.loads((root / "server.json").read_text(encoding="utf-8"))
+    server_desc = str(server_data.get("description", ""))
+    if not 1 <= len(server_desc) <= 100:
+        errors.append(
+            "Campo description de server.json deve ter 1..100 caracteres "
+            f"(atual: {len(server_desc)})."
+        )
+
     server_version = str(server_data.get("version", ""))
     if server_version != pyproject_version:
         errors.append(

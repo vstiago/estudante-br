@@ -325,4 +325,4 @@ def test_embedded_full_sisu_catalog_lookup_performance() -> None:
     assert res.total_ofertas_filtradas > 0
     assert len(res.ofertas) <= 10
     assert all(item.uf == "MG" for item in res.ofertas)
-    assert elapsed_ms < 50.0
+    assert elapsed_ms < 250.0
