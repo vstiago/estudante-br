@@ -17,6 +17,157 @@
     "total_ofertas": 6863,
     "total_ufs": 26
   },
+  "certificadoras_enem": {
+    "geral": {
+      "norma_encceja": "Edital INEP ENCCEJA Nacional e LDB (Lei nº 9.394/1996, art. 38)",
+      "norma_enem": "Portaria INEP nº 7, de 13/01/2026 (alterada pela Portaria INEP nº 15, de 16/01/2026) e Resolução CNE/CEB nº 3/2025",
+      "observacao_rede_federal": "Os Institutos Federais (IFs) atuam como instituições certificadoras em todo o país (27 UFs) e possuem emissão digital integrada (incluindo plataforma INEP–IFSP para ENEM e sistemas SUAP/Gov.br para ENCCEJA).",
+      "portal_certificacao_enem": "https://www.gov.br/mec/pt-br/assuntos/noticias/2026/marco/enem-inep-lanca-sistema-que-emite-certificado-do-ensino-medio",
+      "portal_inep": "https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/encceja"
+    },
+    "ufs": [
+      {
+        "instituto_federal_referencia": "IFSP",
+        "observacao": "A SEDUC-SP NÃO aderiu à certificação nem à declaração parcial de proficiência pelo ENEM (SED-08431). Solicite via IFSP ou pelo sistema digital INEP–IFSP.",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": false,
+        "secretaria_estadual": "SEDUC-SP",
+        "uf": "SP",
+        "url_referencia": "https://atendimento.educacao.sp.gov.br/knowledgebase/article/SED-08431/pt-br"
+      },
+      {
+        "instituto_federal_referencia": "IFB",
+        "observacao": "No Distrito Federal, normas locais da SEEDF permitem aproveitar e somar proficiências parciais obtidas no ENEM e no ENCCEJA para concluir o Ensino Médio.",
+        "permite_combinar_enem_encceja": true,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEEDF",
+        "uf": "DF",
+        "url_referencia": "https://www.educacao.df.gov.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFRJ / IFF / CEFET-RJ",
+        "observacao": "Confirme na adesão vigente do INEP se o pedido deve ser protocolado na rede estadual ou nos institutos federais (IFRJ, IFF ou CEFET-RJ).",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEEDUC-RJ",
+        "uf": "RJ",
+        "url_referencia": "https://www.seeduc.rj.gov.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFMG / IFNMG / IFSULDEMINAS / IFTM / IF Sudeste MG",
+        "observacao": "Minas Gerais conta com múltiplos Institutos Federais e Superintendências Regionais da SEE-MG habilitados para certificação.",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEE-MG",
+        "uf": "MG",
+        "url_referencia": "https://www.educacao.mg.gov.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFBA / IFBaiano",
+        "observacao": "Emissão via unidades certificadoras da SEC-BA ou pelo IFBA / IFBaiano conforme lista oficial de adesão do INEP.",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEC-BA",
+        "uf": "BA",
+        "url_referencia": "https://www.educacao.ba.gov.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFRS / IFSul / IFFar",
+        "observacao": "Atendimento pelos NEEJAs / Coordenadorias da SEDUC-RS ou pelos campi do IFRS, IFSul e IFFar.",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEDUC-RS",
+        "uf": "RS",
+        "url_referencia": "https://educacao.rs.gov.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFPR",
+        "observacao": "Solicitação junto aos CEEBJAs / Núcleos Regionais da SEED-PR ou via Instituto Federal do Paraná (IFPR).",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEED-PR",
+        "uf": "PR",
+        "url_referencia": "https://www.educacao.pr.gov.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFSC / IFC",
+        "observacao": "Solicitação junto aos CEJAs da SED-SC ou nos campi do IFSC e IFC.",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SED-SC",
+        "uf": "SC",
+        "url_referencia": "https://www.sed.sc.gov.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFPE / IFSertãoPE",
+        "observacao": "Emissão pela SEE-PE ou pelos Institutos Federais em Pernambuco conforme adesão do INEP.",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEE-PE",
+        "uf": "PE",
+        "url_referencia": "https://portal.educacao.pe.gov.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFCE",
+        "observacao": "Atendimento pelos CEJAs da SEDUC-CE ou pelo portal de certificação do IFCE.",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEDUC-CE",
+        "uf": "CE",
+        "url_referencia": "https://www.seduc.ce.gov.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFRN (SUAP Gov.br)",
+        "observacao": "O IFRN disponibiliza emissão digital direta pelo SUAP integrado ao Gov.br cruzando os resultados enviados pelo INEP.",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEEC-RN",
+        "uf": "RN",
+        "url_referencia": "https://portal.ifrn.edu.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFG / IF Goiano",
+        "observacao": "Atendimento pela SEDUC-GO ou pelos campi do IFG e IF Goiano.",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEDUC-GO",
+        "uf": "GO",
+        "url_referencia": "https://site.educacao.go.gov.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFPA",
+        "observacao": "Solicitação via SEDUC-PA ou Instituto Federal do Pará (IFPA).",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEDUC-PA",
+        "uf": "PA",
+        "url_referencia": "https://www.seduc.pa.gov.br/"
+      },
+      {
+        "instituto_federal_referencia": "IFAM",
+        "observacao": "Solicitação via SEDUC-AM ou Instituto Federal do Amazonas (IFAM).",
+        "permite_combinar_enem_encceja": false,
+        "secretaria_emite_encceja": true,
+        "secretaria_emite_enem": true,
+        "secretaria_estadual": "SEDUC-AM",
+        "uf": "AM",
+        "url_referencia": "https://www.seduc.am.gov.br/"
+      }
+    ]
+  },
   "competencias_disponiveis": [
     "2026-12",
     "2027-01"
@@ -47,6 +198,24 @@
           "Declaração assinada (próprio punho ou modelo da IES) de que não cursou nenhuma série/etapa do Ensino Médio em escola privada."
         ],
         "observacao": "Exige idade mínima de 18 anos na data do exame (LDB art. 38, II) e não ter cursado o Ensino Médio em instituição privada."
+      },
+      "escolaridade_fundamental": {
+        "categoria": "Escolaridade Integral do Ensino Fundamental em Escola Pública (Técnico Federal — art. 4º)",
+        "itens": [
+          "Histórico escolar completo do Ensino Fundamental (1º ao 9º ano / 1ª a 8ª série) integral em escola pública (ou declaração escolar de conclusão/integralidade para concluintes do 9º ano).",
+          "Certificado de conclusão do Ensino Fundamental via ENCCEJA (quando aplicável, >= 15 anos) acompanhado de declaração de que não cursou o Fundamental em rede privada.",
+          "Documento oficial com foto e CPF do estudante."
+        ],
+        "observacao": "Para o Ensino Técnico de nível médio nos IFs, CEFETs e Colégio Pedro II, a reserva de vagas da Lei nº 12.711/2012 (art. 4º) exige o Ensino Fundamental integralmente cursado em escola pública brasileira (ou escola comunitária do campo conveniada / ENCCEJA Fundamental 15+)."
+      },
+      "menor_responsavel_tecnico": {
+        "categoria": "Estudante Menor de 18 Anos & Representante Legal (Matrícula Técnica)",
+        "itens": [
+          "RG e CPF do representante legal (pai, mãe, tutor ou curador).",
+          "Termo judicial de guarda ou tutela, quando o responsável legal não constar na certidão de nascimento/RG do candidato.",
+          "Assinatura conjunta do responsável legal nas autodeclarações (cotas étnico-raciais/PcD/baixa renda) e autorização para banca de heteroidentificação ou perícia multiprofissional."
+        ],
+        "observacao": "Estudantes menores de 18 anos precisam do representante legal (pai, mãe, tutor ou curador) para assinatura de termos de matrícula e autorizações."
       },
       "pcd": {
         "categoria": "Pessoa com Deficiência — PcD (LB_PCD / LI_PCD)",
@@ -245,6 +414,19 @@
         ],
         "teto_baixa_renda_sm": "1.0"
       },
+      "eja": {
+        "encceja_idade_minima_fundamental": 15,
+        "encceja_idade_minima_medio": 18,
+        "encceja_nota_maxima_area": "200.0",
+        "encceja_nota_maxima_redacao": "10.0",
+        "encceja_nota_minima_area": "100.0",
+        "encceja_nota_minima_redacao": "5.0",
+        "enem_certificacao_idade_minima": 18,
+        "enem_certificacao_nota_minima_area": "450.0",
+        "enem_certificacao_nota_minima_redacao": "500.0",
+        "pe_de_meia_eja_idade_maxima": 24,
+        "pe_de_meia_eja_idade_minima": 19
+      },
       "estagio": {
         "cota_negros_federal_percentual": "0.30",
         "cota_pcd_percentual": "0.10",
@@ -317,6 +499,19 @@
         "diario": "54.04",
         "horario": "7.37",
         "mensal": "1621.00"
+      },
+      "tecnico": {
+        "etec_bonus_afrodescendencia": "0.03",
+        "etec_bonus_escola_publica": "0.10",
+        "etec_cota_pcd_percentual_ibge": "6.3",
+        "etec_cota_pcd_vagas_turma_32_a_40": 3,
+        "etec_cota_pcd_vagas_turma_ate_31": 2,
+        "etec_questoes_padrao": 50,
+        "partiu_if_bolsa_mensal": "200.00",
+        "partiu_if_carga_horaria_horas": 320,
+        "partiu_if_duracao_meses": 8,
+        "partiu_if_frequencia_minima_percentual": "75.0",
+        "teto_baixa_renda_sm": "1.0"
       }
     },
     "2027-01": {
@@ -356,6 +551,19 @@
           "LB_PPI"
         ],
         "teto_baixa_renda_sm": "1.0"
+      },
+      "eja": {
+        "encceja_idade_minima_fundamental": 15,
+        "encceja_idade_minima_medio": 18,
+        "encceja_nota_maxima_area": "200.0",
+        "encceja_nota_maxima_redacao": "10.0",
+        "encceja_nota_minima_area": "100.0",
+        "encceja_nota_minima_redacao": "5.0",
+        "enem_certificacao_idade_minima": 18,
+        "enem_certificacao_nota_minima_area": "450.0",
+        "enem_certificacao_nota_minima_redacao": "500.0",
+        "pe_de_meia_eja_idade_maxima": 24,
+        "pe_de_meia_eja_idade_minima": 19
       },
       "estagio": {
         "cota_negros_federal_percentual": "0.30",
@@ -429,6 +637,19 @@
         "diario": "58.10",
         "horario": "7.92",
         "mensal": "1743.00"
+      },
+      "tecnico": {
+        "etec_bonus_afrodescendencia": "0.03",
+        "etec_bonus_escola_publica": "0.10",
+        "etec_cota_pcd_percentual_ibge": "6.3",
+        "etec_cota_pcd_vagas_turma_32_a_40": 3,
+        "etec_cota_pcd_vagas_turma_ate_31": 2,
+        "etec_questoes_padrao": 50,
+        "partiu_if_bolsa_mensal": "200.00",
+        "partiu_if_carga_horaria_horas": 320,
+        "partiu_if_duracao_meses": 8,
+        "partiu_if_frequencia_minima_percentual": "75.0",
+        "teto_baixa_renda_sm": "1.0"
       }
     }
   },
@@ -553,5 +774,99 @@
       }
     ]
   },
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "vestibulinhos_guia": {
+    "etec": {
+      "criterios_desempate": [
+        "1º Maior pontuação obtida nas questões das competências definidas como prioritárias na Portaria do Vestibulinho.",
+        "2º Candidato com maior idade, respeitada a prioridade legal do Estatuto da Pessoa Idosa (60+ anos) quando aplicável.",
+        "3º Critérios complementares ou sorteio público conforme ordem publicada no Manual do Candidato vigente."
+      ],
+      "norma_cota_pcd": "Lei Estadual SP nº 18.167/2025 (proporção IBGE 2022 em SP: 6,3%)",
+      "norma_pontuacao": "Decreto Estadual SP nº 49.602/2005 e Deliberação Ceeteps nº 8/2007",
+      "url_oficial": "https://vestibulinho.etec.sp.gov.br/"
+    },
+    "redes_estaduais": [
+      {
+        "acoes_afirmativas": "Sistema de Pontuação Acrescida (+3% afrodescendente, +10% escola pública 6º-9º ano, +13% ambos) + reserva PcD (Lei Estadual nº 18.167/2025).",
+        "forma_ingresso": "Vestibulinho unificado semestral (50 questões objetivas + prova de aptidão para cursos específicos)",
+        "nome": "Escolas Técnicas Estaduais do Centro Paula Souza",
+        "sigla": "ETEC / CPS",
+        "uf": "SP",
+        "url_oficial": "https://vestibulinho.etec.sp.gov.br/"
+      },
+      {
+        "acoes_afirmativas": "Política própria de reserva de vagas e inclusão social para escola pública e candidatos PPI em edital anual.",
+        "forma_ingresso": "Processo seletivo unificado dos Colégios Técnicos da UNICAMP",
+        "nome": "Colégios Técnicos da UNICAMP (Campinas e Limeira)",
+        "sigla": "COTUCA / COTIL",
+        "uf": "SP",
+        "url_oficial": "https://exame.cotuca.unicamp.br/"
+      },
+      {
+        "acoes_afirmativas": "Reserva estadual para rede pública, renda per capita, negros/indígenas e PcD conforme legislação do RJ.",
+        "forma_ingresso": "Sorteio público e/ou prova objetiva conforme modalidade e edital semestral",
+        "nome": "Fundação de Apoio à Escola Técnica do Estado do Rio de Janeiro",
+        "sigla": "FAETEC",
+        "uf": "RJ",
+        "url_oficial": "https://www.faetec.rj.gov.br/"
+      },
+      {
+        "acoes_afirmativas": "Prioridade percentual de vagas para estudantes oriundos integralmente da rede pública estadual/municipal.",
+        "forma_ingresso": "Seleção estadual anual/semestral por prova objetiva ou análise de desempenho (Integrado e Subsequente)",
+        "nome": "Escolas Técnicas Estaduais de Pernambuco (SEE-PE)",
+        "sigla": "ETEs-PE",
+        "uf": "PE",
+        "url_oficial": "https://sisacad.educacao.pe.gov.br/sissel/"
+      },
+      {
+        "acoes_afirmativas": "Reserva majoritária (em regra 80%) para estudantes da rede pública de ensino e PcD.",
+        "forma_ingresso": "Seleção por histórico escolar do Ensino Fundamental por escola estadual",
+        "nome": "Escolas Estaduais de Educação Profissional do Ceará (SEDUC-CE)",
+        "sigla": "EEEPs-CE",
+        "uf": "CE",
+        "url_oficial": "https://www.seduc.ce.gov.br/"
+      },
+      {
+        "acoes_afirmativas": "Prioridade para estudantes da rede pública estadual e vulnerabilidade socioeconômica.",
+        "forma_ingresso": "Inscrição centralizada com classificação socioeconômica/sorteio em cursos técnicos gratuitos",
+        "nome": "Programa Trilhas de Futuro e Escolas Técnicas Estaduais de MG (SEE-MG)",
+        "sigla": "Trilhas de Futuro",
+        "uf": "MG",
+        "url_oficial": "https://www.trilhasdefuturo.mg.gov.br/"
+      },
+      {
+        "acoes_afirmativas": "Seleção pública gratuita voltada à rede pública estadual.",
+        "forma_ingresso": "Sorteio eletrônico estadual ou matrícula direta para Técnico Integrado, Subsequente e PROEJA",
+        "nome": "Centros Estaduais e Territoriais de Educação Profissional da Bahia (SEC-BA)",
+        "sigla": "CEEP / CETEP",
+        "uf": "BA",
+        "url_oficial": "https://www.educacao.ba.gov.br/"
+      },
+      {
+        "acoes_afirmativas": "Acesso público gratuito com critérios definidos em edital estadual anual.",
+        "forma_ingresso": "Inscrição unificada estadual e sorteio/classificação por escola técnica",
+        "nome": "Escolas Técnicas Estaduais do Rio Grande do Sul (SEDUC-RS)",
+        "sigla": "Rede Técnica RS",
+        "uf": "RS",
+        "url_oficial": "https://educacao.rs.gov.br/"
+      },
+      {
+        "acoes_afirmativas": "Reserva para rede pública e pessoas com deficiência nos editais semestrais da SEEDF.",
+        "forma_ingresso": "Processo seletivo e sorteio semestral pela SEEDF (Subsequente, Concomitante e PROEJA)",
+        "nome": "Escolas Técnicas e Centros de Educação Profissional do Distrito Federal (SEEDF)",
+        "sigla": "ETBs / CEP-DF",
+        "uf": "DF",
+        "url_oficial": "https://www.educacao.df.gov.br/"
+      },
+      {
+        "acoes_afirmativas": "Vagas gratuitas integradas ao Ensino Médio e Subsequente na rede estadual.",
+        "forma_ingresso": "Seleção por classificação de notas escolares e matrícula via portal SEED-PR",
+        "nome": "Colégios e Centros Estaduais de Educação Profissional do Paraná (SEED-PR)",
+        "sigla": "CEEP / Rede PR",
+        "uf": "PR",
+        "url_oficial": "https://www.educacao.pr.gov.br/"
+      }
+    ]
+  }
 }

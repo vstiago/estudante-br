@@ -11,9 +11,11 @@ from typing import Any
 from estudante_br import __version__
 from estudante_br.core.params import (
     list_competencias,
+    load_certificadoras_enem,
     load_cotas_checklists,
     load_params,
     load_passe_livre_guia,
+    load_vestibulinhos_guia,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,6 +38,8 @@ def build_params_payload(root: Path = ROOT) -> dict[str, Any]:
         "parametros": {comp: load_params(comp).model_dump(mode="json") for comp in competencias},
         "cotas_checklists": load_cotas_checklists().model_dump(mode="json"),
         "passe_livre_guia": load_passe_livre_guia().model_dump(mode="json"),
+        "vestibulinhos_guia": load_vestibulinhos_guia().model_dump(mode="json"),
+        "certificadoras_enem": load_certificadoras_enem().model_dump(mode="json"),
         "catalogo_manifest": catalogo_manifest,
     }
 

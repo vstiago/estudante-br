@@ -97,3 +97,29 @@ cie_validade_dia = 31
 id_jovem_idade_minima = 15
 id_jovem_idade_maxima = 29
 id_jovem_teto_renda_familiar_sm = "2.0"
+
+[tecnico]
+teto_baixa_renda_sm = "1.0"
+partiu_if_bolsa_mensal = "200.00"
+partiu_if_duracao_meses = 8
+partiu_if_carga_horaria_horas = 320
+partiu_if_frequencia_minima_percentual = "75.0"
+etec_bonus_afrodescendencia = "0.03"
+etec_bonus_escola_publica = "0.10"
+etec_questoes_padrao = 50
+etec_cota_pcd_percentual_ibge = "6.3"
+etec_cota_pcd_vagas_turma_ate_31 = 2
+etec_cota_pcd_vagas_turma_32_a_40 = 3
+
+[eja]
+encceja_idade_minima_fundamental = 15
+encceja_idade_minima_medio = 18
+encceja_nota_minima_area = "100.0"
+encceja_nota_minima_redacao = "5.0"
+encceja_nota_maxima_area = "200.0"
+encceja_nota_maxima_redacao = "10.0"
+enem_certificacao_idade_minima = 18
+enem_certificacao_nota_minima_area = "450.0"
+enem_certificacao_nota_minima_redacao = "500.0"
+pe_de_meia_eja_idade_minima = 19
+pe_de_meia_eja_idade_maxima = 24

@@ -29,6 +29,15 @@ AVISO_LEGAL_TRABALHO = (
     "benéficas ou específicas; não substitui orientação sindical ou jurídica."
 )
 
+AVISO_LEGAL_TECNICO_EJA = (
+    "Resultado informativo baseado exclusivamente na legislação educacional federal "
+    "(LDB, Lei nº 12.711/2012, Lei nº 14.723/2023, Portarias INEP nº 7/2026 e nº 15/2026, "
+    "Programa Partiu IF) e normas estaduais de referência (Decreto SP nº 49.602/2005 e "
+    "Lei SP nº 18.167/2025) aplicadas aos dados anônimos declarados. Regras operacionais, "
+    "calendários, bancas e documentação variam por edital da instituição certificadora ou "
+    "escola técnica; confirme sempre no edital oficial."
+)
+
 
 class LegalCitation(BaseModel):
     """Citação normativa estruturada a fonte oficial primária."""
@@ -97,6 +106,7 @@ class CrossLink(BaseModel):
 __all__ = [
     "AVISO_LEGAL",
     "AVISO_LEGAL_ACESSO",
+    "AVISO_LEGAL_TECNICO_EJA",
     "AVISO_LEGAL_TRABALHO",
     "ActionStep",
     "CrossLink",

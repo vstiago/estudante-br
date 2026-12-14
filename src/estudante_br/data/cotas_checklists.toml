@@ -109,3 +109,21 @@ itens = [
   "Exames complementares comprobatórios compatíveis com a deficiência (ex.: audiometria, acuidade/campimetria visual, avaliação neuropsicológica/psicossocial para TEA ou deficiência intelectual).",
   "Comparecimento à perícia/avaliação multiprofissional convocada pela instituição de ensino.",
 ]
+
+[checklists.escolaridade_fundamental]
+categoria = "Escolaridade Integral do Ensino Fundamental em Escola Pública (Técnico Federal — art. 4º)"
+observacao = "Para o Ensino Técnico de nível médio nos IFs, CEFETs e Colégio Pedro II, a reserva de vagas da Lei nº 12.711/2012 (art. 4º) exige o Ensino Fundamental integralmente cursado em escola pública brasileira (ou escola comunitária do campo conveniada / ENCCEJA Fundamental 15+)."
+itens = [
+  "Histórico escolar completo do Ensino Fundamental (1º ao 9º ano / 1ª a 8ª série) integral em escola pública (ou declaração escolar de conclusão/integralidade para concluintes do 9º ano).",
+  "Certificado de conclusão do Ensino Fundamental via ENCCEJA (quando aplicável, >= 15 anos) acompanhado de declaração de que não cursou o Fundamental em rede privada.",
+  "Documento oficial com foto e CPF do estudante.",
+]
+
+[checklists.menor_responsavel_tecnico]
+categoria = "Estudante Menor de 18 Anos & Representante Legal (Matrícula Técnica)"
+observacao = "Estudantes menores de 18 anos precisam do representante legal (pai, mãe, tutor ou curador) para assinatura de termos de matrícula e autorizações."
+itens = [
+  "RG e CPF do representante legal (pai, mãe, tutor ou curador).",
+  "Termo judicial de guarda ou tutela, quando o responsável legal não constar na certidão de nascimento/RG do candidato.",
+  "Assinatura conjunta do responsável legal nas autodeclarações (cotas étnico-raciais/PcD/baixa renda) e autorização para banca de heteroidentificação ou perícia multiprofissional.",
+]

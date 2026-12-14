@@ -153,6 +153,38 @@ class MeiaEntradaParams(BaseModel):
     id_jovem_teto_renda_familiar_sm: Decimal
 
 
+class TecnicoParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    teto_baixa_renda_sm: Decimal
+    partiu_if_bolsa_mensal: Decimal
+    partiu_if_duracao_meses: int
+    partiu_if_carga_horaria_horas: int
+    partiu_if_frequencia_minima_percentual: Decimal
+    etec_bonus_afrodescendencia: Decimal
+    etec_bonus_escola_publica: Decimal
+    etec_questoes_padrao: int
+    etec_cota_pcd_percentual_ibge: Decimal
+    etec_cota_pcd_vagas_turma_ate_31: int
+    etec_cota_pcd_vagas_turma_32_a_40: int
+
+
+class EjaParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    encceja_idade_minima_fundamental: int
+    encceja_idade_minima_medio: int
+    encceja_nota_minima_area: Decimal
+    encceja_nota_minima_redacao: Decimal
+    encceja_nota_maxima_area: Decimal
+    encceja_nota_maxima_redacao: Decimal
+    enem_certificacao_idade_minima: int
+    enem_certificacao_nota_minima_area: Decimal
+    enem_certificacao_nota_minima_redacao: Decimal
+    pe_de_meia_eja_idade_minima: int
+    pe_de_meia_eja_idade_maxima: int
+
+
 class EstudanteParams(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -168,6 +200,8 @@ class EstudanteParams(BaseModel):
     estagio: EstagioParams
     aprendiz: AprendizParams
     meia_entrada: MeiaEntradaParams
+    tecnico: TecnicoParams
+    eja: EjaParams
 
 
 class ChecklistGrupoToml(BaseModel):
@@ -206,6 +240,74 @@ class PasseLivreGuiaData(BaseModel):
     def por_uf(self, uf: str) -> PasseLivreEstado | None:
         sigla = uf.strip().upper()
         for item in self.estados:
+            if item.uf == sigla:
+                return item
+        return None
+
+
+class EtecConfigToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    norma_pontuacao: str
+    norma_cota_pcd: str
+    url_oficial: str
+    criterios_desempate: list[str]
+
+
+class RedeTecnicaEstadual(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    uf: str
+    sigla: str
+    nome: str
+    forma_ingresso: str
+    acoes_afirmativas: str
+    url_oficial: str
+
+
+class VestibulinhosData(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    etec: EtecConfigToml
+    redes_estaduais: list[RedeTecnicaEstadual]
+
+    def por_uf(self, uf: str) -> list[RedeTecnicaEstadual]:
+        sigla = uf.strip().upper()
+        return [item for item in self.redes_estaduais if item.uf == sigla]
+
+
+class CertificadorasGeralToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    norma_enem: str
+    norma_encceja: str
+    portal_inep: str
+    portal_certificacao_enem: str
+    observacao_rede_federal: str
+
+
+class CertificadoraUfToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    uf: str
+    secretaria_estadual: str
+    secretaria_emite_enem: bool
+    secretaria_emite_encceja: bool
+    instituto_federal_referencia: str
+    permite_combinar_enem_encceja: bool
+    observacao: str
+    url_referencia: str
+
+
+class CertificadorasEnemData(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    geral: CertificadorasGeralToml
+    ufs: list[CertificadoraUfToml]
+
+    def por_uf(self, uf: str) -> CertificadoraUfToml | None:
+        sigla = uf.strip().upper()
+        for item in self.ufs:
             if item.uf == sigla:
                 return item
         return None
@@ -265,15 +367,42 @@ def load_passe_livre_guia() -> PasseLivreGuiaData:
     return PasseLivreGuiaData.model_validate(tomllib.loads(raw))
 
 
+@lru_cache(maxsize=1)
+def load_vestibulinhos_guia() -> VestibulinhosData:
+    """Carrega regras da ETEC e guia curado de redes técnicas estaduais."""
+    raw = (
+        resources.files("estudante_br.data")
+        .joinpath("vestibulinhos.toml")
+        .read_text(encoding="utf-8")
+    )
+    return VestibulinhosData.model_validate(tomllib.loads(raw))
+
+
+@lru_cache(maxsize=1)
+def load_certificadoras_enem() -> CertificadorasEnemData:
+    """Carrega orientações por UF sobre instituições certificadoras para ENEM e ENCCEJA."""
+    raw = (
+        resources.files("estudante_br.data")
+        .joinpath("certificadoras_enem.toml")
+        .read_text(encoding="utf-8")
+    )
+    return CertificadorasEnemData.model_validate(tomllib.loads(raw))
+
+
 __all__ = [
     "AprendizParams",
     "BolsaFamiliaParams",
     "BolsasParams",
+    "CertificadoraUfToml",
+    "CertificadorasEnemData",
+    "CertificadorasGeralToml",
     "ChecklistGrupoToml",
     "CotasChecklistsData",
     "CotasParams",
+    "EjaParams",
     "EstagioParams",
     "EstudanteParams",
+    "EtecConfigToml",
     "FiesParams",
     "MeiaEntradaParams",
     "MetaParams",
@@ -282,10 +411,15 @@ __all__ = [
     "PeDeMeiaLicenciaturasParams",
     "PnaesParams",
     "ProuniParams",
+    "RedeTecnicaEstadual",
     "SalarioMinimoParams",
+    "TecnicoParams",
+    "VestibulinhosData",
     "list_competencias",
+    "load_certificadoras_enem",
     "load_cotas_checklists",
     "load_params",
     "load_passe_livre_guia",
+    "load_vestibulinhos_guia",
     "teto_em_sm",
 ]

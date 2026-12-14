@@ -19,6 +19,14 @@ export const AVISO_LEGAL_TRABALHO =
   "coletivas (CCT/ACT), editais locais ou pareceres do CRAS/MTE podem trazer condições mais " +
   "benéficas ou específicas; não substitui orientação sindical ou jurídica.";
 
+export const AVISO_LEGAL_TECNICO_EJA =
+  "Resultado informativo baseado exclusivamente na legislação educacional federal " +
+  "(LDB, Lei nº 12.711/2012, Lei nº 14.723/2023, Portarias INEP nº 7/2026 e nº 15/2026, " +
+  "Programa Partiu IF) e normas estaduais de referência (Decreto SP nº 49.602/2005 e " +
+  "Lei SP nº 18.167/2025) aplicadas aos dados anônimos declarados. Regras operacionais, " +
+  "calendários, bancas e documentação variam por edital da instituição certificadora ou " +
+  "escola técnica; confirme sempre no edital oficial.";
+
 export const FORBIDDEN_PII_KEYS = new Set([
   "cpf",
   "nis",

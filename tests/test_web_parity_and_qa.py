@@ -25,11 +25,25 @@ from estudante_br.direitos.pnaes_bolsas import (
     PnaesBolsasInput,
     verificar_pnaes_e_acumulo_bolsas,
 )
+from estudante_br.eja import (
+    CertificacaoEjaInput,
+    RotasEjaInput,
+    avaliar_certificacao_eja,
+    orientar_rotas_eja,
+)
 from estudante_br.sisu.cotas import CotasInput, classificar_cotas_sisu
 from estudante_br.sisu.engine import (
     NotasEnemEdicao,
     SisuSimulacaoInput,
     simular_sisu_multi_enem,
+)
+from estudante_br.tecnico import (
+    CotasTecnicoInput,
+    PartiuIfInput,
+    VestibulinhoEtecInput,
+    calcular_vestibulinho_etec,
+    classificar_cotas_tecnico,
+    verificar_partiu_if,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -206,6 +220,97 @@ def test_python_js_exact_numerical_and_categorical_parity() -> None:
         data_referencia=date(2026, 6, 15),
         competencia="2026-12",
     )
+    cotas_tec_case = CotasTecnicoInput(
+        fundamental_publico_integral=True,
+        estudante_menor_de_18=True,
+        renda_familiar_bruta_mensal=Decimal("3242.00"),
+        pessoas_familia=2,
+        autodeclarado_ppi="preto",
+        quilombola=True,
+        pcd=True,
+        possui_cadunico_atualizado=False,
+        modalidade_tecnico="integrado",
+        competencia="2026-12",
+    )
+    partiu_if_case = PartiuIfInput(
+        matriculado_9_ano_publica=True,
+        fundamental_integral_escola_publica=True,
+        renda_familiar_bruta_mensal=Decimal("1800.00"),
+        pessoas_familia=3,
+        autodeclarado_ppi="pardo",
+        possui_cadunico_atualizado=True,
+        competencia="2026-12",
+    )
+    etec_simples_case = VestibulinhoEtecInput(
+        acertos=37,
+        afrodescendente=True,
+        escolaridade_publica_fundamental_6_ao_9=True,
+        pcd=True,
+        vagas_turma=30,
+        uf_referencia="SP",
+        competencia="2026-12",
+    )
+    etec_apt_case = VestibulinhoEtecInput(
+        acertos=35,
+        nota_prova_aptidao=Decimal("64.50"),
+        afrodescendente=True,
+        escolaridade_publica_fundamental_6_ao_9=True,
+        vagas_turma=40,
+        uf_referencia="RJ",
+        competencia="2026-12",
+    )
+    etec_esp_case = VestibulinhoEtecInput(
+        acertos=40,
+        modalidade_curso="especializacao_tecnica",
+        afrodescendente=True,
+        escolaridade_publica_fundamental_6_ao_9=True,
+        uf_referencia="PE",
+        competencia="2026-12",
+    )
+    cert_encceja_case = CertificacaoEjaInput(
+        exame="encceja_medio",
+        idade_data_primeira_prova=19,
+        nota_linguagens=Decimal("130.50"),
+        nota_humanas=Decimal("115.00"),
+        nota_natureza=Decimal("92.25"),
+        nota_matematica=Decimal("108.00"),
+        nota_redacao=Decimal("4.50"),
+        uf="DF",
+        competencia="2026-12",
+    )
+    cert_enem_sp_case = CertificacaoEjaInput(
+        exame="enem_medio",
+        idade_data_primeira_prova=21,
+        indicou_certificacao_inscricao=True,
+        nota_linguagens=Decimal("580.40"),
+        nota_humanas=Decimal("590.10"),
+        nota_natureza=Decimal("460.00"),
+        nota_matematica=Decimal("440.25"),
+        nota_redacao=Decimal("480.00"),
+        uf="SP",
+        competencia="2026-12",
+    )
+    cert_enem_df_case = CertificacaoEjaInput(
+        exame="enem_medio",
+        idade_data_primeira_prova=18,
+        indicou_certificacao_inscricao=True,
+        nota_linguagens=Decimal("450.00"),
+        nota_humanas=Decimal("450.00"),
+        nota_natureza=Decimal("450.00"),
+        nota_matematica=Decimal("450.00"),
+        nota_redacao=Decimal("500.00"),
+        uf="DF",
+        competencia="2026-12",
+    )
+    rotas_eja_case = RotasEjaInput(
+        idade=20,
+        escolaridade_atual="medio_incompleto",
+        deseja_curso_tecnico=True,
+        trabalha_ou_sem_tempo_diurno=True,
+        cadunico_ativo=True,
+        uf="SP",
+        competencia="2026-12",
+    )
 
     py_sisu_1 = simular_sisu_multi_enem(sisu_case_1)
     py_sisu_2 = simular_sisu_multi_enem(sisu_case_2)
@@ -215,6 +320,15 @@ def test_python_js_exact_numerical_and_categorical_parity() -> None:
     py_estagio = calcular_direitos_estagio(estagio_case)
     py_aprendiz = calcular_direitos_aprendiz(aprendiz_case)
     py_meia = consultar_meia_entrada_e_passe_livre(meia_case)
+    py_cotas_tec = classificar_cotas_tecnico(cotas_tec_case)
+    py_partiu_if = verificar_partiu_if(partiu_if_case)
+    py_etec_simples = calcular_vestibulinho_etec(etec_simples_case)
+    py_etec_apt = calcular_vestibulinho_etec(etec_apt_case)
+    py_etec_esp = calcular_vestibulinho_etec(etec_esp_case)
+    py_cert_encceja = avaliar_certificacao_eja(cert_encceja_case)
+    py_cert_enem_sp = avaliar_certificacao_eja(cert_enem_sp_case)
+    py_cert_enem_df = avaliar_certificacao_eja(cert_enem_df_case)
+    py_rotas_eja = orientar_rotas_eja(rotas_eja_case)
 
     node_payload = {
         "sisu1": sisu_case_1.model_dump(mode="json"),
@@ -225,6 +339,15 @@ def test_python_js_exact_numerical_and_categorical_parity() -> None:
         "estagio": estagio_case.model_dump(mode="json"),
         "aprendiz": aprendiz_case.model_dump(mode="json"),
         "meia": meia_case.model_dump(mode="json"),
+        "cotasTec": cotas_tec_case.model_dump(mode="json"),
+        "partiuIf": partiu_if_case.model_dump(mode="json"),
+        "etecSimples": etec_simples_case.model_dump(mode="json"),
+        "etecApt": etec_apt_case.model_dump(mode="json"),
+        "etecEsp": etec_esp_case.model_dump(mode="json"),
+        "certEncceja": cert_encceja_case.model_dump(mode="json"),
+        "certEnemSp": cert_enem_sp_case.model_dump(mode="json"),
+        "certEnemDf": cert_enem_df_case.model_dump(mode="json"),
+        "rotasEja": rotas_eja_case.model_dump(mode="json"),
     }
 
     node_script = """
@@ -238,6 +361,12 @@ import { verificarPnaesEAcumuloBolsas } from "./web/js/bolsas.js";
 import { calcularDireitosEstagio } from "./web/js/estagio.js";
 import { calcularDireitosAprendiz } from "./web/js/aprendiz.js";
 import { consultarMeiaEntradaEPasseLivre } from "./web/js/meia-entrada.js";
+import {
+  classificarCotasTecnico,
+  verificarPartiuIf,
+  calcularVestibulinhoEtec,
+} from "./web/js/tecnico.js";
+import { avaliarCertificacaoEja, orientarRotasEja } from "./web/js/eja.js";
 
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
 const paramsData = JSON.parse(fs.readFileSync(path.resolve("web/data/params.json"), "utf8"));
@@ -247,6 +376,8 @@ const catalog = await decompressCatalogBytes(new Uint8Array(catBytes));
 const p26 = paramsData.parametros["2026-12"];
 const p27 = paramsData.parametros["2027-01"];
 const cks = paramsData.cotas_checklists;
+const vg = paramsData.vestibulinhos_guia;
+const ce = paramsData.certificadoras_enem;
 const out = {
   sisu1: simularSisuMultiEnem(input.sisu1, catalog, p26, cks),
   sisu2: simularSisuMultiEnem(input.sisu2, catalog, p26, cks),
@@ -256,6 +387,15 @@ const out = {
   estagio: calcularDireitosEstagio(input.estagio, p26),
   aprendiz: calcularDireitosAprendiz(input.aprendiz, p27),
   meia: consultarMeiaEntradaEPasseLivre(input.meia, p26, paramsData.passe_livre_guia),
+  cotasTec: classificarCotasTecnico(input.cotasTec, p26, cks),
+  partiuIf: verificarPartiuIf(input.partiuIf, p26),
+  etecSimples: calcularVestibulinhoEtec(input.etecSimples, p26, vg),
+  etecApt: calcularVestibulinhoEtec(input.etecApt, p26, vg),
+  etecEsp: calcularVestibulinhoEtec(input.etecEsp, p26, vg),
+  certEncceja: avaliarCertificacaoEja(input.certEncceja, p26, ce),
+  certEnemSp: avaliarCertificacaoEja(input.certEnemSp, p26, ce),
+  certEnemDf: avaliarCertificacaoEja(input.certEnemDf, p26, ce),
+  rotasEja: orientarRotasEja(input.rotasEja, p26, ce),
   piiHits: {
     cpf: detectPII("123.456.789-01"),
     enem: detectPII("251012345678"),
@@ -380,6 +520,98 @@ console.log(JSON.stringify(out));
     assert js["meia"]["passe_livre_local"]["uf"] == (
         py_meia.passe_livre_local.uf if py_meia.passe_livre_local else None
     )
+
+    # Técnico Federal (#17)
+    assert js["cotasTec"]["modalidade_mais_especifica"] == py_cotas_tec.modalidade_mais_especifica
+    assert (
+        js["cotasTec"]["modalidades_elegiveis_em_cascata"]
+        == py_cotas_tec.modalidades_elegiveis_em_cascata
+    )
+    assert (
+        js["cotasTec"]["ordem_remanejamento_sugerida"] == py_cotas_tec.ordem_remanejamento_sugerida
+    )
+    assert (
+        Decimal(str(js["cotasTec"]["renda_per_capita"])).quantize(Decimal("0.01"))
+        == py_cotas_tec.renda_per_capita
+    )
+    assert [g["categoria"] for g in js["cotasTec"]["checklist_documental"]] == [
+        g.categoria for g in py_cotas_tec.checklist_documental
+    ]
+
+    # Partiu IF (#17)
+    assert js["partiuIf"]["situacao"] == py_partiu_if.situacao
+    assert js["partiuIf"]["grupos_prioritarios"] == py_partiu_if.grupos_prioritarios
+    assert (
+        Decimal(str(js["partiuIf"]["valor_total_estimado"])).quantize(Decimal("0.01"))
+        == py_partiu_if.valor_total_estimado
+    )
+    assert (
+        Decimal(str(js["partiuIf"]["ajuda_custo_mensal"])).quantize(Decimal("0.01"))
+        == py_partiu_if.ajuda_custo_mensal
+    )
+
+    # Vestibulinho ETEC (#17)
+    for py_e, js_e in (
+        (py_etec_simples, js["etecSimples"]),
+        (py_etec_apt, js["etecApt"]),
+        (py_etec_esp, js["etecEsp"]),
+    ):
+        assert js_e["pontuacao_acrescida_aplicavel"] == py_e.pontuacao_acrescida_aplicavel
+        assert js_e["formula_aplicada"] == py_e.formula_aplicada
+        assert Decimal(str(js_e["nota_base"])).quantize(Decimal("0.01")) == py_e.nota_base
+        assert Decimal(str(js_e["nota_final"])).quantize(Decimal("0.01")) == py_e.nota_final
+        assert (
+            Decimal(str(js_e["ganho_pontuacao_acrescida"])).quantize(Decimal("0.01"))
+            == py_e.ganho_pontuacao_acrescida
+        )
+        assert js_e["supera_maximo_prova"] == py_e.supera_maximo_prova
+        assert js_e["vagas_reservadas_pcd_turma"] == py_e.vagas_reservadas_pcd_turma
+        assert [r["sigla"] for r in js_e["redes_estaduais_uf"]] == [
+            r.sigla for r in py_e.redes_estaduais_uf
+        ]
+
+    # ENCCEJA / ENEM Certificação (#18)
+    for py_c, js_c in (
+        (py_cert_encceja, js["certEncceja"]),
+        (py_cert_enem_sp, js["certEnemSp"]),
+        (py_cert_enem_df, js["certEnemDf"]),
+    ):
+        assert js_c["status_geral"] == py_c.status_geral
+        assert js_c["etapa_certificada"] == py_c.etapa_certificada
+        assert js_c["redacao_aprovada"] == py_c.redacao_aprovada
+        assert (
+            Decimal(str(js_c["faltam_pontos_redacao"])).quantize(Decimal("0.01"))
+            == py_c.faltam_pontos_redacao
+        )
+        assert js_c["areas_para_declaracao_parcial"] == py_c.areas_para_declaracao_parcial
+        assert js_c["areas_pendentes"] == py_c.areas_pendentes
+        assert js_c["habilita_cotas_lei_14723"] == py_c.habilita_cotas_lei_14723
+        assert [a["status"] for a in js_c["areas_detalhadas"]] == [
+            a.status for a in py_c.areas_detalhadas
+        ]
+        assert [
+            Decimal(str(a["faltam_pontos"])).quantize(Decimal("0.01"))
+            if a["faltam_pontos"] is not None
+            else None
+            for a in js_c["areas_detalhadas"]
+        ] == [a.faltam_pontos for a in py_c.areas_detalhadas]
+        assert (
+            js_c["orientacao_certificadora_uf"]["canal_recomendado"]
+            == py_c.orientacao_certificadora_uf.canal_recomendado
+        )
+
+    # Orientador Rotas EJA (#18)
+    assert (
+        js["rotasEja"]["pode_certificar_direto_medio_18_mais"]
+        == py_rotas_eja.pode_certificar_direto_medio_18_mais
+    )
+    assert js["rotasEja"]["potencial_pe_de_meia_eja"] == py_rotas_eja.potencial_pe_de_meia_eja
+    assert [r["codigo"] for r in js["rotasEja"]["rotas_recomendadas"]] == [
+        r.codigo for r in py_rotas_eja.rotas_recomendadas
+    ]
+    assert [r["prioridade"] for r in js["rotasEja"]["rotas_recomendadas"]] == [
+        r.prioridade for r in py_rotas_eja.rotas_recomendadas
+    ]
 
     # Zero-PII JS
     assert len(js["piiHits"]["cpf"]) >= 1

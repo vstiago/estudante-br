@@ -12,6 +12,8 @@ const PRECACHE_URLS = [
   "./js/estagio.js",
   "./js/aprendiz.js",
   "./js/meia-entrada.js",
+  "./js/tecnico.js",
+  "./js/eja.js",
   "./data/params.json",
   "./data/manifest.json",
   "./data/sisu-catalog.json.gz",

@@ -1,0 +1,91 @@
+# Regras oficiais do Vestibulinho ETEC (CPS-SP) e guia curado de redes técnicas estaduais.
+
+[etec]
+norma_pontuacao = "Decreto Estadual SP nº 49.602/2005 e Deliberação Ceeteps nº 8/2007"
+norma_cota_pcd = "Lei Estadual SP nº 18.167/2025 (proporção IBGE 2022 em SP: 6,3%)"
+url_oficial = "https://vestibulinho.etec.sp.gov.br/"
+criterios_desempate = [
+  "1º Maior pontuação obtida nas questões das competências definidas como prioritárias na Portaria do Vestibulinho.",
+  "2º Candidato com maior idade, respeitada a prioridade legal do Estatuto da Pessoa Idosa (60+ anos) quando aplicável.",
+  "3º Critérios complementares ou sorteio público conforme ordem publicada no Manual do Candidato vigente.",
+]
+
+[[redes_estaduais]]
+uf = "SP"
+sigla = "ETEC / CPS"
+nome = "Escolas Técnicas Estaduais do Centro Paula Souza"
+forma_ingresso = "Vestibulinho unificado semestral (50 questões objetivas + prova de aptidão para cursos específicos)"
+acoes_afirmativas = "Sistema de Pontuação Acrescida (+3% afrodescendente, +10% escola pública 6º-9º ano, +13% ambos) + reserva PcD (Lei Estadual nº 18.167/2025)."
+url_oficial = "https://vestibulinho.etec.sp.gov.br/"
+
+[[redes_estaduais]]
+uf = "SP"
+sigla = "COTUCA / COTIL"
+nome = "Colégios Técnicos da UNICAMP (Campinas e Limeira)"
+forma_ingresso = "Processo seletivo unificado dos Colégios Técnicos da UNICAMP"
+acoes_afirmativas = "Política própria de reserva de vagas e inclusão social para escola pública e candidatos PPI em edital anual."
+url_oficial = "https://exame.cotuca.unicamp.br/"
+
+[[redes_estaduais]]
+uf = "RJ"
+sigla = "FAETEC"
+nome = "Fundação de Apoio à Escola Técnica do Estado do Rio de Janeiro"
+forma_ingresso = "Sorteio público e/ou prova objetiva conforme modalidade e edital semestral"
+acoes_afirmativas = "Reserva estadual para rede pública, renda per capita, negros/indígenas e PcD conforme legislação do RJ."
+url_oficial = "https://www.faetec.rj.gov.br/"
+
+[[redes_estaduais]]
+uf = "PE"
+sigla = "ETEs-PE"
+nome = "Escolas Técnicas Estaduais de Pernambuco (SEE-PE)"
+forma_ingresso = "Seleção estadual anual/semestral por prova objetiva ou análise de desempenho (Integrado e Subsequente)"
+acoes_afirmativas = "Prioridade percentual de vagas para estudantes oriundos integralmente da rede pública estadual/municipal."
+url_oficial = "https://sisacad.educacao.pe.gov.br/sissel/"
+
+[[redes_estaduais]]
+uf = "CE"
+sigla = "EEEPs-CE"
+nome = "Escolas Estaduais de Educação Profissional do Ceará (SEDUC-CE)"
+forma_ingresso = "Seleção por histórico escolar do Ensino Fundamental por escola estadual"
+acoes_afirmativas = "Reserva majoritária (em regra 80%) para estudantes da rede pública de ensino e PcD."
+url_oficial = "https://www.seduc.ce.gov.br/"
+
+[[redes_estaduais]]
+uf = "MG"
+sigla = "Trilhas de Futuro"
+nome = "Programa Trilhas de Futuro e Escolas Técnicas Estaduais de MG (SEE-MG)"
+forma_ingresso = "Inscrição centralizada com classificação socioeconômica/sorteio em cursos técnicos gratuitos"
+acoes_afirmativas = "Prioridade para estudantes da rede pública estadual e vulnerabilidade socioeconômica."
+url_oficial = "https://www.trilhasdefuturo.mg.gov.br/"
+
+[[redes_estaduais]]
+uf = "BA"
+sigla = "CEEP / CETEP"
+nome = "Centros Estaduais e Territoriais de Educação Profissional da Bahia (SEC-BA)"
+forma_ingresso = "Sorteio eletrônico estadual ou matrícula direta para Técnico Integrado, Subsequente e PROEJA"
+acoes_afirmativas = "Seleção pública gratuita voltada à rede pública estadual."
+url_oficial = "https://www.educacao.ba.gov.br/"
+
+[[redes_estaduais]]
+uf = "RS"
+sigla = "Rede Técnica RS"
+nome = "Escolas Técnicas Estaduais do Rio Grande do Sul (SEDUC-RS)"
+forma_ingresso = "Inscrição unificada estadual e sorteio/classificação por escola técnica"
+acoes_afirmativas = "Acesso público gratuito com critérios definidos em edital estadual anual."
+url_oficial = "https://educacao.rs.gov.br/"
+
+[[redes_estaduais]]
+uf = "DF"
+sigla = "ETBs / CEP-DF"
+nome = "Escolas Técnicas e Centros de Educação Profissional do Distrito Federal (SEEDF)"
+forma_ingresso = "Processo seletivo e sorteio semestral pela SEEDF (Subsequente, Concomitante e PROEJA)"
+acoes_afirmativas = "Reserva para rede pública e pessoas com deficiência nos editais semestrais da SEEDF."
+url_oficial = "https://www.educacao.df.gov.br/"
+
+[[redes_estaduais]]
+uf = "PR"
+sigla = "CEEP / Rede PR"
+nome = "Colégios e Centros Estaduais de Educação Profissional do Paraná (SEED-PR)"
+forma_ingresso = "Seleção por classificação de notas escolares e matrícula via portal SEED-PR"
+acoes_afirmativas = "Vagas gratuitas integradas ao Ensino Médio e Subsequente na rede estadual."
+url_oficial = "https://www.educacao.pr.gov.br/"

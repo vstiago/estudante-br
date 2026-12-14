@@ -1,0 +1,148 @@
+# Instituições certificadoras de referência para Certificação via ENEM (Portaria INEP nº 7/2026) e ENCCEJA.
+
+[geral]
+norma_enem = "Portaria INEP nº 7, de 13/01/2026 (alterada pela Portaria INEP nº 15, de 16/01/2026) e Resolução CNE/CEB nº 3/2025"
+norma_encceja = "Edital INEP ENCCEJA Nacional e LDB (Lei nº 9.394/1996, art. 38)"
+portal_inep = "https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/encceja"
+portal_certificacao_enem = "https://www.gov.br/mec/pt-br/assuntos/noticias/2026/marco/enem-inep-lanca-sistema-que-emite-certificado-do-ensino-medio"
+observacao_rede_federal = "Os Institutos Federais (IFs) atuam como instituições certificadoras em todo o país (27 UFs) e possuem emissão digital integrada (incluindo plataforma INEP–IFSP para ENEM e sistemas SUAP/Gov.br para ENCCEJA)."
+
+[[ufs]]
+uf = "SP"
+secretaria_estadual = "SEDUC-SP"
+secretaria_emite_enem = false
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFSP"
+permite_combinar_enem_encceja = false
+observacao = "A SEDUC-SP NÃO aderiu à certificação nem à declaração parcial de proficiência pelo ENEM (SED-08431). Solicite via IFSP ou pelo sistema digital INEP–IFSP."
+url_referencia = "https://atendimento.educacao.sp.gov.br/knowledgebase/article/SED-08431/pt-br"
+
+[[ufs]]
+uf = "DF"
+secretaria_estadual = "SEEDF"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFB"
+permite_combinar_enem_encceja = true
+observacao = "No Distrito Federal, normas locais da SEEDF permitem aproveitar e somar proficiências parciais obtidas no ENEM e no ENCCEJA para concluir o Ensino Médio."
+url_referencia = "https://www.educacao.df.gov.br/"
+
+[[ufs]]
+uf = "RJ"
+secretaria_estadual = "SEEDUC-RJ"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFRJ / IFF / CEFET-RJ"
+permite_combinar_enem_encceja = false
+observacao = "Confirme na adesão vigente do INEP se o pedido deve ser protocolado na rede estadual ou nos institutos federais (IFRJ, IFF ou CEFET-RJ)."
+url_referencia = "https://www.seeduc.rj.gov.br/"
+
+[[ufs]]
+uf = "MG"
+secretaria_estadual = "SEE-MG"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFMG / IFNMG / IFSULDEMINAS / IFTM / IF Sudeste MG"
+permite_combinar_enem_encceja = false
+observacao = "Minas Gerais conta com múltiplos Institutos Federais e Superintendências Regionais da SEE-MG habilitados para certificação."
+url_referencia = "https://www.educacao.mg.gov.br/"
+
+[[ufs]]
+uf = "BA"
+secretaria_estadual = "SEC-BA"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFBA / IFBaiano"
+permite_combinar_enem_encceja = false
+observacao = "Emissão via unidades certificadoras da SEC-BA ou pelo IFBA / IFBaiano conforme lista oficial de adesão do INEP."
+url_referencia = "https://www.educacao.ba.gov.br/"
+
+[[ufs]]
+uf = "RS"
+secretaria_estadual = "SEDUC-RS"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFRS / IFSul / IFFar"
+permite_combinar_enem_encceja = false
+observacao = "Atendimento pelos NEEJAs / Coordenadorias da SEDUC-RS ou pelos campi do IFRS, IFSul e IFFar."
+url_referencia = "https://educacao.rs.gov.br/"
+
+[[ufs]]
+uf = "PR"
+secretaria_estadual = "SEED-PR"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFPR"
+permite_combinar_enem_encceja = false
+observacao = "Solicitação junto aos CEEBJAs / Núcleos Regionais da SEED-PR ou via Instituto Federal do Paraná (IFPR)."
+url_referencia = "https://www.educacao.pr.gov.br/"
+
+[[ufs]]
+uf = "SC"
+secretaria_estadual = "SED-SC"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFSC / IFC"
+permite_combinar_enem_encceja = false
+observacao = "Solicitação junto aos CEJAs da SED-SC ou nos campi do IFSC e IFC."
+url_referencia = "https://www.sed.sc.gov.br/"
+
+[[ufs]]
+uf = "PE"
+secretaria_estadual = "SEE-PE"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFPE / IFSertãoPE"
+permite_combinar_enem_encceja = false
+observacao = "Emissão pela SEE-PE ou pelos Institutos Federais em Pernambuco conforme adesão do INEP."
+url_referencia = "https://portal.educacao.pe.gov.br/"
+
+[[ufs]]
+uf = "CE"
+secretaria_estadual = "SEDUC-CE"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFCE"
+permite_combinar_enem_encceja = false
+observacao = "Atendimento pelos CEJAs da SEDUC-CE ou pelo portal de certificação do IFCE."
+url_referencia = "https://www.seduc.ce.gov.br/"
+
+[[ufs]]
+uf = "RN"
+secretaria_estadual = "SEEC-RN"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFRN (SUAP Gov.br)"
+permite_combinar_enem_encceja = false
+observacao = "O IFRN disponibiliza emissão digital direta pelo SUAP integrado ao Gov.br cruzando os resultados enviados pelo INEP."
+url_referencia = "https://portal.ifrn.edu.br/"
+
+[[ufs]]
+uf = "GO"
+secretaria_estadual = "SEDUC-GO"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFG / IF Goiano"
+permite_combinar_enem_encceja = false
+observacao = "Atendimento pela SEDUC-GO ou pelos campi do IFG e IF Goiano."
+url_referencia = "https://site.educacao.go.gov.br/"
+
+[[ufs]]
+uf = "PA"
+secretaria_estadual = "SEDUC-PA"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFPA"
+permite_combinar_enem_encceja = false
+observacao = "Solicitação via SEDUC-PA ou Instituto Federal do Pará (IFPA)."
+url_referencia = "https://www.seduc.pa.gov.br/"
+
+[[ufs]]
+uf = "AM"
+secretaria_estadual = "SEDUC-AM"
+secretaria_emite_enem = true
+secretaria_emite_encceja = true
+instituto_federal_referencia = "IFAM"
+permite_combinar_enem_encceja = false
+observacao = "Solicitação via SEDUC-AM ou Instituto Federal do Amazonas (IFAM)."
+url_referencia = "https://www.seduc.am.gov.br/"
