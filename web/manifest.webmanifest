@@ -1,7 +1,7 @@
 {
   "name": "estudante-br — Guia e Calculadoras Zero-PII para Estudantes",
   "short_name": "estudante-br",
-  "description": "Plataforma gratuita, 100% offline e zero-PII: Simulador SISU Multi-ENEM, Lei de Cotas, FIES, PNAES/Bolsas, Estágio, Jovem Aprendiz e Meia-Entrada.",
+  "description": "Hub 100% offline e Zero-PII com 14 módulos para estudantes (SISU/e-MEC, Cotas, FIES, IF/ETEC/CNCT, EJA, Educação Básica/IDEB, Estágio e Meia-Entrada), Dossiê A4, Protocolo e QR.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -32,6 +32,32 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "SISU Multi-ENEM",
+      "short_name": "SISU",
+      "url": "./sisu/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Lei de Cotas 14.723",
+      "short_name": "Cotas",
+      "url": "./cotas/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Catálogo Técnico CNCT",
+      "short_name": "Técnico",
+      "url": "./catalogo-tecnico/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Escolas Básicas & IDEB",
+      "short_name": "Escolas",
+      "url": "./escolas/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

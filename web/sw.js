@@ -1,4 +1,4 @@
-const CACHE_NAME = "estudante-br-v0.4.0";
+const CACHE_NAME = "estudante-br-v0.5.0";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -19,6 +19,11 @@ const PRECACHE_URLS = [
   "./js/escolas.js",
   "./js/material-escolar.js",
   "./js/tecnico-catalogo.js",
+  "./js/qrcode.js",
+  "./js/share-state.js",
+  "./js/shared-state.js",
+  "./js/report-tools.js",
+  "./js/webmcp.js",
   "./data/params.json",
   "./data/manifest.json",
   "./data/sisu-catalog.json.gz",
@@ -27,6 +32,7 @@ const PRECACHE_URLS = [
   "./data/escolas-manifest.json",
   "./manifest.webmanifest",
   "./llms.txt",
+  "./og-image.png",
   "./icons/icon.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

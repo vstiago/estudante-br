@@ -7,10 +7,10 @@
 - Pacote PyPI: `uvx estudante-br` (`estudante-br`)
 - Official MCP Registry: `io.github.vstiago/estudante-br` (`estudante-br serve` / `estudante-br-mcp`)
 
-## Política Zero-PII (LGPD-by-design)
-Todas as calculadoras e catálogos operam determinísticamente sem envio de dados pessoais identificáveis (CPF, NIS, número de inscrição ENEM, RG, matrícula ou e-mail).
+## Política Zero-PII & Recursos PWA (LGPD-by-design)
+Todas as calculadoras e catálogos operam determinísticamente sem envio de dados pessoais identificáveis (CPF, NIS, número de inscrição ENEM, RG, matrícula ou e-mail). No PWA (`https://vstiago.github.io/estudante-br/`), todos os **14 módulos** contam com Hub Inteligente com triagem e cenários prontos, controle de tamanho de fonte (`A−/A/A+`), perfil compartilhado em sessão Zero-PII, **Dossiê A4 imprimível**, **Cópia de Resumo**, **Texto formal para Protocolo**, **Compartilhamento por Link (`#fragmento`) + QR Code SVG offline**, exportação de **Calendário 2027 (`.ics`)** e adaptador **WebMCP (`navigator.modelContext`)** com 22 tools read-only.
 
-## Ferramentas Disponíveis (14 módulos v0.4)
+## Ferramentas Disponíveis (14 módulos)
 1. `/sisu/` — Simulador SISU Multi-ENEM 2027 (melhor média entre ENEM 2024, 2025 e 2026 por oferta, mínimos, desempate oficial MEC, bônus regional com alerta ADI 7486, selo Pé-de-Meia Licenciaturas, indicadores trienais INEP/e-MEC IGC/CPC/ENADE/Enamed e documentação por IES).
 2. `/cotas/` — Classificador da Nova Lei de Cotas (Lei nº 14.723/2023), teto de 1 salário mínimo per capita, ordem em cascata (1º AC) e checklist documental de matrícula.
 3. `/fies/` — Simulador financeiro do FIES, FIES Social, Compromisso FIES (Res. CG-Fies 63/2025), combo ProUni 50% + FIES 50% e parcela travada em 13%.

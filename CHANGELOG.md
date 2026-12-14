@@ -2,6 +2,21 @@
 
 Todas as mudanças relevantes deste projeto seguem [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e Versionamento Semântico (`SemVer`).
 
+## [0.5.0] - 2026-12-14
+
+### Adicionado
+- **Hub Inteligente, Controle de Fonte, Triagem & Cenários (`#27`, WBS 11.1):**
+  - Substituição da faixa horizontal de 14 abas pelo modelo de Hub estilo `direitos-br` (busca instantânea, triagem guiada em 5 cenários práticos, 8 cenários prontos de 1 clique, filtro por 4 categorias em cards de 2 colunas e barra sticky `#active-calc-bar` com `← Todos os módulos (14)`, breadcrumb, `Ver resultado ↓` e `<select>` agrupado).
+  - Controle persistente de tamanho de fonte (`A−`, `A`, `A+`) via `data-font-scale` (`sm`/`md`/`lg`/`xl`) e links diretos para `direitos-br` e `mei-br` no cabeçalho e rodapé.
+- **Dossiê A4, Copiar Resumo, Texto para Protocolo, Link/QR Offline & `.ics` (`#28`, WBS 11.2):**
+  - Novos módulos [`web/js/report-tools.js`](web/js/report-tools.js), [`web/js/share-state.js`](web/js/share-state.js) e [`web/js/qrcode.js`](web/js/qrcode.js) (ISO/IEC 18004 SVG puro sem dependências) montando barra de ações em todos os 14 módulos: **Imprimir Dossiê (A4)** (com cabeçalho de parâmetros + QR opcional), **Copiar Resumo**, **Texto para Protocolo** com 14 minutas formais (SISU/Fala.BR, Heteroidentificação, CPSA/Caixa, PRAE, IF/ETEC, EJA/INEP, Direção Escolar/SEDUC/Conselho Tutelar/MP, PROCON e MTE/MPT), **Compartilhar Link/QR** exclusivamente via `#fragmento` (nunca `?query`, validado Zero-PII) e exportação da agenda estudantil 2027 (`.ics`).
+- **Perfil Compartilhado Zero-PII, Sugestões Contextuais & WebMCP (`#29`, WBS 11.3):**
+  - [`web/js/shared-state.js`](web/js/shared-state.js) reaproveitando `uf`, `renda_familiar`, `pessoas_familia`, `cadunico`, `escola_publica`, `pcd` e `idade` entre os formulários via `sessionStorage` (limpo no botão *"Apagar meus dados locais"*).
+  - Faixa pós-resultado `#companion-links-slot` com atalhos internos de próximo passo e links contextuais para `direitos-br` e `mei-br`.
+  - Adaptador WebMCP [`web/js/webmcp.js`](web/js/webmcp.js) registrando as **22 ferramentas `read_only` Zero-PII** diretamente no navegador (`navigator.modelContext`).
+- **SEO, Cartão Social OG & QA (`#30`, WBS 11.4):**
+  - Imagem social `web/og-image.png` (`1200×630`), metadados `og:image` / `twitter:card` (reescritos por rota no [`build_web_pages.py`](scripts/build_web_pages.py)), `JSON-LD WebApplication`, atalhos em [`manifest.webmanifest`](web/manifest.webmanifest) e cobertura completa de testes Node 22 + Browser QA desktop/mobile.
+
 ## [0.4.0] - 2026-12-14
 
 ### Adicionado

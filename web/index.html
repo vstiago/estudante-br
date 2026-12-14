@@ -18,6 +18,16 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://vstiago.github.io/estudante-br/" />
+    <meta property="og:image" content="https://vstiago.github.io/estudante-br/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="estudante-br — Plataforma Offline e Zero-PII para Estudantes Brasileiros" />
+    <meta
+      name="twitter:description"
+      content="Simule SISU, Cotas 14.723, FIES, IF/ETEC/CNCT, EJA/ENCCEJA, Frequência Escolar, Corte 31/03, AEE, Material Escolar, Escolas IDEB, Estágio e Meia-Entrada."
+    />
+    <meta name="twitter:image" content="https://vstiago.github.io/estudante-br/og-image.png" />
     <meta name="theme-color" content="#146341" />
     <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href="https://vstiago.github.io/estudante-br/" />
@@ -30,22 +40,59 @@
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
     />
     <link rel="stylesheet" href="./styles.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "estudante-br — Hub Zero-PII para Estudantes Brasileiros",
+            "url": "https://vstiago.github.io/estudante-br/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript",
+            "inLanguage": "pt-BR",
+            "isAccessibleForFree": true,
+            "license": "https://opensource.org/licenses/MIT",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "BRL"
+            },
+            "featureList": [
+              "Simulador SISU Multi-ENEM (2024, 2025 e 2026) com indicadores e-MEC/INEP",
+              "Nova Lei de Cotas (Lei nº 14.723/2023) em cascata e checklist documental",
+              "Simulador FIES Social/Regular e ProUni 50%",
+              "PNAES (Lei nº 14.914/2024) e Matriz de Acúmulo de Bolsas",
+              "Cotas Técnico Federal, Partiu IF, Pontuação ETEC e Catálogo CNCT 5ª ed.",
+              "Certificação EJA, ENCCEJA e ENEM (Portaria INEP nº 7/2026)",
+              "Educação Básica: Frequência 60/75/80%, Corte 31/03, AEE/LBI, Lei 15.100, Material 12.886 e Escolas IDEB",
+              "Lei do Estágio (11.788), Jovem Aprendiz (CLT 428) e Meia-Entrada / ID Jovem"
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body data-base-path="./">
     <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
 
-    <header class="site-header">
+    <header class="site-header no-print">
       <div class="wrap">
         <div class="header-row">
           <div class="brand-block">
-            <img class="brand-mark" src="./icons/icon.svg" alt="" width="44" height="44" />
             <div>
-              <h1 class="brand-title">estudante-br</h1>
-              <p class="brand-sub">
-                Calculadoras determinísticas, <strong>100% offline no navegador</strong> e
-                <strong>Zero-PII</strong> (sem CPF, NIS ou inscrição do ENEM) para acesso e
-                permanência estudantil.
-              </p>
+              <a href="./" id="btn-brand-home" class="brand-home-link" aria-label="Voltar ao Hub do estudante-br">
+                <img class="brand-mark" src="./icons/icon.svg" alt="" width="44" height="44" />
+                <div>
+                  <h1 class="brand-title">estudante-br</h1>
+                  <p class="brand-sub">
+                    Calculadoras determinísticas, <strong>100% offline no navegador</strong> e
+                    <strong>Zero-PII</strong> (sem CPF, NIS ou inscrição do ENEM) para acesso e
+                    permanência estudantil.
+                  </p>
+                </div>
+              </a>
               <div class="badges-row">
                 <span class="badge badge-green">Zero-PII (LGPD-by-design)</span>
                 <span class="badge badge-blue" id="active-version-badge">Carregando competência…</span>
@@ -55,6 +102,17 @@
           </div>
 
           <div class="header-controls">
+            <div class="header-utility-row">
+              <div class="font-controls" role="group" aria-label="Tamanho da letra">
+                <span class="font-controls-label">Letra:</span>
+                <button type="button" class="btn btn-sm font-btn" id="btn-font-dec" aria-label="Diminuir tamanho da letra">A−</button>
+                <button type="button" class="btn btn-sm font-btn is-active" id="btn-font-reset" aria-label="Tamanho padrão da letra" aria-pressed="true">A</button>
+                <button type="button" class="btn btn-sm font-btn" id="btn-font-inc" aria-label="Aumentar tamanho da letra">A+</button>
+              </div>
+              <a href="https://vstiago.github.io/direitos-br/" class="topbar-link" target="_blank" rel="noopener noreferrer">direitos-br ↗</a>
+              <a href="https://vstiago.github.io/mei-br/" class="topbar-link" target="_blank" rel="noopener noreferrer">mei-br ↗</a>
+              <a href="https://github.com/vstiago/estudante-br" class="topbar-link" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+            </div>
             <div class="control-group">
               <label for="competencia-select">Tabela normativa (TOML)</label>
               <select id="competencia-select"></select>
@@ -68,103 +126,275 @@
       </div>
     </header>
 
-    <nav class="tabs-shell no-print" aria-label="Calculadoras estudantis">
-      <div class="wrap">
-        <div class="profile-bar" role="group" aria-label="Filtrar calculadoras por perfil de estudante">
-          <span class="profile-bar-label">Seu momento:</span>
-          <div class="profile-pills">
-            <button type="button" class="profile-pill active" data-profile-filter="todos" aria-pressed="true">
-              Todos (14)
-            </button>
-            <button type="button" class="profile-pill" data-profile-filter="basica" aria-pressed="false">
-              Educação Básica &amp; Escola
-            </button>
-            <button type="button" class="profile-pill" data-profile-filter="universidade" aria-pressed="false">
-              ENEM · SISU · FIES
-            </button>
-            <button type="button" class="profile-pill" data-profile-filter="tecnico" aria-pressed="false">
-              Ensino Técnico · IF · ETEC
-            </button>
-            <button type="button" class="profile-pill" data-profile-filter="eja" aria-pressed="false">
-              EJA · ENCCEJA · Certificação
-            </button>
-            <button type="button" class="profile-pill" data-profile-filter="trabalho" aria-pressed="false">
-              Estágio · Aprendiz · Direitos
-            </button>
-          </div>
+    <div id="active-calc-bar" class="active-calc-bar no-print" hidden>
+      <div class="wrap active-calc-inner">
+        <button type="button" id="btn-back-hub" class="btn btn-primary btn-sm">
+          ← Todos os módulos (14)
+        </button>
+        <div class="active-calc-meta">
+          <span id="active-calc-breadcrumb" class="active-calc-breadcrumb"></span>
         </div>
-        <div class="tabs-list" role="tablist" aria-label="Módulos do estudante-br">
-          <button type="button" role="tab" id="tab-sisu" data-tab="sisu" data-profile="universidade" aria-controls="panel-sisu" aria-selected="true" class="tab-btn">
-            <span class="tab-title">SISU Multi-ENEM</span>
-            <span class="tab-sub">2024 · 2025 · 2026</span>
+        <div class="active-calc-actions">
+          <button type="button" id="btn-jump-result" class="btn btn-sm">
+            Ver resultado ↓
           </button>
-          <button type="button" role="tab" id="tab-cotas" data-tab="cotas" data-profile="universidade" aria-controls="panel-cotas" aria-selected="false" class="tab-btn">
-            <span class="tab-title">Lei de Cotas</span>
-            <span class="tab-sub">Cascata &amp; Checklist</span>
-          </button>
-          <button type="button" role="tab" id="tab-fies" data-tab="fies" data-profile="universidade" aria-controls="panel-fies" aria-selected="false" class="tab-btn">
-            <span class="tab-title">FIES &amp; ProUni</span>
-            <span class="tab-sub">Social · Teto Res. 63</span>
-          </button>
-          <button type="button" role="tab" id="tab-bolsas" data-tab="bolsas" data-profile="universidade tecnico trabalho" aria-controls="panel-bolsas" aria-selected="false" class="tab-btn">
-            <span class="tab-title">PNAES &amp; Bolsas</span>
-            <span class="tab-sub">Acúmulo · PBP · CadÚnico</span>
-          </button>
-          <button type="button" role="tab" id="tab-tecnico" data-tab="tecnico" data-profile="tecnico eja" aria-controls="panel-tecnico" aria-selected="false" class="tab-btn">
-            <span class="tab-title">Técnico · IF · ETEC</span>
-            <span class="tab-sub">ETEC · Cotas · Partiu IF</span>
-          </button>
-          <button type="button" role="tab" id="tab-catalogo-tecnico" data-tab="catalogo-tecnico" data-profile="tecnico" aria-controls="panel-catalogo-tecnico" aria-selected="false" class="tab-btn">
-            <span class="tab-title">Catálogo Técnico</span>
-            <span class="tab-sub">IFs · ETEC · CNCT</span>
-          </button>
-          <button type="button" role="tab" id="tab-eja" data-tab="eja" data-profile="eja" aria-controls="panel-eja" aria-selected="false" class="tab-btn">
-            <span class="tab-title">EJA · ENCCEJA</span>
-            <span class="tab-sub">Certificação &amp; Rotas</span>
-          </button>
-          <button type="button" role="tab" id="tab-frequencia" data-tab="frequencia" data-profile="basica tecnico eja" aria-controls="panel-frequencia" aria-selected="false" class="tab-btn">
-            <span class="tab-title">Frequência &amp; NEM</span>
-            <span class="tab-sub">60% · 75% · 80% · 14.945</span>
-          </button>
-          <button type="button" role="tab" id="tab-basica" data-tab="basica" data-profile="basica" aria-controls="panel-basica" aria-selected="false" class="tab-btn">
-            <span class="tab-title">Corte · AEE · Lei 15.100</span>
-            <span class="tab-sub">31/03 · Inclusão · Escola</span>
-          </button>
-          <button type="button" role="tab" id="tab-escolas" data-tab="escolas" data-profile="basica" aria-controls="panel-escolas" aria-selected="false" class="tab-btn">
-            <span class="tab-title">Escolas Básicas</span>
-            <span class="tab-sub">Censo · IDEB · AEE</span>
-          </button>
-          <button type="button" role="tab" id="tab-material-escolar" data-tab="material-escolar" data-profile="basica" aria-controls="panel-material-escolar" aria-selected="false" class="tab-btn">
-            <span class="tab-title">Material &amp; Privada</span>
-            <span class="tab-sub">Lei 12.886 · Lei 9.870</span>
-          </button>
-          <button type="button" role="tab" id="tab-estagio" data-tab="estagio" data-profile="universidade tecnico eja trabalho" aria-controls="panel-estagio" aria-selected="false" class="tab-btn">
-            <span class="tab-title">Lei do Estágio</span>
-            <span class="tab-sub">Recesso · Fraude CLT</span>
-          </button>
-          <button type="button" role="tab" id="tab-aprendiz" data-tab="aprendiz" data-profile="tecnico trabalho" aria-controls="panel-aprendiz" aria-selected="false" class="tab-btn">
-            <span class="tab-title">Jovem Aprendiz</span>
-            <span class="tab-sub">Piso · FGTS 2% · BPC</span>
-          </button>
-          <button type="button" role="tab" id="tab-meia-entrada" data-tab="meia-entrada" data-profile="basica universidade tecnico eja trabalho" aria-controls="panel-meia-entrada" aria-selected="false" class="tab-btn">
-            <span class="tab-title">Meia-Entrada</span>
-            <span class="tab-sub">CIE/DNE · ID Jovem · UF</span>
-          </button>
+          <label class="quick-switch-wrap">
+            <span class="sr-only">Trocar de módulo</span>
+            <select id="quick-calc-select" class="quick-calc-select" aria-label="Trocar de módulo">
+              <optgroup label="Ensino Superior (4)">
+                <option value="sisu">SISU Multi-ENEM (2024–2026) &amp; e-MEC</option>
+                <option value="cotas">Nova Lei de Cotas (14.723) &amp; Checklist</option>
+                <option value="fies">Simulador FIES, FIES Social &amp; ProUni 50%</option>
+                <option value="bolsas">PNAES (14.914) &amp; Acúmulo de Bolsas</option>
+              </optgroup>
+              <optgroup label="Ensino Técnico &amp; EJA (3)">
+                <option value="tecnico">Técnico · IFs · ETEC &amp; Partiu IF</option>
+                <option value="catalogo-tecnico">Catálogo Técnico Público (CNCT 5ª ed.)</option>
+                <option value="eja">EJA, ENCCEJA &amp; Certificação ENEM</option>
+              </optgroup>
+              <optgroup label="Educação Básica &amp; Escolas (4)">
+                <option value="frequencia">Frequência (60/75/80%) &amp; Novo Ensino Médio</option>
+                <option value="basica">Corte 31/03, Vaga, Inclusão/AEE &amp; Lei 15.100</option>
+                <option value="escolas">Escolas Básicas por UF (Censo + IDEB)</option>
+                <option value="material-escolar">Material Escolar (12.886) &amp; Escola Privada</option>
+              </optgroup>
+              <optgroup label="Estágio, Aprendiz &amp; Direitos (3)">
+                <option value="estagio">Lei do Estágio (11.788) &amp; Fraude CLT</option>
+                <option value="aprendiz">Jovem Aprendiz (CLT 428 / FGTS 2%)</option>
+                <option value="meia-entrada">Meia-Entrada (CIE/DNE), ID Jovem &amp; Passe Livre</option>
+              </optgroup>
+            </select>
+          </label>
         </div>
       </div>
-    </nav>
+    </div>
 
     <main id="main-content" class="wrap">
-      <div class="privacy-banner" role="status" aria-live="polite">
+      <div class="privacy-banner no-print" role="status" aria-live="polite">
         <span>
           <strong>Modo 100% local e anônimo:</strong> nenhum dado digitado sai do seu aparelho, sem
-          cookies de rastreio e sem campos pessoais (CPF/ENEM).
+          cookies de rastreio e sem campos pessoais (CPF/ENEM). Parâmetros comuns são compartilhados
+          automaticamente na sessão sem sair do navegador.
         </span>
         <span id="privacy-feedback" class="badge badge-green" hidden></span>
       </div>
 
+      <section id="hub-view" class="hub-view no-print" aria-label="Hub de módulos estudante-br">
+        <div class="hub-header">
+          <h2>Escolha a calculadora ou catálogo para o seu momento</h2>
+          <p class="hub-subtitle">
+            14 ferramentas cívicas offline com geração de <strong>Dossiê A4</strong>,
+            <strong>Texto para Protocolo</strong> e <strong>Link/QR Code</strong> sem nenhum dado pessoal.
+          </p>
+        </div>
+
+        <div class="hub-search-wrap">
+          <label for="hub-search" class="sr-only">Buscar calculadora, direito ou catálogo</label>
+          <input
+            id="hub-search"
+            type="search"
+            autocomplete="off"
+            placeholder="Buscar por SISU, ENEM, cotas, FIES, ETEC, AEE, material escolar, frequência, estágio, IDEB…"
+          />
+          <span id="hub-search-count" class="hub-search-count">14 módulos disponíveis</span>
+        </div>
+
+        <div id="hub-empty" class="hub-empty" hidden>
+          <p>Nenhum módulo encontrado para o termo digitado.</p>
+          <button type="button" id="btn-hub-clear-search" class="btn btn-sm">Mostrar todos os 14 módulos</button>
+        </div>
+
+        <div id="hub-triage" class="hub-triage" aria-label="Triagem guiada por situação">
+          <div class="triage-head">
+            <strong>Triagem rápida: qual é a sua situação agora?</strong>
+            <span>Escolha um cartão para ir direto aos módulos certos sem procurar tudo.</span>
+          </div>
+          <div class="triage-grid">
+            <button type="button" class="triage-btn" data-triage="universidade" aria-expanded="false">
+              <span class="triage-title">Vou entrar ou permaneço na universidade</span>
+              <span class="triage-sub">SISU 2024–2026, Cotas 14.723, FIES/ProUni e PNAES</span>
+            </button>
+            <button type="button" class="triage-btn" data-triage="tecnico" aria-expanded="false">
+              <span class="triage-title">Quero entrar em IF, CEFET ou ETEC</span>
+              <span class="triage-sub">Pontuação acrescida, Partiu IF, cotas e catálogo CNCT</span>
+            </button>
+            <button type="button" class="triage-btn" data-triage="eja" aria-expanded="false">
+              <span class="triage-title">Quero concluir Fundamental ou Médio (EJA)</span>
+              <span class="triage-sub">ENCCEJA, certificação ENEM, PROEJA e carga horária</span>
+            </button>
+            <button type="button" class="triage-btn" data-triage="basica" aria-expanded="false">
+              <span class="triage-title">Sou família ou aluno da Educação Básica</span>
+              <span class="triage-sub">Faltas/Pé-de-Meia, Corte 31/03, AEE, material e escolas IDEB</span>
+            </button>
+            <button type="button" class="triage-btn" data-triage="trabalho" aria-expanded="false">
+              <span class="triage-title">Faço estágio, aprendizagem ou busco direitos</span>
+              <span class="triage-sub">Recesso e fraude CLT, Jovem Aprendiz, CIE e Passe Livre</span>
+            </button>
+          </div>
+          <div id="hub-triage-panel" class="triage-panel" hidden></div>
+        </div>
+
+        <details id="hub-presets" class="presets-disclosure">
+          <summary>Cenários prontos (1 clique para testar sem digitar do zero)</summary>
+          <div class="preset-grid">
+            <button type="button" class="btn btn-sm" data-preset="sisu-eng-multi">SISU Multi-ENEM Engenharia (SP)</button>
+            <button type="button" class="btn btn-sm" data-preset="cotas-lb-ppi">Cotas Lei 14.723 (LB_PPI · 1 SM)</button>
+            <button type="button" class="btn btn-sm" data-preset="fies-social-med">FIES Social Medicina (CadÚnico)</button>
+            <button type="button" class="btn btn-sm" data-preset="etec-pontuacao">Vestibulinho ETEC (+13% acrescida)</button>
+            <button type="button" class="btn btn-sm" data-preset="eja-enem-2026">Certificação ENEM Médio (Port. 7/2026)</button>
+            <button type="button" class="btn btn-sm" data-preset="freq-pedemeia">Frequência 60/75/80% (Pé-de-Meia)</button>
+            <button type="button" class="btn btn-sm" data-preset="material-abusivo">Lista Material Escolar c/ Itens Proibidos</button>
+            <button type="button" class="btn btn-sm" data-preset="estagio-clt">Estágio 6h + Alerta Fraude CLT</button>
+          </div>
+        </details>
+
+        <div id="hub-filters" class="hub-category-filters" role="group" aria-label="Filtrar módulos por categoria">
+          <button type="button" class="hub-filter-chip is-active" data-group-filter="all" aria-pressed="true">Todos (14)</button>
+          <button type="button" class="hub-filter-chip" data-group-filter="superior" aria-pressed="false">Ensino Superior (4)</button>
+          <button type="button" class="hub-filter-chip" data-group-filter="tecnico_eja" aria-pressed="false">Técnico &amp; EJA (3)</button>
+          <button type="button" class="hub-filter-chip" data-group-filter="basica" aria-pressed="false">Educação Básica (4)</button>
+          <button type="button" class="hub-filter-chip" data-group-filter="trabalho_direitos" aria-pressed="false">Estágio &amp; Direitos (3)</button>
+        </div>
+
+        <div class="hub-group" data-group-section="superior">
+          <div class="hub-group-head">
+            <h3>Acesso &amp; Permanência no Ensino Superior</h3>
+            <p>SISU Multi-ENEM (2024–2026) com e-MEC, Cotas Lei 14.723, FIES/ProUni e PNAES.</p>
+          </div>
+          <div class="hub-grid">
+            <button type="button" id="tab-sisu" class="hub-card" data-tool="sisu" data-group="superior" data-keywords="sisu enem notas pesos corte emec enade cpc igc pe de meia licenciaturas ies">
+              <span class="hub-card-kicker">01 · ACESSO SUPERIOR</span>
+              <span class="hub-card-title">SISU Multi-ENEM &amp; e-MEC</span>
+              <span class="hub-card-desc">Escolhe sua melhor média entre ENEM 2024, 2025 e 2026, compara cortes, ENADE/CPC/IGC e documentos da IES.</span>
+              <span class="hub-card-cta">Abrir simulador →</span>
+            </button>
+            <button type="button" id="tab-cotas" class="hub-card" data-tool="cotas" data-group="superior" data-keywords="cotas 14723 lb ppi quilombola pcd renda salario minimo cascata heteroidentificacao checklist">
+              <span class="hub-card-kicker">02 · LEI 14.723/2023</span>
+              <span class="hub-card-title">Nova Lei de Cotas &amp; Checklist</span>
+              <span class="hub-card-desc">Classifica as 9 modalidades em cascata (1º Ampla Concorrência), confere teto de 1 SM e gera checklist de matrícula.</span>
+              <span class="hub-card-cta">Verificar cotas →</span>
+            </button>
+            <button type="button" id="tab-fies" class="hub-card" data-tool="fies" data-group="superior" data-keywords="fies social prouni financiamento medicina teto res 63 coparticipacao parcela 13%">
+              <span class="hub-card-kicker">03 · FINANCIAMENTO</span>
+              <span class="hub-card-title">FIES, FIES Social &amp; ProUni 50%</span>
+              <span class="hub-card-desc">Verifica FIES Social (até 100%), tetos semestrais da Res. 63/2025, combo com ProUni 50% e trava pós-formatura de 13%.</span>
+              <span class="hub-card-cta">Simular FIES →</span>
+            </button>
+            <button type="button" id="tab-bolsas" class="hub-card" data-tool="bolsas" data-group="superior" data-keywords="pnaes bolsas permanencia pbp pibic pibid capes pe de meia cadunico bolsa familia bpc">
+              <span class="hub-card-kicker">04 · PERMANÊNCIA</span>
+              <span class="hub-card-title">PNAES &amp; Acúmulo de Bolsas</span>
+              <span class="hub-card-desc">Checa prioridade no PNAES (Lei 14.914), Bolsa Permanência, compatibilidade entre bolsas e impacto no CadÚnico.</span>
+              <span class="hub-card-cta">Consultar bolsas →</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hub-group" data-group-section="tecnico_eja">
+          <div class="hub-group-head">
+            <h3>Ensino Técnico (IFs / ETEC / CNCT) &amp; EJA</h3>
+            <p>Acesso a Institutos Federais, Vestibulinho ETEC, catálogo público CNCT e certificação EJA.</p>
+          </div>
+          <div class="hub-grid">
+            <button type="button" id="tab-tecnico" class="hub-card" data-tool="tecnico" data-group="tecnico_eja" data-keywords="tecnico etec instituto federal partiu if pontuacao acrescida cotas vestibulinho">
+              <span class="hub-card-kicker">05 · VESTIBULINHOS</span>
+              <span class="hub-card-title">Técnico · IFs · ETEC &amp; Partiu IF</span>
+              <span class="hub-card-desc">Calcula Pontuação Acrescida da ETEC (+3%/+10%), cotas Lei 14.723 para IFs/CEFETs e elegibilidade ao Partiu IF.</span>
+              <span class="hub-card-cta">Simular acesso técnico →</span>
+            </button>
+            <button type="button" id="tab-catalogo-tecnico" class="hub-card" data-tool="catalogo-tecnico" data-group="tecnico_eja" data-keywords="catalogo tecnico cnct cursos rede federal if cefet etec carga horaria demanda pnp">
+              <span class="hub-card-kicker">06 · CATÁLOGO CNCT</span>
+              <span class="hub-card-title">Catálogo Técnico Público</span>
+              <span class="hub-card-desc">Pesquise offline 17.461 ofertas públicas (Rede Federal, ETEC e redes estaduais) com CNCT 5ª ed. e demanda.</span>
+              <span class="hub-card-cta">Explorar catálogo →</span>
+            </button>
+            <button type="button" id="tab-eja" class="hub-card" data-tool="eja" data-group="tecnico_eja" data-keywords="eja encceja certificacao enem portaria 7 proeja pe de meia eja supletivo">
+              <span class="hub-card-kicker">07 · CERTIFICAÇÃO</span>
+              <span class="hub-card-title">EJA, ENCCEJA &amp; Retorno ENEM</span>
+              <span class="hub-card-desc">Verifica certificação total ou parcial no ENCCEJA e ENEM (Portarias INEP 7 e 15/2026) e orienta rotas EJA/PROEJA.</span>
+              <span class="hub-card-cta">Avaliar certificação →</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hub-group" data-group-section="basica">
+          <div class="hub-group-head">
+            <h3>Educação Básica, Frequência &amp; Direitos Escolares</h3>
+            <p>Limites de faltas, Novo Ensino Médio, Corte 31/03, AEE/Inclusão, Material e Escolas por UF.</p>
+          </div>
+          <div class="hub-grid">
+            <button type="button" id="tab-frequencia" class="hub-card" data-tool="frequencia" data-group="basica" data-keywords="frequencia faltas 60% 75% 80% pe de meia afastamento gestacao novo ensino medio 14945">
+              <span class="hub-card-kicker">08 · FREQUÊNCIA &amp; NEM</span>
+              <span class="hub-card-title">Frequência (60/75/80%) &amp; Novo EM</span>
+              <span class="hub-card-desc">Compara pisos LDB (75%), EJA (60%) e Pé-de-Meia (80%), checa afastamentos amparados e carga da Lei 14.945.</span>
+              <span class="hub-card-cta">Calcular frequência →</span>
+            </button>
+            <button type="button" id="tab-basica" class="hub-card" data-tool="basica" data-group="basica" data-keywords="corte etario 31 marco vaga obrigatoria aee inclusao lbi tea autismo celular lei 15100">
+              <span class="hub-card-kicker">09 · INCLUSÃO &amp; VAGA</span>
+              <span class="hub-card-title">Corte 31/03, AEE &amp; Lei 15.100</span>
+              <span class="hub-card-desc">Define etapa escolar sem PII, audita inclusão/profissional de apoio sem taxa (ADI 5357) e exceções da Lei do Celular.</span>
+              <span class="hub-card-cta">Consultar direitos →</span>
+            </button>
+            <button type="button" id="tab-escolas" class="hub-card" data-tool="escolas" data-group="basica" data-keywords="escolas censo escolar ideb 2025 aee acessibilidade biblioteca psicologo uf municipios">
+              <span class="hub-card-kicker">10 · CENSO + IDEB</span>
+              <span class="hub-card-title">Escolas Básicas por UF</span>
+              <span class="hub-card-desc">Busca 181.065 escolas por UF (shard local verificado via SHA-256) com IDEB 2025, sala AEE, acessibilidade e apoio.</span>
+              <span class="hub-card-cta">Buscar escolas →</span>
+            </button>
+            <button type="button" id="tab-material-escolar" class="hub-card" data-tool="material-escolar" data-group="basica" data-keywords="material escolar lista itens proibidos lei 12886 escola privada reajuste 9870 desistencia">
+              <span class="hub-card-kicker">11 · PROTEÇÃO ESCOLAR</span>
+              <span class="hub-card-title">Material Escolar &amp; Escola Privada</span>
+              <span class="hub-card-desc">Audita itens proibidos de uso coletivo/marca (Lei 12.886) e analisa reajustes, multas e inadimplência (Lei 9.870).</span>
+              <span class="hub-card-cta">Auditar lista ou contrato →</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hub-group" data-group-section="trabalho_direitos">
+          <div class="hub-group-head">
+            <h3>Estágio, Jovem Aprendiz &amp; Benefícios Estudantis</h3>
+            <p>Proteção trabalhista na formação profissional, meia-entrada nacional e mobilidade.</p>
+          </div>
+          <div class="hub-grid">
+            <button type="button" id="tab-estagio" class="hub-card" data-tool="estagio" data-group="trabalho_direitos" data-keywords="estagio 11788 jornada 6h recesso ferias fraude clt tce seguro supervisor">
+              <span class="hub-card-kicker">12 · LEI 11.788/2008</span>
+              <span class="hub-card-title">Lei do Estágio &amp; Fraude CLT</span>
+              <span class="hub-card-desc">Calcula recesso remunerado proporcional, redução de jornada em provas e aponta 8 sinais de fraude trabalhista.</span>
+              <span class="hub-card-cta">Calcular estágio →</span>
+            </button>
+            <button type="button" id="tab-aprendiz" class="hub-card" data-tool="aprendiz" data-group="trabalho_direitos" data-keywords="jovem aprendiz clt 428 salario hora fgts 2% ferias bpc loas bolsa familia">
+              <span class="hub-card-kicker">13 · CLT ARTS. 428–433</span>
+              <span class="hub-card-title">Jovem Aprendiz</span>
+              <span class="hub-card-desc">Confere salário-hora mínimo, FGTS de 2%, férias escolares e proteção diferenciada no BPC vs. Bolsa Família.</span>
+              <span class="hub-card-cta">Simular aprendiz →</span>
+            </button>
+            <button type="button" id="tab-meia-entrada" class="hub-card" data-tool="meia-entrada" data-group="trabalho_direitos" data-keywords="meia entrada cie dne id jovem passe livre transporte ead uf">
+              <span class="hub-card-kicker">14 · CULTURA &amp; TRANSPORTE</span>
+              <span class="hub-card-title">Meia-Entrada, ID Jovem &amp; Passe Livre</span>
+              <span class="hub-card-desc">Verifica direito à CIE/DNE (presencial e EaD), ID Jovem (CadÚnico) e guia estadual/municipal de Passe Livre.</span>
+              <span class="hub-card-cta">Consultar direitos →</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hub-utilities">
+          <div>
+            <strong>Agenda Estudantil 2027 (.ics) &amp; Ecossistema Irmão</strong>
+            <div style="font-size:0.82rem;color:var(--ink-muted)">
+              Exporte marcos do ENEM/SISU/ENCCEJA/31-03 sem PII ou acesse simuladores complementares:
+            </div>
+          </div>
+          <div class="hub-utilities-links">
+            <button type="button" id="btn-export-ics" class="btn btn-sm btn-primary">Exportar Calendário 2027 (.ics)</button>
+            <a href="https://vstiago.github.io/direitos-br/#educacao" class="btn btn-sm" target="_blank" rel="noopener noreferrer">direitos-br · Pé-de-Meia/CadÚnico ↗</a>
+            <a href="https://vstiago.github.io/mei-br/" class="btn btn-sm" target="_blank" rel="noopener noreferrer">mei-br · MEI &amp; Autônomos ↗</a>
+          </div>
+        </div>
+      </section>
+
+      <div id="print-dossier-header" class="print-only print-dossier-header"></div>
+
       <!-- 1. SISU Multi-ENEM -->
-      <section id="panel-sisu" role="tabpanel" aria-labelledby="tab-sisu">
+      <section id="panel-sisu" role="tabpanel" aria-labelledby="tab-sisu" hidden>
         <div class="panel-grid">
           <form id="form-sisu" class="sheet calc-form">
             <h2>Simulador SISU Multi-ENEM (2024–2026)</h2>
@@ -1430,6 +1660,9 @@
           <div id="escolas-result" class="sheet" aria-live="polite"></div>
         </div>
       </section>
+
+      <aside id="companion-links-slot" class="companion-strip no-print" aria-label="Próximos passos e ecossistema irmão" hidden></aside>
+      <div id="print-dossier-footer" class="print-only print-dossier-footer"></div>
     </main>
 
     <footer class="site-footer no-print">
@@ -1445,17 +1678,82 @@
             <span>Calculadoras offline Zero-PII para MEI, Anexo XI, LC 238/2026 e NFS-e.</span>
           </a>
           <a class="ecosystem-link" href="https://github.com/vstiago/estudante-br" target="_blank" rel="noopener">
-            <strong>GitHub · PyPI · MCP v2 ↗</strong>
+            <strong>GitHub · PyPI · MCP v2 / WebMCP ↗</strong>
             <span><code>uvx estudante-br</code> · servidor MCP <code>io.github.vstiago/estudante-br</code></span>
           </a>
         </div>
         <p style="margin:0;font-size:0.8rem;color:var(--ink-muted)">
-          Ferramenta cívica informativa sem fins lucrativos. Dados locais ficam exclusivamente no
-          armazenamento deste navegador. Confirme editais específicos no Portal Acesso Único e na
-          instituição de ensino.
+          Plataforma cívica informativa sem fins lucrativos (14 módulos, Dossiê A4, Protocolo e Link/QR).
+          Dados locais ficam exclusivamente no armazenamento deste navegador. Confirme editais específicos
+          no Portal Acesso Único e na instituição de ensino.
         </p>
       </div>
     </footer>
+
+    <dialog id="share-modal" class="share-modal no-print" aria-labelledby="share-modal-title">
+      <div class="share-modal-card">
+        <div class="share-modal-head">
+          <h3 id="share-modal-title">Compartilhar configuração (100% offline · Zero-PII)</h3>
+          <button
+            type="button"
+            id="btn-close-share-modal"
+            class="btn btn-sm"
+            aria-label="Fechar janela de compartilhamento"
+          >
+            Fechar
+          </button>
+        </div>
+        <p class="share-modal-note">
+          Seus parâmetros vão apenas no <code>#fragmento</code> deste endereço (nunca enviados a
+          servidores HTTP) e nenhum dado pessoal entra no link ou no QR Code.
+        </p>
+        <div id="share-qr-container" class="qr-preview-box"></div>
+        <p id="share-qr-note" class="share-qr-note"></p>
+        <div class="share-url-row">
+          <input
+            id="share-url-input"
+            type="text"
+            readonly
+            aria-label="Link compartilhável sem dados pessoais"
+          />
+          <button type="button" id="btn-copy-share-url" class="btn btn-primary btn-sm">
+            Copiar link
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="protocol-modal" class="share-modal no-print" aria-labelledby="protocol-modal-title">
+      <div class="share-modal-card">
+        <div class="share-modal-head">
+          <h3 id="protocol-modal-title">Texto pronto para protocolo / atendimento</h3>
+          <button
+            type="button"
+            id="btn-close-protocol-modal"
+            class="btn btn-sm"
+            aria-label="Fechar janela de texto para protocolo"
+          >
+            Fechar
+          </button>
+        </div>
+        <p class="share-modal-note">
+          Minuta objetiva livre de dados pessoais. Preencha seu nome, CPF ou número de matrícula
+          apenas diretamente no portal oficial ou no atendimento presencial.
+        </p>
+        <textarea
+          id="protocol-draft-text"
+          class="protocol-draft-text"
+          rows="13"
+          aria-label="Rascunho do texto para protocolo"
+        ></textarea>
+        <div class="share-modal-actions">
+          <button type="button" id="btn-copy-protocol" class="btn btn-primary btn-sm">
+            Copiar texto do protocolo
+          </button>
+          <span id="protocol-feedback" class="badge badge-green" hidden></span>
+        </div>
+      </div>
+    </dialog>
 
     <script type="module" src="./js/app.js"></script>
   </body>

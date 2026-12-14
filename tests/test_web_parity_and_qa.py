@@ -883,3 +883,192 @@ console.log(JSON.stringify(out));
     assert len(js["piiHits"]["fone"]) >= 1
     assert len(js["piiHits"]["cid"]) >= 1
     assert js["piiHits"]["clean"] == []
+
+
+def test_v05_ux_hub_og_jsonld_and_shared_controls() -> None:
+    import struct
+
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    og_path = WEB_DIR / "og-image.png"
+    assert og_path.exists()
+    og_bytes = og_path.read_bytes()
+    assert og_bytes[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = struct.unpack(">II", og_bytes[16:24])
+    assert (width, height) == (1200, 630)
+
+    ld_match = re.search(
+        r'<script\s+type="application/ld\+json">\s*(\{.*?\})\s*</script>',
+        html,
+        flags=re.DOTALL,
+    )
+    assert ld_match is not None
+    ld_data = json.loads(ld_match.group(1))
+    assert ld_data["@graph"][0]["@type"] == "WebApplication"
+    assert ld_data["@graph"][0]["isAccessibleForFree"] is True
+
+    for required_id in (
+        "btn-brand-home",
+        "btn-font-dec",
+        "btn-font-reset",
+        "btn-font-inc",
+        "hub-view",
+        "hub-search",
+        "hub-triage",
+        "hub-presets",
+        "active-calc-bar",
+        "btn-back-hub",
+        "quick-calc-select",
+        "print-dossier-header",
+        "print-dossier-footer",
+        "companion-links-slot",
+        "share-modal",
+        "protocol-modal",
+        "btn-export-ics",
+    ):
+        assert f'id="{required_id}"' in html, f"Elemento obrigatório ausente: {required_id}"
+
+    assert "https://vstiago.github.io/direitos-br/" in html
+    assert "https://vstiago.github.io/mei-br/" in html
+    assert "og-image.png" in html
+
+
+def test_v05_node_ux_modules_and_webmcp() -> None:
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    html_ids = set(re.findall(r'id="([^"]+)"', html))
+    all_slugs = [page.slug for page in TOOL_PAGES]
+    params_json = json.loads((WEB_DIR / "data" / "params.json").read_text(encoding="utf-8"))
+
+    script = f"""
+import assert from "node:assert/strict";
+import {{ encodeQrMatrix, qrMatrixToSvgPath }} from "./web/js/qrcode.js";
+import {{ buildShareUrl, decodeShareFragment, encodeShareFragment }} from "./web/js/share-state.js";
+import {{ SHARED_FIELD_LINKS }} from "./web/js/shared-state.js";
+import {{
+  buildEstudanteCalendarIcs,
+  buildProtocolDraft,
+  getCompanionLinks,
+}} from "./web/js/report-tools.js";
+import {{ buildWebMcpTools, containsPiiInInput }} from "./web/js/webmcp.js";
+
+const slugs = {json.dumps(all_slugs)};
+const htmlIds = new Set({json.dumps(sorted(html_ids))});
+const paramsData = {json.dumps(params_json)};
+
+// 1. qrcode.js offline matrix + path
+const qrMatrix = encodeQrMatrix("https://vstiago.github.io/estudante-br/#cotas");
+assert.ok(qrMatrix.size >= 21);
+const qrSvg = qrMatrixToSvgPath(qrMatrix);
+assert.ok(qrSvg.viewBoxSize >= 29 && qrSvg.pathData.length > 50);
+
+// 2. share-state.js roundtrip + zero ?query + PII block
+const sisuUrl = buildShareUrl({{
+  slug: "sisu",
+  competencia: "2026-12",
+  fields: {{ "sisu-uf": "SP", "sisu-curso": "Engenharia", "sisu-somente-elegiveis": true }},
+  enemEditions: [
+    {{
+      ano: 2026,
+      linguagens: "700",
+      humanas: "700",
+      natureza: "700",
+      matematica: "760",
+      redacao: "900",
+      treineiro: false,
+    }},
+  ],
+}});
+assert.ok(!sisuUrl.includes("?"));
+assert.ok(sisuUrl.includes("#sisu&s="));
+const decodedSisu = decodeShareFragment(sisuUrl.split("#")[1]);
+assert.equal(decodedSisu.slug, "sisu");
+assert.equal(decodedSisu.shared.fields["sisu-uf"], "SP");
+assert.equal(decodedSisu.shared.enemEditions[0].matematica, "760");
+
+const cotasFrag = encodeShareFragment({{
+  slug: "cotas",
+  competencia: "2026-12",
+  fields: {{ "cotas-renda": "1621", "cotas-pessoas": "2" }},
+}});
+const decodedCotas = decodeShareFragment(cotasFrag);
+assert.equal(decodedCotas.slug, "cotas");
+assert.equal(decodedCotas.shared.fields["cotas-renda"], "1621");
+
+assert.throws(() =>
+  encodeShareFragment({{ slug: "cotas", fields: {{ cpf: "123.456.789-01" }} }}),
+);
+assert.throws(() =>
+  encodeShareFragment({{ slug: "sisu", fields: {{ "sisu-curso": "teste@exemplo.com" }} }}),
+);
+
+// 3. shared-state.js control IDs exist verbatim in web/index.html
+for (const [key, spec] of Object.entries(SHARED_FIELD_LINKS)) {{
+  assert.ok(spec.controls.length >= 4, key);
+  for (const cid of spec.controls) {{
+    assert.ok(htmlIds.has(cid), `Missing shared control id: ${{cid}}`);
+  }}
+}}
+
+// 4. report-tools.js protocol drafts across all 14 slugs, .ics and companion links
+for (const slug of slugs) {{
+  const draft = buildProtocolDraft({{
+    slug,
+    title: slug,
+    competencia: "2026-12",
+    paramsLines: [{{ label: "UF", value: "DF" }}],
+    resultLines: ["Elegível conforme norma"],
+  }});
+  assert.ok(draft.includes("Assunto:") && draft.includes("IDENTIFICAÇÃO DO REQUERENTE"), slug);
+  const comp = getCompanionLinks(slug);
+  assert.ok(Array.isArray(comp.internal) && comp.internal.length >= 1, slug);
+  assert.ok(Array.isArray(comp.external) && comp.external.length >= 1, slug);
+  assert.ok(
+    comp.external.some((e) => e.url.includes("direitos-br") || e.url.includes("mei-br")),
+    slug,
+  );
+}}
+
+const ics = buildEstudanteCalendarIcs({{ year: 2027 }});
+assert.ok(
+  ics.includes("BEGIN:VCALENDAR") &&
+    ics.includes("BEGIN:VEVENT") &&
+    ics.includes("END:VCALENDAR"),
+);
+assert.ok(ics.includes("20270118"));
+
+// 5. webmcp.js 22 read-only tools + PII guard + real execution
+assert.ok(containsPiiInInput({{ cpf: "12345678901" }}) !== null);
+assert.ok(containsPiiInInput({{ curso_busca: "123.456.789-01" }}) !== null);
+assert.ok(containsPiiInInput({{ uf: "aluno@escola.br" }}) !== null);
+assert.ok(containsPiiInInput({{ inscricao_enem: "261000123456" }}) !== null);
+assert.equal(
+  containsPiiInInput({{ renda_familiar_bruta_mensal: "1621", pessoas_familia: 2 }}),
+  null,
+);
+
+const tools = buildWebMcpTools({{ paramsData }});
+assert.equal(tools.length, 22);
+for (const t of tools) {{
+  assert.equal(t.annotations.readOnlyHint, true);
+}}
+const cotasTool = tools.find((t) => t.name === "classificar_cotas_sisu");
+const out = await cotasTool.execute({{
+  escola_publica_integral: true,
+  renda_familiar_bruta_mensal: "1500",
+  pessoas_familia: 4,
+  autodeclarado_ppi: "pardo",
+}});
+assert.equal(out.ok, true);
+assert.equal(out.resultado.modalidade_mais_especifica, "LB_PPI");
+
+const blocked = await cotasTool.execute({{ cpf: "123.456.789-01" }});
+assert.equal(blocked.ok, false);
+console.log("V05_NODE_OK");
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "V05_NODE_OK" in proc.stdout

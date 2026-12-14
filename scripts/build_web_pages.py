@@ -276,6 +276,18 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         count=1,
     )
     out = re.sub(
+        r'<meta\s+name="twitter:title"\s+content="[^"]*"\s*/?>',
+        f'<meta name="twitter:title" content="{page.title}" />',
+        out,
+        count=1,
+    )
+    out = re.sub(
+        r'<meta\s+name="twitter:description"\s+content="[^"]*"\s*/?>',
+        f'<meta name="twitter:description" content="{page.description}" />',
+        out,
+        count=1,
+    )
+    out = re.sub(
         r'<link\s+rel="canonical"\s+href="[^"]*"\s*/?>',
         f'<link rel="canonical" href="{canonical}" />',
         out,

@@ -1,6 +1,6 @@
 # estudante-br
 
-> **v0.4.0** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`)** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (educação básica/escolar, ensino superior, ensino técnico/IFs/ETEC, EJA/ENCCEJA, estágio e aprendizagem).  
+> **v0.5.0** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`) + WebMCP** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (educação básica/escolar, ensino superior, ensino técnico/IFs/ETEC, EJA/ENCCEJA, estágio e aprendizagem).  
 > Acesse o Web App offline: **https://vstiago.github.io/estudante-br/** · Planejamento: [docs/WBS.md](docs/WBS.md) · [Issues](https://github.com/vstiago/estudante-br/issues)
 
 ---
@@ -8,7 +8,8 @@
 ## Como Usar
 
 ### 1. No Navegador (PWA 100% Offline, Sem Cadastro)
-Acesse **https://vstiago.github.io/estudante-br/** (com filtro por perfil ou rota direta para `/sisu/`, `/cotas/`, `/fies/`, `/bolsas/`, `/tecnico/`, `/catalogo-tecnico/`, `/eja/`, `/frequencia/`, `/basica/`, `/escolas/`, `/material-escolar/`, `/estagio/`, `/aprendiz/`, `/meia-entrada/`):
+Acesse **https://vstiago.github.io/estudante-br/** (Hub Inteligente estilo `direitos-br` ou rota direta para `/sisu/`, `/cotas/`, `/fies/`, `/bolsas/`, `/tecnico/`, `/catalogo-tecnico/`, `/eja/`, `/frequencia/`, `/basica/`, `/escolas/`, `/material-escolar/`, `/estagio/`, `/aprendiz/`, `/meia-entrada/`):
+- **Hub Inteligente, Acessibilidade & Dossiê:** busca instantânea, triagem guiada por situação, **8 cenários prontos** de 1 clique, **controle de tamanho da fonte (`A− / A / A+`)**, perfil compartilhado de sessão Zero-PII, **Imprimir Dossiê (A4)**, **Copiar Resumo**, **Texto pronto para Protocolo (14 canais)**, **Compartilhar Link (`#fragmento`) + QR Code SVG offline**, exportação de **Calendário 2027 (`.ics`)** e **WebMCP (`navigator.modelContext`)** com links contextuais para [`direitos-br`](https://vstiago.github.io/direitos-br/) e [`mei-br`](https://vstiago.github.io/mei-br/).
 - **Catálogos offline e *shards* sob demanda:** após o primeiro acesso, o Service Worker mantém todas as **14 calculadoras/consultas**, o catálogo completo do SISU enriquecido com indicadores **e-MEC/INEP (ENADE, CPC, IGC)** e documentação por IES e o **Catálogo Técnico/CNCT (17.461 ofertas)** operando sem internet; já o buscador de **Escolas de Educação Básica (181.065 escolas em 27 UFs)** baixa sob demanda apenas o *shard* `.json.gz` da UF escolhida (verificado via SHA-256 e salvo no `Cache API`).
 - **Zero-PII no navegador:** nenhum dado sai do dispositivo; há botão de 1 clique **"Apagar meus dados locais"** no cabeçalho.
 - **Paridade Python ↔ JS verificada em CI:** todas as regras financeiras, cotas, pontuação acrescida, frequência/carga horária e médias ponderadas usam aritmética decimal exata (`BigInt` `ROUND_HALF_UP`) com saída idêntica ao núcleo Python.

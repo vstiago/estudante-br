@@ -12,6 +12,7 @@ import {
 import { verificarPnaesEAcumuloBolsas } from "./bolsas.js";
 import { classificarCotasSisu } from "./cotas.js";
 import { avaliarCertificacaoEja, orientarRotasEja } from "./eja.js";
+import { buscarEscolasBasica, isEscolasUfCached, loadEscolasUf } from "./escolas.js";
 import { calcularDireitosEstagio } from "./estagio.js";
 import { simularFiesFinanceiro } from "./fies.js";
 import {
@@ -20,20 +21,40 @@ import {
   verificarAfastamentoLegal,
 } from "./frequencia.js";
 import { auditarListaMaterial, verificarEscolaPrivada } from "./material-escolar.js";
-import { consultarCatalogoTecnico, loadTecnicoCatalog } from "./tecnico-catalogo.js";
-import { buscarEscolasBasica, isEscolasUfCached, loadEscolasUf } from "./escolas.js";
 import { consultarMeiaEntradaEPasseLivre } from "./meia-entrada.js";
-import { detectPII, formatBRL } from "./money.js";
+import { detectPII, foldText, formatBRL } from "./money.js";
+import {
+  buildEstudanteCalendarIcs,
+  buildPlainTextSummary,
+  buildProtocolDraft,
+  collectPanelParameters,
+  extractResultLines,
+  getCompanionLinks,
+  mountReportToolbar,
+  populatePrintDossier,
+  renderShareQrInto,
+  triggerIcsDownload,
+} from "./report-tools.js";
+import { buildShareUrl, decodeShareFragment } from "./share-state.js";
+import {
+  applySharedProfileToDoc,
+  clearSharedProfile,
+  syncControlToShared,
+} from "./shared-state.js";
 import { loadSisuCatalog, simularSisuMultiEnem } from "./sisu-simulador.js";
+import { consultarCatalogoTecnico, loadTecnicoCatalog } from "./tecnico-catalogo.js";
 import {
   calcularVestibulinhoEtec,
   classificarCotasTecnico,
   verificarPartiuIf,
 } from "./tecnico.js";
+import { registerEstudanteWebMcp } from "./webmcp.js";
 
 const STORAGE_KEY = "estudante_br_state_v1";
 const CHECKLIST_KEY = "estudante_br_checklist_v1";
 const THEME_KEY = "estudante_br_theme_v1";
+const FONT_SCALE_STORAGE_KEY = "estudante_br_font_scale_v1";
+const FONT_SCALES = ["sm", "md", "lg", "xl"];
 
 const TAB_SLUGS = [
   "sisu",
@@ -51,6 +72,162 @@ const TAB_SLUGS = [
   "aprendiz",
   "meia-entrada",
 ];
+
+const TOOL_META = {
+  sisu: { title: "Simulador SISU Multi-ENEM (2024–2026) & e-MEC", category: "Ensino Superior", showIcs: true },
+  cotas: { title: "Nova Lei de Cotas (Lei nº 14.723/2023) & Checklist", category: "Ensino Superior", showIcs: true },
+  fies: { title: "Simulador Financeiro FIES / FIES Social & ProUni 50%", category: "Ensino Superior", showIcs: true },
+  bolsas: { title: "PNAES (Lei nº 14.914/2024) & Acúmulo de Bolsas", category: "Ensino Superior", showIcs: false },
+  tecnico: { title: "Ensino Técnico: IFs, Cotas, Partiu IF & ETEC", category: "Técnico & EJA", showIcs: true },
+  "catalogo-tecnico": { title: "Catálogo Técnico Público (Rede Federal, ETEC & CNCT)", category: "Técnico & EJA", showIcs: false },
+  eja: { title: "EJA, ENCCEJA & Certificação ENEM (Portarias INEP 7 e 15/2026)", category: "Técnico & EJA", showIcs: true },
+  frequencia: { title: "Frequência Escolar (60%/75%/80%), Afastamentos & Novo EM", category: "Educação Básica", showIcs: true },
+  basica: { title: "Corte Etário (31/03), Vaga, AEE/Inclusão & Lei 15.100", category: "Educação Básica", showIcs: false },
+  escolas: { title: "Buscador de Escolas Básicas por UF (Censo Escolar + IDEB)", category: "Educação Básica", showIcs: false },
+  "material-escolar": { title: "Auditor de Material Escolar (12.886) & Escola Privada (9.870)", category: "Educação Básica", showIcs: false },
+  estagio: { title: "Lei do Estágio (11.788/2008): Jornada, Recesso & Fraude CLT", category: "Estágio & Direitos", showIcs: false },
+  aprendiz: { title: "Jovem Aprendiz (CLT 428–433): Piso, FGTS 2% & BPC/PBF", category: "Estágio & Direitos", showIcs: false },
+  "meia-entrada": { title: "Meia-Entrada (CIE/DNE), ID Jovem & Passe Livre por UF", category: "Estágio & Direitos", showIcs: false },
+};
+
+const TRIAGE_GUIDES = {
+  universidade: {
+    summary: "Para ingresso e permanência no Ensino Superior, siga esta ordem prática:",
+    tools: [
+      { slug: "cotas", label: "1. Conferir Lei de Cotas & Checklist" },
+      { slug: "sisu", label: "2. Simular SISU Multi-ENEM & e-MEC" },
+      { slug: "fies", label: "3. Simular FIES / ProUni 50%" },
+      { slug: "bolsas", label: "4. Consultar PNAES & Bolsas" },
+    ],
+  },
+  tecnico: {
+    summary: "Para Institutos Federais, CEFETs e ETECs:",
+    tools: [
+      { slug: "catalogo-tecnico", label: "1. Buscar Cursos Públicos (CNCT)" },
+      { slug: "tecnico", label: "2. Simular Cotas IF, Partiu IF & ETEC" },
+      { slug: "aprendiz", label: "3. Ver Jovem Aprendiz" },
+    ],
+  },
+  eja: {
+    summary: "Para concluir Ensino Fundamental ou Médio de forma acelerada:",
+    tools: [
+      { slug: "eja", label: "1. Avaliar ENCCEJA / ENEM & Rotas EJA" },
+      { slug: "catalogo-tecnico", label: "2. Ver Técnico Integrado / PROEJA" },
+      { slug: "frequencia", label: "3. Conferir Frequência EJA (60%)" },
+    ],
+  },
+  basica: {
+    summary: "Para direitos na Educação Básica (Infantil, Fundamental e Médio):",
+    tools: [
+      { slug: "basica", label: "1. Corte 31/03, Vaga, AEE & Celular" },
+      { slug: "frequencia", label: "2. Frequência 60/75/80% (Pé-de-Meia)" },
+      { slug: "material-escolar", label: "3. Auditar Material & Escola Privada" },
+      { slug: "escolas", label: "4. Buscar Escolas com AEE/IDEB na UF" },
+    ],
+  },
+  trabalho: {
+    summary: "Para estágio, aprendizagem e benefícios de cultura/transporte:",
+    tools: [
+      { slug: "estagio", label: "1. Lei do Estágio & Fraude CLT" },
+      { slug: "aprendiz", label: "2. Jovem Aprendiz (FGTS 2% & BPC)" },
+      { slug: "meia-entrada", label: "3. Meia-Entrada CIE, ID Jovem & Passe" },
+    ],
+  },
+};
+
+const PRESETS = {
+  "sisu-eng-multi": {
+    slug: "sisu",
+    enemEditions: [
+      { ano: 2024, linguagens: "655", humanas: "665", natureza: "645", matematica: "730", redacao: "840", treineiro: false },
+      { ano: 2026, linguagens: "695", humanas: "690", natureza: "685", matematica: "780", redacao: "920", treineiro: false },
+    ],
+    fields: { "sisu-curso": "Engenharia", "sisu-uf": "SP", "sisu-limite": "10", "sisu-ocultar-alerta": true },
+  },
+  "cotas-lb-ppi": {
+    slug: "cotas",
+    fields: {
+      "cotas-escola-publica": true,
+      "cotas-privada": false,
+      "cotas-renda": "3200",
+      "cotas-pessoas": "4",
+      "cotas-ppi": "pardo",
+      "cotas-cadunico": true,
+      "cotas-pcd": false,
+    },
+  },
+  "fies-social-med": {
+    slug: "fies",
+    fields: {
+      "fies-mensalidade": "11500",
+      "fies-semestres": "12",
+      "fies-medicina": true,
+      "fies-renda": "2100",
+      "fies-pessoas": "3",
+      "fies-cadunico": true,
+      "fies-nota-enem": "710",
+      "fies-redacao": "860",
+    },
+  },
+  "etec-pontuacao": {
+    slug: "tecnico",
+    submode: "etec",
+    fields: {
+      "tec-etec-acertos": "38",
+      "tec-etec-total": "50",
+      "tec-etec-afro": true,
+      "tec-etec-publica": true,
+      "tec-etec-uf": "SP",
+    },
+  },
+  "eja-enem-2026": {
+    slug: "eja",
+    submode: "certificacao",
+    fields: {
+      "eja-cert-exame": "enem_medio",
+      "eja-cert-idade": "19",
+      "eja-cert-indicou": true,
+      "eja-cert-lc": "510",
+      "eja-cert-ch": "520",
+      "eja-cert-cn": "465",
+      "eja-cert-mt": "470",
+      "eja-cert-red": "560",
+      "eja-cert-uf": "SP",
+    },
+  },
+  "freq-pedemeia": {
+    slug: "frequencia",
+    submode: "faltas",
+    fields: {
+      "freq-etapa": "medio",
+      "freq-total": "200",
+      "freq-faltas": "45",
+      "freq-amparadas": "0",
+      "freq-pedemeia": true,
+      "freq-bolsafam": true,
+    },
+  },
+  "material-abusivo": {
+    slug: "material-escolar",
+    submode: "lista",
+    fields: {
+      "mat-etapa": "fundamental",
+      "mat-lista-texto": "2 cadernos universitários marca Tilibra\n1 pacote papel higiênico\n2 marcadores para quadro branco\n1 álcool em gel 70%\n1 caixa de lápis de cor",
+    },
+  },
+  "estagio-clt": {
+    slug: "estagio",
+    fields: {
+      "estagio-horas-dia": "8",
+      "estagio-horas-semana": "40",
+      "estagio-meses": "12",
+      "estagio-bolsa": "1400",
+      "estagio-tce": false,
+      "estagio-supervisor": false,
+      "estagio-seguro": false,
+    },
+  },
+};
 
 const SITUACAO_LABELS = {
   acima_do_corte: ["Acima do corte", "badge-green"],
@@ -158,8 +335,15 @@ class EstudanteApp {
     this.paramsData = null;
     this.catalogData = null;
     this.catalogError = null;
+    this.tecnicoCatalog = null;
+    this.escolasShards = {};
     this.activeTab = "sisu";
+    this.viewMode = "hub";
+    this.includeQrOnPrint = true;
     this.activeProfile = "todos";
+    this.activeHubGroup = "all";
+    this.hubSearchQuery = "";
+    this.activeTriage = null;
     this.tecMode = "etec";
     this.ejaMode = "certificacao";
     this.freqMode = "faltas";
@@ -179,9 +363,12 @@ class EstudanteApp {
 
   async init() {
     this.initTheme();
+    this.initFontScale();
     this.bindHeaderControls();
+    this.bindHubControls();
+    this.bindModalControls();
     this.bindTabs();
-    this.activateInitialTab();
+    this.activateInitialTab({ runCatalogs: false, scrollTop: false });
 
     try {
       const resp = await fetch(`${this.basePath}data/params.json`);
@@ -198,11 +385,21 @@ class EstudanteApp {
 
     this.populateCompetencias();
     this.restoreSavedState();
+    const decoded = decodeShareFragment(window.location.hash);
+    if (decoded?.shared) {
+      this.applySharedFragmentState(decoded.slug, decoded.shared);
+    } else {
+      applySharedProfileToDoc(document);
+    }
     this.renderEnemEditions();
     this.bindFormEvents();
-    this.activateInitialTab();
+    this.activateInitialTab({ runCatalogs: true, scrollTop: false });
     this.runAllNonCatalogCalculators();
+    if (this.viewMode === "tool") {
+      this.finalizeResult(this.activeTab);
+    }
     this.preloadCatalog();
+    this.initWebMcp();
     this.registerServiceWorker();
   }
 
@@ -228,6 +425,43 @@ class EstudanteApp {
     if (btn) {
       const labels = { auto: "Tema: Auto", dark: "Tema: Escuro", light: "Tema: Claro" };
       btn.textContent = labels[mode] || "Tema: Auto";
+    }
+  }
+
+  initFontScale() {
+    let saved = "md";
+    try {
+      const raw = window.localStorage.getItem(FONT_SCALE_STORAGE_KEY);
+      if (raw && FONT_SCALES.includes(raw)) saved = raw;
+    } catch {
+      // ignore
+    }
+    this.applyFontScale(saved, false);
+  }
+
+  applyFontScale(scale, persist = true) {
+    const valid = FONT_SCALES.includes(scale) ? scale : "md";
+    document.documentElement.dataset.fontScale = valid;
+    const decBtn = document.getElementById("btn-font-dec");
+    const resetBtn = document.getElementById("btn-font-reset");
+    const incBtn = document.getElementById("btn-font-inc");
+    if (decBtn) decBtn.disabled = valid === "sm";
+    if (incBtn) incBtn.disabled = valid === "xl";
+    [
+      [decBtn, valid === "sm"],
+      [resetBtn, valid === "md"],
+      [incBtn, valid === "lg" || valid === "xl"],
+    ].forEach(([btn, active]) => {
+      if (!btn) return;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    if (persist) {
+      try {
+        window.localStorage.setItem(FONT_SCALE_STORAGE_KEY, valid);
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -265,20 +499,38 @@ class EstudanteApp {
   }
 
   bindHeaderControls() {
+    document.getElementById("btn-font-dec")?.addEventListener("click", () => {
+      const cur = document.documentElement.dataset.fontScale || "md";
+      const idx = FONT_SCALES.indexOf(cur);
+      this.applyFontScale(FONT_SCALES[Math.max(0, (idx === -1 ? 1 : idx) - 1)]);
+    });
+    document.getElementById("btn-font-reset")?.addEventListener("click", () => {
+      this.applyFontScale("md");
+    });
+    document.getElementById("btn-font-inc")?.addEventListener("click", () => {
+      const cur = document.documentElement.dataset.fontScale || "md";
+      const idx = FONT_SCALES.indexOf(cur);
+      this.applyFontScale(FONT_SCALES[Math.min(FONT_SCALES.length - 1, (idx === -1 ? 1 : idx) + 1)]);
+    });
+
     document.getElementById("competencia-select")?.addEventListener("change", () => {
       this.updateVersionBadge();
       this.saveState();
       this.runAllNonCatalogCalculators();
       if (this.catalogData) this.runSisu();
+      if (this.viewMode === "tool") this.finalizeResult(this.activeTab);
     });
 
     document.getElementById("btn-clear-local")?.addEventListener("click", () => {
       try {
         window.localStorage.removeItem(STORAGE_KEY);
         window.localStorage.removeItem(CHECKLIST_KEY);
+        window.localStorage.removeItem(FONT_SCALE_STORAGE_KEY);
       } catch {
         // ignore
       }
+      clearSharedProfile();
+      this.applyFontScale("md", false);
       this.checklistState = {};
       this.enemEditions = [
         { ano: 2026, linguagens: "680", humanas: "690", natureza: "670", matematica: "740", redacao: "880", treineiro: false },
@@ -286,7 +538,6 @@ class EstudanteApp {
       for (const form of document.querySelectorAll("form.calc-form")) {
         form.reset();
       }
-      this.setProfile("todos");
       this.setTecMode("etec");
       this.setEjaMode("certificacao");
       this.setFreqMode("faltas");
@@ -295,9 +546,15 @@ class EstudanteApp {
       this.renderEnemEditions();
       this.runAllNonCatalogCalculators();
       if (this.catalogData) this.runSisu();
+      if (window.location.hash.includes("&s=")) {
+        history.replaceState(null, "", window.location.pathname);
+      }
+      if (this.viewMode === "tool") {
+        this.finalizeResult(this.activeTab);
+      }
       const status = document.getElementById("privacy-feedback");
       if (status) {
-        status.textContent = "Dados locais apagados deste navegador.";
+        status.textContent = "Dados locais e perfil de sessão apagados deste navegador.";
         status.hidden = false;
         window.setTimeout(() => {
           status.hidden = true;
@@ -306,82 +563,328 @@ class EstudanteApp {
     });
   }
 
-  bindTabs() {
-    const tabBtns = [...document.querySelectorAll('[role="tab"]')];
-    tabBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const slug = btn.getAttribute("data-tab");
-        if (slug) this.selectTab(slug, true);
+  bindHubControls() {
+    const searchInput = document.getElementById("hub-search");
+    searchInput?.addEventListener("input", () => {
+      this.hubSearchQuery = searchInput.value || "";
+      this.filterHubCards();
+    });
+
+    document.getElementById("btn-hub-clear-search")?.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      this.hubSearchQuery = "";
+      this.activeHubGroup = "all";
+      document.querySelectorAll("[data-group-filter]").forEach((btn) => {
+        const isAll = btn.getAttribute("data-group-filter") === "all";
+        btn.classList.toggle("is-active", isAll);
+        btn.setAttribute("aria-pressed", isAll ? "true" : "false");
       });
-      btn.addEventListener("keydown", (ev) => {
-        const visibleTabs = tabBtns.filter((b) => !b.hidden);
-        const curIdx = visibleTabs.indexOf(btn);
-        if (visibleTabs.length === 0 || curIdx < 0) return;
-        let nextIdx = null;
-        if (ev.key === "ArrowRight") nextIdx = (curIdx + 1) % visibleTabs.length;
-        else if (ev.key === "ArrowLeft") nextIdx = (curIdx - 1 + visibleTabs.length) % visibleTabs.length;
-        else if (ev.key === "Home") nextIdx = 0;
-        else if (ev.key === "End") nextIdx = visibleTabs.length - 1;
-        if (nextIdx !== null) {
-          ev.preventDefault();
-          const target = visibleTabs[nextIdx];
-          const slug = target.getAttribute("data-tab");
-          target.focus();
-          if (slug) this.selectTab(slug, true);
-        }
+      this.filterHubCards();
+      searchInput?.focus();
+    });
+
+    document.querySelectorAll("[data-group-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const group = btn.getAttribute("data-group-filter") || "all";
+        this.activeHubGroup = group;
+        document.querySelectorAll("[data-group-filter]").forEach((chip) => {
+          const active = chip.getAttribute("data-group-filter") === group;
+          chip.classList.toggle("is-active", active);
+          chip.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        this.filterHubCards();
       });
     });
 
-    window.addEventListener("hashchange", () => {
-      const slug = window.location.hash.replace(/^#/, "");
-      if (TAB_SLUGS.includes(slug)) {
-        this.selectTab(slug, false);
+    document.querySelectorAll("[data-triage]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-triage");
+        const next = this.activeTriage === key ? null : key;
+        this.activeTriage = next;
+        document.querySelectorAll("[data-triage]").forEach((b) => {
+          b.setAttribute("aria-expanded", b.getAttribute("data-triage") === next ? "true" : "false");
+        });
+        this.renderTriagePanel(next);
+      });
+    });
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const presetId = btn.getAttribute("data-preset");
+        if (presetId) this.applyPreset(presetId);
+      });
+    });
+
+    document.querySelectorAll(".hub-card[data-tool]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const slug = card.getAttribute("data-tool");
+        if (slug) this.selectTab(slug, true);
+      });
+    });
+
+    document.getElementById("btn-export-ics")?.addEventListener("click", () => {
+      this.exportStudentCalendar();
+    });
+  }
+
+  renderTriagePanel(key) {
+    const panel = document.getElementById("hub-triage-panel");
+    if (!panel) return;
+    const guide = key ? TRIAGE_GUIDES[key] : null;
+    if (!guide) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+      return;
+    }
+    const btns = guide.tools
+      .map(
+        (t) =>
+          `<button type="button" class="btn btn-sm btn-primary" data-open-triage="${esc(t.slug)}">${esc(t.label)}</button>`,
+      )
+      .join("");
+    panel.innerHTML = `
+      <div style="font-size:0.86rem;font-weight:600;color:var(--ink-primary)">${esc(guide.summary)}</div>
+      <div class="triage-panel-actions">${btns}</div>
+    `;
+    panel.hidden = false;
+    panel.querySelectorAll("[data-open-triage]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const slug = btn.getAttribute("data-open-triage");
+        if (slug) this.selectTab(slug, true);
+      });
+    });
+  }
+
+  filterHubCards() {
+    const q = foldText(this.hubSearchQuery || "");
+    const groupFilter = this.activeHubGroup || "all";
+    let visibleCount = 0;
+
+    document.querySelectorAll(".hub-card[data-tool]").forEach((card) => {
+      const cardGroup = card.getAttribute("data-group") || "";
+      const groupOk = groupFilter === "all" || cardGroup === groupFilter;
+      let textOk = true;
+      if (q) {
+        const hay = foldText(`${card.textContent || ""} ${card.getAttribute("data-keywords") || ""}`);
+        textOk = hay.includes(q);
+      }
+      const visible = groupOk && textOk;
+      card.hidden = !visible;
+      if (visible) visibleCount += 1;
+    });
+
+    document.querySelectorAll("[data-group-section]").forEach((sec) => {
+      const hasVisible = [...sec.querySelectorAll(".hub-card")].some((c) => !c.hidden);
+      sec.hidden = !hasVisible;
+    });
+
+    const countEl = document.getElementById("hub-search-count");
+    if (countEl) {
+      countEl.textContent =
+        visibleCount === 1 ? "1 módulo encontrado" : `${visibleCount} módulos disponíveis`;
+    }
+    const emptyEl = document.getElementById("hub-empty");
+    if (emptyEl) emptyEl.hidden = visibleCount > 0;
+  }
+
+  applyPreset(presetId) {
+    const preset = PRESETS[presetId];
+    if (!preset || !this.paramsData) return;
+
+    if (preset.submode) {
+      if (preset.slug === "tecnico") this.setTecMode(preset.submode);
+      else if (preset.slug === "eja") this.setEjaMode(preset.submode);
+      else if (preset.slug === "frequencia") this.setFreqMode(preset.submode);
+      else if (preset.slug === "basica") this.setBasicaMode(preset.submode);
+      else if (preset.slug === "material-escolar") this.setMatMode(preset.submode);
+    }
+
+    if (Array.isArray(preset.enemEditions)) {
+      this.enemEditions = preset.enemEditions.map((ed) => ({ ...ed }));
+      this.renderEnemEditions();
+    }
+
+    if (preset.fields) {
+      for (const [id, val] of Object.entries(preset.fields)) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        if (el.type === "checkbox") {
+          el.checked = Boolean(val);
+        } else {
+          el.value = String(val);
+        }
+        syncControlToShared(document, id, el.type === "checkbox" ? el.checked : el.value);
+      }
+    }
+
+    this.saveState();
+    this.runAllNonCatalogCalculators();
+    if (this.catalogData) this.runSisu();
+    this.selectTab(preset.slug, true);
+  }
+
+  bindModalControls() {
+    const closeModal = (dlg) => {
+      if (!dlg) return;
+      if (typeof dlg.close === "function" && dlg.open) {
+        dlg.close();
+      } else {
+        dlg.removeAttribute("open");
+      }
+    };
+
+    const shareModal = document.getElementById("share-modal");
+    document.getElementById("btn-close-share-modal")?.addEventListener("click", () => closeModal(shareModal));
+    shareModal?.addEventListener("click", (ev) => {
+      if (ev.target === shareModal) closeModal(shareModal);
+    });
+    document.getElementById("btn-copy-share-url")?.addEventListener("click", async () => {
+      const inp = document.getElementById("share-url-input");
+      const btn = document.getElementById("btn-copy-share-url");
+      if (!inp) return;
+      const ok = await this.copyText(inp.value);
+      if (ok && btn) {
+        btn.textContent = "Link copiado ✓";
+        setTimeout(() => {
+          btn.textContent = "Copiar link";
+        }, 2200);
+      }
+    });
+
+    const protoModal = document.getElementById("protocol-modal");
+    document.getElementById("btn-close-protocol-modal")?.addEventListener("click", () => closeModal(protoModal));
+    protoModal?.addEventListener("click", (ev) => {
+      if (ev.target === protoModal) closeModal(protoModal);
+    });
+    document.getElementById("btn-copy-protocol")?.addEventListener("click", async () => {
+      const area = document.getElementById("protocol-draft-text");
+      const fb = document.getElementById("protocol-feedback");
+      if (!area) return;
+      const ok = await this.copyText(area.value);
+      if (ok && fb) {
+        fb.textContent = "Texto do protocolo copiado ✓";
+        fb.hidden = false;
+        setTimeout(() => {
+          fb.hidden = true;
+        }, 2500);
       }
     });
   }
 
-  activateInitialTab() {
-    const hashSlug = window.location.hash.replace(/^#/, "");
-    const bodySlug = document.body?.dataset?.initialTab || "";
-    const initial = TAB_SLUGS.includes(hashSlug)
-      ? hashSlug
-      : TAB_SLUGS.includes(bodySlug)
-        ? bodySlug
-        : "sisu";
-    this.selectTab(initial, false);
+  bindTabs() {
+    document.getElementById("btn-brand-home")?.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      this.showHub({ updateHash: true, scrollTop: true });
+    });
+
+    document.getElementById("btn-back-hub")?.addEventListener("click", () => {
+      this.showHub({ updateHash: true, scrollTop: true });
+    });
+
+    document.getElementById("btn-jump-result")?.addEventListener("click", () => {
+      const resEl = document.getElementById(`${this.activeTab}-result`);
+      resEl?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    });
+
+    const quickSel = document.getElementById("quick-calc-select");
+    quickSel?.addEventListener("change", () => {
+      if (quickSel.value) this.selectTab(quickSel.value, true);
+    });
+
+    window.addEventListener("hashchange", () => {
+      const decoded = decodeShareFragment(window.location.hash);
+      if (decoded?.shared) {
+        if (this.paramsData) this.applySharedFragmentState(decoded.slug, decoded.shared);
+        this.selectTab(decoded.slug, false);
+        if (this.paramsData) this.runAllNonCatalogCalculators();
+        if (this.catalogData) this.runSisu();
+        this.finalizeResult(decoded.slug);
+      } else if (decoded?.slug && TAB_SLUGS.includes(decoded.slug)) {
+        this.selectTab(decoded.slug, false);
+      } else if (!window.location.hash && !document.body?.dataset?.initialTab) {
+        this.showHub({ updateHash: false, scrollTop: false });
+      }
+    });
   }
 
-  selectTab(slug, updateHash) {
+  activateInitialTab(options = {}) {
+    const decoded = decodeShareFragment(window.location.hash);
+    const bodySlug = document.body?.dataset?.initialTab || "";
+    const targetSlug =
+      decoded?.slug && TAB_SLUGS.includes(decoded.slug)
+        ? decoded.slug
+        : TAB_SLUGS.includes(bodySlug)
+          ? bodySlug
+          : null;
+    if (targetSlug) {
+      this.selectTab(targetSlug, false, options);
+    } else {
+      this.showHub({ updateHash: false, scrollTop: false });
+    }
+  }
+
+  showHub({ updateHash = true, scrollTop = true } = {}) {
+    this.viewMode = "hub";
+    const hub = document.getElementById("hub-view");
+    const activeBar = document.getElementById("active-calc-bar");
+    const companion = document.getElementById("companion-links-slot");
+    if (hub) hub.hidden = false;
+    if (activeBar) activeBar.hidden = true;
+    if (companion) companion.hidden = true;
+    for (const panel of document.querySelectorAll('[role="tabpanel"]')) {
+      panel.hidden = true;
+    }
+    const ph = document.getElementById("print-dossier-header");
+    const pf = document.getElementById("print-dossier-footer");
+    if (ph) ph.replaceChildren();
+    if (pf) pf.replaceChildren();
+    if (updateHash && window.location.hash) {
+      history.replaceState(null, "", window.location.pathname);
+    }
+    if (scrollTop) {
+      window.scrollTo?.({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  selectTab(slug, updateHash, opts = {}) {
     if (!TAB_SLUGS.includes(slug)) return;
-    const requestedTab = document.querySelector(`[role="tab"][data-tab="${slug}"]`);
-    if (requestedTab && requestedTab.hidden) {
-      this.activeProfile = "todos";
-      document.querySelectorAll('[role="tab"]').forEach((tab) => {
-        tab.hidden = false;
-      });
-      document.querySelectorAll("[data-profile-filter]").forEach((btn) => {
-        const isTodos = btn.getAttribute("data-profile-filter") === "todos";
-        btn.classList.toggle("active", isTodos);
-        btn.setAttribute("aria-pressed", isTodos ? "true" : "false");
-      });
-    }
+    const runCatalogs = opts.runCatalogs !== false;
+    this.viewMode = "tool";
     this.activeTab = slug;
-    for (const btn of document.querySelectorAll('[role="tab"]')) {
-      const active = btn.getAttribute("data-tab") === slug;
-      btn.setAttribute("aria-selected", active ? "true" : "false");
-      btn.setAttribute("tabindex", active ? "0" : "-1");
+
+    const hub = document.getElementById("hub-view");
+    const activeBar = document.getElementById("active-calc-bar");
+    if (hub) hub.hidden = true;
+    if (activeBar) activeBar.hidden = false;
+
+    const quickSel = document.getElementById("quick-calc-select");
+    if (quickSel) quickSel.value = slug;
+    const crumb = document.getElementById("active-calc-breadcrumb");
+    if (crumb) {
+      const meta = TOOL_META[slug];
+      crumb.textContent = meta ? `${meta.category} › ${meta.title}` : slug;
     }
+
     for (const panel of document.querySelectorAll('[role="tabpanel"]')) {
       panel.hidden = panel.id !== `panel-${slug}`;
     }
-    if (slug === "catalogo-tecnico") {
-      this.runCatalogoTecnico();
-    } else if (slug === "escolas") {
-      this.updateEscolasShardStatus();
-      this.runEscolas(false);
+
+    if (runCatalogs) {
+      if (slug === "catalogo-tecnico") {
+        this.runCatalogoTecnico();
+      } else if (slug === "escolas") {
+        this.updateEscolasShardStatus();
+        this.runEscolas(false);
+      } else {
+        this.finalizeResult(slug);
+      }
     }
+
     if (updateHash && window.location.hash !== `#${slug}`) {
       history.replaceState(null, "", `#${slug}`);
+    }
+    if (opts.scrollTop) {
+      window.scrollTo?.({ top: 0, behavior: "smooth" });
     }
   }
 
@@ -415,6 +918,37 @@ class EstudanteApp {
     }
   }
 
+  applySharedFragmentState(slug, shared) {
+    if (!shared || typeof shared !== "object") return;
+    if (shared.competencia) {
+      const compSel = document.getElementById("competencia-select");
+      if (compSel && this.paramsData?.parametros?.[shared.competencia]) {
+        compSel.value = shared.competencia;
+        this.updateVersionBadge();
+      }
+    }
+    if (shared.submode) {
+      if (slug === "tecnico") this.setTecMode(shared.submode === "partiu_if" ? "partiu" : shared.submode);
+      else if (slug === "eja") this.setEjaMode(shared.submode);
+      else if (slug === "frequencia") {
+        const mapped = shared.submode === "novo_em" ? "nem" : shared.submode;
+        this.setFreqMode(mapped);
+      } else if (slug === "basica") this.setBasicaMode(shared.submode);
+      else if (slug === "material-escolar") this.setMatMode(shared.submode === "privada" ? "privada" : "lista");
+    }
+    if (Array.isArray(shared.enemEditions) && shared.enemEditions.length > 0) {
+      this.enemEditions = shared.enemEditions.slice(0, 3);
+    }
+    if (shared.fields && typeof shared.fields === "object") {
+      for (const [id, val] of Object.entries(shared.fields)) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        if (el.type === "checkbox") el.checked = Boolean(val);
+        else el.value = String(val);
+      }
+    }
+  }
+
   restoreSavedState() {
     const saved = loadJsonStorage(STORAGE_KEY, null);
     if (!saved || typeof saved !== "object") return;
@@ -439,7 +973,6 @@ class EstudanteApp {
         }
       }
     }
-    if (saved.activeProfile) this.setProfile(saved.activeProfile);
     if (saved.tecMode) this.setTecMode(saved.tecMode);
     if (saved.ejaMode) this.setEjaMode(saved.ejaMode);
     if (saved.freqMode) this.setFreqMode(saved.freqMode);
@@ -467,7 +1000,6 @@ class EstudanteApp {
     const comp = document.getElementById("competencia-select")?.value;
     saveJsonStorage(STORAGE_KEY, {
       competencia: comp,
-      activeProfile: this.activeProfile,
       tecMode: this.tecMode,
       ejaMode: this.ejaMode,
       freqMode: this.freqMode,
@@ -591,58 +1123,76 @@ class EstudanteApp {
       }
     });
 
-    const wireForm = (formId, fn) => {
-      const form = document.getElementById(formId);
-      if (!form) return;
-      form.addEventListener("submit", (ev) => {
-        ev.preventDefault();
-        this.saveState();
-        fn();
-      });
-      form.addEventListener("input", () => {
-        this.saveState();
-        fn();
-      });
-      form.addEventListener("change", () => {
-        this.saveState();
-        fn();
-      });
+    const handleSharedSync = (ev) => {
+      const target = ev?.target;
+      if (!target || !target.id || target.closest?.("#enem-editions-list")) return [];
+      const val = target.type === "checkbox" ? target.checked : target.value;
+      return syncControlToShared(document, target.id, val);
     };
 
-    wireForm("form-sisu", () => this.runSisu());
-    wireForm("form-cotas", () => {
+    const wireForm = (formId, slug, fn) => {
+      const form = document.getElementById(formId);
+      if (!form) return;
+      const runUpdate = (ev) => {
+        const synced = handleSharedSync(ev);
+        this.saveState();
+        fn();
+        if (synced.length > 0) {
+          this.runAllNonCatalogCalculators();
+          if (synced.includes("sisu-uf") && this.catalogData) {
+            this.runSisu();
+          }
+        }
+        this.finalizeResult(slug);
+      };
+      form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        runUpdate(ev);
+      });
+      form.addEventListener("input", runUpdate);
+      form.addEventListener("change", runUpdate);
+    };
+
+    wireForm("form-sisu", "sisu", () => this.runSisu());
+    wireForm("form-cotas", "cotas", () => {
       this.runCotas();
       if (document.getElementById("sisu-usar-cotas-aba")?.checked && this.catalogData) {
         this.runSisu();
       }
     });
-    wireForm("form-fies", () => this.runFies());
-    wireForm("form-bolsas", () => this.runBolsas());
-    wireForm("form-estagio", () => this.runEstagio());
-    wireForm("form-aprendiz", () => this.runAprendiz());
-    wireForm("form-meia-entrada", () => this.runMeiaEntrada());
-    wireForm("form-tecnico", () => this.runTecnico());
-    wireForm("form-eja", () => this.runEja());
-    wireForm("form-frequencia", () => this.runFrequencia());
-    wireForm("form-basica", () => this.runBasica());
-    wireForm("form-material-escolar", () => this.runMaterialEscolar());
-    wireForm("form-catalogo-tecnico", () => this.runCatalogoTecnico());
+    wireForm("form-fies", "fies", () => this.runFies());
+    wireForm("form-bolsas", "bolsas", () => this.runBolsas());
+    wireForm("form-estagio", "estagio", () => this.runEstagio());
+    wireForm("form-aprendiz", "aprendiz", () => this.runAprendiz());
+    wireForm("form-meia-entrada", "meia-entrada", () => this.runMeiaEntrada());
+    wireForm("form-tecnico", "tecnico", () => this.runTecnico());
+    wireForm("form-eja", "eja", () => this.runEja());
+    wireForm("form-frequencia", "frequencia", () => this.runFrequencia());
+    wireForm("form-basica", "basica", () => this.runBasica());
+    wireForm("form-material-escolar", "material-escolar", () => this.runMaterialEscolar());
+    wireForm("form-catalogo-tecnico", "catalogo-tecnico", () => this.runCatalogoTecnico());
 
     const formEscolas = document.getElementById("form-escolas");
     if (formEscolas) {
       formEscolas.addEventListener("submit", (ev) => {
         ev.preventDefault();
+        handleSharedSync(ev);
         this.saveState();
         this.runEscolas(true);
       });
-      formEscolas.addEventListener("input", () => {
+      formEscolas.addEventListener("input", (ev) => {
+        handleSharedSync(ev);
         this.saveState();
         this.runEscolas(false);
       });
       formEscolas.addEventListener("change", (ev) => {
+        const synced = handleSharedSync(ev);
         this.saveState();
         if (ev.target && ev.target.id === "esc-uf") {
           this.updateEscolasShardStatus();
+        }
+        if (synced.length > 0) {
+          this.runAllNonCatalogCalculators();
         }
         this.runEscolas(false);
       });
@@ -651,20 +1201,13 @@ class EstudanteApp {
       this.runEscolas(true);
     });
 
-    document.querySelectorAll("[data-profile-filter]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const profile = btn.getAttribute("data-profile-filter") || "todos";
-        this.setProfile(profile);
-        this.saveState();
-      });
-    });
-
     document.querySelectorAll("[data-tec-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const mode = btn.getAttribute("data-tec-mode") || "etec";
         this.setTecMode(mode);
         this.saveState();
         this.runTecnico();
+        this.finalizeResult("tecnico");
       });
     });
 
@@ -674,6 +1217,7 @@ class EstudanteApp {
         this.setEjaMode(mode);
         this.saveState();
         this.runEja();
+        this.finalizeResult("eja");
       });
     });
 
@@ -683,6 +1227,7 @@ class EstudanteApp {
         this.setFreqMode(mode);
         this.saveState();
         this.runFrequencia();
+        this.finalizeResult("frequencia");
       });
     });
 
@@ -692,6 +1237,7 @@ class EstudanteApp {
         this.setBasicaMode(mode);
         this.saveState();
         this.runBasica();
+        this.finalizeResult("basica");
       });
     });
 
@@ -701,6 +1247,7 @@ class EstudanteApp {
         this.setMatMode(mode);
         this.saveState();
         this.runMaterialEscolar();
+        this.finalizeResult("material-escolar");
       });
     });
   }
@@ -717,6 +1264,9 @@ class EstudanteApp {
     this.runFrequencia();
     this.runBasica();
     this.runMaterialEscolar();
+    if (this.viewMode === "tool") {
+      this.finalizeResult(this.activeTab);
+    }
   }
 
   readCotasInput() {
@@ -930,6 +1480,7 @@ class EstudanteApp {
         <div class="offer-list">${cards}</div>
         ${renderCitations(res.citacoes_legais, res.aviso_legal)}
       `;
+      this.finalizeResult("sisu");
     } catch (err) {
       out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
     }
@@ -1230,38 +1781,6 @@ class EstudanteApp {
       ${renderAlerts(res.alertas, "alert-amber")}
       ${renderCitations(res.citacoes_legais, res.aviso_legal)}
     `;
-  }
-
-  setProfile(profile) {
-    const valid = new Set(["todos", "basica", "universidade", "tecnico", "eja", "trabalho"]);
-    const target = valid.has(profile) ? profile : "todos";
-    this.activeProfile = target;
-
-    document.querySelectorAll("[data-profile-filter]").forEach((btn) => {
-      const isActive = btn.getAttribute("data-profile-filter") === target;
-      btn.classList.toggle("active", isActive);
-      btn.setAttribute("aria-pressed", isActive ? "true" : "false");
-    });
-
-    const tabs = [...document.querySelectorAll('[role="tab"]')];
-    let activeStillVisible = false;
-    let firstVisibleSlug = null;
-
-    tabs.forEach((tab) => {
-      const profiles = (tab.getAttribute("data-profile") || "").split(/\s+/).filter(Boolean);
-      const visible = target === "todos" || profiles.includes(target);
-      tab.hidden = !visible;
-      if (visible && !firstVisibleSlug) {
-        firstVisibleSlug = tab.getAttribute("data-tab");
-      }
-      if (visible && tab.getAttribute("data-tab") === this.activeTab) {
-        activeStillVisible = true;
-      }
-    });
-
-    if (!activeStillVisible && firstVisibleSlug) {
-      this.selectTab(firstVisibleSlug, false);
-    }
   }
 
   setTecMode(mode) {
@@ -2223,6 +2742,7 @@ class EstudanteApp {
         <div class="offer-list">${cards}</div>
         ${renderCitations(cnctCitacoes, res.aviso_legal)}
       `;
+      this.finalizeResult("catalogo-tecnico");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (statusBadge) {
@@ -2424,6 +2944,7 @@ class EstudanteApp {
         <div class="offer-list">${cards}</div>
         ${renderCitations(escCitacoes, res.aviso_legal)}
       `;
+      this.finalizeResult("escolas");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (badge) {
@@ -2433,9 +2954,309 @@ class EstudanteApp {
       out.innerHTML = `<div class="alert-box alert-red">${esc(msg)}</div>`;
     }
   }
+
+  getActiveSubmode(slug) {
+    if (slug === "tecnico") return this.tecMode === "partiu" ? "partiu_if" : this.tecMode;
+    if (slug === "eja") return this.ejaMode;
+    if (slug === "frequencia") return this.freqMode === "nem" ? "novo_em" : this.freqMode;
+    if (slug === "basica") return this.basicaMode;
+    if (slug === "material-escolar") return this.matMode;
+    return null;
+  }
+
+  collectCurrentToolFields(slug) {
+    const panel = document.getElementById(`panel-${slug}`);
+    const fields = {};
+    if (!panel) return { fields, enemEditions: null };
+    for (const el of panel.querySelectorAll("form.calc-form input[id], form.calc-form select[id], form.calc-form textarea[id]")) {
+      if (el.closest("#enem-editions-list")) continue;
+      if (el.type === "checkbox") {
+        if (el.checked) fields[el.id] = true;
+      } else if (el.value !== "") {
+        fields[el.id] = el.value;
+      }
+    }
+    const enemEditions = slug === "sisu" ? this.enemEditions : null;
+    return { fields, enemEditions };
+  }
+
+  buildCurrentShareUrl(slug) {
+    try {
+      const comp = document.getElementById("competencia-select")?.value || null;
+      const submode = this.getActiveSubmode(slug);
+      const { fields, enemEditions } = this.collectCurrentToolFields(slug);
+      const origin =
+        window.location.origin && window.location.origin !== "null"
+          ? `${window.location.origin}${window.location.pathname}`
+          : "https://vstiago.github.io/estudante-br/";
+      return buildShareUrl({
+        baseUrl: origin,
+        slug,
+        competencia: comp,
+        submode,
+        fields,
+        enemEditions,
+      });
+    } catch {
+      return "";
+    }
+  }
+
+  async copyText(text) {
+    const clean = String(text || "");
+    if (!clean) return false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(clean);
+        return true;
+      }
+    } catch {
+      // Fallback below
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = clean;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  exportStudentCalendar() {
+    const ics = buildEstudanteCalendarIcs({ year: 2027 });
+    triggerIcsDownload("estudante-br-agenda-2027.ics", ics);
+    const fb = document.getElementById("privacy-feedback");
+    if (fb) {
+      fb.textContent = "Calendário 2027 (.ics) gerado localmente sem PII.";
+      fb.hidden = false;
+      window.setTimeout(() => {
+        fb.hidden = true;
+      }, 3500);
+    }
+  }
+
+  finalizeResult(slug) {
+    if (!slug || this.viewMode !== "tool" || slug !== this.activeTab) return;
+    const resultEl = document.getElementById(`${slug}-result`);
+    if (!resultEl || !resultEl.innerHTML.trim()) return;
+
+    document.querySelectorAll("[data-report-toolbar]").forEach((tb) => {
+      if (tb.parentElement !== resultEl) tb.remove();
+    });
+
+    const meta = TOOL_META[slug] || { title: slug, category: "estudante-br", showIcs: false };
+    mountReportToolbar(resultEl, {
+      includeQrOnPrint: this.includeQrOnPrint,
+      showIcs: Boolean(meta.showIcs),
+      onPrint: () => {
+        this.syncPrintDossier(slug);
+        window.print?.();
+      },
+      onCopySummary: async () => {
+        const panel = document.getElementById(`panel-${slug}`);
+        const comp = document.getElementById("competencia-select")?.value || "";
+        const paramsLines = collectPanelParameters(panel);
+        const resultLines = extractResultLines(resultEl);
+        const txt = buildPlainTextSummary({
+          title: meta.title,
+          competencia: comp,
+          paramsLines,
+          resultLines,
+          legalNotice:
+            "Simulação informativa Zero-PII (https://vstiago.github.io/estudante-br/). Confirme editais oficiais.",
+        });
+        return this.copyText(txt);
+      },
+      onOpenProtocol: () => this.openProtocolModal(slug),
+      onOpenShare: () => this.openShareModal(slug),
+      onExportIcs: () => this.exportStudentCalendar(),
+      onTogglePrintQr: (checked) => {
+        this.includeQrOnPrint = Boolean(checked);
+        this.syncPrintDossier(slug);
+      },
+    });
+
+    this.renderCompanionStrip(slug);
+    this.syncPrintDossier(slug);
+  }
+
+  syncPrintDossier(slug) {
+    const headerEl = document.getElementById("print-dossier-header");
+    const footerEl = document.getElementById("print-dossier-footer");
+    if (!headerEl || !footerEl) return;
+    const panel = document.getElementById(`panel-${slug}`);
+    const meta = TOOL_META[slug] || { title: slug, category: "estudante-br" };
+    const comp = document.getElementById("competencia-select")?.value || "";
+    const paramsLines = collectPanelParameters(panel);
+    const shareUrl = this.buildCurrentShareUrl(slug);
+    const nowLabel = new Date().toLocaleString("pt-BR");
+
+    populatePrintDossier({
+      headerEl,
+      footerEl,
+      title: meta.title,
+      category: meta.category,
+      competencia: comp,
+      paramsLines,
+      shareUrl,
+      includeQr: this.includeQrOnPrint,
+      generatedAtLabel: nowLabel,
+    });
+  }
+
+  renderCompanionStrip(slug) {
+    const slot = document.getElementById("companion-links-slot");
+    if (!slot) return;
+    const comp = getCompanionLinks(slug);
+    const internalHtml = (comp.internal || [])
+      .map(
+        (item) => `
+          <button type="button" class="companion-card" data-companion-slug="${esc(item.slug)}">
+            <strong>${esc(item.label)} →</strong>
+            <span>${esc(item.desc)}</span>
+          </button>`,
+      )
+      .join("");
+    const externalHtml = (comp.external || [])
+      .map(
+        (item) => `
+          <a class="companion-card" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">
+            <strong>${esc(item.label)}</strong>
+            <span>${esc(item.desc)}</span>
+          </a>`,
+      )
+      .join("");
+
+    slot.innerHTML = `
+      <div class="companion-head">Próximos passos recomendados &amp; Ecossistema Aberto BR</div>
+      <div class="companion-grid">${internalHtml}${externalHtml}</div>
+    `;
+    slot.hidden = false;
+    slot.querySelectorAll("[data-companion-slug]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetSlug = btn.getAttribute("data-companion-slug");
+        if (targetSlug) this.selectTab(targetSlug, true, { scrollTop: true });
+      });
+    });
+  }
+
+  openShareModal(slug) {
+    const modal = document.getElementById("share-modal");
+    const urlInput = document.getElementById("share-url-input");
+    const qrContainer = document.getElementById("share-qr-container");
+    const qrNote = document.getElementById("share-qr-note");
+    if (!modal || !urlInput || !qrContainer) return;
+
+    const shareUrl = this.buildCurrentShareUrl(slug);
+    if (!shareUrl) {
+      urlInput.value = "";
+      qrContainer.replaceChildren();
+      if (qrNote) {
+        qrNote.textContent =
+          "Link bloqueado pela política Zero-PII ou configuração longa demais. Limpe dados pessoais antes de compartilhar.";
+      }
+    } else {
+      urlInput.value = shareUrl;
+      const res = renderShareQrInto(qrContainer, shareUrl, { size: 172 });
+      if (qrNote) {
+        qrNote.textContent = res.ok
+          ? "QR Code offline gerado no navegador (ISO/IEC 18004) usando apenas #fragmento sem envio a servidores."
+          : res.error || "";
+      }
+    }
+
+    if (typeof modal.showModal === "function" && !modal.open) {
+      modal.showModal();
+    } else {
+      modal.setAttribute("open", "true");
+    }
+  }
+
+  openProtocolModal(slug) {
+    const modal = document.getElementById("protocol-modal");
+    const textarea = document.getElementById("protocol-draft-text");
+    if (!modal || !textarea) return;
+
+    const panel = document.getElementById(`panel-${slug}`);
+    const resultEl = document.getElementById(`${slug}-result`);
+    const meta = TOOL_META[slug] || { title: slug };
+    const comp = document.getElementById("competencia-select")?.value || "";
+    const paramsLines = collectPanelParameters(panel);
+    const resultLines = extractResultLines(resultEl);
+    const legalLines = resultEl
+      ? [...resultEl.querySelectorAll(".citation-list li")].map((li) => li.textContent || "").filter(Boolean)
+      : [];
+
+    textarea.value = buildProtocolDraft({
+      slug,
+      submode: this.getActiveSubmode(slug),
+      title: meta.title,
+      competencia: comp,
+      paramsLines,
+      resultLines,
+      legalLines,
+    });
+
+    const fb = document.getElementById("protocol-feedback");
+    if (fb) fb.hidden = true;
+
+    if (typeof modal.showModal === "function" && !modal.open) {
+      modal.showModal();
+    } else {
+      modal.setAttribute("open", "true");
+    }
+  }
+
+  initWebMcp() {
+    registerEstudanteWebMcp({
+      get paramsData() {
+        return appRef.paramsData;
+      },
+      get catalogData() {
+        return appRef.catalogData;
+      },
+      get tecnicoCatalogData() {
+        return appRef.tecnicoCatalog;
+      },
+      ensureSisuCatalog: async () => {
+        if (!this.catalogData) {
+          this.catalogData = await loadSisuCatalog(`${this.basePath}data/sisu-catalog.json.gz`);
+        }
+        return this.catalogData;
+      },
+      ensureTecnicoCatalog: async () => {
+        if (!this.tecnicoCatalog) {
+          this.tecnicoCatalog = await loadTecnicoCatalog(
+            `${this.basePath}data/tecnico-catalog.json.gz`,
+          );
+        }
+        return this.tecnicoCatalog;
+      },
+      ensureEscolasUf: async (uf) => {
+        const ufCode = String(uf || "").toUpperCase();
+        if (this.escolasShards?.[ufCode]) return this.escolasShards[ufCode];
+        const manifest = this.paramsData?.escolas_manifest;
+        const entry = manifest?.ufs?.[ufCode];
+        if (!manifest || !entry) return null;
+        const loaded = await loadEscolasUf(ufCode, manifest, {
+          baseUrl: `${this.basePath}data/escolas`,
+        });
+        this.escolasShards[ufCode] = loaded;
+        return loaded;
+      },
+    }).catch(() => {});
+  }
 }
 
+let appRef = null;
 document.addEventListener("DOMContentLoaded", () => {
   const app = new EstudanteApp();
+  appRef = app;
   app.init();
 });
