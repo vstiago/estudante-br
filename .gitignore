@@ -1,0 +1,30 @@
+# Python & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.uv-cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ETL staging & raw downloads (never commit raw MEC/INEP spreadsheets or external packs)
+etl/raw/
+etl/tmp/
+*.xlsx
+*.parquet
+!tests/fixtures/**
+
+# Web build artifacts generated locally (if applicable)
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
