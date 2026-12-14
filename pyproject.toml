@@ -54,6 +54,10 @@ dev = [
   "mypy>=1.13",
 ]
 
+[project.scripts]
+estudante-br = "estudante_br.cli:main"
+estudante-br-mcp = "estudante_br.mcp_server:run_stdio_cli"
+
 [project.urls]
 Homepage = "https://github.com/vstiago/estudante-br"
 Repository = "https://github.com/vstiago/estudante-br"
@@ -74,7 +78,7 @@ only-include = [
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-src = ["src", "tests", "scripts"]
+src = ["src", "tests", "scripts", "etl"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]

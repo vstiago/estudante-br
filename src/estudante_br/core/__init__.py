@@ -21,6 +21,12 @@ from estudante_br.core.params import (
     load_passe_livre_guia,
     teto_em_sm,
 )
+from estudante_br.core.snapshot import (
+    SnapshotManifest,
+    SnapshotUpdateResult,
+    load_sisu_catalog,
+    update_sisu_snapshot,
+)
 from estudante_br.core.zero_pii import (
     FORBIDDEN_PII_KEYS,
     StrictZeroPIIModel,
@@ -38,6 +44,8 @@ __all__ = [
     "EstudanteParams",
     "LegalCitation",
     "PasseLivreEstado",
+    "SnapshotManifest",
+    "SnapshotUpdateResult",
     "StatutoryDeadline",
     "StrictZeroPIIModel",
     "format_brl",
@@ -45,7 +53,9 @@ __all__ = [
     "load_cotas_checklists",
     "load_params",
     "load_passe_livre_guia",
+    "load_sisu_catalog",
     "quantize_brl",
     "teto_em_sm",
+    "update_sisu_snapshot",
     "validate_no_pii_text",
 ]

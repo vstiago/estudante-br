@@ -35,7 +35,16 @@ jobs:
         run: uv run python scripts/check_versions.py
 
       - name: Mypy strict type check
-        run: uv run mypy --strict src tests scripts
+        run: uv run mypy --strict src tests scripts etl
 
       - name: Pytest suite
         run: uv run pytest -v
+
+      - name: Validate SISU catalog and CLI smoke tests
+        run: |
+          uv run python -m etl.validate_snapshot --min-offers 6000
+          uv run estudante-br --version
+          uv run estudante-br params --list
+          uv run estudante-br cotas --escola-publica --renda 2000 --pessoas 4 --ppi pardo
+          uv run estudante-br sisu -e 2026:680:690:670:740:900 --curso Engenharia --uf SP --limite 3
+          uv run python -c "import importlib.util; assert importlib.util.find_spec('duckdb') is None and importlib.util.find_spec('openpyxl') is None; print('no-etl ok')"

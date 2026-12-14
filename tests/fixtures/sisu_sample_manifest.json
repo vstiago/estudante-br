@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-14T07:38:28Z",
+  "filename": "sisu_sample.json.gz",
+  "sha256": "26c779506efb1a6788a7bad4384b74a014984a771d265f9fd8320b2b1af61b61",
+  "size_bytes": 5555,
+  "total_ofertas": 50,
+  "total_ies": 12,
+  "total_ufs": 6,
+  "edicoes_oferta": [
+    2025
+  ],
+  "edicoes_corte": [
+    2024,
+    2025
+  ],
+  "fonte": "Fixture amostral curada a partir do catalogo MEC SISU 2024-2025"
+}
