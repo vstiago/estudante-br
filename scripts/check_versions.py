@@ -51,6 +51,18 @@ def check_versions(root: Path = ROOT) -> list[str]:
                 f"pyproject.toml ({pyproject_version})."
             )
 
+    sw_path = root / "web" / "sw.js"
+    if sw_path.exists():
+        sw_text = sw_path.read_text(encoding="utf-8")
+        sw_match = re.search(r'const\s+CACHE_NAME\s*=\s*"estudante-br-v([^"]+)";', sw_text)
+        if sw_match is None:
+            errors.append("Não foi possível localizar CACHE_NAME em web/sw.js.")
+        elif sw_match.group(1) != pyproject_version:
+            errors.append(
+                f"Versão divergente em web/sw.js ({sw_match.group(1)}) vs "
+                f"pyproject.toml ({pyproject_version})."
+            )
+
     return errors
 
 

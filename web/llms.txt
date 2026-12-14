@@ -1,0 +1,20 @@
+# estudante-br
+
+> Plataforma open-source (MIT), 100% offline no navegador (PWA), biblioteca/CLI Python e servidor MCP v2 (`stdio`) Zero-PII para estudantes brasileiros.
+
+- PWA Web App: https://vstiago.github.io/estudante-br/
+- Repositório: https://github.com/vstiago/estudante-br
+- Pacote PyPI: `uvx estudante-br` (`estudante-br`)
+- Official MCP Registry: `io.github.vstiago/estudante-br` (`estudante-br serve` / `estudante-br-mcp`)
+
+## Política Zero-PII (LGPD-by-design)
+Todas as calculadoras operam determinísticamente sem envio de dados pessoais identificáveis (CPF, NIS, número de inscrição ENEM, RG, matrícula ou e-mail).
+
+## Ferramentas Disponíveis (7 módulos v0.1)
+1. `/sisu/` — Simulador SISU Multi-ENEM 2027 (melhor média entre ENEM 2024, 2025 e 2026 por oferta, mínimos, desempate oficial MEC, bônus regional com alerta ADI 7486 e selo Pé-de-Meia Licenciaturas).
+2. `/cotas/` — Classificador da Nova Lei de Cotas (Lei nº 14.723/2023), teto de 1 salário mínimo per capita, ordem em cascata (1º AC) e checklist documental de matrícula.
+3. `/fies/` — Simulador financeiro do FIES, FIES Social, Compromisso FIES (Res. CG-Fies 63/2025), combo ProUni 50% + FIES 50% e parcela travada em 13%.
+4. `/bolsas/` — PNAES (Lei nº 14.914/2024), Bolsa Permanência (PBP), matriz de acúmulo de bolsas (PIBIC, PIBID, Pé-de-Meia Licenciaturas, CAPES Pós, Estágio, CLT) e alertas CadÚnico/Bolsa Família/BPC.
+5. `/estagio/` — Lei do Estágio (Lei nº 11.788/2008 + 14.913/2024): limites de jornada, redução de 50% em provas, recesso proporcional e detector de 8 sinais de fraude trabalhista.
+6. `/aprendiz/` — Jovem Aprendiz (CLT arts. 428–433): salário-hora mínimo, FGTS 2%, férias escolares e impacto distinto em BPC/LOAS vs. Bolsa Família.
+7. `/meia-entrada/` — Meia-Entrada (Lei nº 12.933/2013), CIE/DNE presencial/EaD, ID Jovem e guia estadual/municipal de Passe Livre Estudantil.

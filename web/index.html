@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>estudante-br — Simuladores 100% Offline e Zero-PII para Estudantes</title>
+    <meta
+      name="description"
+      content="Plataforma gratuita, offline no navegador e Zero-PII (LGPD-by-design): Simulador SISU Multi-ENEM 2027 (2024–2026), Nova Lei de Cotas, FIES, PNAES/Bolsas, Estágio, Jovem Aprendiz e Meia-Entrada."
+    />
+    <meta
+      property="og:title"
+      content="estudante-br — Plataforma Offline e Zero-PII para Estudantes Brasileiros"
+    />
+    <meta
+      property="og:description"
+      content="Simule SISU Multi-ENEM, Lei de Cotas 14.723/2023, FIES/ProUni, PNAES, Estágio, Jovem Aprendiz e Meia-Entrada sem cadastro e sem enviar CPF ou número do ENEM."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://vstiago.github.io/estudante-br/" />
+    <meta name="theme-color" content="#146341" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="https://vstiago.github.io/estudante-br/" />
+    <link rel="alternate" type="text/plain" href="llms.txt" title="LLMs Guide" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-base-path="./">
+    <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <div class="header-row">
+          <div class="brand-block">
+            <img class="brand-mark" src="./icons/icon.svg" alt="" width="44" height="44" />
+            <div>
+              <h1 class="brand-title">estudante-br</h1>
+              <p class="brand-sub">
+                Calculadoras determinísticas, <strong>100% offline no navegador</strong> e
+                <strong>Zero-PII</strong> (sem CPF, NIS ou inscrição do ENEM) para acesso e
+                permanência estudantil.
+              </p>
+              <div class="badges-row">
+                <span class="badge badge-green">Zero-PII (LGPD-by-design)</span>
+                <span class="badge badge-blue" id="active-version-badge">Carregando competência…</span>
+                <span class="badge" id="catalog-status-badge">Carregando catálogo SISU…</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="header-controls">
+            <div class="control-group">
+              <label for="competencia-select">Tabela normativa (TOML)</label>
+              <select id="competencia-select"></select>
+            </div>
+            <button type="button" class="btn" id="btn-theme-toggle">Tema: Auto</button>
+            <button type="button" class="btn btn-danger-ghost" id="btn-clear-local">
+              Apagar meus dados locais
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tabs-shell no-print" aria-label="Calculadoras estudantis">
+      <div class="wrap">
+        <div class="tabs-list" role="tablist" aria-label="Módulos do estudante-br">
+          <button type="button" role="tab" id="tab-sisu" data-tab="sisu" aria-controls="panel-sisu" aria-selected="true" class="tab-btn">
+            <span class="tab-title">SISU Multi-ENEM</span>
+            <span class="tab-sub">2024 · 2025 · 2026</span>
+          </button>
+          <button type="button" role="tab" id="tab-cotas" data-tab="cotas" aria-controls="panel-cotas" aria-selected="false" class="tab-btn">
+            <span class="tab-title">Lei de Cotas</span>
+            <span class="tab-sub">Cascata &amp; Checklist</span>
+          </button>
+          <button type="button" role="tab" id="tab-fies" data-tab="fies" aria-controls="panel-fies" aria-selected="false" class="tab-btn">
+            <span class="tab-title">FIES &amp; ProUni</span>
+            <span class="tab-sub">Social · Teto Res. 63</span>
+          </button>
+          <button type="button" role="tab" id="tab-bolsas" data-tab="bolsas" aria-controls="panel-bolsas" aria-selected="false" class="tab-btn">
+            <span class="tab-title">PNAES &amp; Bolsas</span>
+            <span class="tab-sub">Acúmulo · PBP · CadÚnico</span>
+          </button>
+          <button type="button" role="tab" id="tab-estagio" data-tab="estagio" aria-controls="panel-estagio" aria-selected="false" class="tab-btn">
+            <span class="tab-title">Lei do Estágio</span>
+            <span class="tab-sub">Recesso · Fraude CLT</span>
+          </button>
+          <button type="button" role="tab" id="tab-aprendiz" data-tab="aprendiz" aria-controls="panel-aprendiz" aria-selected="false" class="tab-btn">
+            <span class="tab-title">Jovem Aprendiz</span>
+            <span class="tab-sub">Piso · FGTS 2% · BPC</span>
+          </button>
+          <button type="button" role="tab" id="tab-meia-entrada" data-tab="meia-entrada" aria-controls="panel-meia-entrada" aria-selected="false" class="tab-btn">
+            <span class="tab-title">Meia-Entrada</span>
+            <span class="tab-sub">CIE/DNE · ID Jovem · UF</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <main id="main-content" class="wrap">
+      <div class="privacy-banner" role="status" aria-live="polite">
+        <span>
+          <strong>Modo 100% local e anônimo:</strong> nenhum dado digitado sai do seu aparelho, sem
+          cookies de rastreio e sem campos pessoais (CPF/ENEM).
+        </span>
+        <span id="privacy-feedback" class="badge badge-green" hidden></span>
+      </div>
+
+      <!-- 1. SISU Multi-ENEM -->
+      <section id="panel-sisu" role="tabpanel" aria-labelledby="tab-sisu">
+        <div class="panel-grid">
+          <form id="form-sisu" class="sheet calc-form">
+            <h2>Simulador SISU Multi-ENEM (2024–2026)</h2>
+            <p class="sheet-lead">
+              Informe suas notas das últimas edições do ENEM. O motor escolhe automaticamente a
+              melhor média ponderada elegível por opção de curso e compara com os cortes oficiais.
+            </p>
+            <div id="enem-editions-list"></div>
+            <div style="margin-bottom:0.9rem">
+              <button type="button" id="btn-add-enem" class="btn btn-sm">+ Adicionar edição ENEM</button>
+            </div>
+            <hr class="divider" />
+            <div class="form-grid">
+              <div class="field">
+                <label for="sisu-curso">Curso (busca sem acentos)</label>
+                <input id="sisu-curso" type="text" placeholder="Ex.: Engenharia, Medicina, Direito" value="Engenharia" />
+              </div>
+              <div class="field">
+                <label for="sisu-uf">UF do campus</label>
+                <select id="sisu-uf">
+                  <option value="">Brasil inteiro (todas as UFs)</option>
+                  <option value="AC">AC</option><option value="AL">AL</option><option value="AM">AM</option>
+                  <option value="AP">AP</option><option value="BA">BA</option><option value="CE">CE</option>
+                  <option value="DF">DF</option><option value="ES">ES</option><option value="GO">GO</option>
+                  <option value="MA">MA</option><option value="MG">MG</option><option value="MS">MS</option>
+                  <option value="MT">MT</option><option value="PA">PA</option><option value="PB">PB</option>
+                  <option value="PE">PE</option><option value="PI">PI</option><option value="PR">PR</option>
+                  <option value="RJ">RJ</option><option value="RN">RN</option><option value="RO">RO</option>
+                  <option value="RR">RR</option><option value="RS">RS</option><option value="SC">SC</option>
+                  <option value="SE">SE</option><option value="SP" selected>SP</option><option value="TO">TO</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sisu-ies">IES (sigla ou nome)</label>
+                <input id="sisu-ies" type="text" placeholder="Ex.: USP, UFMG, UFBA, IFSP" />
+              </div>
+              <div class="field">
+                <label for="sisu-municipio">Município</label>
+                <input id="sisu-municipio" type="text" placeholder="Opcional" />
+              </div>
+              <div class="field">
+                <label for="sisu-grau">Grau acadêmico</label>
+                <select id="sisu-grau">
+                  <option value="">Todos os graus</option>
+                  <option value="Bacharelado">Bacharelado</option>
+                  <option value="Licenciatura">Licenciatura (Pé-de-Meia)</option>
+                  <option value="Tecnológico">Tecnológico</option>
+                  <option value="Área Básica de Ingresso (ABI)">ABI</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sisu-turno">Turno</label>
+                <select id="sisu-turno">
+                  <option value="">Todos os turnos</option>
+                  <option value="Matutino">Matutino</option>
+                  <option value="Vespertino">Vespertino</option>
+                  <option value="Noturno">Noturno</option>
+                  <option value="Integral">Integral</option>
+                  <option value="EaD">EaD</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sisu-modalidade">Modalidade / Cota</label>
+                <select id="sisu-modalidade">
+                  <option value="">AC · Ampla</option>
+                  <option value="LB_PPI">LB_PPI · Púb. &lt;= 1 SM + PPI</option>
+                  <option value="LB_Q">LB_Q · Púb. &lt;= 1 SM + Quil.</option>
+                  <option value="LB_PCD">LB_PCD · Púb. &lt;= 1 SM + PcD</option>
+                  <option value="LB_EP">LB_EP · Pública &lt;= 1 SM</option>
+                  <option value="LI_PPI">LI_PPI · Pública + PPI</option>
+                  <option value="LI_Q">LI_Q · Pública + Quilombola</option>
+                  <option value="LI_PCD">LI_PCD · Pública + PcD</option>
+                  <option value="LI_EP">LI_EP · Escola Pública</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sisu-limite">Máximo de ofertas exibidas</label>
+                <input id="sisu-limite" class="num-input" type="number" min="1" max="50" value="12" />
+              </div>
+              <div class="field full checkbox-stack">
+                <label class="check-row">
+                  <input id="sisu-usar-cotas-aba" type="checkbox" />
+                  <span>Usar automaticamente o perfil preenchido na aba <strong>Lei de Cotas</strong></span>
+                </label>
+                <label class="check-row">
+                  <input id="sisu-bonus" type="checkbox" />
+                  <span>Simular bônus regional na Ampla Concorrência (quando previsto pela IES)</span>
+                </label>
+                <label class="check-row">
+                  <input id="sisu-somente-elegiveis" type="checkbox" />
+                  <span>Ocultar ofertas em que nenhuma edição atinge as notas mínimas</span>
+                </label>
+              </div>
+            </div>
+            <div style="margin-top:0.9rem">
+              <button type="submit" class="btn btn-primary">Simular SISU Offline</button>
+            </div>
+          </form>
+          <div id="sisu-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 2. Nova Lei de Cotas -->
+      <section id="panel-cotas" role="tabpanel" aria-labelledby="tab-cotas" hidden>
+        <div class="panel-grid">
+          <form id="form-cotas" class="sheet calc-form">
+            <h2>Nova Lei de Cotas (Lei nº 14.723/2023)</h2>
+            <p class="sheet-lead">
+              Classifique suas modalidades em cascata (sempre concorrendo primeiro em AC), verifique
+              o teto de 1 salário mínimo per capita e gere seu checklist de matrícula.
+            </p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cotas-renda">Renda familiar bruta mensal (R$)</label>
+                <input id="cotas-renda" class="num-input" type="number" min="0" step="0.01" value="2000" required />
+              </div>
+              <div class="field">
+                <label for="cotas-pessoas">Moradores na família</label>
+                <input id="cotas-pessoas" class="num-input" type="number" min="1" max="50" value="4" required />
+              </div>
+              <div class="field">
+                <label for="cotas-ppi">Autodeclaração PPI</label>
+                <select id="cotas-ppi">
+                  <option value="nenhum">Não autodeclarado PPI</option>
+                  <option value="pardo" selected>Pardo</option>
+                  <option value="preto">Preto</option>
+                  <option value="indigena">Indígena</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cotas-idade">Idade na certificação (opcional)</label>
+                <input id="cotas-idade" class="num-input" type="number" min="10" max="120" placeholder="Para ENCCEJA/ENEM" />
+              </div>
+              <div class="field full checkbox-stack">
+                <label class="check-row"><input id="cotas-escola-publica" type="checkbox" checked /><span>Cursou integralmente o Ensino Médio em escola pública brasileira</span></label>
+                <label class="check-row"><input id="cotas-campo" type="checkbox" /><span>Escola comunitária do campo conveniada (Lei 14.723/2023)</span></label>
+                <label class="check-row"><input id="cotas-encceja" type="checkbox" /><span>Certificação via ENCCEJA / exame estadual (18+)</span></label>
+                <label class="check-row"><input id="cotas-privada" type="checkbox" /><span>Cursou parte do Ensino Médio em escola privada (mesmo com bolsa 100%)</span></label>
+                <label class="check-row"><input id="cotas-quilombola" type="checkbox" /><span>Autodeclarado Quilombola</span></label>
+                <label class="check-row"><input id="cotas-pcd" type="checkbox" /><span>Pessoa com Deficiência (PcD)</span></label>
+                <label class="check-row"><input id="cotas-cadunico" type="checkbox" checked /><span>Possui CadÚnico atualizado (&lt;= 24 meses)</span></label>
+                <label class="check-row"><input id="cotas-republica" type="checkbox" /><span>Mora em república/pensão (declara núcleo familiar de origem)</span></label>
+              </div>
+            </div>
+          </form>
+          <div id="cotas-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 3. FIES & ProUni -->
+      <section id="panel-fies" role="tabpanel" aria-labelledby="tab-fies" hidden>
+        <div class="panel-grid">
+          <form id="form-fies" class="sheet calc-form">
+            <h2>Simulador Financeiro FIES &amp; Combo ProUni 50%</h2>
+            <p class="sheet-lead">
+              Simule elegibilidade no FIES Social (&lt;= 0,5 SM + CadÚnico) e FIES Regular (&lt;= 3 SM),
+              teto semestral do Compromisso FIES e teto de amortização em 13% da renda.
+            </p>
+            <div class="form-grid">
+              <div class="field"><label for="fies-mensalidade">Mensalidade integral (R$)</label><input id="fies-mensalidade" class="num-input" type="number" min="0" step="0.01" value="2400" /></div>
+              <div class="field"><label for="fies-semestres">Semestres do curso</label><input id="fies-semestres" class="num-input" type="number" min="1" max="20" value="8" /></div>
+              <div class="field"><label for="fies-renda">Renda familiar bruta mensal (R$)</label><input id="fies-renda" class="num-input" type="number" min="0" step="0.01" value="2100" /></div>
+              <div class="field"><label for="fies-pessoas">Pessoas na família</label><input id="fies-pessoas" class="num-input" type="number" min="1" max="50" value="3" /></div>
+              <div class="field"><label for="fies-nota-enem">Média simples ENEM (opcional)</label><input id="fies-nota-enem" class="num-input" type="number" min="0" max="1000" step="0.01" value="620" /></div>
+              <div class="field"><label for="fies-redacao">Nota da Redação (opcional)</label><input id="fies-redacao" class="num-input" type="number" min="0" max="1000" step="0.01" value="760" /></div>
+              <div class="field"><label for="fies-ano-enem">Ano do ENEM (opcional)</label><input id="fies-ano-enem" class="num-input" type="number" min="2009" max="2026" value="2025" /></div>
+              <div class="field"><label for="fies-renda-pos">Renda esperada pós-formatura (R$)</label><input id="fies-renda-pos" class="num-input" type="number" min="0" step="0.01" value="4500" /></div>
+              <div class="field full checkbox-stack">
+                <label class="check-row"><input id="fies-cadunico" type="checkbox" checked /><span>Inscrição ativa no CadÚnico (habilita FIES Social &lt;= 0,5 SM)</span></label>
+                <label class="check-row"><input id="fies-medicina" type="checkbox" /><span>Curso de Medicina (teto semestral R$ 78.000,00)</span></label>
+                <label class="check-row"><input id="fies-prouni50" type="checkbox" /><span>Combinado com Bolsa Parcial ProUni 50% na mesma IES</span></label>
+              </div>
+            </div>
+          </form>
+          <div id="fies-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 4. PNAES & Bolsas -->
+      <section id="panel-bolsas" role="tabpanel" aria-labelledby="tab-bolsas" hidden>
+        <div class="panel-grid">
+          <form id="form-bolsas" class="sheet calc-form">
+            <h2>PNAES (Lei nº 14.914/2024) &amp; Acúmulo de Bolsas</h2>
+            <p class="sheet-lead">
+              Analise faixa de prioridade no PAE, elegibilidade à Bolsa Permanência (PBP) e matriz
+              completa de compatibilidade entre bolsas, estágio, CLT, CadÚnico e Bolsa Família.
+            </p>
+            <div class="form-grid">
+              <div class="field"><label for="bolsas-renda">Renda familiar bruta mensal (R$)</label><input id="bolsas-renda" class="num-input" type="number" min="0" step="0.01" value="1800" /></div>
+              <div class="field"><label for="bolsas-pessoas">Pessoas na família</label><input id="bolsas-pessoas" class="num-input" type="number" min="1" max="50" value="3" /></div>
+              <div class="field">
+                <label for="bolsas-modalidade-curso">Modalidade do curso</label>
+                <select id="bolsas-modalidade-curso">
+                  <option value="presencial" selected>Presencial</option>
+                  <option value="semipresencial">Semipresencial</option>
+                  <option value="ead">EaD</option>
+                </select>
+              </div>
+              <div class="field"><label for="bolsas-outros-auxilios">Outros auxílios PNAES (R$/mês)</label><input id="bolsas-outros-auxilios" class="num-input" type="number" min="0" step="0.01" value="400" /></div>
+              <div class="field full checkbox-stack">
+                <label class="check-row"><input id="bolsas-federal" type="checkbox" checked /><span>Instituição Federal (UF / IF / CEFET)</span></label>
+                <label class="check-row"><input id="bolsas-5h" type="checkbox" checked /><span>Carga horária &gt;= 5h/dia ou Educação Profissional e Tecnológica (EPT)</span></label>
+                <label class="check-row"><input id="bolsas-iq" type="checkbox" /><span>Estudante indígena ou quilombola (PBP R$ 1.400, isento de teto 1,5 SM)</span></label>
+                <label class="check-row"><input id="bolsas-pcd" type="checkbox" /><span>Pessoa com Deficiência (prioridade no PAE independente de renda)</span></label>
+                <label class="check-row"><input id="bolsas-pbf" type="checkbox" /><span>Família recebe Bolsa Família / inscrita no CadÚnico</span></label>
+                <label class="check-row"><input id="bolsas-bpc" type="checkbox" /><span>Família possui beneficiário de BPC/LOAS</span></label>
+              </div>
+              <div class="field full">
+                <label>Bolsas e vínculos simultâneos a avaliar</label>
+                <div class="form-grid" style="margin-top:0.25rem">
+                  <label class="check-row"><input type="checkbox" data-bolsa-vinculo="pbp" checked /><span>Bolsa Permanência (PBP)</span></label>
+                  <label class="check-row"><input type="checkbox" data-bolsa-vinculo="auxilio_pnaes" /><span>Auxílio PNAES / PAE</span></label>
+                  <label class="check-row"><input type="checkbox" data-bolsa-vinculo="pibic" checked /><span>PIBIC / IC (CNPq)</span></label>
+                  <label class="check-row"><input type="checkbox" data-bolsa-vinculo="pibid" /><span>PIBID (CAPES)</span></label>
+                  <label class="check-row"><input type="checkbox" data-bolsa-vinculo="pe_de_meia_licenciaturas" /><span>Pé-de-Meia Licenciaturas</span></label>
+                  <label class="check-row"><input type="checkbox" data-bolsa-vinculo="residencia_pedagogica" /><span>Residência Pedagógica</span></label>
+                  <label class="check-row"><input type="checkbox" data-bolsa-vinculo="capes_pos" /><span>CAPES Pós-Graduação</span></label>
+                  <label class="check-row"><input type="checkbox" data-bolsa-vinculo="estagio" /><span>Estágio</span></label>
+                  <label class="check-row"><input type="checkbox" data-bolsa-vinculo="clt_geral" /><span>CLT (fora da IES/escola)</span></label>
+                  <label class="check-row"><input type="checkbox" data-bolsa-vinculo="clt_ies_ou_escola_parceira" /><span>CLT na IES/escola parceira</span></label>
+                </div>
+              </div>
+            </div>
+          </form>
+          <div id="bolsas-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 5. Lei do Estágio -->
+      <section id="panel-estagio" role="tabpanel" aria-labelledby="tab-estagio" hidden>
+        <div class="panel-grid">
+          <form id="form-estagio" class="sheet calc-form">
+            <h2>Lei do Estágio (Lei nº 11.788/2008) &amp; Auditoria CLT</h2>
+            <p class="sheet-lead">
+              Confira limites de jornada, redução de 50% em dias de prova, recesso remunerado
+              proporcional (sem adicional de 1/3) e 8 sinais objetivos de fraude trabalhista.
+            </p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="estagio-modalidade">Modalidade do estágio</label>
+                <select id="estagio-modalidade">
+                  <option value="nao_obrigatorio" selected>Não obrigatório (bolsa+VT)</option>
+                  <option value="obrigatorio">Obrigatório (PPC)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="estagio-nivel">Nível de ensino</label>
+                <select id="estagio-nivel">
+                  <option value="medio_tecnico_superior" selected>Médio/Téc./Sup. (6h/30h)</option>
+                  <option value="especial_ou_eja_ef">Especial ou EJA EF (4h/20h)</option>
+                  <option value="alternancia_ppc_sem_aulas">Alternância PPC (8h/40h)</option>
+                </select>
+              </div>
+              <div class="field"><label for="estagio-horas-dia">Horas por dia</label><input id="estagio-horas-dia" class="num-input" type="number" min="0.5" max="16" step="0.5" value="6" /></div>
+              <div class="field"><label for="estagio-horas-semana">Horas por semana</label><input id="estagio-horas-semana" class="num-input" type="number" min="1" max="80" step="0.5" value="30" /></div>
+              <div class="field"><label for="estagio-meses">Duração do contrato (meses)</label><input id="estagio-meses" class="num-input" type="number" min="1" max="60" value="12" /></div>
+              <div class="field"><label for="estagio-bolsa">Bolsa mensal (R$)</label><input id="estagio-bolsa" class="num-input" type="number" min="0" step="0.01" value="1500" /></div>
+              <div class="field"><label for="estagio-transporte">Auxílio-transporte (R$/mês)</label><input id="estagio-transporte" class="num-input" type="number" min="0" step="0.01" value="220" /></div>
+              <div class="field"><label for="estagio-por-sup">Estagiários por supervisor</label><input id="estagio-por-sup" class="num-input" type="number" min="1" max="100" value="1" /></div>
+              <div class="field full checkbox-stack">
+                <label class="check-row"><input id="estagio-vinculo-ativo" type="checkbox" checked /><span>Matrícula e frequência regulares ativas</span></label>
+                <label class="check-row"><input id="estagio-tce" type="checkbox" checked /><span>TCE assinado pelas 3 partes (estudante, concedente e IES)</span></label>
+                <label class="check-row"><input id="estagio-ppc" type="checkbox" checked /><span>Atividades compatíveis com o curso</span></label>
+                <label class="check-row"><input id="estagio-supervisor" type="checkbox" checked /><span>Supervisor com formação/experiência na área</span></label>
+                <label class="check-row"><input id="estagio-relatorio" type="checkbox" checked /><span>Relatório semestral enviado à IES</span></label>
+                <label class="check-row"><input id="estagio-seguro" type="checkbox" checked /><span>Seguro contra acidentes pessoais ativo</span></label>
+                <label class="check-row"><input id="estagio-pcd" type="checkbox" /><span>Estagiário PcD (isento do limite de 2 anos)</span></label>
+                <label class="check-row"><input id="estagio-taxa" type="checkbox" /><span>Agente de integração cobrou taxa do estudante (ilegal)</span></label>
+              </div>
+            </div>
+          </form>
+          <div id="estagio-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 6. Jovem Aprendiz -->
+      <section id="panel-aprendiz" role="tabpanel" aria-labelledby="tab-aprendiz" hidden>
+        <div class="panel-grid">
+          <form id="form-aprendiz" class="sheet calc-form">
+            <h2>Jovem Aprendiz (CLT arts. 428–433)</h2>
+            <p class="sheet-lead">
+              Calcule salário-hora mínimo nacional, piso mensal com DSR, FGTS reduzido de 2%, férias
+              escolares e regras do BPC/LOAS versus Bolsa Família.
+            </p>
+            <div class="form-grid">
+              <div class="field"><label for="aprendiz-idade">Idade (anos)</label><input id="aprendiz-idade" class="num-input" type="number" min="12" max="80" value="17" /></div>
+              <div class="field"><label for="aprendiz-meses">Meses de contrato</label><input id="aprendiz-meses" class="num-input" type="number" min="1" max="60" value="12" /></div>
+              <div class="field"><label for="aprendiz-horas-dia">Horas por dia</label><input id="aprendiz-horas-dia" class="num-input" type="number" min="1" max="12" step="0.5" value="6" /></div>
+              <div class="field"><label for="aprendiz-horas-semana">Horas por semana</label><input id="aprendiz-horas-semana" class="num-input" type="number" min="1" max="48" step="0.5" value="30" /></div>
+              <div class="field"><label for="aprendiz-sal-hora">Salário-hora informado (R$, opcional)</label><input id="aprendiz-sal-hora" class="num-input" type="number" min="0" step="0.01" placeholder="Comparar com piso" /></div>
+              <div class="field"><label for="aprendiz-sal-mensal">Salário mensal informado (R$, opcional)</label><input id="aprendiz-sal-mensal" class="num-input" type="number" min="0" step="0.01" placeholder="Opcional" /></div>
+              <div class="field full checkbox-stack">
+                <label class="check-row"><input id="aprendiz-ef" type="checkbox" checked /><span>Concluiu o Ensino Fundamental (habilita até 8h/dia somando aula teórica)</span></label>
+                <label class="check-row"><input id="aprendiz-pcd" type="checkbox" /><span>Jovem PcD (sem teto de 24 anos, sem teto de 2 anos e acúmulo de BPC por 2 anos)</span></label>
+                <label class="check-row"><input id="aprendiz-bpc" type="checkbox" /><span>Alguém na residência recebe BPC/LOAS</span></label>
+                <label class="check-row"><input id="aprendiz-pbf" type="checkbox" /><span>Família recebe Programa Bolsa Família</span></label>
+              </div>
+            </div>
+          </form>
+          <div id="aprendiz-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 7. Meia-Entrada & Passe Livre -->
+      <section id="panel-meia-entrada" role="tabpanel" aria-labelledby="tab-meia-entrada" hidden>
+        <div class="panel-grid">
+          <form id="form-meia-entrada" class="sheet calc-form">
+            <h2>Meia-Entrada (CIE/DNE), ID Jovem &amp; Passe Livre</h2>
+            <p class="sheet-lead">
+              Consulte direito à CIE/DNE presencial ou EaD (Lei nº 12.933/2013), isenção e passagens
+              interestaduais da ID Jovem e orientação estadual/municipal de Passe Livre.
+            </p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="meia-nivel">Nível de ensino</label>
+                <select id="meia-nivel">
+                  <option value="graduacao" selected>Graduação</option>
+                  <option value="medio">Ensino Médio</option>
+                  <option value="tecnico">Ensino Técnico</option>
+                  <option value="pos_graduacao">Pós-graduação</option>
+                  <option value="fundamental">Ensino Fundamental</option>
+                  <option value="infantil">Educação Infantil</option>
+                  <option value="curso_livre_ou_idiomas">Curso livre / Idiomas</option>
+                  <option value="pre_vestibular_isolado">Pré-vestibular isolado</option>
+                  <option value="nao_estudante">Não estudante</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="meia-modalidade">Modalidade</label>
+                <select id="meia-modalidade">
+                  <option value="presencial" selected>Presencial</option>
+                  <option value="ead">EaD (Ensino a Distância)</option>
+                  <option value="nao_aplicavel">Não aplicável</option>
+                </select>
+              </div>
+              <div class="field"><label for="meia-idade">Idade (anos)</label><input id="meia-idade" class="num-input" type="number" min="0" max="120" value="21" /></div>
+              <div class="field"><label for="meia-renda-total">Renda familiar TOTAL mensal (R$)</label><input id="meia-renda-total" class="num-input" type="number" min="0" step="0.01" value="1621" /></div>
+              <div class="field">
+                <label for="meia-uf">UF para guia de Passe Livre</label>
+                <select id="meia-uf">
+                  <option value="">Selecione a UF (opcional)</option>
+                  <option value="SP" selected>SP — São Paulo</option>
+                  <option value="RJ">RJ — Rio de Janeiro</option>
+                  <option value="MG">MG — Minas Gerais</option>
+                  <option value="DF">DF — Distrito Federal</option>
+                  <option value="BA">BA — Bahia</option>
+                  <option value="RS">RS — Rio Grande do Sul</option>
+                  <option value="PR">PR — Paraná</option>
+                  <option value="PE">PE — Pernambuco</option>
+                  <option value="CE">CE — Ceará</option>
+                  <option value="GO">GO — Goiás</option>
+                  <option value="PA">PA — Pará</option>
+                  <option value="AM">AM — Amazonas</option>
+                  <option value="SC">SC — Santa Catarina</option>
+                </select>
+              </div>
+              <div class="field full checkbox-stack">
+                <label class="check-row"><input id="meia-vinculo-ativo" type="checkbox" checked /><span>Matrícula ativa na instituição</span></label>
+                <label class="check-row"><input id="meia-cadunico" type="checkbox" checked /><span>Inscrito no CadÚnico atualizado (para ID Jovem)</span></label>
+                <label class="check-row"><input id="meia-pcd" type="checkbox" /><span>Pessoa com Deficiência (direito próprio + acompanhante)</span></label>
+              </div>
+            </div>
+          </form>
+          <div id="meia-entrada-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer no-print">
+      <div class="wrap">
+        <strong>Ecossistema Aberto BR (Código MIT · Zero-PII)</strong>
+        <div class="ecosystem-grid">
+          <a class="ecosystem-link" href="https://vstiago.github.io/direitos-br/" target="_blank" rel="noopener">
+            <strong>direitos-br ↗</strong>
+            <span>Benefícios sociais, CadÚnico, BPC, CLT/IRPF, Isenção ENEM e Pé-de-Meia EM.</span>
+          </a>
+          <a class="ecosystem-link" href="https://vstiago.github.io/mei-br/" target="_blank" rel="noopener">
+            <strong>mei-br ↗</strong>
+            <span>Calculadoras offline Zero-PII para MEI, Anexo XI, LC 238/2026 e NFS-e.</span>
+          </a>
+          <a class="ecosystem-link" href="https://github.com/vstiago/estudante-br" target="_blank" rel="noopener">
+            <strong>GitHub · PyPI · MCP v2 ↗</strong>
+            <span><code>uvx estudante-br</code> · servidor MCP <code>io.github.vstiago/estudante-br</code></span>
+          </a>
+        </div>
+        <p style="margin:0;font-size:0.8rem;color:var(--ink-muted)">
+          Ferramenta cívica informativa sem fins lucrativos. Dados locais ficam exclusivamente no
+          armazenamento deste navegador. Confirme editais específicos no Portal Acesso Único e na
+          instituição de ensino.
+        </p>
+      </div>
+    </footer>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="estudante-br">
+  <rect width="512" height="512" rx="112" fill="#146341" />
+  <rect x="28" y="28" width="456" height="456" rx="88" fill="none" stroke="#c6e2d2" stroke-opacity="0.35" stroke-width="6" />
+  <!-- Capelo acadêmico geométrico -->
+  <polygon points="256,110 416,182 256,250 96,182" fill="#faf8f3" />
+  <path d="M168,218 L168,278 C168,302 208,322 256,322 C304,322 344,302 344,278 L344,218 L256,256 Z" fill="#eaf5ef" />
+  <!-- Tassel em ouro cívico -->
+  <line x1="382" y1="196" x2="382" y2="296" stroke="#f3b354" stroke-width="14" stroke-linecap="round" />
+  <circle cx="382" cy="306" r="14" fill="#f3b354" />
+  <!-- Livro aberto estilizado na base -->
+  <path d="M114,348 C162,334 214,344 252,366 L252,414 C214,394 162,384 114,398 Z" fill="#faf8f3" />
+  <path d="M398,348 C350,334 298,344 260,366 L260,414 C298,394 350,384 398,398 Z" fill="#c6e2d2" />
+</svg>

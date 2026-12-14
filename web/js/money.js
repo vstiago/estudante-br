@@ -1,0 +1,224 @@
+/**
+ * Utilitários monetários exatos (BigInt + ROUND_HALF_UP), dobra de texto e guarda Zero-PII.
+ * Garante paridade exata com Python Decimal(ROUND_HALF_UP) sem erro de ponto flutuante IEEE-754.
+ */
+
+const DEC_SCALE = 8;
+const DEC_MULT = 10n ** BigInt(DEC_SCALE);
+
+export const AVISO_LEGAL_ACESSO =
+  "Resultado informativo baseado exclusivamente nas normas federais do SISU, Lei de Cotas, " +
+  "ProUni, FIES e Pé-de-Meia Licenciaturas aplicáveis aos dados anônimos declarados. " +
+  "Regras de bônus regional e exigências documentais podem variar por edital da IES ou decisão " +
+  "judicial; confirme sempre no Portal Acesso Único e no edital oficial da instituição.";
+
+export const AVISO_LEGAL_TRABALHO =
+  "Resultado informativo baseado exclusivamente na Lei do Estágio (Lei nº 11.788/2008), CLT " +
+  "(arts. 428-433), Lei nº 10.097/2000, Lei nº 14.914/2024 (PNAES), Lei nº 12.933/2013 e " +
+  "normativos de bolsas CNPq/CAPES aplicáveis aos dados anônimos declarados. Convenções " +
+  "coletivas (CCT/ACT), editais locais ou pareceres do CRAS/MTE podem trazer condições mais " +
+  "benéficas ou específicas; não substitui orientação sindical ou jurídica.";
+
+export const FORBIDDEN_PII_KEYS = new Set([
+  "cpf",
+  "nis",
+  "pis",
+  "pasep",
+  "nit",
+  "nome",
+  "nome_completo",
+  "nome_estudante",
+  "nome_aluno",
+  "name",
+  "full_name",
+  "primeiro_nome",
+  "sobrenome",
+  "endereco",
+  "address",
+  "logradouro",
+  "cep",
+  "rg",
+  "telefone",
+  "celular",
+  "phone",
+  "email",
+  "data_nascimento",
+  "birth_date",
+  "ctps",
+  "titulo_eleitor",
+  "titulo_eleitoral",
+  "numero_inscricao_enem",
+  "inscricao_enem",
+  "numero_enem",
+  "matricula",
+  "numero_matricula",
+  "ra",
+  "registro_academico",
+  "numero_tce",
+  "numero_cie",
+  "numero_dne",
+  "id_jovem_codigo",
+  "numero_cadunico",
+  "codigo_familiar",
+  "contrato_fies",
+  "numero_contrato",
+  "numero_protocolo",
+  "cid",
+  "cid10",
+  "cid11",
+  "laudo_numero",
+  "conta_bancaria",
+  "numero_conta",
+  "agencia",
+  "chave_pix",
+  "pix",
+  "mae",
+  "nome_mae",
+  "pai",
+  "nome_pai",
+  "senha",
+  "token",
+]);
+
+const PII_PATTERNS = [
+  ["CPF formatado", /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/],
+  ["CPF numérico (11 dígitos)", /\b\d{11}\b/],
+  ["NIS/PIS formatado", /\b\d{3}\.\d{5}\.\d{2}-\d\b/],
+  ["Inscrição ENEM (12 dígitos)", /\b2\d{11}\b/],
+  ["RG formatado", /\b\d{1,2}\.\d{3}\.\d{3}-[\dxX]\b/],
+  ["e-mail", /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/],
+];
+
+export function parseBigScaled(val, targetScale = DEC_SCALE) {
+  if (val === null || val === undefined || val === "") return 0n;
+  const s = String(val).trim().replace(",", ".");
+  if (!s) return 0n;
+  const neg = s.startsWith("-");
+  const clean = neg || s.startsWith("+") ? s.slice(1) : s;
+  if (!/^\d+(?:\.\d+)?$/.test(clean)) {
+    throw new Error(`Valor numérico inválido: '${val}'.`);
+  }
+  const [intPart = "0", fracPart = ""] = clean.split(".");
+  const padded = (fracPart + "0".repeat(targetScale + 1)).slice(0, targetScale + 1);
+  const mainDigits = padded.slice(0, targetScale);
+  const nextDigit = Number(padded.slice(targetScale, targetScale + 1) || "0");
+  let raw = BigInt((intPart || "0") + mainDigits);
+  if (nextDigit >= 5) raw += 1n;
+  return neg ? -raw : raw;
+}
+
+function roundBigScaledToNumber(scaledVal, currentScale, decimals) {
+  const diff = currentScale - decimals;
+  const neg = scaledVal < 0n;
+  const absVal = neg ? -scaledVal : scaledVal;
+  let q;
+  if (diff > 0) {
+    const div = 10n ** BigInt(diff);
+    q = absVal / div;
+    const rem = absVal % div;
+    if (rem * 2n >= div) q += 1n;
+  } else if (diff < 0) {
+    q = absVal * 10n ** BigInt(-diff);
+  } else {
+    q = absVal;
+  }
+  const signed = neg ? -q : q;
+  return Number(signed) / 10 ** decimals;
+}
+
+export function roundHalfUp(value, decimals = 2) {
+  const scaled = parseBigScaled(value, decimals + 4);
+  return roundBigScaledToNumber(scaled, decimals + 4, decimals);
+}
+
+export function quantizeBRL(value) {
+  return roundHalfUp(value, 2);
+}
+
+export function addBRL(a, b) {
+  const sa = parseBigScaled(a, 2);
+  const sb = parseBigScaled(b, 2);
+  return Number(sa + sb) / 100;
+}
+
+export function subBRL(a, b) {
+  const sa = parseBigScaled(a, 2);
+  const sb = parseBigScaled(b, 2);
+  return Number(sa - sb) / 100;
+}
+
+export function mulRoundHalfUp(a, b, decimals = 2) {
+  const sa = parseBigScaled(a, DEC_SCALE);
+  const sb = parseBigScaled(b, DEC_SCALE);
+  return roundBigScaledToNumber(sa * sb, DEC_SCALE * 2, decimals);
+}
+
+export function mul3RoundHalfUp(a, b, c, decimals = 2) {
+  const sa = parseBigScaled(a, DEC_SCALE);
+  const sb = parseBigScaled(b, DEC_SCALE);
+  const sc = parseBigScaled(c, DEC_SCALE);
+  return roundBigScaledToNumber(sa * sb * sc, DEC_SCALE * 3, decimals);
+}
+
+export function divRoundHalfUp(num, den, decimals = 2) {
+  const a = parseBigScaled(num, DEC_SCALE);
+  const b = parseBigScaled(den, DEC_SCALE);
+  if (b === 0n) return 0;
+  const neg = (a < 0n) !== (b < 0n);
+  const absA = a < 0n ? -a : a;
+  const absB = b < 0n ? -b : b;
+  const factor = 10n ** BigInt(decimals);
+  const scaled = absA * factor;
+  let q = scaled / absB;
+  const rem = scaled % absB;
+  if (rem * 2n >= absB) q += 1n;
+  const signed = neg ? -q : q;
+  return Number(signed) / 10 ** decimals;
+}
+
+export function ceilDiv(num, den) {
+  const a = parseBigScaled(num, DEC_SCALE);
+  const b = parseBigScaled(den, DEC_SCALE);
+  if (b <= 0n || a <= 0n) return 0;
+  return Number((a + b - 1n) / b);
+}
+
+export function formatBRL(value) {
+  const num = quantizeBRL(value);
+  const [intPart, decPart] = num.toFixed(2).split(".");
+  const sign = intPart.startsWith("-") ? "-" : "";
+  const digits = sign ? intPart.slice(1) : intPart;
+  const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `R$ ${sign}${grouped},${decPart}`;
+}
+
+export function tetoEmSM(params, fator) {
+  return mulRoundHalfUp(params.salario_minimo.mensal, fator, 2);
+}
+
+export function foldText(value) {
+  return String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, " ")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+export function detectPII(value) {
+  const hits = [];
+  if (value === null || value === undefined) return hits;
+  const text = String(value);
+  for (const [label, regex] of PII_PATTERNS) {
+    if (regex.test(text)) {
+      hits.push(label);
+    }
+  }
+  return hits;
+}
+
+export function toFixedStr(value, decimals = 2) {
+  return roundHalfUp(value, decimals).toFixed(decimals);
+}
+
+export { DEC_MULT };

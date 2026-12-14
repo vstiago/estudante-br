@@ -1,0 +1,557 @@
+{
+  "catalogo_manifest": {
+    "edicoes_corte": [
+      2024,
+      2025
+    ],
+    "edicoes_oferta": [
+      2025
+    ],
+    "filename": "sisu-catalog.json.gz",
+    "fonte": "MEC/SISU Planilhas Oficiais (Oferta 2025 + Cortes Historicos 2024/2025)",
+    "generated_at": "2026-12-14T07:38:27Z",
+    "schema_version": "1.0",
+    "sha256": "567ab9f539a7f7e295161ae72078938e1496b88e980d17cb41eda027d8d19f9e",
+    "size_bytes": 400476,
+    "total_ies": 124,
+    "total_ofertas": 6863,
+    "total_ufs": 26
+  },
+  "competencias_disponiveis": [
+    "2026-12",
+    "2027-01"
+  ],
+  "cotas_checklists": {
+    "checklists": {
+      "escolaridade": {
+        "categoria": "Escolaridade em Escola Pública (obrigatório para todas as cotas)",
+        "itens": [
+          "Histórico escolar completo do Ensino Médio (1º, 2º e 3º anos) comprovando realização integral em escola pública.",
+          "Certificado de conclusão do Ensino Médio (ou declaração de conclusão provisória conforme edital da IES).",
+          "Documento oficial de identificação com foto e CPF do candidato."
+        ],
+        "observacao": "Ter cursado integralmente o Ensino Médio na rede pública (federal, estadual ou municipal). Qualquer período em escola privada, mesmo com bolsa 100%, impede o uso das cotas da Lei nº 12.711/2012."
+      },
+      "escolaridade_campo": {
+        "categoria": "Escola Comunitária do Campo Conveniada (Lei nº 14.723/2023)",
+        "itens": [
+          "Histórico escolar integral em escola comunitária que atue no âmbito da educação do campo.",
+          "Declaração ou comprovante do convênio vigente entre a escola comunitária e o poder público durante todo o Ensino Médio cursado."
+        ],
+        "observacao": "Modalidade incluída pela Lei nº 14.723/2023 e regulamentada pela Portaria MEC nº 1.127/2024."
+      },
+      "escolaridade_encceja": {
+        "categoria": "Certificação via ENCCEJA / Exame Estadual (Portaria MEC nº 704/2025)",
+        "itens": [
+          "Certificado oficial de conclusão do Ensino Médio emitido via ENCCEJA, exame estadual ou regra aplicável do INEP.",
+          "Declaração assinada (próprio punho ou modelo da IES) de que não cursou nenhuma série/etapa do Ensino Médio em escola privada."
+        ],
+        "observacao": "Exige idade mínima de 18 anos na data do exame (LDB art. 38, II) e não ter cursado o Ensino Médio em instituição privada."
+      },
+      "pcd": {
+        "categoria": "Pessoa com Deficiência — PcD (LB_PCD / LI_PCD)",
+        "itens": [
+          "Laudo médico atualizado (em regra emitido nos últimos 12 meses, salvo deficiências permanentes reconhecidas em edital) com descrição clínica e código CID-10/11.",
+          "Exames complementares comprobatórios compatíveis com a deficiência (ex.: audiometria, acuidade/campimetria visual, avaliação neuropsicológica/psicossocial para TEA ou deficiência intelectual).",
+          "Comparecimento à perícia/avaliação multiprofissional convocada pela instituição de ensino."
+        ],
+        "observacao": "Passa por validação documental e, em regra, avaliação por equipe multiprofissional/biopsicossocial da IES."
+      },
+      "ppi_indigena": {
+        "categoria": "Candidato Indígena (LB_PPI / LI_PPI)",
+        "itens": [
+          "Autodeclaração como indígena assinada pelo candidato.",
+          "Registro Administrativo de Nascimento de Indígena (RANI) e/ou declaração de pertencimento e vínculo assinada por lideranças indígenas reconhecidas pela comunidade (conforme edital da IES)."
+        ],
+        "observacao": "A comprovação indígena observa pertencimento comunitário e registro administrativo, sem banca fenotípica de cor."
+      },
+      "ppi_preto_pardo": {
+        "categoria": "Autodeclaração Preto ou Pardo + Banca de Heteroidentificação (LB_PPI / LI_PPI)",
+        "itens": [
+          "Autodeclaração étnico-racial preenchida e assinada no sistema/formulário da IES.",
+          "Comparecimento presencial ou telepresencial obrigatório à Comissão/Banca de Heteroidentificação da IES na data convocada."
+        ],
+        "observacao": "A verificação complementar considera exclusivamente o critério fenotípico do candidato (Portaria MEC nº 2.027/2023)."
+      },
+      "quilombola": {
+        "categoria": "Candidato Quilombola (LB_Q / LI_Q)",
+        "itens": [
+          "Autodeclaração de pertencimento étnico-racial quilombola.",
+          "Declaração de pertencimento assinada por lideranças ou associação representativa da comunidade quilombola.",
+          "Certidão de autodefinição da comunidade emitida pela Fundação Cultural Palmares (quando exigida no edital da IES)."
+        ],
+        "observacao": "Modalidade específica para quilombolas instituída pela Lei nº 14.723/2023."
+      },
+      "renda_cadunico": {
+        "categoria": "Comprovação de Renda <= 1 SM via CadÚnico (LB_*)",
+        "itens": [
+          "Folha Resumo do Cadastro Único ou comprovante de cadastramento emitido pelo CRAS/Gov.br com data de atualização válida (<= 24 meses).",
+          "Identificação oficial e CPF de todos os membros do grupo familiar declarados no CadÚnico.",
+          "Documentos complementares eventualmente solicitados pelo edital específico da IES para conferência de renda recente."
+        ],
+        "observacao": "Comprovante do CadÚnico atualizado simplifica ou dispensa parte dos holerites na maioria das IFES (verifique o edital de matrícula)."
+      },
+      "renda_geral": {
+        "categoria": "Comprovação Documental de Renda Familiar Bruta <= 1 SM (LB_*)",
+        "itens": [
+          "RG/CPF de todos os moradores maiores de 18 anos e certidão de nascimento/RG dos menores.",
+          "Assalariados: CTPS atualizada + 3 últimos contracheques + extratos bancários dos últimos 3 meses + declaração de IRPF (ou comprovante de isenção).",
+          "Autônomos / Informais / MEI / Rurais: extratos bancários 3 meses + guias INSS/DAS/DECORE ou declaração de renda média mensal + notas fiscais de produtor rural, quando aplicável.",
+          "Aposentados / Pensionistas / Beneficiários INSS: extrato HISCRE mais recente do Meu INSS + extratos bancários dos 3 últimos meses.",
+          "Desempregados / Nunca trabalharam: CTPS sem vínculo ativo + rescisão contratual / seguro-desemprego dos últimos 12 meses + declaração de ausência de renda."
+        ],
+        "observacao": "Aplicável aos últimos 3 meses anteriores à inscrição para o estudante e todos os moradores do mesmo domicílio que contribuam ou dependam da renda familiar (Portaria Normativa MEC nº 18/2012)."
+      },
+      "renda_republica": {
+        "categoria": "Moradia Provisória em República, Pensão ou Casa do Estudante",
+        "itens": [
+          "Documentação de identificação e renda dos membros do núcleo familiar de origem (pais/responsáveis que mantêm ou compõem a família).",
+          "Comprovante dos valores mensais recebidos dos familiares para manutenção na cidade de estudo (quando aplicável)."
+        ],
+        "observacao": "Colegas de república ou pensão NÃO entram na composição da renda familiar; declara-se o núcleo familiar de origem."
+      }
+    },
+    "modalidades": {
+      "AC": "Ampla Concorrência (todos os candidatos disputam aqui primeiro, antes das reservas de vagas).",
+      "LB_EP": "Ensino médio integral em escola pública ou comunitária do campo conveniada, com renda familiar bruta per capita <= 1 salário mínimo.",
+      "LB_PCD": "Ensino médio integral em escola pública ou comunitária do campo conveniada, com renda familiar bruta per capita <= 1 salário mínimo, Pessoa com Deficiência (PcD).",
+      "LB_PPI": "Ensino médio integral em escola pública ou comunitária do campo conveniada, com renda familiar bruta per capita <= 1 salário mínimo, autodeclarado preto, pardo ou indígena.",
+      "LB_Q": "Ensino médio integral em escola pública ou comunitária do campo conveniada, com renda familiar bruta per capita <= 1 salário mínimo, autodeclarado quilombola.",
+      "LI_EP": "Ensino médio integral em escola pública ou comunitária do campo conveniada, independentemente de renda.",
+      "LI_PCD": "Ensino médio integral em escola pública ou comunitária do campo conveniada, independentemente de renda, Pessoa com Deficiência (PcD).",
+      "LI_PPI": "Ensino médio integral em escola pública ou comunitária do campo conveniada, independentemente de renda, autodeclarado preto, pardo ou indígena.",
+      "LI_Q": "Ensino médio integral em escola pública ou comunitária do campo conveniada, independentemente de renda, autodeclarado quilombola."
+    },
+    "remanejamento": {
+      "LB_EP": [
+        "LB_PPI",
+        "LB_Q",
+        "LB_PCD",
+        "LI_PPI",
+        "LI_Q",
+        "LI_PCD",
+        "LI_EP",
+        "AC"
+      ],
+      "LB_PCD": [
+        "LB_PPI",
+        "LB_Q",
+        "LB_EP",
+        "LI_PPI",
+        "LI_Q",
+        "LI_PCD",
+        "LI_EP",
+        "AC"
+      ],
+      "LB_PPI": [
+        "LB_Q",
+        "LB_PCD",
+        "LB_EP",
+        "LI_PPI",
+        "LI_Q",
+        "LI_PCD",
+        "LI_EP",
+        "AC"
+      ],
+      "LB_Q": [
+        "LB_PPI",
+        "LB_PCD",
+        "LB_EP",
+        "LI_PPI",
+        "LI_Q",
+        "LI_PCD",
+        "LI_EP",
+        "AC"
+      ],
+      "LI_EP": [
+        "LB_PPI",
+        "LB_Q",
+        "LB_PCD",
+        "LB_EP",
+        "LI_PPI",
+        "LI_Q",
+        "LI_PCD",
+        "AC"
+      ],
+      "LI_PCD": [
+        "LB_PPI",
+        "LB_Q",
+        "LB_PCD",
+        "LB_EP",
+        "LI_PPI",
+        "LI_Q",
+        "LI_EP",
+        "AC"
+      ],
+      "LI_PPI": [
+        "LB_PPI",
+        "LB_Q",
+        "LB_PCD",
+        "LB_EP",
+        "LI_Q",
+        "LI_PCD",
+        "LI_EP",
+        "AC"
+      ],
+      "LI_Q": [
+        "LB_PPI",
+        "LB_Q",
+        "LB_PCD",
+        "LB_EP",
+        "LI_PPI",
+        "LI_PCD",
+        "LI_EP",
+        "AC"
+      ]
+    }
+  },
+  "default_competencia": "2026-12",
+  "parametros": {
+    "2026-12": {
+      "aprendiz": {
+        "bpc_acumulo_maximo_meses": 24,
+        "duracao_maxima_meses": 24,
+        "fgts_aliquota": "0.02",
+        "horas_dia_ef_completo": 8,
+        "horas_dia_padrao": 6,
+        "idade_maxima": 24,
+        "idade_minima": 14,
+        "semanas_mes_dsr": "5.0"
+      },
+      "bolsa_familia": {
+        "linha_pobreza_per_capita": "218.00",
+        "regra_protecao_fator": "0.50",
+        "regra_protecao_teto_per_capita": "706.00",
+        "retorno_garantido_meses": 36
+      },
+      "bolsas": {
+        "capes_doutorado_mensal": "3100.00",
+        "capes_mestrado_mensal": "2100.00",
+        "pibic_mensal": "700.00",
+        "pibid_mensal": "700.00"
+      },
+      "cotas": {
+        "idade_minima_certificacao_enem_encceja": 18,
+        "ordem_cascata": [
+          "AC",
+          "LI_EP",
+          "LI_PCD",
+          "LI_Q",
+          "LI_PPI",
+          "LB_EP",
+          "LB_PCD",
+          "LB_Q",
+          "LB_PPI"
+        ],
+        "teto_baixa_renda_sm": "1.0"
+      },
+      "estagio": {
+        "cota_negros_federal_percentual": "0.30",
+        "cota_pcd_percentual": "0.10",
+        "duracao_maxima_meses": 24,
+        "horas_dia_especial_eja": 4,
+        "horas_dia_regular": 6,
+        "horas_semana_alternancia_ppc": 40,
+        "horas_semana_especial_eja": 20,
+        "horas_semana_regular": 30,
+        "max_estagiarios_por_supervisor": 10,
+        "penalidade_reincidencia_anos": 2,
+        "recesso_anual_dias": 30,
+        "reducao_provas_minima": "0.50"
+      },
+      "fies": {
+        "ano_minimo_enem": 2010,
+        "nota_minima_enem_media": 450,
+        "percentual_maximo_social": "1.00",
+        "percentual_minimo_regular": "0.50",
+        "piso_renda_familiar_total_sm": "1.0",
+        "piso_semestral": "300.00",
+        "proibe_cobranca_excedente_teto": true,
+        "teto_amortizacao_renda": "0.13",
+        "teto_fg_fies_sm": "1.5",
+        "teto_reajuste_ipca": true,
+        "teto_renda_regular_sm": "3.0",
+        "teto_renda_social_sm": "0.5",
+        "teto_semestral_demais": "42983.70",
+        "teto_semestral_medicina": "78000.00"
+      },
+      "meia_entrada": {
+        "cie_validade_dia": 31,
+        "cie_validade_mes": 3,
+        "cota_ingressos_percentual": "0.40",
+        "desconto_percentual": "0.50",
+        "id_jovem_idade_maxima": 29,
+        "id_jovem_idade_minima": 15,
+        "id_jovem_teto_renda_familiar_sm": "2.0"
+      },
+      "meta": {
+        "base_legal_sm": "Decreto nº 12.797, de 23 de dezembro de 2025",
+        "competencia": "2026-12",
+        "nota_provisoria": "",
+        "provisional": false,
+        "vigencia_inicio": "2026-01-01"
+      },
+      "pe_de_meia_licenciaturas": {
+        "nota_minima_enem_media_simples": 650,
+        "prazo_ingresso_rede_publica_anos": 5,
+        "valor_poupanca_mensal": "350.00",
+        "valor_saque_mensal": "700.00"
+      },
+      "pnaes": {
+        "pbp_carga_horaria_minima_dia": 5,
+        "pbp_geral_mensal": "700.00",
+        "pbp_indigena_quilombola_mensal": "1400.00",
+        "pbp_teto_acumulo_auxilios_sm": "1.5",
+        "pbp_tolerancia_semestres_geral": 2,
+        "pbp_tolerancia_semestres_iq": 4,
+        "teto_prioridade_absoluta_sm": "0.5",
+        "teto_prioridade_pae_sm": "1.0"
+      },
+      "prouni": {
+        "edicoes_enem_aceitas": 2,
+        "nota_minima_enem_media": 450,
+        "teto_integral_sm": "1.5",
+        "teto_parcial_sm": "3.0"
+      },
+      "salario_minimo": {
+        "diario": "54.04",
+        "horario": "7.37",
+        "mensal": "1621.00"
+      }
+    },
+    "2027-01": {
+      "aprendiz": {
+        "bpc_acumulo_maximo_meses": 24,
+        "duracao_maxima_meses": 24,
+        "fgts_aliquota": "0.02",
+        "horas_dia_ef_completo": 8,
+        "horas_dia_padrao": 6,
+        "idade_maxima": 24,
+        "idade_minima": 14,
+        "semanas_mes_dsr": "5.0"
+      },
+      "bolsa_familia": {
+        "linha_pobreza_per_capita": "218.00",
+        "regra_protecao_fator": "0.50",
+        "regra_protecao_teto_per_capita": "706.00",
+        "retorno_garantido_meses": 36
+      },
+      "bolsas": {
+        "capes_doutorado_mensal": "3100.00",
+        "capes_mestrado_mensal": "2100.00",
+        "pibic_mensal": "700.00",
+        "pibid_mensal": "700.00"
+      },
+      "cotas": {
+        "idade_minima_certificacao_enem_encceja": 18,
+        "ordem_cascata": [
+          "AC",
+          "LI_EP",
+          "LI_PCD",
+          "LI_Q",
+          "LI_PPI",
+          "LB_EP",
+          "LB_PCD",
+          "LB_Q",
+          "LB_PPI"
+        ],
+        "teto_baixa_renda_sm": "1.0"
+      },
+      "estagio": {
+        "cota_negros_federal_percentual": "0.30",
+        "cota_pcd_percentual": "0.10",
+        "duracao_maxima_meses": 24,
+        "horas_dia_especial_eja": 4,
+        "horas_dia_regular": 6,
+        "horas_semana_alternancia_ppc": 40,
+        "horas_semana_especial_eja": 20,
+        "horas_semana_regular": 30,
+        "max_estagiarios_por_supervisor": 10,
+        "penalidade_reincidencia_anos": 2,
+        "recesso_anual_dias": 30,
+        "reducao_provas_minima": "0.50"
+      },
+      "fies": {
+        "ano_minimo_enem": 2010,
+        "nota_minima_enem_media": 450,
+        "percentual_maximo_social": "1.00",
+        "percentual_minimo_regular": "0.50",
+        "piso_renda_familiar_total_sm": "1.0",
+        "piso_semestral": "300.00",
+        "proibe_cobranca_excedente_teto": true,
+        "teto_amortizacao_renda": "0.13",
+        "teto_fg_fies_sm": "1.5",
+        "teto_reajuste_ipca": true,
+        "teto_renda_regular_sm": "3.0",
+        "teto_renda_social_sm": "0.5",
+        "teto_semestral_demais": "42983.70",
+        "teto_semestral_medicina": "78000.00"
+      },
+      "meia_entrada": {
+        "cie_validade_dia": 31,
+        "cie_validade_mes": 3,
+        "cota_ingressos_percentual": "0.40",
+        "desconto_percentual": "0.50",
+        "id_jovem_idade_maxima": 29,
+        "id_jovem_idade_minima": 15,
+        "id_jovem_teto_renda_familiar_sm": "2.0"
+      },
+      "meta": {
+        "base_legal_sm": "Projeção MPO (12/12/2026) — aguardando Decreto Presidencial no DOU",
+        "competencia": "2027-01",
+        "nota_provisoria": "Salário mínimo de R$ 1.743,00 é provisório até publicação do Decreto Presidencial no DOU; sincronizar com vstiago/direitos-br.",
+        "provisional": true,
+        "vigencia_inicio": "2027-01-01"
+      },
+      "pe_de_meia_licenciaturas": {
+        "nota_minima_enem_media_simples": 650,
+        "prazo_ingresso_rede_publica_anos": 5,
+        "valor_poupanca_mensal": "350.00",
+        "valor_saque_mensal": "700.00"
+      },
+      "pnaes": {
+        "pbp_carga_horaria_minima_dia": 5,
+        "pbp_geral_mensal": "700.00",
+        "pbp_indigena_quilombola_mensal": "1400.00",
+        "pbp_teto_acumulo_auxilios_sm": "1.5",
+        "pbp_tolerancia_semestres_geral": 2,
+        "pbp_tolerancia_semestres_iq": 4,
+        "teto_prioridade_absoluta_sm": "0.5",
+        "teto_prioridade_pae_sm": "1.0"
+      },
+      "prouni": {
+        "edicoes_enem_aceitas": 2,
+        "nota_minima_enem_media": 450,
+        "teto_integral_sm": "1.5",
+        "teto_parcial_sm": "3.0"
+      },
+      "salario_minimo": {
+        "diario": "58.10",
+        "horario": "7.92",
+        "mensal": "1743.00"
+      }
+    }
+  },
+  "passe_livre_guia": {
+    "estados": [
+      {
+        "canal_oficial": "SPTrans (Bilhete Único Estudante) / EMTU-SP / DNE-SP",
+        "criterio_tipico": "Passe Livre: renda familiar per capita <= 1,5 salário mínimo (ou ProUni/FIES/cotas em públicas); Meia-Tarifa: matrícula ativa cadastrada pela instituição de ensino.",
+        "esfera": "estadual",
+        "programa": "Passe Livre / Meia-Tarifa Estudantil (SPTrans, EMTU e CPTM/Metrô)",
+        "resumo": "Na Região Metropolitana de São Paulo, há gratuidade (Passe Livre) para baixa renda e meia-tarifa (50%) para demais estudantes regulares matriculados.",
+        "uf": "SP",
+        "url_oficial": "https://www.sptrans.com.br/atendimento/bilhete-unico-estudante/"
+      },
+      {
+        "canal_oficial": "Riocard Mais / Secretaria Municipal de Transportes RJ",
+        "criterio_tipico": "Rede pública municipal/estadual ou baixa renda/cotista/ProUni com cadastro validado pela escola/IES no sistema Riocard.",
+        "esfera": "estadual",
+        "programa": "Passe Livre Universitário / Bilhete Único Intermunicipal e Gratuidade Escolar (Riocard)",
+        "resumo": "No município do Rio há gratuidade para estudantes da rede pública e programas locais; universitários cotistas/baixa renda e ProUni têm regras específicas municipais e intermunicipais.",
+        "uf": "RJ",
+        "url_oficial": "https://www.cartaoriocard.com.br/"
+      },
+      {
+        "canal_oficial": "Portal de Serviços PBH / BHTrans (ou prefeitura local)",
+        "criterio_tipico": "Varia por município (em BH exige residência + distância mínima escola/casa e matrícula na rede pública ou programas sociais).",
+        "esfera": "municipal",
+        "programa": "Cartão BHBUS Benefício / Meia-Passagem e Programas Municipais",
+        "resumo": "Em Minas Gerais não há Passe Livre estadual único; prefeituras como Belo Horizonte operam programas próprios para rede pública e baixa renda.",
+        "uf": "MG",
+        "url_oficial": "https://servicos.pbh.gov.br/"
+      },
+      {
+        "canal_oficial": "Portal Passe Livre Estudantil DF (SEMOB / BRB Mobilidade)",
+        "criterio_tipico": "Morar a mais de 1 km da instituição de ensino no DF, com matrícula regular ativa enviada pela escola/IES (limite de acessos mensais conforme lei distrital).",
+        "esfera": "distrital",
+        "programa": "Passe Livre Estudantil do Distrito Federal (BRB Mobilidade)",
+        "resumo": "Garante gratuidade no transporte público coletivo (ônibus e metrô do DF) no trajeto residência–instituição de ensino.",
+        "uf": "DF",
+        "url_oficial": "https://passelivre.brb.com.br/"
+      },
+      {
+        "canal_oficial": "SalvadorCARD / SEMOB Salvador",
+        "criterio_tipico": "Matrícula regular em instituição credenciada com atualização cadastral anual no sistema da concessionária local.",
+        "esfera": "municipal",
+        "programa": "Meia Passagem Estudantil Salvador (SalvadorCARD) e Redes Municipais",
+        "resumo": "Em Salvador e principais cidades baianas garante desconto de 50% na tarifa urbana; não há Passe Livre irrestrito estadual urbano.",
+        "uf": "BA",
+        "url_oficial": "https://www.salvadorcard.com.br/"
+      },
+      {
+        "canal_oficial": "Portal rs.gov.br — Passe Livre Estudantil",
+        "criterio_tipico": "Renda familiar per capita <= 1,5 salário mínimo e estudo em município distinto da residência (comprovação via entidades estudantis/Metroplan).",
+        "esfera": "estadual",
+        "programa": "Passe Livre Estudantil RS (Intermunicipal Metropolitano e Urbano)",
+        "resumo": "Programa estadual que custeia transporte intermunicipal dentro de regiões metropolitanas/aglomerações urbanas para estudantes de baixa renda.",
+        "uf": "RS",
+        "url_oficial": "https://www.rs.gov.br/"
+      },
+      {
+        "canal_oficial": "URBS Curitiba / Prefeituras Municipais",
+        "criterio_tipico": "Residência municipal e critérios socioeconômicos (ex.: CadÚnico) ou rede pública estadual/municipal.",
+        "esfera": "municipal",
+        "programa": "Cartão Transporte Universitário / Tarifa Reduzida Municipal (URBS Curitiba e Municípios)",
+        "resumo": "Regras variam por cidade; Curitiba e municípios paranaenses oferecem isenção ou subsídio para programas específicos de baixa renda e ensino médio/técnico.",
+        "uf": "PR",
+        "url_oficial": "https://www.urbs.curitiba.pr.gov.br/"
+      },
+      {
+        "canal_oficial": "Grande Recife Consórcio de Transporte / VEM",
+        "criterio_tipico": "VEM Estudantil com carteira estudantil validada pela instituição de ensino; Passe Livre para critérios da rede pública estadual.",
+        "esfera": "metropolitano",
+        "programa": "Passe Livre Estudantil RMR (Grande Recife Consórcio) / VEM Estudantil",
+        "resumo": "Na Região Metropolitana do Recife, garante meia-tarifa (50%) no VEM Estudantil e Passe Livre para estudantes da rede pública/programas estaduais.",
+        "uf": "PE",
+        "url_oficial": "https://www.granderecife.pe.gov.br/"
+      },
+      {
+        "canal_oficial": "ETUFOR — Prefeitura de Fortaleza",
+        "criterio_tipico": "Carteira estudantil válida e confirmação de matrícula pela instituição de ensino.",
+        "esfera": "municipal",
+        "programa": "Carteira Estudantil / Bilhete Único / Passe Livre Fortaleza (ETUFOR)",
+        "resumo": "Em Fortaleza, estudantes cadastrados têm meia-passagem e cota de Passe Livre Estudantil vinculada a critérios da rede pública e ensino superior local.",
+        "uf": "CE",
+        "url_oficial": "https://www.fortaleza.ce.gov.br/"
+      },
+      {
+        "canal_oficial": "Portal Expresso Goiás — Passe Livre Estudantil",
+        "criterio_tipico": "Matrícula regular na rede pública ou privada (incluindo ensino superior) nos municípios abrangidos e recadastramento semestral no portal estadual.",
+        "esfera": "estadual",
+        "programa": "Passe Livre Estudantil (PLE — Goiás / RMTC Goiânia)",
+        "resumo": "Programa estadual do Governo de Goiás que concede passagens gratuitas diárias na Grande Goiânia, Anápolis e Rio Verde para alunos regulares.",
+        "uf": "GO",
+        "url_oficial": "https://www.go.gov.br/"
+      },
+      {
+        "canal_oficial": "SEMOB Belém",
+        "criterio_tipico": "Carteira estudantil emitida após envio da relação de matriculados pela escola ou IES.",
+        "esfera": "municipal",
+        "programa": "Meia-Passagem / Passe Livre Estudantil (SEMOB Belém / ARCON)",
+        "resumo": "Garante meia-passagem municipal/intermunicipal e gratuidade específica conforme legislação local de Belém e cidades polo.",
+        "uf": "PA",
+        "url_oficial": "https://semob.belem.pa.gov.br/"
+      },
+      {
+        "canal_oficial": "IMMU Manaus / Sinetram",
+        "criterio_tipico": "Cadastro estudantil no sistema local e atendimento ao critério de rede pública ou renda do programa vigente.",
+        "esfera": "municipal",
+        "programa": "Passe Livre Estudantil Manaus / Meia-Passagem (Sinetram)",
+        "resumo": "Em Manaus, o programa municipal/estadual oferece créditos mensais gratuitos para rede pública e tarifa reduzida estudantil.",
+        "uf": "AM",
+        "url_oficial": "https://immu.manaus.am.gov.br/"
+      },
+      {
+        "canal_oficial": "Passe Rápido Florianópolis / Prefeituras Locais",
+        "criterio_tipico": "Matrícula ativa presencial em instituição localizada na cidade/região + comprovante de residência.",
+        "esfera": "municipal",
+        "programa": "Passe Estudantil Municipal / Meia-Tarifa (Florianópolis e Cidades Polo)",
+        "resumo": "Benefício definido por lei municipal (ex.: Cartão Estudante em Florianópolis com desconto de 50% ou gratuidade social via CadÚnico).",
+        "uf": "SC",
+        "url_oficial": "https://www.pmf.sc.gov.br/"
+      }
+    ]
+  },
+  "version": "0.1.0"
+}

@@ -1,0 +1,113 @@
+"""Exporta parâmetros TOML, checklists, guias e catálogo SISU compacto para web/data/."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from estudante_br import __version__
+from estudante_br.core.params import (
+    list_competencias,
+    load_cotas_checklists,
+    load_params,
+    load_passe_livre_guia,
+)
+
+ROOT = Path(__file__).resolve().parent.parent
+CATALOG_SRC = ROOT / "src" / "estudante_br" / "data" / "catalogs" / "sisu-catalog.json.gz"
+MANIFEST_SRC = ROOT / "src" / "estudante_br" / "data" / "catalogs" / "manifest.json"
+WEB_DATA_DIR = ROOT / "web" / "data"
+
+
+def build_params_payload(root: Path = ROOT) -> dict[str, Any]:
+    """Constrói o dicionário determinístico exportado para web/data/params.json."""
+    competencias = list_competencias()
+    manifest_path = root / "src" / "estudante_br" / "data" / "catalogs" / "manifest.json"
+    catalogo_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    default_comp = "2026-12" if "2026-12" in competencias else competencias[0]
+
+    return {
+        "version": __version__,
+        "default_competencia": default_comp,
+        "competencias_disponiveis": competencias,
+        "parametros": {comp: load_params(comp).model_dump(mode="json") for comp in competencias},
+        "cotas_checklists": load_cotas_checklists().model_dump(mode="json"),
+        "passe_livre_guia": load_passe_livre_guia().model_dump(mode="json"),
+        "catalogo_manifest": catalogo_manifest,
+    }
+
+
+def export_web_assets(
+    web_data_dir: Path = WEB_DATA_DIR,
+    root: Path = ROOT,
+    *,
+    check_only: bool = False,
+) -> list[str]:
+    """Exporta ou valida paridade de web/data/{params.json,manifest.json,sisu-catalog.json.gz}."""
+    payload = build_params_payload(root)
+    params_text = json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+    params_bytes = params_text.encode("utf-8")
+
+    cat_src = root / "src" / "estudante_br" / "data" / "catalogs" / "sisu-catalog.json.gz"
+    man_src = root / "src" / "estudante_br" / "data" / "catalogs" / "manifest.json"
+    cat_bytes = cat_src.read_bytes()
+    man_bytes = man_src.read_bytes()
+
+    expected_files: dict[Path, bytes] = {
+        web_data_dir / "params.json": params_bytes,
+        web_data_dir / "sisu-catalog.json.gz": cat_bytes,
+        web_data_dir / "manifest.json": man_bytes,
+    }
+
+    if check_only:
+        errors: list[str] = []
+        for path, expected in expected_files.items():
+            if not path.exists():
+                errors.append(f"Arquivo web ausente: {path}")
+            elif path.read_bytes() != expected:
+                errors.append(
+                    f"Arquivo web desatualizado: {path}. "
+                    "Execute `uv run python scripts/export_web_params.py`."
+                )
+        return errors
+
+    web_data_dir.mkdir(parents=True, exist_ok=True)
+    for path, content in expected_files.items():
+        path.write_bytes(content)
+    return []
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Ponto de entrada CLI para gerar ou conferir ativos web/data/."""
+    parser = argparse.ArgumentParser(
+        description="Exporta ou valida parâmetros e catálogo SISU em web/data/."
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Verifica sem escrever se web/data/ corresponde exatamente aos TOMLs e catálogo.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=WEB_DATA_DIR,
+        help="Diretório de destino dos arquivos JSON/GZ (padrão: web/data).",
+    )
+    args = parser.parse_args(argv)
+
+    errors = export_web_assets(args.output_dir, check_only=args.check)
+    if errors:
+        for err in errors:
+            print(f"ERRO: {err}", file=sys.stderr)
+        return 1
+
+    action = "verificados (paridade exata)" if args.check else "exportados com sucesso"
+    print(f"OK: ativos web em {args.output_dir} {action}.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

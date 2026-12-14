@@ -1,0 +1,37 @@
+{
+  "name": "estudante-br — Guia e Calculadoras Zero-PII para Estudantes",
+  "short_name": "estudante-br",
+  "description": "Plataforma gratuita, 100% offline e zero-PII: Simulador SISU Multi-ENEM, Lei de Cotas, FIES, PNAES/Bolsas, Estágio, Jovem Aprendiz e Meia-Entrada.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "pt-BR",
+  "background_color": "#faf8f3",
+  "theme_color": "#146341",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

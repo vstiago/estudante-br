@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-14T07:38:27Z",
+  "filename": "sisu-catalog.json.gz",
+  "sha256": "567ab9f539a7f7e295161ae72078938e1496b88e980d17cb41eda027d8d19f9e",
+  "size_bytes": 400476,
+  "total_ofertas": 6863,
+  "total_ies": 124,
+  "total_ufs": 26,
+  "edicoes_oferta": [
+    2025
+  ],
+  "edicoes_corte": [
+    2024,
+    2025
+  ],
+  "fonte": "MEC/SISU Planilhas Oficiais (Oferta 2025 + Cortes Historicos 2024/2025)"
+}

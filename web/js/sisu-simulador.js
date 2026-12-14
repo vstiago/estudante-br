@@ -1,0 +1,557 @@
+/**
+ * Motor determinístico offline do SISU Multi-ENEM (2024, 2025 e 2026) no navegador.
+ * Descomprime ./data/sisu-catalog.json.gz com DecompressionStream("gzip") nativo (sem DuckDB-Wasm).
+ * Paridade 100% com src/estudante_br/sisu/engine.py.
+ */
+
+import { classificarCotasSisu } from "./cotas.js";
+import {
+  AVISO_LEGAL_ACESSO,
+  foldText,
+  mulRoundHalfUp,
+  parseBigScaled,
+  roundHalfUp,
+  subBRL,
+} from "./money.js";
+
+const CRITERIO_DESEMPATE_ORDEM = ["redacao", "linguagens", "matematica", "natureza", "humanas"];
+
+let _cachedCatalogPromise = null;
+
+export async function decompressCatalogBytes(uint8Array) {
+  if (
+    uint8Array.length >= 2 &&
+    uint8Array[0] === 0x1f &&
+    uint8Array[1] === 0x8b
+  ) {
+    if (typeof DecompressionStream !== "function") {
+      throw new Error(
+        "Seu navegador não suporta DecompressionStream('gzip') para abrir o catálogo offline.",
+      );
+    }
+    const stream = new Response(uint8Array).body.pipeThrough(new DecompressionStream("gzip"));
+    const jsonText = await new Response(stream).text();
+    return JSON.parse(jsonText);
+  }
+  const text = new TextDecoder("utf-8").decode(uint8Array);
+  return JSON.parse(text);
+}
+
+export async function loadSisuCatalog(url = "./data/sisu-catalog.json.gz") {
+  if (!_cachedCatalogPromise) {
+    _cachedCatalogPromise = (async () => {
+      const resp = await fetch(url);
+      if (!resp.ok) {
+        throw new Error(`Falha ao carregar catálogo SISU (${resp.status}).`);
+      }
+      const buf = await resp.arrayBuffer();
+      return decompressCatalogBytes(new Uint8Array(buf));
+    })().catch((err) => {
+      _cachedCatalogPromise = null;
+      throw err;
+    });
+  }
+  return _cachedCatalogPromise;
+}
+
+function divScaledBigInt(numScaled, denScaled, numDecimalsOut = 2) {
+  if (denScaled === 0n) return 0;
+  const neg = (numScaled < 0n) !== (denScaled < 0n);
+  const absA = numScaled < 0n ? -numScaled : numScaled;
+  const absB = denScaled < 0n ? -denScaled : denScaled;
+  const factor = 10n ** BigInt(numDecimalsOut);
+  const scaled = absA * factor;
+  let q = scaled / absB;
+  const rem = scaled % absB;
+  if (rem * 2n >= absB) q += 1n;
+  const signed = neg ? -q : q;
+  return Number(signed) / 10 ** numDecimalsOut;
+}
+
+function weightedAverageExact(ed, pesos) {
+  // Calcula ((cn*w0 + ch*w1 + lc*w2 + mt*w3 + red*w4) / sum(w)) com aritmética BigInt exata
+  const SCALE = 4;
+  const cn = parseBigScaled(ed.natureza, SCALE);
+  const ch = parseBigScaled(ed.humanas, SCALE);
+  const lc = parseBigScaled(ed.linguagens, SCALE);
+  const mt = parseBigScaled(ed.matematica, SCALE);
+  const red = parseBigScaled(ed.redacao, SCALE);
+
+  const w0 = parseBigScaled(pesos[0], SCALE);
+  const w1 = parseBigScaled(pesos[1], SCALE);
+  const w2 = parseBigScaled(pesos[2], SCALE);
+  const w3 = parseBigScaled(pesos[3], SCALE);
+  const w4 = parseBigScaled(pesos[4], SCALE);
+
+  const sumWeightsScaled4 = w0 + w1 + w2 + w3 + w4;
+  const weightedSumScaled8 = cn * w0 + ch * w1 + lc * w2 + mt * w3 + red * w4;
+  const denomScaled8 = sumWeightsScaled4 * 10n ** BigInt(SCALE);
+  return divScaledBigInt(weightedSumScaled8, denomScaled8, 2);
+}
+
+function simpleAverageExact(ed) {
+  const SCALE = 4;
+  const sum5 =
+    parseBigScaled(ed.natureza, SCALE) +
+    parseBigScaled(ed.humanas, SCALE) +
+    parseBigScaled(ed.linguagens, SCALE) +
+    parseBigScaled(ed.matematica, SCALE) +
+    parseBigScaled(ed.redacao, SCALE);
+  return divScaledBigInt(sum5, parseBigScaled(5, SCALE), 2);
+}
+
+function avaliarMinimosEdicao(ed, notaPonderada, minimos) {
+  const motivos = [];
+  const checks = [
+    ["Ciências da Natureza", Number(ed.natureza), minimos[0]],
+    ["Ciências Humanas", Number(ed.humanas), minimos[1]],
+    ["Linguagens", Number(ed.linguagens), minimos[2]],
+    ["Matemática", Number(ed.matematica), minimos[3]],
+    ["Redação", Number(ed.redacao), minimos[4]],
+    ["Média Geral Mínima", notaPonderada, minimos[5]],
+  ];
+  for (const [label, obtida, minimo] of checks) {
+    if (minimo > 0 && obtida < minimo) {
+      motivos.push(`${label} abaixo do mínimo (${obtida.toFixed(2)} < ${minimo.toFixed(2)}).`);
+    }
+  }
+  return [motivos.length === 0, motivos];
+}
+
+function isBetterEdition(cand, cur) {
+  const keysA = [
+    cand.okMins ? 1 : 0,
+    cand.notaPonderada,
+    Number(cand.ed.redacao),
+    Number(cand.ed.linguagens),
+    Number(cand.ed.matematica),
+    Number(cand.ed.natureza),
+    Number(cand.ed.humanas),
+    Number(cand.ed.ano),
+  ];
+  const keysB = [
+    cur.okMins ? 1 : 0,
+    cur.notaPonderada,
+    Number(cur.ed.redacao),
+    Number(cur.ed.linguagens),
+    Number(cur.ed.matematica),
+    Number(cur.ed.natureza),
+    Number(cur.ed.humanas),
+    Number(cur.ed.ano),
+  ];
+  for (let i = 0; i < keysA.length; i += 1) {
+    if (keysA[i] !== keysB[i]) return keysA[i] > keysB[i];
+  }
+  return false;
+}
+
+function matchesCandidateModality(offerMod, candidateMods, ppiDecl, aplicarBonusRegional) {
+  if (candidateMods.includes(offerMod)) return true;
+  if (aplicarBonusRegional && offerMod === "B" && candidateMods.includes("AC")) return true;
+  if (candidateMods.includes("LB_PPI")) {
+    if (offerMod === "LB_PP" && (ppiDecl === null || ppiDecl === "preto" || ppiDecl === "pardo")) {
+      return true;
+    }
+    if (offerMod === "LB_I" && (ppiDecl === null || ppiDecl === "indigena")) return true;
+  }
+  if (candidateMods.includes("LI_PPI")) {
+    if (offerMod === "LI_PP" && (ppiDecl === null || ppiDecl === "preto" || ppiDecl === "pardo")) {
+      return true;
+    }
+    if (offerMod === "LI_I" && (ppiDecl === null || ppiDecl === "indigena")) return true;
+  }
+  return false;
+}
+
+function compareAscii(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+export function simularSisuMultiEnem(entrada, catalog, params, cotasChecklists) {
+  const competencia = params.meta.competencia;
+  const edicoesInput = Array.isArray(entrada.edicoes_enem) ? entrada.edicoes_enem : [];
+  if (edicoesInput.length === 0) {
+    throw new Error("Informe pelo menos uma edição do ENEM (2024, 2025 ou 2026).");
+  }
+  const anosSet = new Set(edicoesInput.map((e) => Number(e.ano)));
+  if (anosSet.size !== edicoesInput.length) {
+    throw new Error("Informe no máximo um conjunto de notas por ano de edição do ENEM.");
+  }
+
+  let classificacaoCotas = null;
+  let candidateMods = ["AC"];
+  let ppiDecl = null;
+
+  if (entrada.perfil_cotas) {
+    classificacaoCotas = classificarCotasSisu(entrada.perfil_cotas, params, cotasChecklists);
+    candidateMods = [...classificacaoCotas.modalidades_elegiveis_em_cascata];
+    ppiDecl = entrada.perfil_cotas.autodeclarado_ppi || "nenhum";
+  } else if (entrada.modalidade_codigo) {
+    const norm = String(entrada.modalidade_codigo).trim().toUpperCase();
+    if (norm) {
+      candidateMods = norm === "AC" ? ["AC"] : ["AC", norm];
+    }
+  }
+
+  const alertas = [];
+  if (params.meta.provisional && params.meta.nota_provisoria) {
+    alertas.push(`Parâmetros provisórios (${competencia}): ${params.meta.nota_provisoria}`);
+  }
+
+  const edicoesValidasList = [];
+  const edicoesDescartadas = {};
+  const sortedEdicoes = [...edicoesInput].sort((a, b) => Number(a.ano) - Number(b.ano));
+  for (const ed of sortedEdicoes) {
+    if (ed.treineiro) {
+      edicoesDescartadas[String(ed.ano)] =
+        "Edição desconsiderada: participante como treineiro não concorre no SISU.";
+      continue;
+    }
+    if (Number(ed.redacao) <= 0) {
+      edicoesDescartadas[String(ed.ano)] =
+        "Edição desconsiderada: nota zero na redação elimina a participação na edição.";
+      continue;
+    }
+    edicoesValidasList.push(ed);
+  }
+
+  if (Object.keys(edicoesDescartadas).length > 0) {
+    alertas.push(
+      `Edições descartadas pelas regras oficiais do MEC: ${Object.keys(edicoesDescartadas).sort().join(", ")}.`,
+    );
+  }
+
+  const edicoesCorte = (catalog.edicoes_corte || []).map((y) => Number(y));
+  const citacoes = [
+    {
+      norma: "Portaria Normativa MEC nº 21/2012",
+      dispositivo: "arts. 2º, 19, 20 e 22",
+      url_oficial: "https://sisu.mec.gov.br/",
+      resumo:
+        "Regulamenta o SISU, notas mínimas exigidas pelas IES, ordem de desempate e concorrência.",
+    },
+    {
+      norma: "Edital MEC/SESu nº 86/2026 (SISU 2027 — Multi-ENEM)",
+      dispositivo: "aproveitamento das 3 últimas edições",
+      url_oficial: "https://www.gov.br/mec/pt-br/sisu",
+      resumo:
+        "Considera automaticamente a melhor média ponderada por opção entre ENEM 2024, 2025 e 2026.",
+    },
+    {
+      norma: "Lei nº 14.723/2023 (Nova Lei de Cotas)",
+      dispositivo: "arts. 1º e 3º",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14723.htm",
+      resumo:
+        "Determina concorrência prioritária em Ampla Concorrência e teto de 1 SM per capita para reservas LB_*.",
+    },
+  ];
+
+  if (edicoesValidasList.length === 0) {
+    return {
+      competencia,
+      parametros_provisorios: Boolean(params.meta.provisional),
+      catalogo_edicoes_corte: edicoesCorte,
+      edicoes_validas: [],
+      edicoes_descartadas: edicoesDescartadas,
+      classificacao_cotas: classificacaoCotas,
+      modalidades_consideradas: candidateMods,
+      total_ofertas_filtradas: 0,
+      ofertas: [],
+      alertas: [
+        ...alertas,
+        "Nenhuma edição válida do ENEM restou após aplicar os critérios eliminatórios.",
+      ],
+      citacoes_legais: citacoes,
+      aviso_legal: AVISO_LEGAL_ACESSO,
+    };
+  }
+
+  const t = catalog.tables;
+  const cursoFold = entrada.curso_busca ? foldText(entrada.curso_busca) : null;
+  const ufFold = entrada.uf ? String(entrada.uf).trim().toUpperCase() : null;
+  const munFold = entrada.municipio_busca ? foldText(entrada.municipio_busca) : null;
+  const iesFold = entrada.ies_busca ? foldText(entrada.ies_busca) : null;
+  const aplicarBonus = Boolean(entrada.aplicar_bonus_regional);
+  const somenteElegiveis = Boolean(entrada.somente_elegiveis);
+  const limite = Math.max(1, Math.min(100, Number(entrada.limite || 20)));
+
+  const ufIdxSet = new Set();
+  if (ufFold) {
+    t.ufs.forEach((v, i) => {
+      if (v.toUpperCase() === ufFold) ufIdxSet.add(i);
+    });
+  }
+  const cursoIdxSet = new Set();
+  if (cursoFold) {
+    t.cursos.forEach((v, i) => {
+      if (foldText(v).includes(cursoFold)) cursoIdxSet.add(i);
+    });
+  }
+  const munIdxSet = new Set();
+  if (munFold) {
+    t.municipios.forEach((v, i) => {
+      if (foldText(v).includes(munFold)) munIdxSet.add(i);
+    });
+  }
+  const iesIdxSet = new Set();
+  if (iesFold) {
+    t.ies_sigla.forEach((sg, i) => {
+      const nm = t.ies_nome[i] || "";
+      if (foldText(sg).includes(iesFold) || foldText(nm).includes(iesFold)) iesIdxSet.add(i);
+    });
+  }
+
+  const grauTargetIdx = entrada.grau ? t.graus.indexOf(entrada.grau) : null;
+  const turnoTargetIdx = entrada.turno ? t.turnos.indexOf(entrada.turno) : null;
+
+  if (
+    (ufFold !== null && ufIdxSet.size === 0) ||
+    (cursoFold !== null && cursoIdxSet.size === 0) ||
+    (munFold !== null && munIdxSet.size === 0) ||
+    (iesFold !== null && iesIdxSet.size === 0) ||
+    (entrada.grau && grauTargetIdx === -1) ||
+    (entrada.turno && turnoTargetIdx === -1)
+  ) {
+    return {
+      competencia,
+      parametros_provisorios: Boolean(params.meta.provisional),
+      catalogo_edicoes_corte: edicoesCorte,
+      edicoes_validas: edicoesValidasList.map((e) => Number(e.ano)),
+      edicoes_descartadas: edicoesDescartadas,
+      classificacao_cotas: classificacaoCotas,
+      modalidades_consideradas: candidateMods,
+      total_ofertas_filtradas: 0,
+      ofertas: [],
+      alertas: [...alertas, "Nenhuma oferta encontrada para os filtros informados."],
+      citacoes_legais: citacoes,
+      aviso_legal: AVISO_LEGAL_ACESSO,
+    };
+  }
+
+  const evaluated = [];
+  const pmCfg = params.pe_de_meia_licenciaturas;
+
+  for (const row of catalog.ofertas) {
+    const ufIdx = row[6];
+    if (ufFold !== null && !ufIdxSet.has(ufIdx)) continue;
+    const cursoIdx = row[2];
+    if (cursoFold !== null && !cursoIdxSet.has(cursoIdx)) continue;
+    const munIdx = row[5];
+    if (munFold !== null && !munIdxSet.has(munIdx)) continue;
+    const iesIdx = row[3];
+    if (iesFold !== null && !iesIdxSet.has(iesIdx)) continue;
+    const grauIdx = row[7];
+    if (grauTargetIdx !== null && grauIdx !== grauTargetIdx) continue;
+    const turnoIdx = row[8];
+    if (turnoTargetIdx !== null && turnoIdx !== turnoTargetIdx) continue;
+
+    let pesosRaw = row[9].map((x) => Number(x));
+    if (pesosRaw.reduce((a, b) => a + b, 0) <= 0) {
+      pesosRaw = [1, 1, 1, 1, 1];
+    }
+    const minimosRaw = row[10].map((x) => Number(x));
+
+    let best = null;
+    const comparativo = {};
+    for (const ed of edicoesValidasList) {
+      const notaPonderada = weightedAverageExact(ed, pesosRaw);
+      comparativo[String(ed.ano)] = notaPonderada;
+      const [okMins, motivos] = avaliarMinimosEdicao(ed, notaPonderada, minimosRaw);
+      const cand = { ed, notaPonderada, okMins, motivos };
+      if (best === null || isBetterEdition(cand, best)) {
+        best = cand;
+      }
+    }
+
+    if (somenteElegiveis && !best.okMins) continue;
+
+    const mediaSimples = simpleAverageExact(best.ed);
+    const maxBonus = roundHalfUp(row[11], 2);
+    let alertaBonus = null;
+    if (maxBonus > 0) {
+      alertaBonus =
+        `Esta oferta registrou bônus regional de até ${maxBonus.toFixed(2)}% na Ampla Concorrência. ` +
+        "Atenção: bônus regional NÃO se acumula com cotas da Lei nº 12.711/2012 e diversas IES " +
+        "tiveram o benefício suspenso por decisão judicial/STF (ADI 7486).";
+    }
+
+    const modsAvaliadas = [];
+    let melhorMargem = null;
+    for (const mItem of row[12]) {
+      const mCode = t.mod_codigos[mItem[0]];
+      if (!matchesCandidateModality(mCode, candidateMods, ppiDecl, aplicarBonus)) continue;
+
+      const vagas = Number(mItem[1]);
+      const bonusPerc = roundHalfUp(mItem[2], 2);
+      const aplicaBonusAqui =
+        best.okMins && aplicarBonus && (mCode === "AC" || mCode === "B") && bonusPerc > 0;
+      const fatorBonus = 1 + bonusPerc / 100;
+      const notaAplicada = aplicaBonusAqui
+        ? mulRoundHalfUp(best.notaPonderada, fatorBonus, 2)
+        : best.notaPonderada;
+      const notaComBonusOut = aplicaBonusAqui ? notaAplicada : null;
+
+      const cortesDec = {};
+      for (const [yr, val] of Object.entries(mItem[3] || {}).sort(([a], [b]) =>
+        compareAscii(a, b),
+      )) {
+        cortesDec[String(yr)] = roundHalfUp(val, 2);
+      }
+
+      const corteYears = Object.keys(cortesDec);
+      let ultimoAno = null;
+      let ultimoNota = null;
+      let margem = null;
+
+      if (corteYears.length > 0) {
+        const ultimoAnoStr = corteYears.reduce((a, b) => (Number(a) > Number(b) ? a : b));
+        ultimoAno = Number(ultimoAnoStr);
+        ultimoNota = cortesDec[ultimoAnoStr];
+        if (best.okMins) {
+          margem = subBRL(notaAplicada, ultimoNota);
+          if (melhorMargem === null || margem > melhorMargem) {
+            melhorMargem = margem;
+          }
+        }
+      }
+
+      let situacao;
+      if (!best.okMins) {
+        situacao = "inelegivel_minimo";
+      } else if (margem === null) {
+        situacao = "sem_corte_historico";
+      } else if (margem >= 0) {
+        situacao = "acima_do_corte";
+      } else if (margem >= -15) {
+        situacao = "proximo_ao_corte";
+      } else {
+        situacao = "abaixo_do_corte";
+      }
+
+      modsAvaliadas.push({
+        codigo: mCode,
+        vagas,
+        bonus_percentual: bonusPerc,
+        nota_com_bonus: notaComBonusOut,
+        cortes_historicos: cortesDec,
+        ultimo_corte_ano: ultimoAno,
+        ultimo_corte_nota: ultimoNota,
+        margem_vs_ultimo_corte: margem,
+        situacao_referencia: situacao,
+      });
+    }
+
+    const grauStr = t.graus[grauIdx];
+    let peDeMeia = null;
+    if (grauStr === "Licenciatura") {
+      const elegivelPm =
+        best.okMins && mediaSimples >= Number(pmCfg.nota_minima_enem_media_simples);
+      const saque = Number(pmCfg.valor_saque_mensal);
+      const poup = Number(pmCfg.valor_poupanca_mensal);
+      peDeMeia = {
+        elegivel_por_nota_e_grau: elegivelPm,
+        nota_media_simples_melhor_edicao: mediaSimples,
+        nota_corte_programa: Number(pmCfg.nota_minima_enem_media_simples),
+        valor_mensal_total: roundHalfUp(saque + poup, 2),
+        valor_saque_mensal: roundHalfUp(saque, 2),
+        valor_poupanca_mensal: roundHalfUp(poup, 2),
+        observacao: elegivelPm
+          ? "Nota simples >= 650 atende o piso inicial do Pé-de-Meia Licenciaturas (Decreto nº 12.358/2025). Requer matrícula ativa em licenciatura presencial e adesão no MEC."
+          : `Média simples (${mediaSimples.toFixed(2)}) abaixo do piso de ${pmCfg.nota_minima_enem_media_simples} pontos exigido para o Pé-de-Meia Licenciaturas.`,
+      };
+    }
+
+    evaluated.push({
+      co_ies: Number(row[0]),
+      co_curso: Number(row[1]),
+      ies_sigla: t.ies_sigla[iesIdx],
+      ies_nome: t.ies_nome[iesIdx],
+      curso: t.cursos[cursoIdx],
+      campus: t.campi[row[4]],
+      municipio: t.municipios[munIdx],
+      uf: t.ufs[ufIdx],
+      grau: grauStr,
+      turno: t.turnos[turnoIdx],
+      pesos: {
+        cn: pesosRaw[0],
+        ch: pesosRaw[1],
+        lc: pesosRaw[2],
+        mt: pesosRaw[3],
+        redacao: pesosRaw[4],
+      },
+      minimos: {
+        cn: minimosRaw[0],
+        ch: minimosRaw[1],
+        lc: minimosRaw[2],
+        mt: minimosRaw[3],
+        redacao: minimosRaw[4],
+        media_geral: minimosRaw[5],
+      },
+      melhor_edicao_ano: Number(best.ed.ano),
+      nota_ponderada_sem_bonus: best.notaPonderada,
+      media_simples_edicao: mediaSimples,
+      comparativo_por_edicao: comparativo,
+      elegivel_minimos: best.okMins,
+      motivos_inelegibilidade: best.motivos,
+      vetor_desempate_oficial: [
+        roundHalfUp(best.ed.redacao, 2),
+        roundHalfUp(best.ed.linguagens, 2),
+        roundHalfUp(best.ed.matematica, 2),
+        roundHalfUp(best.ed.natureza, 2),
+        roundHalfUp(best.ed.humanas, 2),
+      ],
+      criterio_desempate_ordem: [...CRITERIO_DESEMPATE_ORDEM],
+      modalidades_avaliadas: modsAvaliadas,
+      melhor_margem_corte: melhorMargem,
+      bonus_regional_disponivel_percentual: maxBonus,
+      alerta_bonus_regional: alertaBonus,
+      pe_de_meia_licenciaturas: peDeMeia,
+    });
+  }
+
+  evaluated.sort((a, b) => {
+    const eligA = a.elegivel_minimos ? 0 : 1;
+    const eligB = b.elegivel_minimos ? 0 : 1;
+    if (eligA !== eligB) return eligA - eligB;
+
+    const hasMargA = a.melhor_margem_corte !== null ? 0 : 1;
+    const hasMargB = b.melhor_margem_corte !== null ? 0 : 1;
+    if (hasMargA !== hasMargB) return hasMargA - hasMargB;
+
+    const mA = a.melhor_margem_corte !== null ? -a.melhor_margem_corte : 0;
+    const mB = b.melhor_margem_corte !== null ? -b.melhor_margem_corte : 0;
+    if (mA !== mB) return mA - mB;
+
+    if (b.nota_ponderada_sem_bonus !== a.nota_ponderada_sem_bonus) {
+      return b.nota_ponderada_sem_bonus - a.nota_ponderada_sem_bonus;
+    }
+
+    return (
+      compareAscii(a.ies_sigla, b.ies_sigla) ||
+      compareAscii(a.curso, b.curso) ||
+      compareAscii(a.turno, b.turno)
+    );
+  });
+
+  const recorte = evaluated.slice(0, limite);
+  if (recorte.some((item) => item.alerta_bonus_regional !== null)) {
+    alertas.push(
+      "Há ofertas com registro histórico de bônus regional. Confirme no Termo de Adesão atual da IES se o bônus permanece válido após decisões do STF (ADI 7486).",
+    );
+  }
+
+  return {
+    competencia,
+    parametros_provisorios: Boolean(params.meta.provisional),
+    catalogo_edicoes_corte: edicoesCorte,
+    edicoes_validas: edicoesValidasList.map((e) => Number(e.ano)),
+    edicoes_descartadas: edicoesDescartadas,
+    classificacao_cotas: classificacaoCotas,
+    modalidades_consideradas: candidateMods,
+    total_ofertas_filtradas: evaluated.length,
+    ofertas: recorte,
+    alertas,
+    citacoes_legais: citacoes,
+    aviso_legal: AVISO_LEGAL_ACESSO,
+  };
+}
