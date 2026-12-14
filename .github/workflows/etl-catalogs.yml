@@ -54,8 +54,8 @@ jobs:
         if: (inputs.catalog == 'all' || inputs.catalog == 'tecnico') && inputs.rebuild_tecnico
         run: |
           mkdir -p /tmp/inep_cache
-          curl -fSLk --retry 5 --retry-delay 2 --connect-timeout 20 \
-            --speed-limit 50000 --speed-time 30 \
+          curl -fSLk --http1.1 --tls-max 1.2 --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 20 \
+            --speed-limit 10000 --speed-time 60 -A "Mozilla/5.0" \
             -o /tmp/inep_cache/censo_2024.zip \
             "https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_2024.zip"
           uv run python -m etl.compile_tecnico_catalog \
@@ -67,21 +67,21 @@ jobs:
         run: |
           mkdir -p /tmp/inep_cache /tmp/escolas_dist
           if [ ! -f /tmp/inep_cache/censo_2024.zip ]; then
-            curl -fSLk --retry 5 --retry-delay 2 --connect-timeout 20 \
-              --speed-limit 50000 --speed-time 30 \
+            curl -fSLk --http1.1 --tls-max 1.2 --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 20 \
+              --speed-limit 10000 --speed-time 60 -A "Mozilla/5.0" \
               -o /tmp/inep_cache/censo_2024.zip \
               "https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_2024.zip"
           fi
-          curl -fSLk --retry 5 --retry-delay 2 --connect-timeout 20 \
-            --speed-limit 50000 --speed-time 30 \
+          curl -fSLk --http1.1 --tls-max 1.2 --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 20 \
+            --speed-limit 10000 --speed-time 60 -A "Mozilla/5.0" \
             -o /tmp/inep_cache/ideb_ai_2025.zip \
             "https://download.inep.gov.br/ideb/resultados/divulgacao_anos_iniciais_escolas_2025.zip"
-          curl -fSLk --retry 5 --retry-delay 2 --connect-timeout 20 \
-            --speed-limit 50000 --speed-time 30 \
+          curl -fSLk --http1.1 --tls-max 1.2 --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 20 \
+            --speed-limit 10000 --speed-time 60 -A "Mozilla/5.0" \
             -o /tmp/inep_cache/ideb_af_2025.zip \
             "https://download.inep.gov.br/ideb/resultados/divulgacao_anos_finais_escolas_2025.zip"
-          curl -fSLk --retry 5 --retry-delay 2 --connect-timeout 20 \
-            --speed-limit 50000 --speed-time 30 \
+          curl -fSLk --http1.1 --tls-max 1.2 --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 20 \
+            --speed-limit 10000 --speed-time 60 -A "Mozilla/5.0" \
             -o /tmp/inep_cache/ideb_em_2025.zip \
             "https://download.inep.gov.br/ideb/resultados/divulgacao_ensino_medio_escolas_2025.zip"
           GEN_AT="$(uv run python -c 'import json; from pathlib import Path; p=Path("src/estudante_br/data/catalogs/escolas-manifest.json"); print(json.loads(p.read_text()).get("generated_at","") if p.exists() else "")')"
