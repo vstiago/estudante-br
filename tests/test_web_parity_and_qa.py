@@ -595,6 +595,7 @@ console.log(JSON.stringify(out));
             else None
             for a in js_c["areas_detalhadas"]
         ] == [a.faltam_pontos for a in py_c.areas_detalhadas]
+        assert py_c.orientacao_certificadora_uf is not None
         assert (
             js_c["orientacao_certificadora_uf"]["canal_recomendado"]
             == py_c.orientacao_certificadora_uf.canal_recomendado
