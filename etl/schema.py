@@ -131,7 +131,7 @@ def compute_sha256(path: Path) -> str:
 def build_manifest(catalog_path: Path, catalog: dict[str, Any]) -> dict[str, Any]:
     """Constrói o manifesto SHA-256 e metadados de contagem para um catálogo compilado."""
     tables = catalog.get("tables", {})
-    return {
+    manifest: dict[str, Any] = {
         "schema_version": str(catalog.get("schema_version", SCHEMA_VERSION)),
         "generated_at": str(
             catalog.get("generated_at", datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
@@ -146,6 +146,13 @@ def build_manifest(catalog_path: Path, catalog: dict[str, Any]) -> dict[str, Any
         "edicoes_corte": list(catalog.get("edicoes_corte", [])),
         "fonte": str(catalog.get("fonte", "")),
     }
+    if "qualidade_ies" in catalog:
+        manifest["qualidade_ies_cobertas"] = len(catalog["qualidade_ies"])
+    if "qualidade_cursos" in catalog:
+        manifest["qualidade_cursos_cobertos"] = len(catalog["qualidade_cursos"])
+    if "ies_docs" in catalog:
+        manifest["ies_docs_cobertas"] = len(catalog["ies_docs"])
+    return manifest
 
 
 def write_manifest(manifest_path: Path, manifest: dict[str, Any]) -> None:

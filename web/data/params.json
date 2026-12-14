@@ -10,9 +10,12 @@
     "filename": "sisu-catalog.json.gz",
     "fonte": "MEC/SISU Planilhas Oficiais (Oferta 2025 + Cortes Historicos 2024/2025)",
     "generated_at": "2026-12-14T07:38:27Z",
+    "ies_docs_cobertas": 32,
+    "qualidade_cursos_cobertos": 4287,
+    "qualidade_ies_cobertas": 118,
     "schema_version": "1.0",
-    "sha256": "567ab9f539a7f7e295161ae72078938e1496b88e980d17cb41eda027d8d19f9e",
-    "size_bytes": 400476,
+    "sha256": "aec9dcf5466dab65cec76541b7ad5b81a2a807047ba833f7e4af2e3e11a9c1ab",
+    "size_bytes": 436833,
     "total_ies": 124,
     "total_ofertas": 6863,
     "total_ufs": 26
@@ -167,6 +170,332 @@
         "url_referencia": "https://www.seduc.am.gov.br/"
       }
     ]
+  },
+  "cnct_eixos": {
+    "cursos_destaque": [
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "COREN",
+        "curso": "Enfermagem"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CRF",
+        "curso": "Farmácia"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CRF / CRBM",
+        "curso": "Análises clínicas"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CRN",
+        "curso": "Nutrição e Dietética"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CRTR",
+        "curso": "Radiologia"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CRO",
+        "curso": "Saúde Bucal"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CRQ / CFT / CRT",
+        "curso": "Meio Ambiente"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CRQ",
+        "curso": "Química"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CFT / CRT",
+        "curso": "Eletrotécnica"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CFT / CRT",
+        "curso": "Mecânica"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CFT / CRT",
+        "curso": "Mecatrônica"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CFT / CRT",
+        "curso": "Eletrônica"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CFT / CRT",
+        "curso": "Eletromecânica"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CFT / CRT",
+        "curso": "Automação Industrial"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CFT / CRT",
+        "curso": "Edificações"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "MTE (Registro Profissional)",
+        "curso": "Segurança do Trabalho"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CFT / CRT (optativo)",
+        "curso": "Desenvolvimento de Sistemas"
+      },
+      {
+        "carga_horaria_minima": 1000,
+        "conselho_classe": "CFT / CRT (optativo)",
+        "curso": "Informática"
+      },
+      {
+        "carga_horaria_minima": 1000,
+        "conselho_classe": "CFT / CRT (optativo)",
+        "curso": "Informática para Internet"
+      },
+      {
+        "carga_horaria_minima": 1000,
+        "conselho_classe": "CFT / CRT (optativo)",
+        "curso": "Redes de Computadores"
+      },
+      {
+        "carga_horaria_minima": 800,
+        "conselho_classe": "CRA",
+        "curso": "Administração"
+      },
+      {
+        "carga_horaria_minima": 800,
+        "conselho_classe": "CRC",
+        "curso": "Contabilidade"
+      },
+      {
+        "carga_horaria_minima": 800,
+        "conselho_classe": "CRA",
+        "curso": "Logística"
+      },
+      {
+        "carga_horaria_minima": 800,
+        "conselho_classe": "CRECI",
+        "curso": "Transações Imobiliárias"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CFTA / CRA",
+        "curso": "Agronegócio"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CFTA",
+        "curso": "Agropecuária"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CFTA",
+        "curso": "Agricultura"
+      },
+      {
+        "carga_horaria_minima": 800,
+        "conselho_classe": "Cadastur / MTur",
+        "curso": "Guia de Turismo"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "CRQ / CFTA",
+        "curso": "Alimentos"
+      },
+      {
+        "carga_horaria_minima": 1200,
+        "conselho_classe": "Vínculo SUS / sem conselho único",
+        "curso": "Agente Comunitário de Saúde"
+      }
+    ],
+    "eixos": [
+      {
+        "carga_horaria_padrao": 1200,
+        "conselho_padrao": "COREN / CRF / CRO / CRBM / CRN / CFT",
+        "id_area": 1,
+        "nome": "Ambiente e saúde",
+        "resumo": "Enfermagem, Farmácia, Análises Clínicas, Nutrição, Radiologia, Saúde Bucal e Meio Ambiente."
+      },
+      {
+        "carga_horaria_padrao": 800,
+        "conselho_padrao": "Sem conselho único obrigatório (varia por área)",
+        "id_area": 2,
+        "nome": "Desenvolvimento educacional e social",
+        "resumo": "Secretaria Escolar, Biblioteconomia, Tradução/Interpretação de Libras, Multimeios e Apoio Escolar."
+      },
+      {
+        "carga_horaria_padrao": 1200,
+        "conselho_padrao": "CFT / CRT",
+        "id_area": 3,
+        "nome": "Controle e processos industriais",
+        "resumo": "Eletrotécnica, Mecânica, Mecatrônica, Eletrônica, Eletromecânica, Automação Industrial e Energias Renováveis."
+      },
+      {
+        "carga_horaria_padrao": 800,
+        "conselho_padrao": "CRA / CRC / CRECI (varia por habilitação)",
+        "id_area": 4,
+        "nome": "Gestão e negócios",
+        "resumo": "Administração, Logística, Contabilidade, Recursos Humanos, Marketing, Comércio, Finanças e Transações Imobiliárias."
+      },
+      {
+        "carga_horaria_padrao": 800,
+        "conselho_padrao": "Cadastur / MTur (Guia de Turismo) ou dispensado",
+        "id_area": 5,
+        "nome": "Turismo, hospitalidade e lazer",
+        "resumo": "Guia de Turismo, Gastronomia, Hospedagem, Eventos e Cozinha."
+      },
+      {
+        "carga_horaria_padrao": 1000,
+        "conselho_padrao": "CFT / CRT (optativo para TI)",
+        "id_area": 6,
+        "nome": "Informação e comunicação",
+        "resumo": "Informática, Desenvolvimento de Sistemas, Informática para Internet, Redes de Computadores e Jogos Digitais."
+      },
+      {
+        "carga_horaria_padrao": 1200,
+        "conselho_padrao": "CFT / CRT",
+        "id_area": 7,
+        "nome": "Infraestrutura",
+        "resumo": "Edificações, Agrimensura, Estradas, Portos, Saneamento e Desenho de Construção Civil."
+      },
+      {
+        "carga_horaria_padrao": 1200,
+        "conselho_padrao": "Regime estatutário das Forças Armadas",
+        "id_area": 8,
+        "nome": "Militar",
+        "resumo": "Especialidades técnicas das escolas das Forças Armadas e forças auxiliares."
+      },
+      {
+        "carga_horaria_padrao": 1200,
+        "conselho_padrao": "CRQ / CFTA / CFT",
+        "id_area": 9,
+        "nome": "Produção alimentícia",
+        "resumo": "Alimentos, Agroindústria, Cervejaria, Leite e Derivados e Viticultura e Enologia."
+      },
+      {
+        "carga_horaria_padrao": 800,
+        "conselho_padrao": "DRT (Artes/Espetáculos) ou dispensado",
+        "id_area": 10,
+        "nome": "Produção cultural e design",
+        "resumo": "Design Gráfico, Design de Interiores, Comunicação Visual, Instrumento Musical, Teatro e Produção de Áudio e Vídeo."
+      },
+      {
+        "carga_horaria_padrao": 1200,
+        "conselho_padrao": "CRQ / CFT / CRT",
+        "id_area": 11,
+        "nome": "Produção industrial",
+        "resumo": "Química, Petroquímica, Papel e Celulose, Plásticos, Têxtil, Vestuário e Móveis."
+      },
+      {
+        "carga_horaria_padrao": 1200,
+        "conselho_padrao": "CFTA (Conselho Federal dos Técnicos Agrícolas)",
+        "id_area": 12,
+        "nome": "Recursos naturais",
+        "resumo": "Agropecuária, Agronegócio, Agricultura, Agroecologia, Florestas, Zootecnia e Recursos Pesqueiros."
+      },
+      {
+        "carga_horaria_padrao": 1200,
+        "conselho_padrao": "MTE (Registro Profissional de Técnico em Segurança do Trabalho)",
+        "id_area": 13,
+        "nome": "Segurança",
+        "resumo": "Segurança do Trabalho, Defesa Civil e Prevenção e Combate a Sinistros."
+      },
+      {
+        "carga_horaria_padrao": 1200,
+        "conselho_padrao": "Diploma habilitante para Educação Infantil e Anos Iniciais (LDB art. 62)",
+        "id_area": 999,
+        "nome": "Ensino Médio - Curso Normal/Magistério",
+        "resumo": "Formação de docentes em nível médio na modalidade Normal/Magistério."
+      }
+    ],
+    "etec_demanda_referencia": [
+      {
+        "curso": "Desenvolvimento de Sistemas",
+        "demanda_referencia": "15,4 a 25,0 cand/vaga",
+        "exemplo_unidade": "Etec de Guarulhos / Etec Zona Leste / Etec de São Paulo",
+        "modalidade": "M-Tec Integrado (Manhã)",
+        "periodo_ref": "2025/2026",
+        "url_oficial": "https://vestibulinho.etec.sp.gov.br/demanda/"
+      },
+      {
+        "curso": "Administração",
+        "demanda_referencia": "14,3 a 22,8 cand/vaga",
+        "exemplo_unidade": "Etec de Guarulhos / Etec Lauro Gomes / Etec Itaquera",
+        "modalidade": "M-Tec Integrado (Manhã)",
+        "periodo_ref": "2025/2026",
+        "url_oficial": "https://vestibulinho.etec.sp.gov.br/demanda/"
+      },
+      {
+        "curso": "Informática para Internet",
+        "demanda_referencia": "18,1 cand/vaga (unidades de ponta)",
+        "exemplo_unidade": "Etec Antônio Furlan (Barueri)",
+        "modalidade": "M-Tec Integrado (Manhã)",
+        "periodo_ref": "2025/2026",
+        "url_oficial": "https://vestibulinho.etec.sp.gov.br/demanda/"
+      },
+      {
+        "curso": "Enfermagem",
+        "demanda_referencia": "5,8 a 26,8 cand/vaga",
+        "exemplo_unidade": "Etec Carlos de Campos / Etec de Suzano / Etec Carolina Sampaio",
+        "modalidade": "Subsequente / Concomitante (Manhã e Noite)",
+        "periodo_ref": "2024-2026",
+        "url_oficial": "https://vestibulinho.etec.sp.gov.br/demanda/"
+      },
+      {
+        "curso": "Farmácia / Nutrição e Dietética",
+        "demanda_referencia": "4,7 a 11,9 cand/vaga",
+        "exemplo_unidade": "Etec Presidente Vargas / Etec Cidade Tiradentes",
+        "modalidade": "Subsequente / Concomitante (Noite)",
+        "periodo_ref": "2024-2026",
+        "url_oficial": "https://vestibulinho.etec.sp.gov.br/demanda/"
+      },
+      {
+        "curso": "Desenvolvimento de Sistemas (EaD)",
+        "demanda_referencia": "2,24 cand/vaga (1.610 inscritos / 720 vagas)",
+        "exemplo_unidade": "Polo EaD Centro Paula Souza (SP)",
+        "modalidade": "Ensino Técnico On-line",
+        "periodo_ref": "2026-2º Sem.",
+        "url_oficial": "https://vestibulinho.etec.sp.gov.br/demanda/"
+      },
+      {
+        "curso": "Administração (EaD)",
+        "demanda_referencia": "1,41 cand/vaga (1.350 inscritos / 960 vagas)",
+        "exemplo_unidade": "Polo EaD Centro Paula Souza (SP)",
+        "modalidade": "Ensino Técnico On-line",
+        "periodo_ref": "2026-2º Sem.",
+        "url_oficial": "https://vestibulinho.etec.sp.gov.br/demanda/"
+      },
+      {
+        "curso": "Comércio (EaD)",
+        "demanda_referencia": "0,91 cand/vaga (219 inscritos / 240 vagas)",
+        "exemplo_unidade": "Polo EaD Centro Paula Souza (SP)",
+        "modalidade": "Ensino Técnico On-line",
+        "periodo_ref": "2026-2º Sem.",
+        "url_oficial": "https://vestibulinho.etec.sp.gov.br/demanda/"
+      }
+    ],
+    "meta": {
+      "edicao": "CNCT 4ª ed. (preparado para 5ª ed. MEC/CNE 2026)",
+      "fonte_censo": "INEP / Censo Escolar 2024 - Suplemento de Cursos Técnicos",
+      "fonte_etec": "Centro Paula Souza - Vestibulinho ETEC/SP (referências públicas 2024-2026)",
+      "url_oficial": "https://www.gov.br/mec/pt-br/acesso-a-informacao/institucional/estrutura-organizacional/orgaos-especificos-singulares/secretaria-de-educacao-profissional/catalogos-nacionais-de-cursos/catalogo-nacional-de-cursos-tecnicos-cntc"
+    }
   },
   "competencias_disponiveis": [
     "2026-12",
@@ -375,6 +704,234 @@
     }
   },
   "default_competencia": "2026-12",
+  "escolas_manifest": {
+    "ano_censo": 2024,
+    "ano_ideb": 2025,
+    "fonte": "INEP - Microdados do Censo Escolar 2024 e Resultados IDEB 2025 por Escola",
+    "generated_at": "2026-12-14T14:55:23Z",
+    "release_tag": "data-escolas-2025",
+    "schema_version": "1.0",
+    "total_escolas": 181065,
+    "total_ufs": 27,
+    "ufs": {
+      "AC": {
+        "escolas_com_ideb": 393,
+        "filename": "escolas-AC.json.gz",
+        "sha256": "e0fa96318c229d1cccd541ea0d7ad3a036b1732c6b33c36ffd21f5d9b486bb86",
+        "size_bytes": 32267,
+        "total_escolas": 1523,
+        "uf": "AC"
+      },
+      "AL": {
+        "escolas_com_ideb": 1343,
+        "filename": "escolas-AL.json.gz",
+        "sha256": "8c145b98768cabcd1aba82aac672442688ed6cb7a47ee3ff7a03ba737025cb8e",
+        "size_bytes": 73955,
+        "total_escolas": 2937,
+        "uf": "AL"
+      },
+      "AM": {
+        "escolas_com_ideb": 1625,
+        "filename": "escolas-AM.json.gz",
+        "sha256": "ab191b719d23507abaeb1bb3bc690ffbc2391f1611085733fc32962a1da787c9",
+        "size_bytes": 115651,
+        "total_escolas": 5542,
+        "uf": "AM"
+      },
+      "AP": {
+        "escolas_com_ideb": 381,
+        "filename": "escolas-AP.json.gz",
+        "sha256": "315e7d6c57929d97acd7b1bdd8805b81e41c94692521250ca7e89f638bb07daf",
+        "size_bytes": 22468,
+        "total_escolas": 877,
+        "uf": "AP"
+      },
+      "BA": {
+        "escolas_com_ideb": 6241,
+        "filename": "escolas-BA.json.gz",
+        "sha256": "812f47606965736f59eb56664e81da76a58d0c5d1e27dc05e7f86939cf1feefb",
+        "size_bytes": 384453,
+        "total_escolas": 16094,
+        "uf": "BA"
+      },
+      "CE": {
+        "escolas_com_ideb": 3750,
+        "filename": "escolas-CE.json.gz",
+        "sha256": "3f7dca370ba2537a4a3777c258996095c319decb3f203da1289dc1be24d5b5d5",
+        "size_bytes": 195116,
+        "total_escolas": 7719,
+        "uf": "CE"
+      },
+      "DF": {
+        "escolas_com_ideb": 548,
+        "filename": "escolas-DF.json.gz",
+        "sha256": "81e43b787c54202b075049db73fd72c814ee1bb91e8988cc55a5b87b54cd1304",
+        "size_bytes": 26942,
+        "total_escolas": 1325,
+        "uf": "DF"
+      },
+      "ES": {
+        "escolas_com_ideb": 1259,
+        "filename": "escolas-ES.json.gz",
+        "sha256": "02bb4cb855458adf527d829e961fdbf9c9a904b2a81fef88618908828ec67f4d",
+        "size_bytes": 80047,
+        "total_escolas": 3064,
+        "uf": "ES"
+      },
+      "GO": {
+        "escolas_com_ideb": 2245,
+        "filename": "escolas-GO.json.gz",
+        "sha256": "2d8ab06f24ea72fd5195bb3f3eb21ccb869cb9dafb80e54a24da490546f386fd",
+        "size_bytes": 127856,
+        "total_escolas": 4746,
+        "uf": "GO"
+      },
+      "MA": {
+        "escolas_com_ideb": 3990,
+        "filename": "escolas-MA.json.gz",
+        "sha256": "c08c7615971f15a845fc00b29f50c4a9902b751e537eb08a827a16a28bca7093",
+        "size_bytes": 253380,
+        "total_escolas": 11357,
+        "uf": "MA"
+      },
+      "MG": {
+        "escolas_com_ideb": 6669,
+        "filename": "escolas-MG.json.gz",
+        "sha256": "f80ba15da9fb43f02bf361c44a76be43e1fd51905110445e006ca23d82c3a8da",
+        "size_bytes": 405954,
+        "total_escolas": 15843,
+        "uf": "MG"
+      },
+      "MS": {
+        "escolas_com_ideb": 797,
+        "filename": "escolas-MS.json.gz",
+        "sha256": "19df9b0dc342e1265b77b7ec7ec071d2500bb6ad6fcb7bc9ba471b9f9ca016eb",
+        "size_bytes": 52076,
+        "total_escolas": 1841,
+        "uf": "MS"
+      },
+      "MT": {
+        "escolas_com_ideb": 1204,
+        "filename": "escolas-MT.json.gz",
+        "sha256": "ee56c479ed969b8411c1b932757c8470fcaf66f40cc1de51a3841473c8b75eca",
+        "size_bytes": 74476,
+        "total_escolas": 2722,
+        "uf": "MT"
+      },
+      "PA": {
+        "escolas_com_ideb": 4034,
+        "filename": "escolas-PA.json.gz",
+        "sha256": "588d91ce6f8a976ddb8d59cc65d1f1bb4ece5cc134ad85c1610e41adf9a76fa6",
+        "size_bytes": 233720,
+        "total_escolas": 10591,
+        "uf": "PA"
+      },
+      "PB": {
+        "escolas_com_ideb": 1924,
+        "filename": "escolas-PB.json.gz",
+        "sha256": "27b115a1a46513a29bee9ead6131bf998a5e8ae14df205311c1e539b0704cff7",
+        "size_bytes": 113043,
+        "total_escolas": 4653,
+        "uf": "PB"
+      },
+      "PE": {
+        "escolas_com_ideb": 3267,
+        "filename": "escolas-PE.json.gz",
+        "sha256": "c960adfb84973bfebd3cdb03edb61ee59a05be96030669c146becd94d4f03e5f",
+        "size_bytes": 192122,
+        "total_escolas": 8013,
+        "uf": "PE"
+      },
+      "PI": {
+        "escolas_com_ideb": 1976,
+        "filename": "escolas-PI.json.gz",
+        "sha256": "37b126aaf700d230b2ae7ba111441bb277eb98142ec484a48b8cb49b6c2b662d",
+        "size_bytes": 101986,
+        "total_escolas": 4179,
+        "uf": "PI"
+      },
+      "PR": {
+        "escolas_com_ideb": 4409,
+        "filename": "escolas-PR.json.gz",
+        "sha256": "030c33802c0c4a52b860a73ce6bfc19dd3586edb5c2ec6f8ddb6bb99932704e7",
+        "size_bytes": 246229,
+        "total_escolas": 9573,
+        "uf": "PR"
+      },
+      "RJ": {
+        "escolas_com_ideb": 4199,
+        "filename": "escolas-RJ.json.gz",
+        "sha256": "c03e1e366601fbdf143d3b520fcebe77c26747b1fc9b9fa6959c03c9dd7b4900",
+        "size_bytes": 292387,
+        "total_escolas": 11761,
+        "uf": "RJ"
+      },
+      "RN": {
+        "escolas_com_ideb": 1453,
+        "filename": "escolas-RN.json.gz",
+        "sha256": "f8798ae160562c565949e07353937f2936a00127a37d4b8ba7be0354759c22dc",
+        "size_bytes": 86454,
+        "total_escolas": 3462,
+        "uf": "RN"
+      },
+      "RO": {
+        "escolas_com_ideb": 621,
+        "filename": "escolas-RO.json.gz",
+        "sha256": "a46c5aa4bbe3bcaea4d6405f0aa0b6d2abc3043317ddac1df28a19bb1e0bff9b",
+        "size_bytes": 33067,
+        "total_escolas": 1243,
+        "uf": "RO"
+      },
+      "RR": {
+        "escolas_com_ideb": 268,
+        "filename": "escolas-RR.json.gz",
+        "sha256": "3f5612ad68c3760d0aad2fc5d8542cc6ff154b21d33f1e36aad2813daabceebd",
+        "size_bytes": 21102,
+        "total_escolas": 911,
+        "uf": "RR"
+      },
+      "RS": {
+        "escolas_com_ideb": 4098,
+        "filename": "escolas-RS.json.gz",
+        "sha256": "32376fa4a0faf836ee34837113a07b2e3b5234d44410ce6bd64031daa09c46ba",
+        "size_bytes": 251769,
+        "total_escolas": 10000,
+        "uf": "RS"
+      },
+      "SC": {
+        "escolas_com_ideb": 2363,
+        "filename": "escolas-SC.json.gz",
+        "sha256": "2a5aea99151783e3f6e7f66d9483e57f30eadb19da4e7a3a6cb2c4bd1455db0c",
+        "size_bytes": 170081,
+        "total_escolas": 6710,
+        "uf": "SC"
+      },
+      "SE": {
+        "escolas_com_ideb": 975,
+        "filename": "escolas-SE.json.gz",
+        "sha256": "604c204a965eba56eddeacdad7aeed7e68c10f907e3a5a900bf1a9a6032b56ab",
+        "size_bytes": 51081,
+        "total_escolas": 2045,
+        "uf": "SE"
+      },
+      "SP": {
+        "escolas_com_ideb": 10398,
+        "filename": "escolas-SP.json.gz",
+        "sha256": "25a7de82fff9326513e05025b8f3917739cabbcb2b109cedeffd4fb7b18d0305",
+        "size_bytes": 800580,
+        "total_escolas": 30746,
+        "uf": "SP"
+      },
+      "TO": {
+        "escolas_com_ideb": 766,
+        "filename": "escolas-TO.json.gz",
+        "sha256": "406c09b79ad0dee36f927b26975b60ef443158716a56c691b0f45848a7c27e5c",
+        "size_bytes": 42053,
+        "total_escolas": 1588,
+        "uf": "TO"
+      }
+    }
+  },
   "material_escolar_regras": {
     "geral": {
       "lei_principal": "Lei nº 12.886/2013 (altera Lei nº 9.870/1999, art. 1º, § 7º) e CDC (Lei nº 8.078/1990, arts. 39, I e V, e 51)",
@@ -1260,7 +1817,20 @@
       }
     ]
   },
-  "version": "0.3.0",
+  "tecnico_manifest": {
+    "ano_censo": 2024,
+    "filename": "tecnico-catalog.json.gz",
+    "fonte": "INEP Censo Escolar 2024 (Suplemento de Cursos Técnicos) + CNCT MEC",
+    "generated_at": "2026-12-14T14:29:43Z",
+    "schema_version": "1.0",
+    "sha256": "694494bb35aafaf910592f42c77f500e45c9ed867dc1045e7cfc16ab62f72ae8",
+    "size_bytes": 269102,
+    "total_cursos_cnct": 181,
+    "total_escolas": 7080,
+    "total_ofertas": 17461,
+    "total_ufs": 27
+  },
+  "version": "0.4.0",
   "vestibulinhos_guia": {
     "etec": {
       "criterios_desempate": [

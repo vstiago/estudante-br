@@ -36,6 +36,12 @@ export const AVISO_LEGAL_BASICA =
   "prever condições adicionais; não substitui atendimento da secretaria de educação, " +
   "Conselho Tutelar, Procon ou Defensoria Pública.";
 
+export const AVISO_LEGAL_CATALOGOS =
+  "Consulta informativa sobre snapshots compilados de dados abertos oficiais do INEP/MEC " +
+  "(Censo Escolar da Educação Básica 2024, Suplemento de Cursos Técnicos, IDEB 2025 e CNCT). " +
+  "Ofertas de cursos, turnos, disponibilidade de vagas, sala de AEE e documentação devem ser " +
+  "confirmadas diretamente na instituição de ensino ou secretaria de educação.";
+
 export const FORBIDDEN_PII_KEYS = new Set([
   "cpf",
   "nis",

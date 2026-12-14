@@ -20,6 +20,8 @@ import {
   verificarAfastamentoLegal,
 } from "./frequencia.js";
 import { auditarListaMaterial, verificarEscolaPrivada } from "./material-escolar.js";
+import { consultarCatalogoTecnico, loadTecnicoCatalog } from "./tecnico-catalogo.js";
+import { buscarEscolasBasica, isEscolasUfCached, loadEscolasUf } from "./escolas.js";
 import { consultarMeiaEntradaEPasseLivre } from "./meia-entrada.js";
 import { detectPII, formatBRL } from "./money.js";
 import { loadSisuCatalog, simularSisuMultiEnem } from "./sisu-simulador.js";
@@ -39,9 +41,11 @@ const TAB_SLUGS = [
   "fies",
   "bolsas",
   "tecnico",
+  "catalogo-tecnico",
   "eja",
   "frequencia",
   "basica",
+  "escolas",
   "material-escolar",
   "estagio",
   "aprendiz",
@@ -370,6 +374,12 @@ class EstudanteApp {
     for (const panel of document.querySelectorAll('[role="tabpanel"]')) {
       panel.hidden = panel.id !== `panel-${slug}`;
     }
+    if (slug === "catalogo-tecnico") {
+      this.runCatalogoTecnico();
+    } else if (slug === "escolas") {
+      this.updateEscolasShardStatus();
+      this.runEscolas(false);
+    }
     if (updateHash && window.location.hash !== `#${slug}`) {
       history.replaceState(null, "", `#${slug}`);
     }
@@ -616,6 +626,30 @@ class EstudanteApp {
     wireForm("form-frequencia", () => this.runFrequencia());
     wireForm("form-basica", () => this.runBasica());
     wireForm("form-material-escolar", () => this.runMaterialEscolar());
+    wireForm("form-catalogo-tecnico", () => this.runCatalogoTecnico());
+
+    const formEscolas = document.getElementById("form-escolas");
+    if (formEscolas) {
+      formEscolas.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        this.saveState();
+        this.runEscolas(true);
+      });
+      formEscolas.addEventListener("input", () => {
+        this.saveState();
+        this.runEscolas(false);
+      });
+      formEscolas.addEventListener("change", (ev) => {
+        this.saveState();
+        if (ev.target && ev.target.id === "esc-uf") {
+          this.updateEscolasShardStatus();
+        }
+        this.runEscolas(false);
+      });
+    }
+    document.getElementById("btn-esc-load")?.addEventListener("click", () => {
+      this.runEscolas(true);
+    });
 
     document.querySelectorAll("[data-profile-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -747,6 +781,7 @@ class EstudanteApp {
       modalidade_codigo: useCotasAba ? null : modCode || null,
       aplicar_bonus_regional: document.getElementById("sisu-bonus")?.checked ?? false,
       somente_elegiveis: document.getElementById("sisu-somente-elegiveis")?.checked ?? false,
+      ocultar_alerta_regularidade: document.getElementById("sisu-ocultar-alerta")?.checked ?? false,
       limite: Number(document.getElementById("sisu-limite")?.value || 15),
     };
 
@@ -772,6 +807,30 @@ class EstudanteApp {
                 ? `<span class="badge badge-amber">Licenciatura (média ${item.media_simples_edicao.toFixed(2)} &lt; 650 p/ Pé-de-Meia)</span>`
                 : "";
 
+          const q = item.qualidade_emec;
+          let emecBadgeHtml = "";
+          if (q) {
+            const clsMap = {
+              excelencia: "badge-green",
+              satisfatorio: "badge-blue",
+              alerta_regularidade: "badge-red",
+              sem_conceito: "badge-neutral",
+              nao_avaliado_ciclo: "badge-neutral",
+            };
+            const qCls = clsMap[q.status_qualidade] || "badge-neutral";
+            const parts = [];
+            if (q.igc_faixa !== null && q.igc_faixa !== undefined) parts.push(`IGC ${q.igc_faixa}`);
+            if (q.enade_faixa !== null && q.enade_faixa !== undefined) {
+              parts.push(`${q.enamed ? "Enamed" : "ENADE"} ${q.enade_faixa}`);
+            }
+            if (q.cpc_faixa !== null && q.cpc_faixa !== undefined) parts.push(`CPC ${q.cpc_faixa}`);
+            const qText =
+              parts.length > 0
+                ? `e-MEC: ${parts.join(" · ")}${q.alerta_regularidade ? " (Alerta regularidade)" : ""}`
+                : "e-MEC: Sem conceito / novo";
+            emecBadgeHtml = `<span class="badge ${qCls}" title="${esc(q.observacao || "")}">${esc(qText)}</span>`;
+          }
+
           const minAlert = !item.elegivel_minimos
             ? `<div class="alert-box alert-red" style="margin-top:0.5rem">${item.motivos_inelegibilidade.map(esc).join("<br />")}</div>`
             : "";
@@ -779,6 +838,22 @@ class EstudanteApp {
           const bonusHtml = item.alerta_bonus_regional
             ? `<div class="alert-box alert-amber" style="margin-top:0.5rem">${esc(item.alerta_bonus_regional)}</div>`
             : "";
+
+          const docItems = Array.isArray(item.documentacao_ies)
+            ? item.documentacao_ies.filter((d) => typeof d === "string" && d.trim().length > 0)
+            : [];
+          const docsHtml =
+            docItems.length > 0 || item.url_documentacao_ies
+              ? `<details class="details-box"><summary>Documentação de matrícula exigida pela IES</summary>${
+                  docItems.length > 0
+                    ? `<ul style="margin:0.45rem 0 0;padding-left:1.15rem">${docItems.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>`
+                    : ""
+                }${
+                  item.url_documentacao_ies
+                    ? `<p><a href="${esc(item.url_documentacao_ies)}" target="_blank" rel="noopener">Edital / Página SISU da IES ↗</a></p>`
+                    : ""
+                }</details>`
+              : "";
 
           const rows = item.modalidades_avaliadas
             .map((m) => {
@@ -817,6 +892,7 @@ class EstudanteApp {
                 <div class="badges-row">
                   <span class="badge badge-blue">Melhor ENEM ${item.melhor_edicao_ano}: ${item.nota_ponderada_sem_bonus.toFixed(2)}</span>
                   ${pmHtml}
+                  ${emecBadgeHtml}
                 </div>
               </div>
               <div class="offer-meta">
@@ -832,7 +908,7 @@ class EstudanteApp {
                   <tbody>${rows}</tbody>
                 </table>
               </div>
-              ${bonusHtml}
+              ${bonusHtml}${docsHtml}
             </article>
           `;
         })
@@ -1389,8 +1465,30 @@ class EstudanteApp {
               .join("")}</ul></div>`
           : ""
       }
+      ${
+        this.paramsData.cnct_eixos?.etec_demanda_referencia?.length
+          ? `<div class="checklist-group" style="margin-top:0.75rem">
+               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.45rem">
+                 <h4 style="margin:0">Referências de concorrência ETEC-SP (candidatos/vaga)</h4>
+                 <button type="button" class="btn btn-sm" id="btn-go-catalogo-tecnico">Explorar Catálogo Técnico CNCT ↗</button>
+               </div>
+               <div class="badges-row">
+                 ${this.paramsData.cnct_eixos.etec_demanda_referencia
+                   .slice(0, 6)
+                   .map(
+                     (ref) =>
+                       `<span class="badge badge-neutral">${esc(ref.curso)}: ${esc(ref.demanda_referencia)}</span>`,
+                   )
+                   .join("")}
+               </div>
+             </div>`
+          : ""
+      }
       ${renderCitations(res.citacoes_legais, res.aviso_legal)}
     `;
+    document.getElementById("btn-go-catalogo-tecnico")?.addEventListener("click", () => {
+      this.selectTab("catalogo-tecnico", true);
+    });
   }
 
   runEja() {
@@ -2003,6 +2101,337 @@ class EstudanteApp {
           .catch(() => {});
       }
     });
+  }
+
+  async runCatalogoTecnico() {
+    const out = document.getElementById("catalogo-tecnico-result");
+    const statusBadge = document.getElementById("cattec-status-badge");
+    if (!out) return;
+
+    const val = (id) => document.getElementById(id)?.value ?? "";
+    const uf = val("cattec-uf") || null;
+    const municipio = val("cattec-municipio") || null;
+    const escola = val("cattec-instituicao") || null;
+    const curso = val("cattec-curso") || null;
+    const eixo = val("cattec-eixo") || null;
+
+    const piiErr = checkTextFieldPII([
+      ["Município", municipio || ""],
+      ["Instituição", escola || ""],
+      ["Curso", curso || ""],
+      ["Eixo CNCT", eixo || ""],
+    ]);
+    if (piiErr) {
+      out.innerHTML = `<div class="alert-box alert-red">${esc(piiErr)}</div>`;
+      return;
+    }
+
+    try {
+      if (!this.tecnicoCatalog) {
+        if (statusBadge) {
+          statusBadge.textContent = "Carregando catálogo…";
+          statusBadge.className = "badge badge-amber";
+        }
+        out.innerHTML = `<div class="alert-box alert-blue">Carregando catálogo Técnico/CNCT offline…</div>`;
+        this.tecnicoCatalog = await loadTecnicoCatalog(
+          `${this.basePath}data/tecnico-catalog.json.gz`,
+        );
+      }
+      if (statusBadge) {
+        const total = (this.tecnicoCatalog.ofertas || []).length.toLocaleString("pt-BR");
+        statusBadge.textContent = `${total} ofertas públicas · Offline pronto`;
+        statusBadge.className = "badge badge-green";
+      }
+
+      const res = consultarCatalogoTecnico(
+        {
+          uf,
+          municipio_busca: municipio,
+          escola_busca: escola,
+          curso_busca: curso,
+          eixo_busca: eixo,
+          rede: val("cattec-rede") || "todas",
+          modalidade: val("cattec-modalidade") || "todas",
+          limite: Number(val("cattec-limite") || 20),
+        },
+        this.tecnicoCatalog,
+      );
+
+      const redeStyle = {
+        federal: ["REDE FEDERAL", "badge-green"],
+        etec: ["ETEC-SP", "badge-blue"],
+        estadual: ["ESTADUAL", "badge-neutral"],
+        municipal: ["MUNICIPAL", "badge-neutral"],
+      };
+
+      const cards = res.ofertas
+        .map((item) => {
+          const [rLbl, rCls] = redeStyle[item.rede] || [item.rede.toUpperCase(), "badge-neutral"];
+          const modsHtml = (item.modalidades || [])
+            .map((m) => `<span class="badge badge-neutral">${esc(m)}</span>`)
+            .join("");
+          const demHtml = item.demanda_etec_referencia
+            ? `<span class="badge badge-amber">Demanda ETEC ref.: ${esc(item.demanda_etec_referencia)} (${esc(item.demanda_etec_periodo || "ref.")})</span>`
+            : "";
+          return `
+            <article class="offer-item">
+              <div class="offer-top">
+                <h4 class="offer-title">${esc(item.curso)}</h4>
+                <span class="badge ${rCls}">${esc(rLbl)}</span>
+              </div>
+              <div class="offer-meta">
+                <strong>${esc(item.escola)}</strong> · ${esc(item.municipio)}/${esc(item.uf)} · Código INEP ${esc(String(item.co_entidade))}
+              </div>
+              <div class="badges-row" style="margin-bottom:0.45rem">
+                <span class="badge badge-blue">${esc(item.eixo_tecnologico)}</span>
+                <span class="badge badge-neutral">CNCT ${esc(String(item.carga_horaria_minima_cnct))}h</span>
+                <span class="badge badge-neutral">${esc(item.conselho_classe)}</span>
+                ${modsHtml}
+                ${demHtml}
+              </div>
+              <div style="font-size:0.79rem;color:var(--ink-muted)">
+                Matrículas no Censo ${esc(String(res.ano_censo))}: <strong>${esc(item.matriculas_censo.toLocaleString("pt-BR"))}</strong>
+              </div>
+            </article>`;
+        })
+        .join("");
+
+      const cnctCitacoes = [
+        {
+          norma: "Catálogo Nacional de Cursos Técnicos (CNCT / MEC-CNE)",
+          dispositivo: "Cargas mínimas 800h/1.000h/1.200h",
+          url_oficial:
+            "https://www.gov.br/mec/pt-br/acesso-a-informacao/institucional/estrutura-organizacional/orgaos-especificos-singulares/secretaria-de-educacao-profissional/catalogos-nacionais-de-cursos/catalogo-nacional-de-cursos-tecnicos-cntc",
+          resumo: "Define os 14 eixos tecnológicos, denominações oficiais e referenciais de classe.",
+        },
+        {
+          norma: "Lei nº 11.892/2008 + Censo Escolar INEP",
+          dispositivo: "Rede Federal, ETECs e redes públicas",
+          url_oficial: "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-escolar",
+          resumo: "Ofertas técnicas integradas, concomitantes, subsequentes e PROEJA por escola.",
+        },
+      ];
+
+      out.innerHTML = `
+        <div class="kpi-strip">
+          <div class="kpi-box"><div class="kpi-label">Ofertas filtradas</div><div class="kpi-val">${esc(res.total_ofertas_filtradas.toLocaleString("pt-BR"))}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Exibidas</div><div class="kpi-val">${esc(String(res.ofertas.length))}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Censo INEP</div><div class="kpi-val">${esc(String(res.ano_censo))}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Privacidade</div><div class="kpi-val">Zero-PII</div></div>
+        </div>
+        ${renderAlerts(res.alertas, "alert-amber")}
+        <div class="offer-list">${cards}</div>
+        ${renderCitations(cnctCitacoes, res.aviso_legal)}
+      `;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (statusBadge) {
+        statusBadge.textContent = "Falha no catálogo Técnico";
+        statusBadge.className = "badge badge-red";
+      }
+      out.innerHTML = `<div class="alert-box alert-red">${esc(msg)}</div>`;
+    }
+  }
+
+  async updateEscolasShardStatus() {
+    const infoBar = document.getElementById("esc-shard-info");
+    const badge = document.getElementById("esc-download-status");
+    const manifest = this.paramsData?.escolas_manifest;
+    const uf = (document.getElementById("esc-uf")?.value || "DF").toUpperCase();
+    const entry = manifest?.ufs?.[uf];
+    if (!entry) return;
+
+    const kb = Math.max(1, Math.round(Number(entry.size_bytes || 0) / 1024));
+    const cached = Boolean(this.escolasShards?.[uf]) || (await isEscolasUfCached(uf, manifest));
+    if (infoBar) {
+      const span = infoBar.querySelector("span");
+      if (span) {
+        span.textContent =
+          `${uf}: ${Number(entry.total_escolas).toLocaleString("pt-BR")} escolas ` +
+          `(${Number(entry.escolas_com_ideb).toLocaleString("pt-BR")} com IDEB) · ` +
+          `${kb} KB gzip · SHA-256 ${String(entry.sha256).slice(0, 10)}…`;
+      }
+    }
+    if (badge) {
+      badge.textContent = cached ? `${uf} em cache offline` : `${uf} sob demanda (${kb} KB)`;
+      badge.className = cached ? "badge badge-green" : "badge badge-blue";
+    }
+  }
+
+  async runEscolas(forceDownload = false) {
+    const out = document.getElementById("escolas-result");
+    const badge = document.getElementById("esc-download-status");
+    if (!out || !this.paramsData) return;
+
+    const val = (id) => document.getElementById(id)?.value ?? "";
+    const chk = (id) => Boolean(document.getElementById(id)?.checked);
+
+    const uf = (val("esc-uf") || "DF").toUpperCase();
+    const municipio = val("esc-municipio") || null;
+    const termo = val("esc-termo") || null;
+
+    const piiErr = checkTextFieldPII([
+      ["Município", municipio || ""],
+      ["Termo de busca", termo || ""],
+    ]);
+    if (piiErr) {
+      out.innerHTML = `<div class="alert-box alert-red">${esc(piiErr)}</div>`;
+      return;
+    }
+
+    const manifest = this.paramsData.escolas_manifest;
+    const entry = manifest?.ufs?.[uf];
+    if (!manifest || !entry) {
+      out.innerHTML = `<div class="alert-box alert-red">Manifesto nacional de escolas indisponível.</div>`;
+      return;
+    }
+
+    const kb = Math.max(1, Math.round(Number(entry.size_bytes || 0) / 1024));
+    this.escolasShards = this.escolasShards || {};
+    const alreadyReady =
+      Boolean(this.escolasShards[uf]) || (await isEscolasUfCached(uf, manifest));
+
+    if (!alreadyReady && !forceDownload) {
+      await this.updateEscolasShardStatus();
+      out.innerHTML = `
+        <div class="alert-box alert-blue">
+          O pacote estadual de <strong>${esc(uf)}</strong> (${Number(entry.total_escolas).toLocaleString("pt-BR")} escolas,
+          <strong>${kb} KB</strong> comprimido) é baixado apenas sob demanda e verificado via SHA-256.
+          Clique em <strong>Carregar UF</strong> ou <strong>Buscar Escolas na UF</strong> para consultar.
+        </div>`;
+      return;
+    }
+
+    try {
+      let loaded = this.escolasShards[uf];
+      if (!loaded) {
+        if (badge) {
+          badge.textContent = `Baixando ${uf} (${kb} KB)…`;
+          badge.className = "badge badge-amber";
+        }
+        out.innerHTML = `<div class="alert-box alert-blue">Baixando e verificando SHA-256 do shard ${esc(uf)}…</div>`;
+        loaded = await loadEscolasUf(uf, manifest, {
+          baseUrl: `${this.basePath}data/escolas`,
+        });
+        this.escolasShards[uf] = loaded;
+      }
+
+      if (badge) {
+        badge.textContent = `${uf} verificado · ${loaded.origem}`;
+        badge.className = "badge badge-green";
+      }
+
+      const res = buscarEscolasBasica(
+        {
+          uf,
+          municipio_busca: municipio,
+          termo_busca: termo,
+          rede: val("esc-rede") || "todas",
+          etapa: val("esc-etapa") || "todas",
+          localizacao: val("esc-localizacao") || "todas",
+          apenas_aee: chk("esc-aee"),
+          apenas_acessibilidade: chk("esc-acessibilidade"),
+          apenas_biblioteca: chk("esc-biblioteca"),
+          apenas_internet_alunos: chk("esc-internet"),
+          apenas_quadra: chk("esc-quadra"),
+          apenas_apoio_psicossocial: chk("esc-psicossocial"),
+          apenas_com_ideb: chk("esc-com-ideb"),
+          ordenar_por: val("esc-ordenar") || "relevancia",
+          limite: Number(val("esc-limite") || 15),
+        },
+        loaded.shardData,
+        entry,
+        { origem: loaded.origem },
+      );
+
+      const redeStyle = {
+        federal: ["FEDERAL", "badge-green"],
+        estadual: ["ESTADUAL / DF", "badge-blue"],
+        municipal: ["MUNICIPAL", "badge-blue"],
+        privada: ["PRIVADA", "badge-neutral"],
+      };
+
+      const cards = res.escolas
+        .map((e) => {
+          const [rLbl, rCls] = redeStyle[e.rede] || [e.rede.toUpperCase(), "badge-neutral"];
+          const bairroTxt = e.bairro ? ` · ${esc(e.bairro)}` : "";
+          const etapasHtml = (e.etapas || [])
+            .map((et) => `<span class="badge badge-neutral">${esc(et)}</span>`)
+            .join("");
+          const recHtml = (e.recursos || [])
+            .map((rec) => {
+              const cls =
+                rec.includes("AEE") || rec.includes("Psicólogo") || rec.includes("Assistente social")
+                  ? "badge-green"
+                  : "badge-blue";
+              return `<span class="badge ${cls}">${esc(rec)}</span>`;
+            })
+            .join("");
+
+          const fmtIdeb = (v25, v23) =>
+            v25 !== null && v25 !== undefined
+              ? `${v25.toFixed(1)}${v23 !== null && v23 !== undefined ? ` <small>(2023: ${v23.toFixed(1)})</small>` : ""}`
+              : "—";
+
+          const idebHtml = e.possui_ideb
+            ? `
+              <div class="ideb-grid">
+                <div class="ideb-pill"><span>IDEB AI 2025</span><strong>${fmtIdeb(e.ideb_ai_2025, e.ideb_ai_2023)}</strong></div>
+                <div class="ideb-pill"><span>IDEB AF 2025</span><strong>${fmtIdeb(e.ideb_af_2025, e.ideb_af_2023)}</strong></div>
+                <div class="ideb-pill"><span>IDEB EM 2025</span><strong>${fmtIdeb(e.ideb_em_2025, e.ideb_em_2023)}</strong></div>
+              </div>`
+            : `<div class="badges-row" style="margin-top:0.4rem"><span class="badge badge-neutral">Sem IDEB observado divulgado neste ciclo</span></div>`;
+
+          return `
+            <article class="offer-item">
+              <div class="offer-top">
+                <h4 class="offer-title">${esc(e.escola)}</h4>
+                <span class="badge ${rCls}">${esc(rLbl)}</span>
+              </div>
+              <div class="offer-meta">
+                ${esc(e.municipio)}${bairroTxt}/${esc(e.uf)} · ${esc(e.localizacao)} · INEP ${esc(String(e.co_entidade))} · <strong>${esc(e.matriculas_basica.toLocaleString("pt-BR"))}</strong> matrículas
+              </div>
+              ${etapasHtml ? `<div class="badges-row" style="margin-bottom:0.4rem">${etapasHtml}</div>` : ""}
+              ${idebHtml}
+              ${recHtml ? `<div class="badges-row" style="margin-top:0.45rem">${recHtml}</div>` : ""}
+            </article>`;
+        })
+        .join("");
+
+      const escCitacoes = [
+        {
+          norma: "Lei nº 9.394/1996 (LDB) e Decreto nº 6.094/2007",
+          dispositivo: "Censo Escolar + IDEB INEP",
+          url_oficial: "https://www.gov.br/inep/pt-br/areas-de-atuacao/pesquisas-estatisticas-e-indicadores/ideb",
+          resumo: "Indicadores oficiais de aprovação, SAEB e matrícula escolar por unidade.",
+        },
+        {
+          norma: "Lei nº 13.146/2015 (LBI) e Lei nº 13.935/2019",
+          dispositivo: "AEE, Acessibilidade e Equipe Psicossocial",
+          url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2019/lei/l13935.htm",
+          resumo: "Registra recursos de inclusão, Libras/Braille, psicólogo e assistente social.",
+        },
+      ];
+
+      out.innerHTML = `
+        <div class="kpi-strip">
+          <div class="kpi-box"><div class="kpi-label">Encontradas</div><div class="kpi-val">${esc(res.total_escolas_filtradas.toLocaleString("pt-BR"))}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Total em ${esc(res.uf)}</div><div class="kpi-val">${esc(res.total_escolas_uf.toLocaleString("pt-BR"))}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Censo / IDEB</div><div class="kpi-val">${esc(String(res.ano_censo))} / ${esc(String(res.ano_ideb))}</div></div>
+          <div class="kpi-box"><div class="kpi-label">SHA-256</div><div class="kpi-val" style="font-size:0.86rem">${esc(res.sha256_shard.slice(0, 10))}…</div></div>
+        </div>
+        ${renderAlerts(res.alertas, "alert-amber")}
+        <div class="offer-list">${cards}</div>
+        ${renderCitations(escCitacoes, res.aviso_legal)}
+      `;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (badge) {
+        badge.textContent = `Falha no shard ${uf}`;
+        badge.className = "badge badge-red";
+      }
+      out.innerHTML = `<div class="alert-box alert-red">${esc(msg)}</div>`;
+    }
   }
 }
 

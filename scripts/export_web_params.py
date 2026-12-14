@@ -12,6 +12,7 @@ from estudante_br import __version__
 from estudante_br.core.params import (
     list_competencias,
     load_certificadoras_enem,
+    load_cnct_eixos,
     load_cotas_checklists,
     load_material_escolar_regras,
     load_params,
@@ -28,8 +29,15 @@ WEB_DATA_DIR = ROOT / "web" / "data"
 def build_params_payload(root: Path = ROOT) -> dict[str, Any]:
     """Constrói o dicionário determinístico exportado para web/data/params.json."""
     competencias = list_competencias()
-    manifest_path = root / "src" / "estudante_br" / "data" / "catalogs" / "manifest.json"
-    catalogo_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    cat_dir = root / "src" / "estudante_br" / "data" / "catalogs"
+    catalogo_manifest = json.loads((cat_dir / "manifest.json").read_text(encoding="utf-8"))
+    tecnico_manifest = json.loads((cat_dir / "tecnico-manifest.json").read_text(encoding="utf-8"))
+    escolas_manifest_path = cat_dir / "escolas-manifest.json"
+    escolas_manifest = (
+        json.loads(escolas_manifest_path.read_text(encoding="utf-8"))
+        if escolas_manifest_path.exists()
+        else {}
+    )
     default_comp = "2026-12" if "2026-12" in competencias else competencias[0]
 
     return {
@@ -42,7 +50,10 @@ def build_params_payload(root: Path = ROOT) -> dict[str, Any]:
         "vestibulinhos_guia": load_vestibulinhos_guia().model_dump(mode="json"),
         "certificadoras_enem": load_certificadoras_enem().model_dump(mode="json"),
         "material_escolar_regras": load_material_escolar_regras().model_dump(mode="json"),
+        "cnct_eixos": load_cnct_eixos().model_dump(mode="json"),
         "catalogo_manifest": catalogo_manifest,
+        "tecnico_manifest": tecnico_manifest,
+        "escolas_manifest": escolas_manifest,
     }
 
 
@@ -52,20 +63,21 @@ def export_web_assets(
     *,
     check_only: bool = False,
 ) -> list[str]:
-    """Exporta ou valida paridade de web/data/{params.json,manifest.json,sisu-catalog.json.gz}."""
+    """Exporta ou valida paridade dos ativos em web/data/ contra parâmetros e catálogos."""
     payload = build_params_payload(root)
     params_text = json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
     params_bytes = params_text.encode("utf-8")
 
-    cat_src = root / "src" / "estudante_br" / "data" / "catalogs" / "sisu-catalog.json.gz"
-    man_src = root / "src" / "estudante_br" / "data" / "catalogs" / "manifest.json"
-    cat_bytes = cat_src.read_bytes()
-    man_bytes = man_src.read_bytes()
-
+    cat_dir = root / "src" / "estudante_br" / "data" / "catalogs"
     expected_files: dict[Path, bytes] = {
         web_data_dir / "params.json": params_bytes,
-        web_data_dir / "sisu-catalog.json.gz": cat_bytes,
-        web_data_dir / "manifest.json": man_bytes,
+        web_data_dir / "sisu-catalog.json.gz": (cat_dir / "sisu-catalog.json.gz").read_bytes(),
+        web_data_dir / "manifest.json": (cat_dir / "manifest.json").read_bytes(),
+        web_data_dir / "tecnico-catalog.json.gz": (
+            cat_dir / "tecnico-catalog.json.gz"
+        ).read_bytes(),
+        web_data_dir / "tecnico-manifest.json": (cat_dir / "tecnico-manifest.json").read_bytes(),
+        web_data_dir / "escolas-manifest.json": (cat_dir / "escolas-manifest.json").read_bytes(),
     }
 
     if check_only:

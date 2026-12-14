@@ -145,6 +145,13 @@ class SisuSimulacaoInput(StrictZeroPIIModel):
         default=False,
         description="Quando True, oculta ofertas em que nenhuma edição atinge as notas mínimas.",
     )
+    ocultar_alerta_regularidade: bool = Field(
+        default=False,
+        description=(
+            "Quando True, oculta ofertas com conceito SINAES/INEP 1 ou 2 (alerta de "
+            "regularidade); cursos Sem Conceito (SC) ou novos continuam visíveis."
+        ),
+    )
     limite: int = Field(
         default=20,
         ge=1,
@@ -202,6 +209,34 @@ class PeDeMeiaBadge(BaseModel):
     observacao: str
 
 
+StatusQualidadeEmec = Literal[
+    "excelencia",
+    "satisfatorio",
+    "alerta_regularidade",
+    "sem_conceito",
+    "nao_avaliado_ciclo",
+]
+
+
+class IndicadoresQualidadeEmec(BaseModel):
+    """Indicadores oficiais INEP/e-MEC (ENADE/Enamed, CPC e IGC) sem penalizar SC/novos."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    igc_faixa: int | Literal["SC"] | None = None
+    igc_continuo: Decimal | None = None
+    igc_ano: int | None = None
+    cpc_faixa: int | Literal["SC"] | None = None
+    cpc_continuo: Decimal | None = None
+    cpc_ano: int | None = None
+    enade_faixa: int | Literal["SC"] | None = None
+    enade_ano: int | None = None
+    enamed: bool = False
+    status_qualidade: StatusQualidadeEmec
+    alerta_regularidade: str | None = None
+    observacao: str
+
+
 class ResultadoOfertaSisu(BaseModel):
     """Resultado detalhado de uma oferta de curso para as notas Multi-ENEM informadas."""
 
@@ -232,6 +267,9 @@ class ResultadoOfertaSisu(BaseModel):
     bonus_regional_disponivel_percentual: Decimal
     alerta_bonus_regional: str | None
     pe_de_meia_licenciaturas: PeDeMeiaBadge | None
+    qualidade_emec: IndicadoresQualidadeEmec | None = None
+    documentacao_ies: list[str] = Field(default_factory=list)
+    url_documentacao_ies: str | None = None
 
 
 class SisuSimulacaoResult(BaseModel):
@@ -320,6 +358,110 @@ def _matches_candidate_modality(
     return False
 
 
+def _parse_faixa_val(raw: Any) -> int | Literal["SC"] | None:
+    if raw is None:
+        return None
+    if raw == "SC":
+        return "SC"
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int) and 1 <= raw <= 5:
+        return raw
+    return None
+
+
+def _build_qualidade_emec(
+    co_ies: int,
+    co_curso: int,
+    catalog: dict[str, Any],
+) -> IndicadoresQualidadeEmec | None:
+    q_meta = catalog.get("qualidade_meta")
+    q_ies = catalog.get("qualidade_ies")
+    q_cursos = catalog.get("qualidade_cursos")
+    if not q_meta and not q_ies and not q_cursos:
+        return None
+
+    ies_entry = q_ies.get(str(co_ies)) if isinstance(q_ies, dict) else None
+    cur_entry = q_cursos.get(str(co_curso)) if isinstance(q_cursos, dict) else None
+
+    igc_faixa = _parse_faixa_val(ies_entry[0]) if isinstance(ies_entry, list) else None
+    igc_cont = (
+        _q2(_dec(ies_entry[1]))
+        if isinstance(ies_entry, list) and ies_entry[1] is not None
+        else None
+    )
+    igc_ano = (
+        int(ies_entry[2]) if isinstance(ies_entry, list) and ies_entry[2] is not None else None
+    )
+
+    enade_faixa = _parse_faixa_val(cur_entry[0]) if isinstance(cur_entry, list) else None
+    enade_ano = (
+        int(cur_entry[1]) if isinstance(cur_entry, list) and cur_entry[1] is not None else None
+    )
+    cpc_faixa = _parse_faixa_val(cur_entry[2]) if isinstance(cur_entry, list) else None
+    cpc_cont = (
+        _q2(_dec(cur_entry[3]))
+        if isinstance(cur_entry, list) and cur_entry[3] is not None
+        else None
+    )
+    cpc_ano = (
+        int(cur_entry[4]) if isinstance(cur_entry, list) and cur_entry[4] is not None else None
+    )
+    enamed = bool(
+        isinstance(cur_entry, list) and len(cur_entry) >= 6 and int(cur_entry[5] or 0) == 1
+    )
+
+    status_qualidade: StatusQualidadeEmec
+    alerta_reg: str | None = None
+    observacao: str
+
+    if (cpc_faixa in (1, 2)) or (enade_faixa in (1, 2)):
+        status_qualidade = "alerta_regularidade"
+        alerta_reg = (
+            "Conceito SINAES/INEP insatisfatório (faixa 1 ou 2): confira a situação de "
+            "regularidade e eventuais medidas cautelares no Portal e-MEC antes da matrícula."
+        )
+        observacao = (
+            "Conceito na faixa 1 ou 2 no último ciclo SINAES/INEP; recomenda-se consultar o "
+            "histórico completo no Portal e-MEC."
+        )
+    elif (cpc_faixa in (4, 5)) or (enade_faixa in (4, 5)):
+        status_qualidade = "excelencia"
+        observacao = "Conceito de excelência (faixa 4 ou 5) no último ciclo SINAES/INEP."
+    elif cpc_faixa == 3 or enade_faixa == 3:
+        status_qualidade = "satisfatorio"
+        observacao = (
+            "Conceito satisfatório (faixa 3) dentro dos padrões de qualidade do SINAES/INEP."
+        )
+    elif cpc_faixa == "SC" or enade_faixa == "SC":
+        status_qualidade = "sem_conceito"
+        observacao = (
+            "Registro Sem Conceito (SC) no INEP (ex.: concluintes insuficientes no ciclo). "
+            "SC não equivale a nota baixa e não penaliza o curso."
+        )
+    else:
+        status_qualidade = "nao_avaliado_ciclo"
+        observacao = (
+            "Curso sem conceito atribuído no ciclo trienal SINAES/INEP consultado (curso novo ou "
+            "área fora do ciclo). Não indica nota baixa."
+        )
+
+    return IndicadoresQualidadeEmec(
+        igc_faixa=igc_faixa,
+        igc_continuo=igc_cont,
+        igc_ano=igc_ano,
+        cpc_faixa=cpc_faixa,
+        cpc_continuo=cpc_cont,
+        cpc_ano=cpc_ano,
+        enade_faixa=enade_faixa,
+        enade_ano=enade_ano,
+        enamed=enamed,
+        status_qualidade=status_qualidade,
+        alerta_regularidade=alerta_reg,
+        observacao=observacao,
+    )
+
+
 def simular_sisu_com_catalogo(
     entrada: SisuSimulacaoInput,
     catalog: dict[str, Any],
@@ -385,6 +527,18 @@ def simular_sisu_com_catalogo(
             resumo=(
                 "Determina concorrência prioritária na Ampla Concorrência e teto de renda familiar "
                 "bruta per capita de 1 salário mínimo para reservas de baixa renda."
+            ),
+        ),
+        LegalCitation(
+            norma="Lei nº 10.861/2004 (SINAES / Indicadores INEP-e-MEC)",
+            dispositivo="arts. 1º, 5º e 8º",
+            url_oficial=(
+                "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/"
+                "indicadores-educacionais/indicadores-de-qualidade-da-educacao-superior"
+            ),
+            resumo=(
+                "Regula o Conceito ENADE/Enamed, CPC e IGC em escala de 1 a 5 (ciclos trienais); "
+                "SC ou curso novo não equivalem a nota baixa."
             ),
         ),
     ]
@@ -534,6 +688,16 @@ def simular_sisu_com_catalogo(
             continue
         turno_idx = int(row[8])
         if turno_idx_target is not None and turno_idx != turno_idx_target:
+            continue
+
+        co_ies_num = int(row[0])
+        co_curso_num = int(row[1])
+        qual_emec = _build_qualidade_emec(co_ies_num, co_curso_num, catalog)
+        if (
+            entrada.ocultar_alerta_regularidade
+            and qual_emec is not None
+            and qual_emec.status_qualidade == "alerta_regularidade"
+        ):
             continue
 
         pesos_raw = [_dec(x) for x in row[9]]
@@ -705,10 +869,25 @@ def simular_sisu_com_catalogo(
                 observacao=obs_pm,
             )
 
+        ies_docs_map = catalog.get("ies_docs")
+        ies_doc_entry = (
+            ies_docs_map.get(str(co_ies_num)) if isinstance(ies_docs_map, dict) else None
+        )
+        doc_ies = (
+            [str(x) for x in ies_doc_entry.get("resumo", [])]
+            if isinstance(ies_doc_entry, dict)
+            else []
+        )
+        doc_url = (
+            str(ies_doc_entry["url"])
+            if isinstance(ies_doc_entry, dict) and ies_doc_entry.get("url")
+            else None
+        )
+
         evaluated.append(
             ResultadoOfertaSisu(
-                co_ies=int(row[0]),
-                co_curso=int(row[1]),
+                co_ies=co_ies_num,
+                co_curso=co_curso_num,
                 ies_sigla=t_ies_sigla[ies_idx],
                 ies_nome=t_ies_nome[ies_idx],
                 curso=t_cursos[curso_idx],
@@ -751,6 +930,9 @@ def simular_sisu_com_catalogo(
                 bonus_regional_disponivel_percentual=max_bonus,
                 alerta_bonus_regional=alerta_bonus,
                 pe_de_meia_licenciaturas=pe_de_meia,
+                qualidade_emec=qual_emec,
+                documentacao_ies=doc_ies,
+                url_documentacao_ies=doc_url,
             )
         )
 
@@ -811,12 +993,14 @@ def simular_sisu_multi_enem(
 
 
 __all__ = [
+    "IndicadoresQualidadeEmec",
     "ModalidadeOfertaAvaliada",
     "NotasEnemEdicao",
     "PeDeMeiaBadge",
     "ResultadoOfertaSisu",
     "SisuSimulacaoInput",
     "SisuSimulacaoResult",
+    "StatusQualidadeEmec",
     "simular_sisu_com_catalogo",
     "simular_sisu_multi_enem",
 ]

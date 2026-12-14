@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
+import ssl
 import sys
 import time
 import urllib.error
@@ -18,6 +20,8 @@ from etl.validate_snapshot import validate_catalog_files
 
 SISU_API_BASE = "https://sisu-api.sisu.mec.gov.br/api/v1/oferta"
 
+_URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+", re.I)
+
 _BROWSER_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -29,14 +33,46 @@ _BROWSER_HEADERS = {
 }
 
 
+def normalize_ds_documentacao(raw_text: str) -> tuple[list[str], str | None]:
+    """Limpa ds_documentacao da sisu-api (mojibake, \\r\\n e URLs) em até 5 itens curtos."""
+    if not raw_text or not raw_text.strip():
+        return [], None
+
+    cleaned = raw_text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    cleaned = cleaned.replace("\xbf", "\n- ").replace("¿", "\n- ")
+    url_match = _URL_RE.search(cleaned)
+    found_url = url_match.group(0).rstrip(".,;:") if url_match else None
+
+    items: list[str] = []
+    seen: set[str] = set()
+    for raw_line in cleaned.splitlines():
+        line = re.sub(r"^[\s\-*•·\u2022\u00b7]+", "", raw_line).strip()
+        line = " ".join(line.split())
+        if len(line) < 6:
+            continue
+        upper = line.upper()
+        if upper.startswith("DOCUMENTOS PARA COMPROVA") and len(line) < 95:
+            continue
+        if len(line) > 180:
+            line = line[:177].rstrip() + "..."
+        key = line.casefold()
+        if key not in seen:
+            seen.add(key)
+            items.append(line)
+        if len(items) >= 5:
+            break
+    return items, found_url
+
+
 def _fetch_json(url: str, retries: int = 3, timeout: int = 20) -> Any:
     last_exc: Exception | None = None
+    ctx = ssl.create_default_context()
     for attempt in range(retries):
         req = urllib.request.Request(url, headers=_BROWSER_HEADERS)
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
                 return json.loads(resp.read().decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ssl.SSLError) as exc:
             last_exc = exc
             time.sleep(0.5 * (2**attempt))
     raise RuntimeError(f"Falha ao consultar {url}: {last_exc}")
@@ -75,6 +111,9 @@ def parse_api_offer_and_modalities(
     modalidades: dict[str, dict[str, Any]] = {}
     max_bonus = 0.0
     year_key = str(edition_year)
+    doc_items: list[str] = []
+    doc_seen: set[str] = set()
+    doc_url: str | None = None
 
     for m in mods_raw:
         tp_mod = str(m.get("tp_mod_concorrencia") or "")
@@ -82,6 +121,17 @@ def parse_api_offer_and_modalities(
         no_conc = str(m.get("no_concorrencia") or "")
         tp_sm = str(m.get("tp_salario_minimo") or "").strip().upper()
         bonus = parse_pt_float(m.get("qt_bonus_perc"))
+
+        raw_doc = str(m.get("ds_documentacao") or "").strip()
+        if raw_doc and len(doc_items) < 5:
+            items, found_url = normalize_ds_documentacao(raw_doc)
+            if found_url and not doc_url:
+                doc_url = found_url
+            for it in items:
+                k = it.casefold()
+                if k not in doc_seen and len(doc_items) < 5:
+                    doc_seen.add(k)
+                    doc_items.append(it)
 
         # Garante distinção LB vs LI mesmo quando descrição vier abreviada na API
         if tp_mod.strip().upper() == "L" and not no_conc.strip() and tp_sm in {"I", "N", "A"}:
@@ -129,6 +179,8 @@ def parse_api_offer_and_modalities(
         "minimos": minimos,
         "max_bonus": max_bonus,
         "modalidades": modalidades,
+        "doc_url": doc_url,
+        "doc_resumo": doc_items,
     }
 
 
@@ -263,6 +315,43 @@ def fetch_live_sisu_catalog(
         fonte=f"MEC/SISU API Oficial (Oferta {edition_year} + Cortes {ed_corte})",
     )
     catalog["tables"]["ies_nome"] = [sigla_to_nome[s] for s in catalog["tables"]["ies_sigla"]]
+
+    ies_docs: dict[str, dict[str, Any]] = {}
+    if base_catalog_path is not None and base_catalog_path.exists():
+        base_raw = json.loads(gzip.decompress(base_catalog_path.read_bytes()).decode("utf-8"))
+        ies_set = {int(o["co_ies"]) for o in parsed_offers}
+        course_set = {int(o["co_curso"]) for o in parsed_offers}
+        if "qualidade_meta" in base_raw:
+            catalog["qualidade_meta"] = base_raw["qualidade_meta"]
+        if "qualidade_ies" in base_raw:
+            catalog["qualidade_ies"] = {
+                k: v for k, v in base_raw["qualidade_ies"].items() if int(k) in ies_set
+            }
+        if "qualidade_cursos" in base_raw:
+            catalog["qualidade_cursos"] = {
+                k: v for k, v in base_raw["qualidade_cursos"].items() if int(k) in course_set
+            }
+        if "ies_docs" in base_raw:
+            for k, v in base_raw["ies_docs"].items():
+                if int(k) in ies_set:
+                    ies_docs[k] = v
+
+    for o in parsed_offers:
+        cid = str(o["co_ies"])
+        d_items = list(o.get("doc_resumo") or [])
+        d_url = o.get("doc_url")
+        if not d_items and not d_url:
+            continue
+        cur = ies_docs.setdefault(cid, {"url": d_url, "resumo": []})
+        if d_url and not cur.get("url"):
+            cur["url"] = d_url
+        seen_doc = {it.casefold() for it in cur["resumo"]}
+        for it in d_items:
+            if it.casefold() not in seen_doc and len(cur["resumo"]) < 5:
+                seen_doc.add(it.casefold())
+                cur["resumo"].append(it)
+    if ies_docs:
+        catalog["ies_docs"] = dict(sorted(ies_docs.items()))
     return catalog
 
 

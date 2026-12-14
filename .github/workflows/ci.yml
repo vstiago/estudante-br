@@ -43,11 +43,13 @@ jobs:
       - name: Pytest suite
         run: uv run pytest -v
 
-      - name: Validate SISU catalog and CLI smoke tests
+      - name: Validate SISU, Technical, and Escolas catalogs and CLI smoke tests
         run: |
           uv run python -m etl.validate_snapshot --min-offers 6000
+          uv run python -m etl.validate_catalogs
           uv run estudante-br --version
           uv run estudante-br params --list
           uv run estudante-br cotas --escola-publica --renda 2000 --pessoas 4 --ppi pardo
           uv run estudante-br sisu -e 2026:680:690:670:740:900 --curso Engenharia --uf SP --limite 3
+          uv run estudante-br catalogo-tecnico --uf SP --rede etec --limite 3 --json > /dev/null
           uv run python -c "import importlib.util; assert importlib.util.find_spec('duckdb') is None and importlib.util.find_spec('openpyxl') is None; print('no-etl ok')"

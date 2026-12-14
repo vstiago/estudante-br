@@ -19,6 +19,8 @@ from estudante_br.basica import (
     CorteEtarioResult,
     EscolaPrivadaInput,
     EscolaPrivadaResult,
+    EscolasBuscaInput,
+    EscolasBuscaResult,
     FrequenciaInput,
     FrequenciaResult,
     InclusaoAeeInput,
@@ -35,6 +37,9 @@ from estudante_br.basica import (
 )
 from estudante_br.basica import (
     avaliar_frequencia_multi_regra as _avaliar_frequencia_multi_regra,
+)
+from estudante_br.basica import (
+    buscar_escolas_basica as _buscar_escolas_basica,
 )
 from estudante_br.basica import (
     calcular_corte_etario_e_vaga as _calcular_corte_etario_e_vaga,
@@ -55,7 +60,11 @@ from estudante_br.basica import (
     verificar_lei_15100_dispositivos as _verificar_lei_15100_dispositivos,
 )
 from estudante_br.core.params import list_competencias, load_params
-from estudante_br.core.snapshot import load_sisu_catalog
+from estudante_br.core.snapshot import (
+    load_escolas_manifest,
+    load_sisu_catalog,
+    load_tecnico_catalog,
+)
 from estudante_br.direitos.aprendiz import AprendizInput, AprendizResult
 from estudante_br.direitos.aprendiz import (
     calcular_direitos_aprendiz as _calcular_direitos_aprendiz,
@@ -88,6 +97,13 @@ from estudante_br.sisu.cotas import CotasInput, CotasResult
 from estudante_br.sisu.cotas import classificar_cotas_sisu as _classificar_cotas_sisu
 from estudante_br.sisu.engine import SisuSimulacaoInput, SisuSimulacaoResult
 from estudante_br.sisu.engine import simular_sisu_multi_enem as _simular_sisu_multi_enem
+from estudante_br.tecnico import (
+    CatalogoTecnicoInput,
+    CatalogoTecnicoResult,
+)
+from estudante_br.tecnico import (
+    consultar_catalogo_tecnico as _consultar_catalogo_tecnico,
+)
 from estudante_br.tecnico.acesso import (
     CotasTecnicoInput,
     CotasTecnicoResult,
@@ -235,6 +251,25 @@ def create_mcp_server() -> MCPServer:
         """Avalia direitos em escola privada: documentos, sanções, planilha e desistência."""
         return _verificar_escola_privada(entrada)
 
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def consultar_catalogo_tecnico(entrada: CatalogoTecnicoInput) -> CatalogoTecnicoResult:
+        """Consulta catálogo técnico público (IFs, CEFETs, ETEC e CNCT) offline."""
+        return _consultar_catalogo_tecnico(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def buscar_escolas_educacao_basica(entrada: EscolasBuscaInput) -> EscolasBuscaResult:
+        """Busca escolas de Educação Básica por UF (Censo Escolar + IDEB + AEE/LBI)."""
+        try:
+            return _buscar_escolas_basica(entrada)
+        except FileNotFoundError as exc:
+            from mcp.server.mcpserver.exceptions import ToolError
+
+            raise ToolError(
+                f"Shard de escolas de {entrada.uf} não encontrado localmente. "
+                "Baixe sob demanda com: "
+                f"estudante-br update-data --catalog escolas --uf {entrada.uf}"
+            ) from exc
+
     @server.resource(
         "estudante-br://parametros/{competencia}",
         name="parametros_normativos",
@@ -265,6 +300,37 @@ def create_mcp_server() -> MCPServer:
                 "origem": origem,
                 "manifesto": manifest.model_dump(mode="json"),
             },
+            indent=2,
+            ensure_ascii=False,
+        )
+
+    @server.resource(
+        "estudante-br://catalogo-tecnico/manifesto",
+        name="catalogo_tecnico_manifesto",
+        description="Metadados, origem ativa e hash SHA-256 do catálogo Técnico/CNCT offline.",
+        mime_type="application/json",
+    )
+    def read_catalogo_tecnico_manifesto() -> str:
+        _, manifest, origem = load_tecnico_catalog()
+        return json.dumps(
+            {
+                "origem": origem,
+                "manifesto": manifest.model_dump(mode="json"),
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+
+    @server.resource(
+        "estudante-br://catalogo-escolas/manifesto",
+        name="catalogo_escolas_manifesto",
+        description="Índice nacional SHA-256 das 27 partições estaduais de Educação Básica.",
+        mime_type="application/json",
+    )
+    def read_catalogo_escolas_manifesto() -> str:
+        manifest = load_escolas_manifest()
+        return json.dumps(
+            manifest.model_dump(mode="json"),
             indent=2,
             ensure_ascii=False,
         )

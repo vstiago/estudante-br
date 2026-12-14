@@ -74,7 +74,7 @@
           <span class="profile-bar-label">Seu momento:</span>
           <div class="profile-pills">
             <button type="button" class="profile-pill active" data-profile-filter="todos" aria-pressed="true">
-              Todos (12)
+              Todos (14)
             </button>
             <button type="button" class="profile-pill" data-profile-filter="basica" aria-pressed="false">
               Educação Básica &amp; Escola
@@ -114,6 +114,10 @@
             <span class="tab-title">Técnico · IF · ETEC</span>
             <span class="tab-sub">ETEC · Cotas · Partiu IF</span>
           </button>
+          <button type="button" role="tab" id="tab-catalogo-tecnico" data-tab="catalogo-tecnico" data-profile="tecnico" aria-controls="panel-catalogo-tecnico" aria-selected="false" class="tab-btn">
+            <span class="tab-title">Catálogo Técnico</span>
+            <span class="tab-sub">IFs · ETEC · CNCT</span>
+          </button>
           <button type="button" role="tab" id="tab-eja" data-tab="eja" data-profile="eja" aria-controls="panel-eja" aria-selected="false" class="tab-btn">
             <span class="tab-title">EJA · ENCCEJA</span>
             <span class="tab-sub">Certificação &amp; Rotas</span>
@@ -125,6 +129,10 @@
           <button type="button" role="tab" id="tab-basica" data-tab="basica" data-profile="basica" aria-controls="panel-basica" aria-selected="false" class="tab-btn">
             <span class="tab-title">Corte · AEE · Lei 15.100</span>
             <span class="tab-sub">31/03 · Inclusão · Escola</span>
+          </button>
+          <button type="button" role="tab" id="tab-escolas" data-tab="escolas" data-profile="basica" aria-controls="panel-escolas" aria-selected="false" class="tab-btn">
+            <span class="tab-title">Escolas Básicas</span>
+            <span class="tab-sub">Censo · IDEB · AEE</span>
           </button>
           <button type="button" role="tab" id="tab-material-escolar" data-tab="material-escolar" data-profile="basica" aria-controls="panel-material-escolar" aria-selected="false" class="tab-btn">
             <span class="tab-title">Material &amp; Privada</span>
@@ -248,6 +256,10 @@
                 <label class="check-row">
                   <input id="sisu-somente-elegiveis" type="checkbox" />
                   <span>Ocultar ofertas em que nenhuma edição atinge as notas mínimas</span>
+                </label>
+                <label class="check-row">
+                  <input id="sisu-ocultar-alerta" type="checkbox" />
+                  <span>Ocultar ofertas com alerta de regularidade e-MEC (conceito 1 ou 2; nunca oculta SC/sem conceito)</span>
                 </label>
               </div>
             </div>
@@ -1232,6 +1244,190 @@
             </div>
           </form>
           <div id="material-escolar-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 13. Catálogo Técnico, Rede Federal & CNCT -->
+      <section id="panel-catalogo-tecnico" role="tabpanel" aria-labelledby="tab-catalogo-tecnico" hidden>
+        <div class="panel-grid">
+          <form id="form-catalogo-tecnico" class="sheet calc-form">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem">
+              <h2 style="margin:0">Catálogo Técnico &amp; CNCT</h2>
+              <span id="cattec-status-badge" class="badge badge-blue">Catálogo pronto</span>
+            </div>
+            <p class="sheet-lead">
+              Busque cursos técnicos públicos da Rede Federal (IFs, CEFETs, CPII), ETECs-SP e redes
+              estaduais/municipais com carga horária CNCT, conselho de classe e referência de demanda.
+            </p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cattec-uf">UF</label>
+                <select id="cattec-uf">
+                  <option value="">Brasil inteiro (todas as UFs)</option>
+                  <option value="AC">AC</option><option value="AL">AL</option><option value="AM">AM</option>
+                  <option value="AP">AP</option><option value="BA">BA</option><option value="CE">CE</option>
+                  <option value="DF">DF</option><option value="ES">ES</option><option value="GO">GO</option>
+                  <option value="MA">MA</option><option value="MG">MG</option><option value="MS">MS</option>
+                  <option value="MT">MT</option><option value="PA">PA</option><option value="PB">PB</option>
+                  <option value="PE">PE</option><option value="PI">PI</option><option value="PR">PR</option>
+                  <option value="RJ">RJ</option><option value="RN">RN</option><option value="RO">RO</option>
+                  <option value="RR">RR</option><option value="RS">RS</option><option value="SC">SC</option>
+                  <option value="SE">SE</option><option value="SP" selected>SP</option><option value="TO">TO</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cattec-rede">Rede ofertante</label>
+                <select id="cattec-rede">
+                  <option value="todas" selected>Todas as redes públicas</option>
+                  <option value="federal">Rede Federal (IF / CEFET / CPII)</option>
+                  <option value="etec">ETEC-SP (Centro Paula Souza)</option>
+                  <option value="estadual">Redes Estaduais</option>
+                  <option value="municipal">Redes Municipais</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cattec-curso">Curso técnico (CNCT)</label>
+                <input id="cattec-curso" type="text" placeholder="Ex.: Enfermagem, Informática, Desenvolvimento" />
+              </div>
+              <div class="field">
+                <label for="cattec-eixo">Eixo tecnológico CNCT</label>
+                <input id="cattec-eixo" type="text" placeholder="Ex.: Informação e Comunicação, Ambiente e Saúde" />
+              </div>
+              <div class="field">
+                <label for="cattec-municipio">Município</label>
+                <input id="cattec-municipio" type="text" placeholder="Ex.: Campinas, Salvador, Brasília" />
+              </div>
+              <div class="field">
+                <label for="cattec-instituicao">Instituição / Campus / ETEC</label>
+                <input id="cattec-instituicao" type="text" placeholder="Ex.: IFSP, CEFET, ETEC, SENAI/EP" />
+              </div>
+              <div class="field">
+                <label for="cattec-modalidade">Forma de oferta</label>
+                <select id="cattec-modalidade">
+                  <option value="todas" selected>Todas as formas</option>
+                  <option value="integrado">Integrado ao Ensino Médio</option>
+                  <option value="concomitante">Concomitante</option>
+                  <option value="subsequente">Subsequente (pós-Médio)</option>
+                  <option value="proeja">PROEJA</option>
+                  <option value="normal">Normal / Magistério</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cattec-limite">Máximo de ofertas exibidas</label>
+                <input id="cattec-limite" class="num-input" type="number" min="1" max="50" value="20" />
+              </div>
+            </div>
+            <div style="margin-top:0.9rem">
+              <button type="submit" class="btn btn-primary">Buscar Cursos Técnicos</button>
+            </div>
+          </form>
+          <div id="catalogo-tecnico-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 14. Buscador de Escolas de Educação Básica -->
+      <section id="panel-escolas" role="tabpanel" aria-labelledby="tab-escolas" hidden>
+        <div class="panel-grid">
+          <form id="form-escolas" class="sheet calc-form">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem">
+              <h2 style="margin:0">Buscador de Escolas Básicas</h2>
+              <span id="esc-download-status" class="badge badge-blue">Shard por UF sob demanda</span>
+            </div>
+            <p class="sheet-lead">
+              Consulte escolas do Censo Escolar + IDEB oficial baixando apenas o pacote do seu estado
+              (verificado via SHA-256 no navegador). Zero rastreamento, zero PII.
+            </p>
+            <div id="esc-shard-info" class="shard-status-bar">
+              <span>Selecione a UF para carregar o pacote estadual sob demanda.</span>
+              <button type="button" id="btn-esc-load" class="btn btn-sm">Carregar UF</button>
+            </div>
+            <div class="form-grid" style="margin-top:0.85rem">
+              <div class="field">
+                <label for="esc-uf">UF (obrigatória — carregamento estadual)</label>
+                <select id="esc-uf">
+                  <option value="AC">AC</option><option value="AL">AL</option><option value="AM">AM</option>
+                  <option value="AP">AP</option><option value="BA">BA</option><option value="CE">CE</option>
+                  <option value="DF" selected>DF</option><option value="ES">ES</option><option value="GO">GO</option>
+                  <option value="MA">MA</option><option value="MG">MG</option><option value="MS">MS</option>
+                  <option value="MT">MT</option><option value="PA">PA</option><option value="PB">PB</option>
+                  <option value="PE">PE</option><option value="PI">PI</option><option value="PR">PR</option>
+                  <option value="RJ">RJ</option><option value="RN">RN</option><option value="RO">RO</option>
+                  <option value="RR">RR</option><option value="RS">RS</option><option value="SC">SC</option>
+                  <option value="SE">SE</option><option value="SP">SP</option><option value="TO">TO</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="esc-municipio">Município</label>
+                <input id="esc-municipio" type="text" placeholder="Ex.: Brasília, São Paulo, Recife" />
+              </div>
+              <div class="field">
+                <label for="esc-termo">Escola, bairro ou código INEP</label>
+                <input id="esc-termo" type="text" placeholder="Ex.: CED, EMEF, Asa Norte ou 5300..." />
+              </div>
+              <div class="field">
+                <label for="esc-rede">Rede de ensino</label>
+                <select id="esc-rede">
+                  <option value="todas" selected>Todas as redes</option>
+                  <option value="federal">Federal</option>
+                  <option value="estadual">Estadual / Distrital</option>
+                  <option value="municipal">Municipal</option>
+                  <option value="privada">Privada</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="esc-etapa">Etapa, turno ou jornada</label>
+                <select id="esc-etapa">
+                  <option value="todas" selected>Todas as etapas</option>
+                  <option value="creche">Creche</option>
+                  <option value="pre_escola">Pré-escola</option>
+                  <option value="fund_ai">Fundamental Anos Iniciais</option>
+                  <option value="fund_af">Fundamental Anos Finais</option>
+                  <option value="medio">Ensino Médio</option>
+                  <option value="eja">EJA</option>
+                  <option value="profissional">Educação Profissional</option>
+                  <option value="especial">Educação Especial</option>
+                  <option value="noturno">Turno Noturno</option>
+                  <option value="integral">Tempo Integral</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="esc-localizacao">Localização</label>
+                <select id="esc-localizacao">
+                  <option value="todas" selected>Urbana e rural</option>
+                  <option value="urbana">Urbana</option>
+                  <option value="rural">Rural</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="esc-ordenar">Ordenar por</label>
+                <select id="esc-ordenar">
+                  <option value="relevancia" selected>Melhor IDEB 2025 + matrículas</option>
+                  <option value="ideb_em">IDEB 2025 — Ensino Médio</option>
+                  <option value="ideb_af">IDEB 2025 — Anos Finais</option>
+                  <option value="ideb_ai">IDEB 2025 — Anos Iniciais</option>
+                  <option value="matriculas">Total de matrículas</option>
+                  <option value="nome">Ordem alfabética</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="esc-limite">Máximo de escolas exibidas</label>
+                <input id="esc-limite" class="num-input" type="number" min="1" max="50" value="15" />
+              </div>
+              <div class="field full checkbox-stack">
+                <label class="check-row"><input id="esc-aee" type="checkbox" /><span>Com sala de Atendimento Educacional Especializado (AEE)</span></label>
+                <label class="check-row"><input id="esc-acessibilidade" type="checkbox" /><span>Com recursos de acessibilidade física</span></label>
+                <label class="check-row"><input id="esc-biblioteca" type="checkbox" /><span>Com biblioteca ou sala de leitura</span></label>
+                <label class="check-row"><input id="esc-internet" type="checkbox" /><span>Com internet para estudantes</span></label>
+                <label class="check-row"><input id="esc-quadra" type="checkbox" /><span>Com quadra de esportes</span></label>
+                <label class="check-row"><input id="esc-psicossocial" type="checkbox" /><span>Com psicólogo ou assistente social (Lei 13.935/2019)</span></label>
+                <label class="check-row"><input id="esc-com-ideb" type="checkbox" /><span>Somente escolas com IDEB observado divulgado</span></label>
+              </div>
+            </div>
+            <div style="margin-top:0.9rem">
+              <button type="submit" class="btn btn-primary">Buscar Escolas na UF</button>
+            </div>
+          </form>
+          <div id="escolas-result" class="sheet" aria-live="polite"></div>
         </div>
       </section>
     </main>

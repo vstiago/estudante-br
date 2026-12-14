@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-14T14:29:43Z",
+  "filename": "tecnico-catalog.json.gz",
+  "sha256": "694494bb35aafaf910592f42c77f500e45c9ed867dc1045e7cfc16ab62f72ae8",
+  "size_bytes": 269102,
+  "total_ofertas": 17461,
+  "total_escolas": 7080,
+  "total_cursos_cnct": 181,
+  "total_ufs": 27,
+  "ano_censo": 2024,
+  "fonte": "INEP Censo Escolar 2024 (Suplemento de Cursos Técnicos) + CNCT MEC"
+}

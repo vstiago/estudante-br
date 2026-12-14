@@ -167,6 +167,77 @@ function compareAscii(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+function buildQualidadeEmec(coIes, coCurso, catalog) {
+  const qMeta = catalog.qualidade_meta;
+  const qIes = catalog.qualidade_ies;
+  const qCursos = catalog.qualidade_cursos;
+  if (!qMeta && !qIes && !qCursos) return null;
+
+  const iesEntry = qIes ? qIes[String(coIes)] : null;
+  const curEntry = qCursos ? qCursos[String(coCurso)] : null;
+
+  const igcFaixa = iesEntry ? iesEntry[0] ?? null : null;
+  const igcContRaw = iesEntry ? iesEntry[1] ?? null : null;
+  const igcCont = igcContRaw !== null ? roundHalfUp(igcContRaw, 2) : null;
+  const igcAno = iesEntry && iesEntry[2] != null ? Number(iesEntry[2]) : null;
+
+  const enadeFaixa = curEntry ? curEntry[0] ?? null : null;
+  const enadeAno = curEntry && curEntry[1] != null ? Number(curEntry[1]) : null;
+  const cpcFaixa = curEntry ? curEntry[2] ?? null : null;
+  const cpcContRaw = curEntry ? curEntry[3] ?? null : null;
+  const cpcCont = cpcContRaw !== null ? roundHalfUp(cpcContRaw, 2) : null;
+  const cpcAno = curEntry && curEntry[4] != null ? Number(curEntry[4]) : null;
+  const enamed = curEntry ? Number(curEntry[5] || 0) === 1 : false;
+
+  const cpcIsNum = typeof cpcFaixa === "number";
+  const enadeIsNum = typeof enadeFaixa === "number";
+
+  let statusQualidade;
+  let alertaRegularidade = null;
+  let observacao;
+
+  if ((cpcIsNum && cpcFaixa <= 2) || (enadeIsNum && enadeFaixa <= 2)) {
+    statusQualidade = "alerta_regularidade";
+    alertaRegularidade =
+      "Conceito SINAES/INEP insatisfatório (faixa 1 ou 2): confira a situação de regularidade " +
+      "e eventuais medidas cautelares no Portal e-MEC antes da matrícula.";
+    observacao =
+      "Conceito na faixa 1 ou 2 no último ciclo SINAES/INEP; recomenda-se consultar o histórico " +
+      "completo no Portal e-MEC.";
+  } else if ((cpcIsNum && cpcFaixa >= 4) || (enadeIsNum && enadeFaixa >= 4)) {
+    statusQualidade = "excelencia";
+    observacao = "Conceito de excelência (faixa 4 ou 5) no último ciclo SINAES/INEP.";
+  } else if (cpcFaixa === 3 || enadeFaixa === 3) {
+    statusQualidade = "satisfatorio";
+    observacao = "Conceito satisfatório (faixa 3) dentro dos padrões de qualidade do SINAES/INEP.";
+  } else if (cpcFaixa === "SC" || enadeFaixa === "SC") {
+    statusQualidade = "sem_conceito";
+    observacao =
+      "Registro Sem Conceito (SC) no INEP (ex.: concluintes insuficientes no ciclo). " +
+      "SC não equivale a nota baixa e não penaliza o curso.";
+  } else {
+    statusQualidade = "nao_avaliado_ciclo";
+    observacao =
+      "Curso sem conceito atribuído no ciclo trienal SINAES/INEP consultado (curso novo ou " +
+      "área fora do ciclo). Não indica nota baixa.";
+  }
+
+  return {
+    igc_faixa: igcFaixa,
+    igc_continuo: igcCont,
+    igc_ano: igcAno,
+    cpc_faixa: cpcFaixa,
+    cpc_continuo: cpcCont,
+    cpc_ano: cpcAno,
+    enade_faixa: enadeFaixa,
+    enade_ano: enadeAno,
+    enamed,
+    status_qualidade: statusQualidade,
+    alerta_regularidade: alertaRegularidade,
+    observacao,
+  };
+}
+
 export function simularSisuMultiEnem(entrada, catalog, params, cotasChecklists) {
   const competencia = params.meta.competencia;
   const edicoesInput = Array.isArray(entrada.edicoes_enem) ? entrada.edicoes_enem : [];
@@ -243,6 +314,14 @@ export function simularSisuMultiEnem(entrada, catalog, params, cotasChecklists) 
       url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14723.htm",
       resumo:
         "Determina concorrência prioritária em Ampla Concorrência e teto de 1 SM per capita para reservas LB_*.",
+    },
+    {
+      norma: "Lei nº 10.861/2004 (SINAES / Indicadores INEP-e-MEC)",
+      dispositivo: "arts. 1º, 5º e 8º",
+      url_oficial:
+        "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/indicadores-educacionais/indicadores-de-qualidade-da-educacao-superior",
+      resumo:
+        "Regula o Conceito ENADE/Enamed, CPC e IGC em escala de 1 a 5 (ciclos trienais); SC ou curso novo não equivalem a nota baixa.",
     },
   ];
 
@@ -344,6 +423,17 @@ export function simularSisuMultiEnem(entrada, catalog, params, cotasChecklists) 
     if (grauTargetIdx !== null && grauIdx !== grauTargetIdx) continue;
     const turnoIdx = row[8];
     if (turnoTargetIdx !== null && turnoIdx !== turnoTargetIdx) continue;
+
+    const coIesNum = Number(row[0]);
+    const coCursoNum = Number(row[1]);
+    const qualEmec = buildQualidadeEmec(coIesNum, coCursoNum, catalog);
+    if (
+      entrada.ocultar_alerta_regularidade &&
+      qualEmec &&
+      qualEmec.status_qualidade === "alerta_regularidade"
+    ) {
+      continue;
+    }
 
     let pesosRaw = row[9].map((x) => Number(x));
     if (pesosRaw.reduce((a, b) => a + b, 0) <= 0) {
@@ -461,9 +551,13 @@ export function simularSisuMultiEnem(entrada, catalog, params, cotasChecklists) 
       };
     }
 
+    const iesDocRaw = catalog.ies_docs ? catalog.ies_docs[String(coIesNum)] : null;
+    const docIes = iesDocRaw && Array.isArray(iesDocRaw.resumo) ? [...iesDocRaw.resumo] : [];
+    const docUrl = iesDocRaw && iesDocRaw.url ? String(iesDocRaw.url) : null;
+
     evaluated.push({
-      co_ies: Number(row[0]),
-      co_curso: Number(row[1]),
+      co_ies: coIesNum,
+      co_curso: coCursoNum,
       ies_sigla: t.ies_sigla[iesIdx],
       ies_nome: t.ies_nome[iesIdx],
       curso: t.cursos[cursoIdx],
@@ -506,6 +600,9 @@ export function simularSisuMultiEnem(entrada, catalog, params, cotasChecklists) 
       bonus_regional_disponivel_percentual: maxBonus,
       alerta_bonus_regional: alertaBonus,
       pe_de_meia_licenciaturas: peDeMeia,
+      qualidade_emec: qualEmec,
+      documentacao_ies: docIes,
+      url_documentacao_ies: docUrl,
     });
   }
 

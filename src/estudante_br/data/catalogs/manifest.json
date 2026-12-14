@@ -2,8 +2,8 @@
   "schema_version": "1.0",
   "generated_at": "2026-12-14T07:38:27Z",
   "filename": "sisu-catalog.json.gz",
-  "sha256": "567ab9f539a7f7e295161ae72078938e1496b88e980d17cb41eda027d8d19f9e",
-  "size_bytes": 400476,
+  "sha256": "aec9dcf5466dab65cec76541b7ad5b81a2a807047ba833f7e4af2e3e11a9c1ab",
+  "size_bytes": 436833,
   "total_ofertas": 6863,
   "total_ies": 124,
   "total_ufs": 26,
@@ -14,5 +14,8 @@
     2024,
     2025
   ],
-  "fonte": "MEC/SISU Planilhas Oficiais (Oferta 2025 + Cortes Historicos 2024/2025)"
+  "fonte": "MEC/SISU Planilhas Oficiais (Oferta 2025 + Cortes Historicos 2024/2025)",
+  "qualidade_ies_cobertas": 118,
+  "qualidade_cursos_cobertos": 4287,
+  "ies_docs_cobertas": 32
 }

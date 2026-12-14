@@ -68,10 +68,10 @@ estudante-br
 │   ├── 9.3 Auditor Lista de Material (Lei 12.886/2013) & Escudo Escola Privada (Lei 9.870) [#22 ✅]
 │   └── 9.4 Trilha Educação Básica no PWA, CLI, MCP v0.3 & Publicação (`v0.3.0`) .......... [#23 ✅]
 │
-├── 10. Catálogos Oficiais & Indicadores de Qualidade [M5: v0.4.0 📋]
-│   ├── 10.1 Qualidade Superior e-MEC/INEP (ENADE/CPC/IGC), Cortes 2026/27 & Docs por IES [#15 📋]
-│   ├── 10.2 Catálogo Offline Rede Federal & Técnicos (CNCT 5ª ed., PNP & Demanda ETEC) ... [#24 📋]
-│   └── 10.3 Catálogo Particionado por UF de Escolas Básicas (Censo Escolar + IDEB/INEP) .. [#25 📋]
+├── 10. Catálogos Oficiais & Indicadores de Qualidade [M5: v0.4.0 ✅]
+│   ├── 10.1 Qualidade Superior e-MEC/INEP (ENADE/CPC/IGC), Cortes 2026/27 & Docs por IES [#15 ✅]
+│   ├── 10.2 Catálogo Offline Rede Federal & Técnicos (CNCT 5ª ed., PNP & Demanda ETEC) ... [#24 ✅]
+│   └── 10.3 Catálogo Particionado por UF de Escolas Básicas (Censo Escolar + IDEB/INEP) .. [#25 ✅]
 │
 └── 11. Estudo Offline Opt-In & Pacotes de Questões [M6: v0.5.0 📋]
     ├── 11.1 Motor Simulado, Caderno de Erros & SM-2 Offline (ENEM, ENCCEJA, Vestibulinhos) [#16 📋]
@@ -105,9 +105,9 @@ estudante-br
 | **9.2** | [#21](https://github.com/vstiago/estudante-br/issues/21) | ✅ | Corte Etário (`31/03`), Direito à Vaga, Inclusão/AEE (LBI) & Lei dos Celulares (`Lei 15.100/2025`) | `v0.3.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#19](https://github.com/vstiago/estudante-br/issues/19) |
 | **9.3** | [#22](https://github.com/vstiago/estudante-br/issues/22) | ✅ | Auditor de Lista de Material Escolar (`Lei 12.886/2013`) & Escudo Escola Privada (`Lei 9.870/1999`) | `v0.3.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#19](https://github.com/vstiago/estudante-br/issues/19) |
 | **9.4** | [#23](https://github.com/vstiago/estudante-br/issues/23) | ✅ | Trilha Educação Básica no PWA, CLI, MCP v0.3 & Publicação (`v0.3.0`) | `v0.3.0` | Alta | [#20](https://github.com/vstiago/estudante-br/issues/20), [#21](https://github.com/vstiago/estudante-br/issues/21), [#22](https://github.com/vstiago/estudante-br/issues/22) |
-| **10.1** | [#15](https://github.com/vstiago/estudante-br/issues/15) | 📋 | Qualidade Ensino Superior: e-MEC / INEP (ENADE, CPC & IGC), Cortes SISU 2026/2027 & Checklist por IES (`ds_documentacao`) | `v0.4.0` | Média | [#14](https://github.com/vstiago/estudante-br/issues/14) |
-| **10.2** | [#24](https://github.com/vstiago/estudante-br/issues/24) | 📋 | Catálogo Offline Rede Federal & Cursos Técnicos (CNCT 5ª ed., Plataforma Nilo Peçanha & Demanda ETEC) | `v0.4.0` | Média | [#17](https://github.com/vstiago/estudante-br/issues/17), [#19](https://github.com/vstiago/estudante-br/issues/19) |
-| **10.3** | [#25](https://github.com/vstiago/estudante-br/issues/25) | 📋 | Catálogo Particionado por UF de Escolas de Educação Básica (Censo Escolar + IDEB / INEP) | `v0.4.0` | Média | [#23](https://github.com/vstiago/estudante-br/issues/23) |
+| **10.1** | [#15](https://github.com/vstiago/estudante-br/issues/15) | ✅ | Qualidade Ensino Superior: e-MEC / INEP (ENADE, CPC & IGC), Cortes SISU 2026/2027 & Checklist por IES (`ds_documentacao`) | `v0.4.0` | Média | [#14](https://github.com/vstiago/estudante-br/issues/14) |
+| **10.2** | [#24](https://github.com/vstiago/estudante-br/issues/24) | ✅ | Catálogo Offline Rede Federal & Cursos Técnicos (CNCT 5ª ed., Plataforma Nilo Peçanha & Demanda ETEC) | `v0.4.0` | Média | [#17](https://github.com/vstiago/estudante-br/issues/17), [#19](https://github.com/vstiago/estudante-br/issues/19) |
+| **10.3** | [#25](https://github.com/vstiago/estudante-br/issues/25) | ✅ | Catálogo Particionado por UF de Escolas de Educação Básica (Censo Escolar + IDEB / INEP) | `v0.4.0` | Média | [#23](https://github.com/vstiago/estudante-br/issues/23) |
 | **11.1** | [#16](https://github.com/vstiago/estudante-br/issues/16) | 📋 | Módulo Opt-In de Simulado, Caderno de Erros & Revisão Espaçada (SM-2) Offline via Pacotes Externos (ENEM, ENCCEJA & Vestibulinhos) | `v0.5.0` | Média | [#13](https://github.com/vstiago/estudante-br/issues/13) |
 | **11.2** | [#26](https://github.com/vstiago/estudante-br/issues/26) | 📋 | Especificação & Compilador de Pacotes Abertos de Questões (`.estudante-pack.json.gz`, ENCCEJA, Vestibulinhos & Auditoria LDA) | `v0.5.0` | Média | [#16](https://github.com/vstiago/estudante-br/issues/16) |
 
@@ -121,5 +121,5 @@ estudante-br
 | **`v0.1.1 / Normativa 2027-01`** | Dez/2026–18/01/2027 | ⏳ Aguardando MEC/DOU | `#14` (`WBS 7.1`) | SM 2027 definitivo em `2027-01.toml` (`provisional = false`) + snapshot oficial oferta SISU 2027 via `sisu-api` |
 | **`v0.2.0` — Técnico, EJA & UX Multi-Perfil** | Dez/2026 (entregue em 14/12/2026) | ✅ Entregue | `#17`–`#19` (`WBS 8.1`–`8.3`) | Cotas Técnico Federal (`14.723`), `Partiu IF`, Pontuação Acrescida ETEC, Verificador ENCCEJA + Certificação ENEM (`Portaria 7/2026`), Rotas EJA/PROEJA, PWA Multi-Perfil (9 módulos) e 12 tools MCP |
 | **`v0.3.0` — Educação Básica & Direitos Escolares** | Dez/2026 (entregue em 14/12/2026) | ✅ Entregue | `#20`–`#23` (`WBS 9.1`–`9.4`) | Calculadora Faltas (`60%/75%/80%`) + Afastamentos + Novo Ensino Médio (`14.945`), Corte Etário (`31/03`) + AEE/LBI + Lei Celular (`15.100`), Auditor Lista Material (`12.886`), Escola Privada (`9.870`), PWA (12 módulos) e 20 tools MCP |
-| **`v0.4.0` — Catálogos Oficiais & Qualidade** | Mar–Abr/2027 | 📋 Planejada | `#15`, `#24`, `#25` (`WBS 10.1`–`10.3`) | Qualidade Superior e-MEC/INEP (ENADE/CPC/IGC) + Docs por IES, Catálogo Técnico/Rede Federal (CNCT 5ª ed. + PNP + Demanda ETEC) e Escolas Básicas por UF (Censo Escolar + IDEB) |
+| **`v0.4.0` — Catálogos Oficiais & Qualidade** | Dez/2026 (entregue em 14/12/2026) | ✅ Entregue | `#15`, `#24`, `#25` (`WBS 10.1`–`10.3`) | Qualidade Superior e-MEC/INEP (ENADE/CPC/IGC + Docs por IES), Catálogo Técnico/Rede Federal (CNCT 5ª ed. + PNP + Demanda ETEC) e 27 *shards* por UF de Escolas Básicas (`data-escolas-2025` com Censo 2024 + IDEB 2025) |
 | **`v0.5.0` — Estudo Offline Opt-In (SM-2)** | Mai–Jun/2027 | 📋 Planejada | `#16`, `#26` (`WBS 11.1`–`11.2`) | Simulado offline + Caderno de Erros zero-PII + Revisão Espaçada SM-2 + especificação `.estudante-pack.json.gz` com auditoria LDA (ENEM, ENCCEJA, Vestibulinhos) |

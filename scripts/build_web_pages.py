@@ -134,6 +134,22 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             "abusivas do CDC, e consulte direitos em escolas privadas pela Lei nº 9.870/1999."
         ),
     ),
+    ToolPageSpec(
+        slug="catalogo-tecnico",
+        title="Catálogo Técnico Público, Rede Federal, ETEC e CNCT — estudante-br",
+        description=(
+            "Busque offline cursos técnicos da Rede Federal (IFs, CEFETs), ETECs e redes "
+            "públicas com carga horária CNCT, conselho profissional e demanda ETEC."
+        ),
+    ),
+    ToolPageSpec(
+        slug="escolas",
+        title="Buscador de Escolas Básicas (Censo Escolar + IDEB) — estudante-br",
+        description=(
+            "Consulte escolas públicas e privadas por UF com dados oficiais do Censo Escolar, "
+            "IDEB, AEE, acessibilidade e equipe psicossocial."
+        ),
+    ),
 )
 
 
@@ -277,7 +293,50 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
     return out
 
 
-def build_site(web_dir: Path = WEB_DIR, output_dir: Path | None = None) -> tuple[int, list[str]]:
+def _copy_escolas_shards(output_dir: Path, escolas_dir: Path) -> None:
+    """Copia e valida via SHA-256 todos os shards UF de escolas para output_dir/data/escolas."""
+    import hashlib
+
+    man_src = (
+        escolas_dir / "escolas-manifest.json"
+        if (escolas_dir / "escolas-manifest.json").exists()
+        else output_dir / "data" / "escolas-manifest.json"
+    )
+    manifest = json.loads(man_src.read_text(encoding="utf-8"))
+    dest_dir = output_dir / "data" / "escolas"
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    for uf, entry in sorted(manifest.get("ufs", {}).items()):
+        fname = str(entry["filename"])
+        src = escolas_dir / fname
+        if not src.exists():
+            raise FileNotFoundError(f"Shard de escolas ausente para {uf}: {src}")
+        raw = src.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest != str(entry["sha256"]):
+            raise ValueError(
+                f"SHA-256 divergente no shard {uf}: esperado={entry['sha256']}, atual={digest}"
+            )
+        (dest_dir / fname).write_bytes(raw)
+    (output_dir / "data" / "escolas-manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    params_out = output_dir / "data" / "params.json"
+    if params_out.exists():
+        params_obj = json.loads(params_out.read_text(encoding="utf-8"))
+        params_obj["escolas_manifest"] = manifest
+        params_out.write_text(
+            json.dumps(params_obj, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+
+
+def build_site(
+    web_dir: Path = WEB_DIR,
+    output_dir: Path | None = None,
+    *,
+    escolas_dir: Path | None = None,
+) -> tuple[int, list[str]]:
     """Valida web/ e, se output_dir for fornecido, compila _site completo com subpáginas."""
     errors = validate_web_integrity(web_dir)
     if errors:
@@ -299,6 +358,8 @@ def build_site(web_dir: Path = WEB_DIR, output_dir: Path | None = None) -> tuple
             encoding="utf-8",
         )
     (output_dir / "sitemap.xml").write_text(render_sitemap_xml(), encoding="utf-8")
+    if escolas_dir is not None:
+        _copy_escolas_shards(output_dir, escolas_dir)
     return len(TOOL_PAGES), []
 
 
@@ -310,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--sync-sitemap",
         action="store_true",
-        help="Atualiza web/sitemap.xml com a raiz e as 7 rotas de calculadoras.",
+        help="Atualiza web/sitemap.xml com a raiz e as rotas das ferramentas.",
     )
     parser.add_argument(
         "--check-sitemap",
@@ -322,6 +383,12 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help="Diretório de saída do site estático compilado (ex.: _site).",
+    )
+    parser.add_argument(
+        "--escolas-dir",
+        type=Path,
+        default=None,
+        help="Diretório com shards escolas-{UF}.json.gz para embutir em output-dir/data/escolas/.",
     )
     args = parser.parse_args(argv)
 
@@ -348,7 +415,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.output_dir is not None:
-        count, build_errors = build_site(WEB_DIR, args.output_dir)
+        count, build_errors = build_site(
+            WEB_DIR,
+            args.output_dir,
+            escolas_dir=args.escolas_dir,
+        )
         if build_errors:
             for err in build_errors:
                 print(f"ERRO: {err}", file=sys.stderr)

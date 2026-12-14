@@ -1,0 +1,138 @@
+name: ETL Catálogos Técnico e Escolas Básicas
+
+on:
+  workflow_dispatch:
+    inputs:
+      catalog:
+        description: Catálogo a compilar/publicar (all, tecnico, escolas)
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - tecnico
+          - escolas
+      publish_release:
+        description: Publicar/atualizar assets nas GitHub Releases de dados
+        required: true
+        default: false
+        type: boolean
+      rebuild_tecnico:
+        description: Recompilar catálogo Técnico do zero (false reutiliza embutido validado)
+        required: true
+        default: false
+        type: boolean
+      tecnico_tag:
+        description: Tag da release Técnico/CNCT
+        required: false
+        default: data-tecnico-2024
+        type: string
+      escolas_tag:
+        description: Tag da release de Escolas Básicas (27 shards UF)
+        required: false
+        default: data-escolas-2025
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  etl-catalogs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Instalar dependências leves
+        run: uv sync --frozen --no-dev
+
+      - name: Recompilar catálogo Técnico/CNCT (quando rebuild_tecnico=true)
+        if: (inputs.catalog == 'all' || inputs.catalog == 'tecnico') && inputs.rebuild_tecnico
+        run: |
+          mkdir -p /tmp/inep_cache
+          curl -fSLk --retry 5 --retry-delay 2 --connect-timeout 20 \
+            --speed-limit 50000 --speed-time 30 \
+            -o /tmp/inep_cache/censo_2024.zip \
+            "https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_2024.zip"
+          uv run python -m etl.compile_tecnico_catalog \
+            --censo-zip /tmp/inep_cache/censo_2024.zip \
+            --output-dir src/estudante_br/data/catalogs
+
+      - name: Compilar 27 shards estaduais de Escolas Básicas (Censo + IDEB)
+        if: inputs.catalog == 'all' || inputs.catalog == 'escolas'
+        run: |
+          mkdir -p /tmp/inep_cache /tmp/escolas_dist
+          if [ ! -f /tmp/inep_cache/censo_2024.zip ]; then
+            curl -fSLk --retry 5 --retry-delay 2 --connect-timeout 20 \
+              --speed-limit 50000 --speed-time 30 \
+              -o /tmp/inep_cache/censo_2024.zip \
+              "https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_2024.zip"
+          fi
+          curl -fSLk --retry 5 --retry-delay 2 --connect-timeout 20 \
+            --speed-limit 50000 --speed-time 30 \
+            -o /tmp/inep_cache/ideb_ai_2025.zip \
+            "https://download.inep.gov.br/ideb/resultados/divulgacao_anos_iniciais_escolas_2025.zip"
+          curl -fSLk --retry 5 --retry-delay 2 --connect-timeout 20 \
+            --speed-limit 50000 --speed-time 30 \
+            -o /tmp/inep_cache/ideb_af_2025.zip \
+            "https://download.inep.gov.br/ideb/resultados/divulgacao_anos_finais_escolas_2025.zip"
+          curl -fSLk --retry 5 --retry-delay 2 --connect-timeout 20 \
+            --speed-limit 50000 --speed-time 30 \
+            -o /tmp/inep_cache/ideb_em_2025.zip \
+            "https://download.inep.gov.br/ideb/resultados/divulgacao_ensino_medio_escolas_2025.zip"
+          GEN_AT="$(uv run python -c 'import json; from pathlib import Path; p=Path("src/estudante_br/data/catalogs/escolas-manifest.json"); print(json.loads(p.read_text()).get("generated_at","") if p.exists() else "")')"
+          uv run python -m etl.compile_escolas_uf \
+            --cache-dir /tmp/inep_cache \
+            --output-dir /tmp/escolas_dist \
+            --release-tag "${{ inputs.escolas_tag }}" \
+            ${GEN_AT:+--generated-at "$GEN_AT"}
+
+      - name: Validar integridade e limites dos catálogos
+        run: |
+          if [ -d /tmp/escolas_dist ]; then
+            uv run python -m etl.validate_catalogs --escolas-dir /tmp/escolas_dist
+          else
+            uv run python -m etl.validate_catalogs
+          fi
+
+      - name: Publicar release de dados Técnico/CNCT
+        if: inputs.publish_release && (inputs.catalog == 'all' || inputs.catalog == 'tecnico')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${{ inputs.tecnico_tag }}" > /dev/null 2>&1; then
+            gh release upload "${{ inputs.tecnico_tag }}" \
+              src/estudante_br/data/catalogs/tecnico-catalog.json.gz \
+              src/estudante_br/data/catalogs/tecnico-manifest.json \
+              --clobber
+          else
+            gh release create "${{ inputs.tecnico_tag }}" \
+              src/estudante_br/data/catalogs/tecnico-catalog.json.gz \
+              src/estudante_br/data/catalogs/tecnico-manifest.json \
+              --title "Catálogo Técnico e CNCT 2024 (INEP Censo Escolar)" \
+              --notes "Snapshot público Técnico/CNCT compilado sem PII." \
+              --latest=false
+          fi
+
+      - name: Publicar release de dados Escolas Básicas (27 shards UF)
+        if: inputs.publish_release && (inputs.catalog == 'all' || inputs.catalog == 'escolas')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${{ inputs.escolas_tag }}" > /dev/null 2>&1; then
+            gh release upload "${{ inputs.escolas_tag }}" \
+              /tmp/escolas_dist/escolas-*.json.gz \
+              /tmp/escolas_dist/escolas-manifest.json \
+              --clobber
+          else
+            gh release create "${{ inputs.escolas_tag }}" \
+              /tmp/escolas_dist/escolas-*.json.gz \
+              /tmp/escolas_dist/escolas-manifest.json \
+              --title "Catálogo Nacional de Escolas Básicas 2025 (Censo 2024 + IDEB 2025)" \
+              --notes "27 partições estaduais SHA-256 verificadas (Censo Escolar + IDEB)." \
+              --latest=false
+          fi

@@ -48,6 +48,13 @@ AVISO_LEGAL_BASICA = (
     "Conselho Tutelar, Procon ou Defensoria Pública."
 )
 
+AVISO_LEGAL_CATALOGOS = (
+    "Consulta informativa sobre snapshots compilados de dados abertos oficiais do INEP/MEC "
+    "(Censo Escolar da Educação Básica 2024, Suplemento de Cursos Técnicos, IDEB 2025 e CNCT). "
+    "Ofertas de cursos, turnos, disponibilidade de vagas, sala de AEE e documentação devem ser "
+    "confirmadas diretamente na instituição de ensino ou secretaria de educação."
+)
+
 
 class LegalCitation(BaseModel):
     """Citação normativa estruturada a fonte oficial primária."""
@@ -117,6 +124,7 @@ __all__ = [
     "AVISO_LEGAL",
     "AVISO_LEGAL_ACESSO",
     "AVISO_LEGAL_BASICA",
+    "AVISO_LEGAL_CATALOGOS",
     "AVISO_LEGAL_TECNICO_EJA",
     "AVISO_LEGAL_TRABALHO",
     "ActionStep",

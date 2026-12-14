@@ -10,7 +10,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from scripts.build_web_pages import TOOL_PAGES, build_site, validate_web_integrity
+import pytest
+from scripts.build_web_pages import (
+    TOOL_PAGES,
+    build_site,
+    extract_precache_urls,
+    validate_web_integrity,
+)
 from scripts.export_web_params import export_web_assets
 
 from estudante_br.acesso.fies_simulador import FiesSimulacaoInput, simular_fies_financeiro
@@ -71,6 +77,8 @@ WEB_DIR = ROOT / "web"
 def test_web_assets_sync_integrity_and_site_build(tmp_path: Path) -> None:
     assert export_web_assets(check_only=True) == []
     assert validate_web_integrity(WEB_DIR) == []
+    precache = extract_precache_urls((WEB_DIR / "sw.js").read_text(encoding="utf-8"))
+    assert not any("escolas-" in u and u.endswith(".json.gz") for u in precache)
 
     site_dir = tmp_path / "_site"
     count, errors = build_site(WEB_DIR, site_dir)
@@ -102,7 +110,9 @@ def test_web_html_has_no_pii_inputs_and_strict_csp() -> None:
         assert not (tokens & FORBIDDEN_PII_KEYS), f"Possível campo PII no HTML: {elem_id}"
 
 
-def test_python_js_exact_numerical_and_categorical_parity() -> None:
+def test_python_js_exact_numerical_and_categorical_parity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     sisu_case_1 = SisuSimulacaoInput(
         edicoes_enem=[
             NotasEnemEdicao(
@@ -397,6 +407,26 @@ def test_python_js_exact_numerical_and_categorical_parity() -> None:
         competencia="2026-12",
     )
 
+    from estudante_br.basica import EscolasBuscaInput, buscar_escolas_basica
+    from estudante_br.tecnico import CatalogoTecnicoInput, consultar_catalogo_tecnico
+
+    cat_tec_case = CatalogoTecnicoInput(
+        uf="SP",
+        rede="etec",
+        curso_busca="Enfermagem",
+        limite=10,
+    )
+    esc_df_sample = Path(__file__).resolve().parent / "fixtures" / "escolas_DF_sample.json.gz"
+    esc_df_man = Path(__file__).resolve().parent / "fixtures" / "escolas_manifest_sample.json"
+    monkeypatch.setenv("ESTUDANTE_BR_ESCOLAS_MANIFEST_PATH", str(esc_df_man))
+    escolas_case = EscolasBuscaInput(
+        uf="DF",
+        termo_busca="Brasilia",
+        apenas_com_ideb=True,
+        ordenar_por="nome",
+        limite=15,
+    )
+
     py_sisu_1 = simular_sisu_multi_enem(sisu_case_1)
     py_sisu_2 = simular_sisu_multi_enem(sisu_case_2)
     py_cotas = classificar_cotas_sisu(cotas_case)
@@ -422,6 +452,8 @@ def test_python_js_exact_numerical_and_categorical_parity() -> None:
     py_lei15100 = verificar_lei_15100_dispositivos(lei15100_case)
     py_material = auditar_lista_material(material_case)
     py_escola_priv = verificar_escola_privada(escola_priv_case)
+    py_cat_tec = consultar_catalogo_tecnico(cat_tec_case)
+    py_escolas = buscar_escolas_basica(escolas_case, catalog_path=esc_df_sample)
 
     node_payload = {
         "sisu1": sisu_case_1.model_dump(mode="json"),
@@ -449,6 +481,8 @@ def test_python_js_exact_numerical_and_categorical_parity() -> None:
         "lei15100": lei15100_case.model_dump(mode="json"),
         "material": material_case.model_dump(mode="json"),
         "escolaPriv": escola_priv_case.model_dump(mode="json"),
+        "catTec": cat_tec_case.model_dump(mode="json"),
+        "escolas": escolas_case.model_dump(mode="json"),
     }
 
     node_script = """
@@ -467,6 +501,7 @@ import {
   verificarPartiuIf,
   calcularVestibulinhoEtec,
 } from "./web/js/tecnico.js";
+import { consultarCatalogoTecnico } from "./web/js/tecnico-catalogo.js";
 import { avaliarCertificacaoEja, orientarRotasEja } from "./web/js/eja.js";
 import {
   avaliarFrequenciaMultiRegra,
@@ -478,6 +513,7 @@ import {
   verificarInclusaoAee,
   verificarLei15100Dispositivos,
 } from "./web/js/basica.js";
+import { buscarEscolasBasica } from "./web/js/escolas.js";
 import {
   auditarListaMaterial,
   verificarEscolaPrivada,
@@ -487,6 +523,10 @@ const input = JSON.parse(fs.readFileSync(0, "utf8"));
 const paramsData = JSON.parse(fs.readFileSync(path.resolve("web/data/params.json"), "utf8"));
 const catBytes = fs.readFileSync(path.resolve("web/data/sisu-catalog.json.gz"));
 const catalog = await decompressCatalogBytes(new Uint8Array(catBytes));
+const tecBytes = fs.readFileSync(path.resolve("web/data/tecnico-catalog.json.gz"));
+const tecCatalog = await decompressCatalogBytes(new Uint8Array(tecBytes));
+const dfBytes = fs.readFileSync(path.resolve("tests/fixtures/escolas_DF_sample.json.gz"));
+const dfShard = await decompressCatalogBytes(new Uint8Array(dfBytes));
 
 const p26 = paramsData.parametros["2026-12"];
 const p27 = paramsData.parametros["2027-01"];
@@ -508,6 +548,7 @@ const out = {
   etecSimples: calcularVestibulinhoEtec(input.etecSimples, p26, vg),
   etecApt: calcularVestibulinhoEtec(input.etecApt, p26, vg),
   etecEsp: calcularVestibulinhoEtec(input.etecEsp, p26, vg),
+  catTec: consultarCatalogoTecnico(input.catTec, tecCatalog),
   certEncceja: avaliarCertificacaoEja(input.certEncceja, p26, ce),
   certEnemSp: avaliarCertificacaoEja(input.certEnemSp, p26, ce),
   certEnemDf: avaliarCertificacaoEja(input.certEnemDf, p26, ce),
@@ -520,6 +561,7 @@ const out = {
   lei15100: verificarLei15100Dispositivos(input.lei15100, p26),
   material: auditarListaMaterial(input.material, p26, matRegras),
   escolaPriv: verificarEscolaPrivada(input.escolaPriv, p26),
+  escolas: buscarEscolasBasica(input.escolas, dfShard),
   piiHits: {
     cpf: detectPII("123.456.789-01"),
     enem: detectPII("251012345678"),
@@ -540,7 +582,7 @@ console.log(JSON.stringify(out));
     )
     js: dict[str, Any] = json.loads(proc.stdout)
 
-    # SISU Case 1 & 2 paridade campo-a-campo
+    # SISU Case 1 & 2 paridade campo-a-campo (incluindo e-MEC e documentação IES)
     for py_res, js_res in ((py_sisu_1, js["sisu1"]), (py_sisu_2, js["sisu2"])):
         assert js_res["total_ofertas_filtradas"] == py_res.total_ofertas_filtradas
         assert js_res["edicoes_validas"] == py_res.edicoes_validas
@@ -558,6 +600,17 @@ console.log(JSON.stringify(out));
                 == p_of.nota_ponderada_sem_bonus
             )
             assert j_of["elegivel_minimos"] == p_of.elegivel_minimos
+            if p_of.qualidade_emec is None:
+                assert j_of["qualidade_emec"] is None
+            else:
+                assert (
+                    j_of["qualidade_emec"]["status_qualidade"]
+                    == p_of.qualidade_emec.status_qualidade
+                )
+                assert j_of["qualidade_emec"]["igc_faixa"] == p_of.qualidade_emec.igc_faixa
+                assert j_of["qualidade_emec"]["cpc_faixa"] == p_of.qualidade_emec.cpc_faixa
+                assert j_of["qualidade_emec"]["enade_faixa"] == p_of.qualidade_emec.enade_faixa
+            assert j_of["documentacao_ies"] == p_of.documentacao_ies
             if p_of.melhor_margem_corte is None:
                 assert j_of["melhor_margem_corte"] is None
             else:
@@ -572,6 +625,22 @@ console.log(JSON.stringify(out));
                     j_of["pe_de_meia_licenciaturas"]["elegivel_por_nota_e_grau"]
                     == p_of.pe_de_meia_licenciaturas.elegivel_por_nota_e_grau
                 )
+
+    # Catálogo Técnico/CNCT paridade (#24)
+    assert js["catTec"]["total_ofertas_filtradas"] == py_cat_tec.total_ofertas_filtradas
+    assert [
+        (o["co_entidade"], o["co_curso_cnct"], o["rede"], o["demanda_etec_referencia"])
+        for o in js["catTec"]["ofertas"]
+    ] == [
+        (o.co_entidade, o.co_curso_cnct, o.rede, o.demanda_etec_referencia)
+        for o in py_cat_tec.ofertas
+    ]
+
+    # Buscador Escolas Básicas DF paridade (#25)
+    assert js["escolas"]["total_escolas_filtradas"] == py_escolas.total_escolas_filtradas
+    assert [
+        (e["co_entidade"], e["escola"], e["ideb_melhor_2025"]) for e in js["escolas"]["escolas"]
+    ] == [(e.co_entidade, e.escola, e.ideb_melhor_2025) for e in py_escolas.escolas]
 
     # Cotas
     assert js["cotas"]["modalidade_mais_especifica"] == py_cotas.modalidade_mais_especifica

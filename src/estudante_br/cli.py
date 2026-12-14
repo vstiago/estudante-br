@@ -173,6 +173,11 @@ def main() -> None:
 @click.option("--modalidade", default=None, help="Código de modalidade (ex.: AC, LB_PPI).")
 @click.option("--bonus-regional", is_flag=True, help="Simula bônus regional na AC.")
 @click.option("--somente-elegiveis", is_flag=True, help="Oculta ofertas abaixo dos mínimos.")
+@click.option(
+    "--ocultar-alerta-regularidade",
+    is_flag=True,
+    help="Oculta cursos com CPC/ENADE/IGC 1 ou 2 em alerta (nunca oculta SC/sem conceito).",
+)
 @click.option("--limite", type=int, default=10, show_default=True)
 @click.option("--competencia", default="2026-12", show_default=True)
 @click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
@@ -200,6 +205,7 @@ def cmd_sisu(
     modalidade: str | None,
     bonus_regional: bool,
     somente_elegiveis: bool,
+    ocultar_alerta_regularidade: bool,
     limite: int,
     competencia: str,
     as_json: bool,
@@ -235,6 +241,7 @@ def cmd_sisu(
             modalidade_codigo=modalidade,
             aplicar_bonus_regional=bonus_regional,
             somente_elegiveis=somente_elegiveis,
+            ocultar_alerta_regularidade=ocultar_alerta_regularidade,
             limite=limite,
             competencia=competencia,
         )
@@ -255,10 +262,32 @@ def cmd_sisu(
             if top_mod and top_mod.ultimo_corte_nota is not None
             else "sem corte histórico"
         )
+        emec = item.qualidade_emec
+        if emec is not None:
+            ind_parts = [
+                f"IGC {emec.igc_faixa}" if emec.igc_faixa is not None else "IGC -",
+                (
+                    f"{'Enamed' if emec.enamed else 'ENADE'} {emec.enade_faixa}"
+                    if emec.enade_faixa is not None
+                    else "ENADE -"
+                ),
+                f"CPC {emec.cpc_faixa}" if emec.cpc_faixa is not None else "CPC -",
+                f"[{emec.status_qualidade}]",
+            ]
+            emec_info = " | e-MEC: " + ", ".join(ind_parts)
+        else:
+            emec_info = ""
         lines.append(
             f"- {item.ies_sigla} ({item.uf}) | {item.curso} [{item.grau}/{item.turno}] | "
-            f"melhor ENEM {item.melhor_edicao_ano}: {item.nota_ponderada_sem_bonus} | {corte_info}"
+            f"melhor ENEM {item.melhor_edicao_ano}: {item.nota_ponderada_sem_bonus} | "
+            f"{corte_info}{emec_info}"
         )
+        if item.documentacao_ies:
+            doc_summary = "; ".join(item.documentacao_ies)[:180]
+            doc_line = f"  Documentação IES: {doc_summary}"
+            if item.url_documentacao_ies:
+                doc_line += f" ({item.url_documentacao_ies})"
+            lines.append(doc_line)
     lines.append(f"Aviso legal: {res.aviso_legal}")
     _emit_model(res, as_json, lines)
 
@@ -900,6 +929,229 @@ def cmd_etec(
     _emit_model(res, as_json, lines)
 
 
+@main.command("catalogo-tecnico")
+@click.option("--uf", default=None, help="Sigla da UF (ex.: SP, MG, DF).")
+@click.option("--municipio", default=None, help="Filtro textual por município.")
+@click.option("--escola", default=None, help="Filtro textual por escola/campus (IF, CEFET, ETEC).")
+@click.option("--curso", default=None, help="Filtro textual por nome do curso CNCT.")
+@click.option("--eixo", default=None, help="Filtro textual por eixo tecnológico do CNCT.")
+@click.option(
+    "--rede",
+    type=click.Choice(["todas", "federal", "etec", "estadual", "municipal"]),
+    default="todas",
+    show_default=True,
+)
+@click.option(
+    "--modalidade",
+    type=click.Choice(["todas", "integrado", "concomitante", "subsequente", "proeja", "normal"]),
+    default="todas",
+    show_default=True,
+)
+@click.option("--limite", type=int, default=20, show_default=True)
+@click.option(
+    "--catalog",
+    type=click.Path(path_type=Path, exists=True, dir_okay=False),
+    default=None,
+    help="Caminho alternativo para tecnico-catalog.json.gz.",
+)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_catalogo_tecnico(
+    uf: str | None,
+    municipio: str | None,
+    escola: str | None,
+    curso: str | None,
+    eixo: str | None,
+    rede: str,
+    modalidade: str,
+    limite: int,
+    catalog: Path | None,
+    as_json: bool,
+) -> None:
+    """Consulta offline o catálogo Técnico Público, Rede Federal, ETEC e CNCT."""
+    from estudante_br.tecnico import (
+        CatalogoTecnicoInput,
+        ModalidadeTecnicaFiltro,
+        RedeTecnicaFiltro,
+        consultar_catalogo_tecnico,
+    )
+
+    try:
+        entrada = CatalogoTecnicoInput(
+            uf=uf,
+            municipio_busca=municipio,
+            escola_busca=escola,
+            curso_busca=curso,
+            eixo_busca=eixo,
+            rede=cast(RedeTecnicaFiltro, rede),
+            modalidade=cast(ModalidadeTecnicaFiltro, modalidade),
+            limite=limite,
+        )
+        res = consultar_catalogo_tecnico(entrada, catalog_path=catalog)
+    except (ValidationError, ValueError, FileNotFoundError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"Catálogo Técnico ({res.ano_censo}) - Origem: {res.origem_catalogo} | "
+        f"Ofertas filtradas: {res.total_ofertas_filtradas}",
+    ]
+    for item in res.ofertas:
+        dem = (
+            f" | demanda ETEC ref.: {item.demanda_etec_referencia} ({item.demanda_etec_periodo})"
+            if item.demanda_etec_referencia
+            else ""
+        )
+        mods = ", ".join(item.modalidades) or "-"
+        lines.append(
+            f"- [{item.rede.upper()}] {item.escola} ({item.municipio}/{item.uf}) | "
+            f"{item.curso} ({item.eixo_tecnologico}) | {mods} | "
+            f"CNCT {item.carga_horaria_minima_cnct}h ({item.conselho_classe}){dem}"
+        )
+    lines.append(f"Aviso legal: {res.aviso_legal}")
+    _emit_model(res, as_json, lines)
+
+
+@main.command("escolas")
+@click.option("--uf", required=True, help="Sigla da UF (ex.: DF, SP, MG) do shard estadual.")
+@click.option("--municipio", default=None, help="Filtro textual por município.")
+@click.option("--termo", default=None, help="Busca por nome da escola, bairro ou código INEP.")
+@click.option(
+    "--rede",
+    type=click.Choice(["todas", "federal", "estadual", "municipal", "privada"]),
+    default="todas",
+    show_default=True,
+)
+@click.option(
+    "--etapa",
+    type=click.Choice(
+        [
+            "todas",
+            "creche",
+            "pre_escola",
+            "fund_ai",
+            "fund_af",
+            "medio",
+            "eja",
+            "profissional",
+            "especial",
+            "noturno",
+            "integral",
+        ]
+    ),
+    default="todas",
+    show_default=True,
+)
+@click.option(
+    "--localizacao",
+    type=click.Choice(["todas", "urbana", "rural"]),
+    default="todas",
+    show_default=True,
+)
+@click.option("--aee", is_flag=True, help="Filtrar escolas com sala de AEE.")
+@click.option("--acessibilidade", is_flag=True, help="Filtrar escolas com acessibilidade física.")
+@click.option("--biblioteca", is_flag=True, help="Filtrar escolas com biblioteca/leitura.")
+@click.option("--internet", is_flag=True, help="Filtrar escolas com internet para alunos.")
+@click.option("--quadra", is_flag=True, help="Filtrar escolas com quadra de esportes.")
+@click.option(
+    "--apoio-psicossocial",
+    is_flag=True,
+    help="Psicólogo ou assistente social escolar (Lei 13.935/2019).",
+)
+@click.option("--com-ideb", is_flag=True, help="Apenas escolas com IDEB observado divulgado.")
+@click.option(
+    "--ordenar-por",
+    type=click.Choice(["relevancia", "ideb_em", "ideb_af", "ideb_ai", "matriculas", "nome"]),
+    default="relevancia",
+    show_default=True,
+)
+@click.option("--limite", type=int, default=20, show_default=True)
+@click.option(
+    "--catalog",
+    type=click.Path(path_type=Path, exists=True, dir_okay=False),
+    default=None,
+    help="Caminho alternativo para o shard escolas-{UF}.json.gz.",
+)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_escolas(
+    uf: str,
+    municipio: str | None,
+    termo: str | None,
+    rede: str,
+    etapa: str,
+    localizacao: str,
+    aee: bool,
+    acessibilidade: bool,
+    biblioteca: bool,
+    internet: bool,
+    quadra: bool,
+    apoio_psicossocial: bool,
+    com_ideb: bool,
+    ordenar_por: str,
+    limite: int,
+    catalog: Path | None,
+    as_json: bool,
+) -> None:
+    """Busca offline escolas de Educação Básica (Censo Escolar + IDEB) por UF."""
+    from estudante_br.basica import (
+        EscolasBuscaInput,
+        EtapaEscolaFiltro,
+        LocalizacaoFiltro,
+        OrdenacaoEscola,
+        RedeEscolaFiltro,
+        buscar_escolas_basica,
+    )
+
+    uf_norm = uf.strip().upper()
+    try:
+        entrada = EscolasBuscaInput(
+            uf=uf_norm,
+            municipio_busca=municipio,
+            termo_busca=termo,
+            rede=cast(RedeEscolaFiltro, rede),
+            etapa=cast(EtapaEscolaFiltro, etapa),
+            localizacao=cast(LocalizacaoFiltro, localizacao),
+            apenas_aee=aee,
+            apenas_acessibilidade=acessibilidade,
+            apenas_biblioteca=biblioteca,
+            apenas_internet_alunos=internet,
+            apenas_quadra=quadra,
+            apenas_apoio_psicossocial=apoio_psicossocial,
+            apenas_com_ideb=com_ideb,
+            ordenar_por=cast(OrdenacaoEscola, ordenar_por),
+            limite=limite,
+        )
+        res = buscar_escolas_basica(entrada, catalog_path=catalog)
+    except FileNotFoundError as exc:
+        raise click.ClickException(
+            f"Shard de escolas de {uf_norm} não encontrado localmente. "
+            f"Baixe sob demanda com: estudante-br update-data --catalog escolas --uf {uf_norm}"
+        ) from exc
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"Escolas Básicas {res.uf} (Censo {res.ano_censo} / IDEB {res.ano_ideb}) - "
+        f"Origem: {res.origem_catalogo} | Filtradas: {res.total_escolas_filtradas} "
+        f"de {res.total_escolas_uf}",
+    ]
+    for esc in res.escolas:
+        ideb_parts = []
+        if esc.ideb_ai_2025 is not None:
+            ideb_parts.append(f"AI {esc.ideb_ai_2025}")
+        if esc.ideb_af_2025 is not None:
+            ideb_parts.append(f"AF {esc.ideb_af_2025}")
+        if esc.ideb_em_2025 is not None:
+            ideb_parts.append(f"EM {esc.ideb_em_2025}")
+        ideb_str = ", ".join(ideb_parts) if ideb_parts else "sem IDEB divulgado"
+        bairro_str = f" - {esc.bairro}" if esc.bairro else ""
+        lines.append(
+            f"- [{esc.rede.upper()}/{esc.localizacao}] {esc.escola} "
+            f"({esc.municipio}{bairro_str}/{esc.uf}) | INEP {esc.co_entidade} | "
+            f"Matrículas {esc.matriculas_basica} | IDEB 2025: {ideb_str}"
+        )
+    lines.append(f"Aviso legal: {res.aviso_legal}")
+    _emit_model(res, as_json, lines)
+
+
 @main.command("certificacao")
 @click.option(
     "--exame",
@@ -1410,26 +1662,65 @@ def cmd_params(list_only: bool, competencia: str, as_json: bool) -> None:
 
 
 @main.command("update-data")
+@click.option(
+    "--catalog",
+    type=click.Choice(["sisu", "tecnico", "escolas"]),
+    default="sisu",
+    show_default=True,
+    help="Catálogo alvo: sisu, tecnico ou escolas (requer --uf).",
+)
+@click.option(
+    "--uf",
+    default=None,
+    help="Sigla da UF obrigatória quando --catalog escolas.",
+)
 @click.option("--check-only", is_flag=True, help="Apenas verifica se há nova release sem baixar.")
 @click.option("--tag", default=None, help="Tag específica (ex.: data-sisu-2027-01).")
 @click.option("--repo", default="vstiago/estudante-br", show_default=True)
 @click.option("--cache-dir", type=click.Path(path_type=Path), default=None)
 @click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON.")
 def cmd_update_data(
+    catalog: str,
+    uf: str | None,
     check_only: bool,
     tag: str | None,
     repo: str,
     cache_dir: Path | None,
     as_json: bool,
 ) -> None:
-    """Atualiza opcionalmente o catálogo SISU via GitHub Releases (SHA-256 verificado)."""
+    """Atualiza catálogos SISU, Técnico/CNCT ou shard UF de Escolas via GitHub Releases."""
+    from estudante_br.core.snapshot import (
+        update_escolas_uf_snapshot,
+        update_tecnico_snapshot,
+    )
+
     try:
-        res = update_sisu_snapshot(
-            repo=repo,
-            tag=tag,
-            cache_dir=cache_dir,
-            check_only=check_only,
-        )
+        if catalog == "sisu":
+            res = update_sisu_snapshot(
+                repo=repo,
+                tag=tag,
+                cache_dir=cache_dir,
+                check_only=check_only,
+            )
+        elif catalog == "tecnico":
+            res = update_tecnico_snapshot(
+                repo=repo,
+                tag=tag,
+                cache_dir=cache_dir,
+                check_only=check_only,
+            )
+        else:
+            if not uf or not uf.strip():
+                raise click.UsageError("Informe --uf (ex.: --uf DF) ao usar --catalog escolas.")
+            res = update_escolas_uf_snapshot(
+                uf=uf,
+                repo=repo,
+                tag=tag,
+                cache_dir=cache_dir,
+                check_only=check_only,
+            )
+    except click.UsageError:
+        raise
     except Exception as exc:
         raise click.ClickException(str(exc)) from exc
 

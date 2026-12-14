@@ -1,6 +1,6 @@
 # estudante-br
 
-> **v0.3.0** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`)** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (educação básica/escolar, ensino superior, ensino técnico/IFs/ETEC, EJA/ENCCEJA, estágio e aprendizagem).  
+> **v0.4.0** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`)** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (educação básica/escolar, ensino superior, ensino técnico/IFs/ETEC, EJA/ENCCEJA, estágio e aprendizagem).  
 > Acesse o Web App offline: **https://vstiago.github.io/estudante-br/** · Planejamento: [docs/WBS.md](docs/WBS.md) · [Issues](https://github.com/vstiago/estudante-br/issues)
 
 ---
@@ -8,8 +8,8 @@
 ## Como Usar
 
 ### 1. No Navegador (PWA 100% Offline, Sem Cadastro)
-Acesse **https://vstiago.github.io/estudante-br/** (com filtro por perfil ou rota direta para `/sisu/`, `/cotas/`, `/fies/`, `/bolsas/`, `/tecnico/`, `/eja/`, `/frequencia/`, `/basica/`, `/material-escolar/`, `/estagio/`, `/aprendiz/`, `/meia-entrada/`):
-- **Catálogo nacional pré-cacheado:** após o primeiro acesso, o Service Worker mantém o catálogo completo do SISU (6.863 ofertas em 26 UFs) e todas as **12 calculadoras** funcionando mesmo sem internet.
+Acesse **https://vstiago.github.io/estudante-br/** (com filtro por perfil ou rota direta para `/sisu/`, `/cotas/`, `/fies/`, `/bolsas/`, `/tecnico/`, `/catalogo-tecnico/`, `/eja/`, `/frequencia/`, `/basica/`, `/escolas/`, `/material-escolar/`, `/estagio/`, `/aprendiz/`, `/meia-entrada/`):
+- **Catálogos offline e *shards* sob demanda:** após o primeiro acesso, o Service Worker mantém todas as **14 calculadoras/consultas**, o catálogo completo do SISU enriquecido com indicadores **e-MEC/INEP (ENADE, CPC, IGC)** e documentação por IES e o **Catálogo Técnico/CNCT (17.461 ofertas)** operando sem internet; já o buscador de **Escolas de Educação Básica (181.065 escolas em 27 UFs)** baixa sob demanda apenas o *shard* `.json.gz` da UF escolhida (verificado via SHA-256 e salvo no `Cache API`).
 - **Zero-PII no navegador:** nenhum dado sai do dispositivo; há botão de 1 clique **"Apagar meus dados locais"** no cabeçalho.
 - **Paridade Python ↔ JS verificada em CI:** todas as regras financeiras, cotas, pontuação acrescida, frequência/carga horária e médias ponderadas usam aritmética decimal exata (`BigInt` `ROUND_HALF_UP`) com saída idêntica ao núcleo Python.
 
@@ -51,8 +51,14 @@ uvx estudante-br estagio --horas-dia 6 --horas-semana 30 --meses 12 --bolsa 1500
 uvx estudante-br aprendiz --idade 17 --horas-dia 6 --horas-semana 30 --bpc
 uvx estudante-br meia-entrada --nivel graduacao --idade 21 --cadunico --renda-total 1621 --uf SP
 
-# Atualizar opt-in o snapshot do catálogo SISU via GitHub Releases (SHA-256 verificado)
-uvx estudante-br update-data
+# Catálogo Técnico / Rede Federal (CNCT 5ª ed.) e Escolas Básicas por UF (Censo + IDEB)
+uvx estudante-br catalogo-tecnico --uf DF --rede federal --turno integral
+uvx estudante-br update-data --catalog tecnico
+uvx estudante-br update-data --catalog escolas --uf DF
+uvx estudante-br escolas --uf DF --apenas-aee --ordenar-por ideb
+
+# Atualizar opt-in os catálogos via GitHub Releases (SHA-256 verificado)
+uvx estudante-br update-data --catalog sisu
 ```
 
 ### 3. Como Servidor MCP v2 (`stdio`) para Agentes de IA
@@ -68,15 +74,15 @@ uvx estudante-br update-data
 }
 ```
 
-Expõe **20 ferramentas `read_only` Zero-PII** (`simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `avaliar_certificacao_eja`, `orientar_rotas_eja`, `calcular_frequencia_e_alertas`, `consultar_afastamento_escolar`, `validar_carga_novo_ensino_medio`, `verificar_corte_etario_e_vaga`, `auditar_direito_inclusao_aee`, `consultar_lei_celulares_escola`, `auditar_lista_material_escolar`, `simular_escudo_escola_privada`) e os resources `estudante-br://parametros/{competencia}` e `estudante-br://catalogo-sisu/manifesto`.
+Expõe **22 ferramentas `read_only` Zero-PII** (`simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `consultar_catalogo_tecnico`, `avaliar_certificacao_eja`, `orientar_rotas_eja`, `calcular_frequencia_e_alertas`, `consultar_afastamento_escolar`, `validar_carga_novo_ensino_medio`, `verificar_corte_etario_e_vaga`, `auditar_direito_inclusao_aee`, `consultar_lei_celulares_escola`, `auditar_lista_material_escolar`, `simular_escudo_escola_privada`, `buscar_escolas_educacao_basica`) e os 4 resources `estudante-br://parametros/{competencia}`, `estudante-br://catalogo-sisu/manifesto`, `estudante-br://catalogo-tecnico/manifesto` e `estudante-br://catalogo-escolas/manifesto`.
 
 ---
 
 ## Princípios & Arquitetura
 
 - **Zero-PII (LGPD-by-design):** recusa CPF, NIS, número de inscrição do ENEM, RG, matrícula ou dados pessoais identificáveis (`StrictZeroPIIModel` no Python e guarda em tempo real no JS).
-- **Catálogo Compacto Sem Backend (`gzip` + *string interning*):** 6.863 ofertas em 26 UFs e 124 IES com histórico de cortes 2024/2025 em **400 KB**, descomprimido nativamente no navegador via `DecompressionStream` (sem DuckDB-Wasm) e embutido no wheel PyPI.
-- **Separação ETL vs. Core CI:** `duckdb` e `openpyxl` ficam isolados no extra `[etl]` e em `.github/workflows/etl-sisu-snapshot.yml`; a instalação padrão roda apenas com `pydantic`, `mcp` e `click`.
+- **Catálogos Compactos & *Shards* por UF (`gzip` + *string interning*):** o catálogo SISU enriquecido com e-MEC/INEP (`6.863` ofertas, `437 KB`) e o catálogo Técnico/CNCT (`17.461` ofertas, `269 KB`) vêm embutidos no wheel PyPI e descomprimidos nativamente via `DecompressionStream` (sem DuckDB-Wasm); já as `181.065` escolas de educação básica (Censo 2024 + IDEB 2025) ficam em **27 *shards* estaduais** publicados separadamente na release `data-escolas-2025` e baixados sob demanda via SHA-256.
+- **Separação ETL vs. Core CI:** `duckdb` e `openpyxl` ficam isolados no extra `[etl]` e nos workflows `.github/workflows/etl-sisu-snapshot.yml` e `.github/workflows/etl-catalogs.yml`; a instalação padrão roda apenas com `pydantic`, `mcp` e `click`.
 - **Competências Versionadas em TOML:** tabelas `2026-12.toml` (vigente) e `2027-01.toml` (provisória) compartilhadas por `scripts/export_web_params.py` com o PWA.
 
 ---

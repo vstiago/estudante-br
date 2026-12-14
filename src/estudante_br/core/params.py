@@ -400,6 +400,53 @@ class MaterialEscolarRegrasData(BaseModel):
     itens_limite_quantidade: list[ItemLimiteQuantidadeToml]
 
 
+class CnctMetaToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    edicao: str
+    fonte_censo: str
+    fonte_etec: str
+    url_oficial: str
+
+
+class CnctEixoToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id_area: int
+    nome: str
+    carga_horaria_padrao: int
+    conselho_padrao: str
+    resumo: str
+
+
+class CnctCursoDestaqueToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    curso: str
+    carga_horaria_minima: int
+    conselho_classe: str
+
+
+class EtecDemandaRefToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    curso: str
+    modalidade: str
+    periodo_ref: str
+    demanda_referencia: str
+    exemplo_unidade: str
+    url_oficial: str
+
+
+class CnctEixosData(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    meta: CnctMetaToml
+    eixos: list[CnctEixoToml]
+    cursos_destaque: list[CnctCursoDestaqueToml]
+    etec_demanda_referencia: list[EtecDemandaRefToml]
+
+
 def list_competencias() -> list[str]:
     """Lista em ordem crescente as competências TOML disponíveis no pacote."""
     data_dir = resources.files("estudante_br.data")
@@ -487,6 +534,15 @@ def load_material_escolar_regras() -> MaterialEscolarRegrasData:
     return MaterialEscolarRegrasData.model_validate(tomllib.loads(raw))
 
 
+@lru_cache(maxsize=1)
+def load_cnct_eixos() -> CnctEixosData:
+    """Carrega referência do CNCT (eixos, cargas mínimas, conselhos e demanda ETEC)."""
+    raw = (
+        resources.files("estudante_br.data").joinpath("cnct_eixos.toml").read_text(encoding="utf-8")
+    )
+    return CnctEixosData.model_validate(tomllib.loads(raw))
+
+
 __all__ = [
     "AprendizParams",
     "BasicaParams",
@@ -496,12 +552,17 @@ __all__ = [
     "CertificadorasEnemData",
     "CertificadorasGeralToml",
     "ChecklistGrupoToml",
+    "CnctCursoDestaqueToml",
+    "CnctEixoToml",
+    "CnctEixosData",
+    "CnctMetaToml",
     "CotasChecklistsData",
     "CotasParams",
     "EjaParams",
     "EstagioParams",
     "EstudanteParams",
     "EtecConfigToml",
+    "EtecDemandaRefToml",
     "FiesParams",
     "ItemCondicionalCrecheToml",
     "ItemLimiteQuantidadeToml",
@@ -523,6 +584,7 @@ __all__ = [
     "VestibulinhosData",
     "list_competencias",
     "load_certificadoras_enem",
+    "load_cnct_eixos",
     "load_cotas_checklists",
     "load_material_escolar_regras",
     "load_params",

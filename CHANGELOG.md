@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes deste projeto seguem [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e Versionamento Semântico (`SemVer`).
 
+## [0.4.0] - 2026-12-14
+
+### Adicionado
+- **Qualidade Superior e-MEC/INEP & Docs por IES (`#15`, WBS 10.1):**
+  - Enriquecimento do catálogo SISU (`sisu-catalog.json.gz`, `436.833 bytes`) com conceitos oficiais **ENADE**, **CPC** e **IGC** (e equivalentes Enamed), cálculo de `qualidade_emec` + status neutro para cursos `SC` (`sem conceito`), filtro opcional `ocultar_alerta_regularidade` que preserva cursos `SC` e exposição de `documentacao_ies` / `url_documentacao_ies` por instituição no motor Python, JS, CLI (`sisu`) e PWA (`/sisu/`).
+- **Catálogo Offline Rede Federal & Cursos Técnicos (`#24`, WBS 10.2):**
+  - Novo módulo [`src/estudante_br/tecnico/catalogo.py`](src/estudante_br/tecnico/catalogo.py) + paridade PWA (`/catalogo-tecnico/`) com catálogo compilado da CNCT 5ª ed. / PNP / Rede Federal (`tecnico-catalog.json.gz`, `17.461` ofertas em `7.080` escolas e `27` UFs), referência de demanda ETEC e ferramentas `catalogo-tecnico` (CLI) e `consultar_catalogo_tecnico` + resource `estudante-br://catalogo-tecnico/manifesto` (MCP).
+- **Catálogo Particionado por UF de Escolas de Educação Básica (`#25`, WBS 10.3):**
+  - Novo módulo [`src/estudante_br/basica/escolas.py`](src/estudante_br/basica/escolas.py) + rota PWA (`/escolas/`) compilando Censo Escolar 2024 + IDEB 2025 em **27 *shards* estaduais** (`181.065` escolas ativas) publicados separadamente na release `data-escolas-2025` (fora do wheel PyPI e do pré-cache do Service Worker), com verificação SHA-256 (`SubtleCrypto` / `hashlib`), descompressão nativa (`DecompressionStream`), cache sob demanda (`Cache API`), CLI (`escolas` e `update-data --catalog`), MCP (`buscar_escolas_educacao_basica` + resource `estudante-br://catalogo-escolas/manifesto`) e workflow automatizado [`etl-catalogs.yml`](.github/workflows/etl-catalogs.yml).
+
 ## [0.1.0] - 2026-12-14
 
 ### Adicionado

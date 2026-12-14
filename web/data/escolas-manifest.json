@@ -1,0 +1,228 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-14T14:55:23Z",
+  "release_tag": "data-escolas-2025",
+  "ano_censo": 2024,
+  "ano_ideb": 2025,
+  "total_escolas": 181065,
+  "total_ufs": 27,
+  "fonte": "INEP - Microdados do Censo Escolar 2024 e Resultados IDEB 2025 por Escola",
+  "ufs": {
+    "AC": {
+      "uf": "AC",
+      "filename": "escolas-AC.json.gz",
+      "total_escolas": 1523,
+      "escolas_com_ideb": 393,
+      "sha256": "e0fa96318c229d1cccd541ea0d7ad3a036b1732c6b33c36ffd21f5d9b486bb86",
+      "size_bytes": 32267
+    },
+    "AL": {
+      "uf": "AL",
+      "filename": "escolas-AL.json.gz",
+      "total_escolas": 2937,
+      "escolas_com_ideb": 1343,
+      "sha256": "8c145b98768cabcd1aba82aac672442688ed6cb7a47ee3ff7a03ba737025cb8e",
+      "size_bytes": 73955
+    },
+    "AM": {
+      "uf": "AM",
+      "filename": "escolas-AM.json.gz",
+      "total_escolas": 5542,
+      "escolas_com_ideb": 1625,
+      "sha256": "ab191b719d23507abaeb1bb3bc690ffbc2391f1611085733fc32962a1da787c9",
+      "size_bytes": 115651
+    },
+    "AP": {
+      "uf": "AP",
+      "filename": "escolas-AP.json.gz",
+      "total_escolas": 877,
+      "escolas_com_ideb": 381,
+      "sha256": "315e7d6c57929d97acd7b1bdd8805b81e41c94692521250ca7e89f638bb07daf",
+      "size_bytes": 22468
+    },
+    "BA": {
+      "uf": "BA",
+      "filename": "escolas-BA.json.gz",
+      "total_escolas": 16094,
+      "escolas_com_ideb": 6241,
+      "sha256": "812f47606965736f59eb56664e81da76a58d0c5d1e27dc05e7f86939cf1feefb",
+      "size_bytes": 384453
+    },
+    "CE": {
+      "uf": "CE",
+      "filename": "escolas-CE.json.gz",
+      "total_escolas": 7719,
+      "escolas_com_ideb": 3750,
+      "sha256": "3f7dca370ba2537a4a3777c258996095c319decb3f203da1289dc1be24d5b5d5",
+      "size_bytes": 195116
+    },
+    "DF": {
+      "uf": "DF",
+      "filename": "escolas-DF.json.gz",
+      "total_escolas": 1325,
+      "escolas_com_ideb": 548,
+      "sha256": "81e43b787c54202b075049db73fd72c814ee1bb91e8988cc55a5b87b54cd1304",
+      "size_bytes": 26942
+    },
+    "ES": {
+      "uf": "ES",
+      "filename": "escolas-ES.json.gz",
+      "total_escolas": 3064,
+      "escolas_com_ideb": 1259,
+      "sha256": "02bb4cb855458adf527d829e961fdbf9c9a904b2a81fef88618908828ec67f4d",
+      "size_bytes": 80047
+    },
+    "GO": {
+      "uf": "GO",
+      "filename": "escolas-GO.json.gz",
+      "total_escolas": 4746,
+      "escolas_com_ideb": 2245,
+      "sha256": "2d8ab06f24ea72fd5195bb3f3eb21ccb869cb9dafb80e54a24da490546f386fd",
+      "size_bytes": 127856
+    },
+    "MA": {
+      "uf": "MA",
+      "filename": "escolas-MA.json.gz",
+      "total_escolas": 11357,
+      "escolas_com_ideb": 3990,
+      "sha256": "c08c7615971f15a845fc00b29f50c4a9902b751e537eb08a827a16a28bca7093",
+      "size_bytes": 253380
+    },
+    "MG": {
+      "uf": "MG",
+      "filename": "escolas-MG.json.gz",
+      "total_escolas": 15843,
+      "escolas_com_ideb": 6669,
+      "sha256": "f80ba15da9fb43f02bf361c44a76be43e1fd51905110445e006ca23d82c3a8da",
+      "size_bytes": 405954
+    },
+    "MS": {
+      "uf": "MS",
+      "filename": "escolas-MS.json.gz",
+      "total_escolas": 1841,
+      "escolas_com_ideb": 797,
+      "sha256": "19df9b0dc342e1265b77b7ec7ec071d2500bb6ad6fcb7bc9ba471b9f9ca016eb",
+      "size_bytes": 52076
+    },
+    "MT": {
+      "uf": "MT",
+      "filename": "escolas-MT.json.gz",
+      "total_escolas": 2722,
+      "escolas_com_ideb": 1204,
+      "sha256": "ee56c479ed969b8411c1b932757c8470fcaf66f40cc1de51a3841473c8b75eca",
+      "size_bytes": 74476
+    },
+    "PA": {
+      "uf": "PA",
+      "filename": "escolas-PA.json.gz",
+      "total_escolas": 10591,
+      "escolas_com_ideb": 4034,
+      "sha256": "588d91ce6f8a976ddb8d59cc65d1f1bb4ece5cc134ad85c1610e41adf9a76fa6",
+      "size_bytes": 233720
+    },
+    "PB": {
+      "uf": "PB",
+      "filename": "escolas-PB.json.gz",
+      "total_escolas": 4653,
+      "escolas_com_ideb": 1924,
+      "sha256": "27b115a1a46513a29bee9ead6131bf998a5e8ae14df205311c1e539b0704cff7",
+      "size_bytes": 113043
+    },
+    "PE": {
+      "uf": "PE",
+      "filename": "escolas-PE.json.gz",
+      "total_escolas": 8013,
+      "escolas_com_ideb": 3267,
+      "sha256": "c960adfb84973bfebd3cdb03edb61ee59a05be96030669c146becd94d4f03e5f",
+      "size_bytes": 192122
+    },
+    "PI": {
+      "uf": "PI",
+      "filename": "escolas-PI.json.gz",
+      "total_escolas": 4179,
+      "escolas_com_ideb": 1976,
+      "sha256": "37b126aaf700d230b2ae7ba111441bb277eb98142ec484a48b8cb49b6c2b662d",
+      "size_bytes": 101986
+    },
+    "PR": {
+      "uf": "PR",
+      "filename": "escolas-PR.json.gz",
+      "total_escolas": 9573,
+      "escolas_com_ideb": 4409,
+      "sha256": "030c33802c0c4a52b860a73ce6bfc19dd3586edb5c2ec6f8ddb6bb99932704e7",
+      "size_bytes": 246229
+    },
+    "RJ": {
+      "uf": "RJ",
+      "filename": "escolas-RJ.json.gz",
+      "total_escolas": 11761,
+      "escolas_com_ideb": 4199,
+      "sha256": "c03e1e366601fbdf143d3b520fcebe77c26747b1fc9b9fa6959c03c9dd7b4900",
+      "size_bytes": 292387
+    },
+    "RN": {
+      "uf": "RN",
+      "filename": "escolas-RN.json.gz",
+      "total_escolas": 3462,
+      "escolas_com_ideb": 1453,
+      "sha256": "f8798ae160562c565949e07353937f2936a00127a37d4b8ba7be0354759c22dc",
+      "size_bytes": 86454
+    },
+    "RO": {
+      "uf": "RO",
+      "filename": "escolas-RO.json.gz",
+      "total_escolas": 1243,
+      "escolas_com_ideb": 621,
+      "sha256": "a46c5aa4bbe3bcaea4d6405f0aa0b6d2abc3043317ddac1df28a19bb1e0bff9b",
+      "size_bytes": 33067
+    },
+    "RR": {
+      "uf": "RR",
+      "filename": "escolas-RR.json.gz",
+      "total_escolas": 911,
+      "escolas_com_ideb": 268,
+      "sha256": "3f5612ad68c3760d0aad2fc5d8542cc6ff154b21d33f1e36aad2813daabceebd",
+      "size_bytes": 21102
+    },
+    "RS": {
+      "uf": "RS",
+      "filename": "escolas-RS.json.gz",
+      "total_escolas": 10000,
+      "escolas_com_ideb": 4098,
+      "sha256": "32376fa4a0faf836ee34837113a07b2e3b5234d44410ce6bd64031daa09c46ba",
+      "size_bytes": 251769
+    },
+    "SC": {
+      "uf": "SC",
+      "filename": "escolas-SC.json.gz",
+      "total_escolas": 6710,
+      "escolas_com_ideb": 2363,
+      "sha256": "2a5aea99151783e3f6e7f66d9483e57f30eadb19da4e7a3a6cb2c4bd1455db0c",
+      "size_bytes": 170081
+    },
+    "SE": {
+      "uf": "SE",
+      "filename": "escolas-SE.json.gz",
+      "total_escolas": 2045,
+      "escolas_com_ideb": 975,
+      "sha256": "604c204a965eba56eddeacdad7aeed7e68c10f907e3a5a900bf1a9a6032b56ab",
+      "size_bytes": 51081
+    },
+    "SP": {
+      "uf": "SP",
+      "filename": "escolas-SP.json.gz",
+      "total_escolas": 30746,
+      "escolas_com_ideb": 10398,
+      "sha256": "25a7de82fff9326513e05025b8f3917739cabbcb2b109cedeffd4fb7b18d0305",
+      "size_bytes": 800580
+    },
+    "TO": {
+      "uf": "TO",
+      "filename": "escolas-TO.json.gz",
+      "total_escolas": 1588,
+      "escolas_com_ideb": 766,
+      "sha256": "406c09b79ad0dee36f927b26975b60ef443158716a56c691b0f45848a7c27e5c",
+      "size_bytes": 42053
+    }
+  }
+}

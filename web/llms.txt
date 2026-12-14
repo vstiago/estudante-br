@@ -8,21 +8,25 @@
 - Official MCP Registry: `io.github.vstiago/estudante-br` (`estudante-br serve` / `estudante-br-mcp`)
 
 ## Política Zero-PII (LGPD-by-design)
-Todas as calculadoras operam determinísticamente sem envio de dados pessoais identificáveis (CPF, NIS, número de inscrição ENEM, RG, matrícula ou e-mail).
+Todas as calculadoras e catálogos operam determinísticamente sem envio de dados pessoais identificáveis (CPF, NIS, número de inscrição ENEM, RG, matrícula ou e-mail).
 
-## Ferramentas Disponíveis (12 módulos v0.3)
-1. `/sisu/` — Simulador SISU Multi-ENEM 2027 (melhor média entre ENEM 2024, 2025 e 2026 por oferta, mínimos, desempate oficial MEC, bônus regional com alerta ADI 7486 e selo Pé-de-Meia Licenciaturas).
+## Ferramentas Disponíveis (14 módulos v0.4)
+1. `/sisu/` — Simulador SISU Multi-ENEM 2027 (melhor média entre ENEM 2024, 2025 e 2026 por oferta, mínimos, desempate oficial MEC, bônus regional com alerta ADI 7486, selo Pé-de-Meia Licenciaturas, indicadores trienais INEP/e-MEC IGC/CPC/ENADE/Enamed e documentação por IES).
 2. `/cotas/` — Classificador da Nova Lei de Cotas (Lei nº 14.723/2023), teto de 1 salário mínimo per capita, ordem em cascata (1º AC) e checklist documental de matrícula.
 3. `/fies/` — Simulador financeiro do FIES, FIES Social, Compromisso FIES (Res. CG-Fies 63/2025), combo ProUni 50% + FIES 50% e parcela travada em 13%.
 4. `/bolsas/` — PNAES (Lei nº 14.914/2024), Bolsa Permanência (PBP), matriz de acúmulo de bolsas (PIBIC, PIBID, Pé-de-Meia Licenciaturas, CAPES Pós, Estágio, CLT) e alertas CadÚnico/Bolsa Família/BPC.
 5. `/tecnico/` — Ensino Técnico, Institutos Federais e ETEC-SP: cotas da Lei nº 14.723/2023 (Ensino Fundamental público e escola comunitária do campo), Programa Partiu IF (9º ano / R$ 200/mês) e Pontuação Acrescida + reserva PcD no Vestibulinho ETEC.
-6. `/eja/` — EJA, ENCCEJA e retorno da Certificação pelo ENEM (Portarias INEP nº 7 e nº 15/2026): declarações parciais, vínculo Linguagens+Redação, alerta estadual (SEDUC-SP vs IFSP / DF) e orientador de rotas PROEJA e Pé-de-Meia EJA.
-7. `/frequencia/` — Frequência Escolar Multi-Regra (60% pré-escola, 75% LDB/Bolsa Família e 80% Pé-de-Meia com alerta de zona crítica 75%–79,9%), afastamentos legais (DL 1.044/69, gestante Lei 6.202/75 e guarda religiosa) e conferidor de carga horária do Novo Ensino Médio (Lei nº 14.945/2024).
-8. `/basica/` — Educação Básica Zero-PII: corte etário de 31/03 (Res. CNE/CEB nº 2/2018) e roteiro de vaga/transporte (STF Tema 548), Inclusão Escolar/AEE sem exigência prévia de laudo nem cobrança extra (LBI e STF ADI 5357), e regras/exceções da Lei nº 15.100/2025 (aparelhos eletrônicos na escola).
-9. `/material-escolar/` — Auditor offline Zero-PII de lista de material escolar (Lei nº 12.886/2013 e CDC) com texto-modelo anônimo + Escudo Escola Privada pela Lei nº 9.870/1999 (retenção de documentos, sanções pedagógicas, planilha de 45 dias e desistência).
-10. `/estagio/` — Lei do Estágio (Lei nº 11.788/2008 + 14.913/2024): limites de jornada (incluindo 4h/20h para EJA), redução de 50% em provas, recesso proporcional e detector de 8 sinais de fraude trabalhista.
-11. `/aprendiz/` — Jovem Aprendiz (CLT arts. 428–433): salário-hora mínimo, FGTS 2%, férias escolares e impacto distinto em BPC/LOAS vs. Bolsa Família.
-12. `/meia-entrada/` — Meia-Entrada (Lei nº 12.933/2013), CIE/DNE presencial/EaD, ID Jovem e guia estadual/municipal de Passe Livre Estudantil.
+6. `/catalogo-tecnico/` — Catálogo Público de Cursos Técnicos e CNCT (< 300 KB offline gzip, INEP Censo Escolar + 14 eixos tecnológicos CNCT + demanda de referência ETEC-SP) por UF, município, escola, rede (Rede Federal/ETEC/Estadual/Municipal) e modalidade.
+7. `/eja/` — EJA, ENCCEJA e retorno da Certificação pelo ENEM (Portarias INEP nº 7 e nº 15/2026): declarações parciais, vínculo Linguagens+Redação, alerta estadual (SEDUC-SP vs IFSP / DF) e orientador de rotas PROEJA e Pé-de-Meia EJA.
+8. `/frequencia/` — Frequência Escolar Multi-Regra (60% pré-escola, 75% LDB/Bolsa Família e 80% Pé-de-Meia com alerta de zona crítica 75%–79,9%), afastamentos legais (DL 1.044/69, gestante Lei 6.202/75 e guarda religiosa) e conferidor de carga horária do Novo Ensino Médio (Lei nº 14.945/2024).
+9. `/basica/` — Educação Básica Zero-PII: corte etário de 31/03 (Res. CNE/CEB nº 2/2018) e roteiro de vaga/transporte (STF Tema 548), Inclusão Escolar/AEE sem exigência prévia de laudo nem cobrança extra (LBI e STF ADI 5357), e regras/exceções da Lei nº 15.100/2025 (aparelhos eletrônicos na escola).
+10. `/escolas/` — Buscador Nacional de Escolas de Educação Básica (Censo Escolar + IDEB observado por escola) com carregamento sob demanda por UF verificado via SHA-256 e filtros por etapa, noturno, tempo integral, AEE, acessibilidade física e equipe psicossocial (Lei nº 13.935/2019).
+11. `/material-escolar/` — Auditor offline Zero-PII de lista de material escolar (Lei nº 12.886/2013 e CDC) com texto-modelo anônimo + Escudo Escola Privada pela Lei nº 9.870/1999 (retenção de documentos, sanções pedagógicas, planilha de 45 dias e desistência).
+12. `/estagio/` — Lei do Estágio (Lei nº 11.788/2008 + 14.913/2024): limites de jornada (incluindo 4h/20h para EJA), redução de 50% em provas, recesso proporcional e detector de 8 sinais de fraude trabalhista.
+13. `/aprendiz/` — Jovem Aprendiz (CLT arts. 428–433): salário-hora mínimo, FGTS 2%, férias escolares e impacto distinto em BPC/LOAS vs. Bolsa Família.
+14. `/meia-entrada/` — Meia-Entrada (Lei nº 12.933/2013), CIE/DNE presencial/EaD, ID Jovem e guia estadual/municipal de Passe Livre Estudantil.
 
-## Servidor MCP v2 (`stdio`, 20 tools read-only)
-`simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `avaliar_certificacao_eja`, `orientar_rotas_eja`, `avaliar_frequencia_multi_regra`, `verificar_afastamento_legal`, `conferir_carga_novo_ensino_medio`, `calcular_corte_etario_e_vaga`, `verificar_inclusao_aee`, `verificar_lei_15100_dispositivos`, `auditar_lista_material`, `verificar_escola_privada`.
+## Servidor MCP v2 (`stdio`, 22 tools read-only e 4 resources)
+Tools: `simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `consultar_catalogo_tecnico`, `avaliar_certificacao_eja`, `orientar_rotas_eja`, `avaliar_frequencia_multi_regra`, `verificar_afastamento_legal`, `conferir_carga_novo_ensino_medio`, `calcular_corte_etario_e_vaga`, `verificar_inclusao_aee`, `verificar_lei_15100_dispositivos`, `auditar_lista_material`, `verificar_escola_privada`, `buscar_escolas_educacao_basica`.
+
+Resources: `estudante-br://parametros/vigentes`, `estudante-br://catalogo-sisu/manifesto`, `estudante-br://catalogo-tecnico/manifesto`, `estudante-br://catalogo-escolas/manifesto`.

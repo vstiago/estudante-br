@@ -130,6 +130,44 @@ def validate_catalog_files(
                     errors.append(f"Oferta[{i}] corte inválido em {ano}: {val}.")
                     break
 
+    q_ies = catalog.get("qualidade_ies")
+    if q_ies is not None:
+        if not isinstance(q_ies, dict):
+            errors.append("qualidade_ies precisa ser um objeto JSON.")
+        else:
+            for k, entry in q_ies.items():
+                if not str(k).isdigit() or not isinstance(entry, list) or len(entry) != 3:
+                    errors.append(f"qualidade_ies[{k!r}] inválida.")
+                    break
+                faixa, _, _ = entry
+                if faixa is not None and faixa != "SC" and faixa not in {1, 2, 3, 4, 5}:
+                    errors.append(f"qualidade_ies[{k!r}] com faixa inválida: {faixa!r}.")
+                    break
+
+    q_cur = catalog.get("qualidade_cursos")
+    if q_cur is not None:
+        if not isinstance(q_cur, dict):
+            errors.append("qualidade_cursos precisa ser um objeto JSON.")
+        else:
+            for k, entry in q_cur.items():
+                if not str(k).isdigit() or not isinstance(entry, list) or len(entry) != 6:
+                    errors.append(f"qualidade_cursos[{k!r}] inválida.")
+                    break
+                en_f, _, cp_f, _, _, enamed = entry
+                if en_f is not None and en_f != "SC" and en_f not in {1, 2, 3, 4, 5}:
+                    errors.append(f"qualidade_cursos[{k!r}] ENADE inválido: {en_f!r}.")
+                    break
+                if cp_f is not None and cp_f != "SC" and cp_f not in {1, 2, 3, 4, 5}:
+                    errors.append(f"qualidade_cursos[{k!r}] CPC inválido: {cp_f!r}.")
+                    break
+                if enamed not in {0, 1}:
+                    errors.append(f"qualidade_cursos[{k!r}] flag enamed inválida: {enamed!r}.")
+                    break
+
+    ies_docs = catalog.get("ies_docs")
+    if ies_docs is not None and not isinstance(ies_docs, dict):
+        errors.append("ies_docs precisa ser um objeto JSON.")
+
     return errors
 
 

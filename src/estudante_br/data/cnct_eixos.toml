@@ -1,0 +1,319 @@
+# Referência CNCT (4ª ed. vigente / preparada para 5ª ed. MEC/CNE) e demanda histórica ETEC-SP.
+
+[meta]
+edicao = "CNCT 4ª ed. (preparado para 5ª ed. MEC/CNE 2026)"
+fonte_censo = "INEP / Censo Escolar 2024 - Suplemento de Cursos Técnicos"
+fonte_etec = "Centro Paula Souza - Vestibulinho ETEC/SP (referências públicas 2024-2026)"
+url_oficial = "https://www.gov.br/mec/pt-br/acesso-a-informacao/institucional/estrutura-organizacional/orgaos-especificos-singulares/secretaria-de-educacao-profissional/catalogos-nacionais-de-cursos/catalogo-nacional-de-cursos-tecnicos-cntc"
+
+[[eixos]]
+id_area = 1
+nome = "Ambiente e saúde"
+carga_horaria_padrao = 1200
+conselho_padrao = "COREN / CRF / CRO / CRBM / CRN / CFT"
+resumo = "Enfermagem, Farmácia, Análises Clínicas, Nutrição, Radiologia, Saúde Bucal e Meio Ambiente."
+
+[[eixos]]
+id_area = 2
+nome = "Desenvolvimento educacional e social"
+carga_horaria_padrao = 800
+conselho_padrao = "Sem conselho único obrigatório (varia por área)"
+resumo = "Secretaria Escolar, Biblioteconomia, Tradução/Interpretação de Libras, Multimeios e Apoio Escolar."
+
+[[eixos]]
+id_area = 3
+nome = "Controle e processos industriais"
+carga_horaria_padrao = 1200
+conselho_padrao = "CFT / CRT"
+resumo = "Eletrotécnica, Mecânica, Mecatrônica, Eletrônica, Eletromecânica, Automação Industrial e Energias Renováveis."
+
+[[eixos]]
+id_area = 4
+nome = "Gestão e negócios"
+carga_horaria_padrao = 800
+conselho_padrao = "CRA / CRC / CRECI (varia por habilitação)"
+resumo = "Administração, Logística, Contabilidade, Recursos Humanos, Marketing, Comércio, Finanças e Transações Imobiliárias."
+
+[[eixos]]
+id_area = 5
+nome = "Turismo, hospitalidade e lazer"
+carga_horaria_padrao = 800
+conselho_padrao = "Cadastur / MTur (Guia de Turismo) ou dispensado"
+resumo = "Guia de Turismo, Gastronomia, Hospedagem, Eventos e Cozinha."
+
+[[eixos]]
+id_area = 6
+nome = "Informação e comunicação"
+carga_horaria_padrao = 1000
+conselho_padrao = "CFT / CRT (optativo para TI)"
+resumo = "Informática, Desenvolvimento de Sistemas, Informática para Internet, Redes de Computadores e Jogos Digitais."
+
+[[eixos]]
+id_area = 7
+nome = "Infraestrutura"
+carga_horaria_padrao = 1200
+conselho_padrao = "CFT / CRT"
+resumo = "Edificações, Agrimensura, Estradas, Portos, Saneamento e Desenho de Construção Civil."
+
+[[eixos]]
+id_area = 8
+nome = "Militar"
+carga_horaria_padrao = 1200
+conselho_padrao = "Regime estatutário das Forças Armadas"
+resumo = "Especialidades técnicas das escolas das Forças Armadas e forças auxiliares."
+
+[[eixos]]
+id_area = 9
+nome = "Produção alimentícia"
+carga_horaria_padrao = 1200
+conselho_padrao = "CRQ / CFTA / CFT"
+resumo = "Alimentos, Agroindústria, Cervejaria, Leite e Derivados e Viticultura e Enologia."
+
+[[eixos]]
+id_area = 10
+nome = "Produção cultural e design"
+carga_horaria_padrao = 800
+conselho_padrao = "DRT (Artes/Espetáculos) ou dispensado"
+resumo = "Design Gráfico, Design de Interiores, Comunicação Visual, Instrumento Musical, Teatro e Produção de Áudio e Vídeo."
+
+[[eixos]]
+id_area = 11
+nome = "Produção industrial"
+carga_horaria_padrao = 1200
+conselho_padrao = "CRQ / CFT / CRT"
+resumo = "Química, Petroquímica, Papel e Celulose, Plásticos, Têxtil, Vestuário e Móveis."
+
+[[eixos]]
+id_area = 12
+nome = "Recursos naturais"
+carga_horaria_padrao = 1200
+conselho_padrao = "CFTA (Conselho Federal dos Técnicos Agrícolas)"
+resumo = "Agropecuária, Agronegócio, Agricultura, Agroecologia, Florestas, Zootecnia e Recursos Pesqueiros."
+
+[[eixos]]
+id_area = 13
+nome = "Segurança"
+carga_horaria_padrao = 1200
+conselho_padrao = "MTE (Registro Profissional de Técnico em Segurança do Trabalho)"
+resumo = "Segurança do Trabalho, Defesa Civil e Prevenção e Combate a Sinistros."
+
+[[eixos]]
+id_area = 999
+nome = "Ensino Médio - Curso Normal/Magistério"
+carga_horaria_padrao = 1200
+conselho_padrao = "Diploma habilitante para Educação Infantil e Anos Iniciais (LDB art. 62)"
+resumo = "Formação de docentes em nível médio na modalidade Normal/Magistério."
+
+[[cursos_destaque]]
+curso = "Enfermagem"
+carga_horaria_minima = 1200
+conselho_classe = "COREN"
+
+[[cursos_destaque]]
+curso = "Farmácia"
+carga_horaria_minima = 1200
+conselho_classe = "CRF"
+
+[[cursos_destaque]]
+curso = "Análises clínicas"
+carga_horaria_minima = 1200
+conselho_classe = "CRF / CRBM"
+
+[[cursos_destaque]]
+curso = "Nutrição e Dietética"
+carga_horaria_minima = 1200
+conselho_classe = "CRN"
+
+[[cursos_destaque]]
+curso = "Radiologia"
+carga_horaria_minima = 1200
+conselho_classe = "CRTR"
+
+[[cursos_destaque]]
+curso = "Saúde Bucal"
+carga_horaria_minima = 1200
+conselho_classe = "CRO"
+
+[[cursos_destaque]]
+curso = "Meio Ambiente"
+carga_horaria_minima = 1200
+conselho_classe = "CRQ / CFT / CRT"
+
+[[cursos_destaque]]
+curso = "Química"
+carga_horaria_minima = 1200
+conselho_classe = "CRQ"
+
+[[cursos_destaque]]
+curso = "Eletrotécnica"
+carga_horaria_minima = 1200
+conselho_classe = "CFT / CRT"
+
+[[cursos_destaque]]
+curso = "Mecânica"
+carga_horaria_minima = 1200
+conselho_classe = "CFT / CRT"
+
+[[cursos_destaque]]
+curso = "Mecatrônica"
+carga_horaria_minima = 1200
+conselho_classe = "CFT / CRT"
+
+[[cursos_destaque]]
+curso = "Eletrônica"
+carga_horaria_minima = 1200
+conselho_classe = "CFT / CRT"
+
+[[cursos_destaque]]
+curso = "Eletromecânica"
+carga_horaria_minima = 1200
+conselho_classe = "CFT / CRT"
+
+[[cursos_destaque]]
+curso = "Automação Industrial"
+carga_horaria_minima = 1200
+conselho_classe = "CFT / CRT"
+
+[[cursos_destaque]]
+curso = "Edificações"
+carga_horaria_minima = 1200
+conselho_classe = "CFT / CRT"
+
+[[cursos_destaque]]
+curso = "Segurança do Trabalho"
+carga_horaria_minima = 1200
+conselho_classe = "MTE (Registro Profissional)"
+
+[[cursos_destaque]]
+curso = "Desenvolvimento de Sistemas"
+carga_horaria_minima = 1200
+conselho_classe = "CFT / CRT (optativo)"
+
+[[cursos_destaque]]
+curso = "Informática"
+carga_horaria_minima = 1000
+conselho_classe = "CFT / CRT (optativo)"
+
+[[cursos_destaque]]
+curso = "Informática para Internet"
+carga_horaria_minima = 1000
+conselho_classe = "CFT / CRT (optativo)"
+
+[[cursos_destaque]]
+curso = "Redes de Computadores"
+carga_horaria_minima = 1000
+conselho_classe = "CFT / CRT (optativo)"
+
+[[cursos_destaque]]
+curso = "Administração"
+carga_horaria_minima = 800
+conselho_classe = "CRA"
+
+[[cursos_destaque]]
+curso = "Contabilidade"
+carga_horaria_minima = 800
+conselho_classe = "CRC"
+
+[[cursos_destaque]]
+curso = "Logística"
+carga_horaria_minima = 800
+conselho_classe = "CRA"
+
+[[cursos_destaque]]
+curso = "Transações Imobiliárias"
+carga_horaria_minima = 800
+conselho_classe = "CRECI"
+
+[[cursos_destaque]]
+curso = "Agronegócio"
+carga_horaria_minima = 1200
+conselho_classe = "CFTA / CRA"
+
+[[cursos_destaque]]
+curso = "Agropecuária"
+carga_horaria_minima = 1200
+conselho_classe = "CFTA"
+
+[[cursos_destaque]]
+curso = "Agricultura"
+carga_horaria_minima = 1200
+conselho_classe = "CFTA"
+
+[[cursos_destaque]]
+curso = "Guia de Turismo"
+carga_horaria_minima = 800
+conselho_classe = "Cadastur / MTur"
+
+[[cursos_destaque]]
+curso = "Alimentos"
+carga_horaria_minima = 1200
+conselho_classe = "CRQ / CFTA"
+
+[[cursos_destaque]]
+curso = "Agente Comunitário de Saúde"
+carga_horaria_minima = 1200
+conselho_classe = "Vínculo SUS / sem conselho único"
+
+[[etec_demanda_referencia]]
+curso = "Desenvolvimento de Sistemas"
+modalidade = "M-Tec Integrado (Manhã)"
+periodo_ref = "2025/2026"
+demanda_referencia = "15,4 a 25,0 cand/vaga"
+exemplo_unidade = "Etec de Guarulhos / Etec Zona Leste / Etec de São Paulo"
+url_oficial = "https://vestibulinho.etec.sp.gov.br/demanda/"
+
+[[etec_demanda_referencia]]
+curso = "Administração"
+modalidade = "M-Tec Integrado (Manhã)"
+periodo_ref = "2025/2026"
+demanda_referencia = "14,3 a 22,8 cand/vaga"
+exemplo_unidade = "Etec de Guarulhos / Etec Lauro Gomes / Etec Itaquera"
+url_oficial = "https://vestibulinho.etec.sp.gov.br/demanda/"
+
+[[etec_demanda_referencia]]
+curso = "Informática para Internet"
+modalidade = "M-Tec Integrado (Manhã)"
+periodo_ref = "2025/2026"
+demanda_referencia = "18,1 cand/vaga (unidades de ponta)"
+exemplo_unidade = "Etec Antônio Furlan (Barueri)"
+url_oficial = "https://vestibulinho.etec.sp.gov.br/demanda/"
+
+[[etec_demanda_referencia]]
+curso = "Enfermagem"
+modalidade = "Subsequente / Concomitante (Manhã e Noite)"
+periodo_ref = "2024-2026"
+demanda_referencia = "5,8 a 26,8 cand/vaga"
+exemplo_unidade = "Etec Carlos de Campos / Etec de Suzano / Etec Carolina Sampaio"
+url_oficial = "https://vestibulinho.etec.sp.gov.br/demanda/"
+
+[[etec_demanda_referencia]]
+curso = "Farmácia / Nutrição e Dietética"
+modalidade = "Subsequente / Concomitante (Noite)"
+periodo_ref = "2024-2026"
+demanda_referencia = "4,7 a 11,9 cand/vaga"
+exemplo_unidade = "Etec Presidente Vargas / Etec Cidade Tiradentes"
+url_oficial = "https://vestibulinho.etec.sp.gov.br/demanda/"
+
+[[etec_demanda_referencia]]
+curso = "Desenvolvimento de Sistemas (EaD)"
+modalidade = "Ensino Técnico On-line"
+periodo_ref = "2026-2º Sem."
+demanda_referencia = "2,24 cand/vaga (1.610 inscritos / 720 vagas)"
+exemplo_unidade = "Polo EaD Centro Paula Souza (SP)"
+url_oficial = "https://vestibulinho.etec.sp.gov.br/demanda/"
+
+[[etec_demanda_referencia]]
+curso = "Administração (EaD)"
+modalidade = "Ensino Técnico On-line"
+periodo_ref = "2026-2º Sem."
+demanda_referencia = "1,41 cand/vaga (1.350 inscritos / 960 vagas)"
+exemplo_unidade = "Polo EaD Centro Paula Souza (SP)"
+url_oficial = "https://vestibulinho.etec.sp.gov.br/demanda/"
+
+[[etec_demanda_referencia]]
+curso = "Comércio (EaD)"
+modalidade = "Ensino Técnico On-line"
+periodo_ref = "2026-2º Sem."
+demanda_referencia = "0,91 cand/vaga (219 inscritos / 240 vagas)"
+exemplo_unidade = "Polo EaD Centro Paula Souza (SP)"
+url_oficial = "https://vestibulinho.etec.sp.gov.br/demanda/"

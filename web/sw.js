@@ -1,4 +1,4 @@
-const CACHE_NAME = "estudante-br-v0.3.0";
+const CACHE_NAME = "estudante-br-v0.4.0";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -16,10 +16,15 @@ const PRECACHE_URLS = [
   "./js/eja.js",
   "./js/frequencia.js",
   "./js/basica.js",
+  "./js/escolas.js",
   "./js/material-escolar.js",
+  "./js/tecnico-catalogo.js",
   "./data/params.json",
   "./data/manifest.json",
   "./data/sisu-catalog.json.gz",
+  "./data/tecnico-catalog.json.gz",
+  "./data/tecnico-manifest.json",
+  "./data/escolas-manifest.json",
   "./manifest.webmanifest",
   "./llms.txt",
   "./icons/icon.svg",
@@ -74,6 +79,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   const p = url.pathname;
+  if (p.includes("/data/escolas/")) {
+    // Shards estaduais são baixados sob demanda e verificados via SHA-256 em js/escolas.js.
+    return;
+  }
   const isNetworkFirst =
     request.mode === "navigate" ||
     p.endsWith("/") ||
@@ -81,7 +90,9 @@ self.addEventListener("fetch", (event) => {
     p.endsWith("/styles.css") ||
     p.includes("/js/") ||
     p.endsWith("/data/params.json") ||
-    p.endsWith("/data/manifest.json");
+    p.endsWith("/data/manifest.json") ||
+    p.endsWith("/data/tecnico-manifest.json") ||
+    p.endsWith("/data/escolas-manifest.json");
 
   if (isNetworkFirst) {
     const canonicalKey = new URL(url.pathname, url.origin).href;

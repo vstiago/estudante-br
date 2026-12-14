@@ -682,6 +682,69 @@ main {
   }
 }
 
+.badge-neutral {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+  color: var(--ink-secondary);
+}
+
+.details-box {
+  margin-top: 0.55rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.65rem;
+  background: var(--bg-subtle);
+  font-size: 0.81rem;
+}
+
+.details-box summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.details-box p {
+  margin: 0.45rem 0 0;
+  color: var(--ink-secondary);
+  word-break: break-word;
+}
+
+.ideb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+
+.ideb-pill {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.5rem;
+  background: var(--bg-subtle);
+  font-size: 0.78rem;
+}
+
+.ideb-pill strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  color: var(--ink-primary);
+}
+
+.shard-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  font-size: 0.82rem;
+}
+
 .checklist-group {
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);

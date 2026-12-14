@@ -77,13 +77,21 @@ jobs:
               "estudante_br/data/2027-01.toml",
               "estudante_br/data/cotas_checklists.toml",
               "estudante_br/data/passe_livre_guia.toml",
+              "estudante_br/data/cnct_eixos.toml",
               "estudante_br/data/catalogs/sisu-catalog.json.gz",
               "estudante_br/data/catalogs/manifest.json",
+              "estudante_br/data/catalogs/tecnico-catalog.json.gz",
+              "estudante_br/data/catalogs/tecnico-manifest.json",
+              "estudante_br/data/catalogs/escolas-manifest.json",
           }
           missing = required - names
           assert not missing, f"Missing files in wheel: {missing}"
-          forbidden = [n for n in names if n.startswith("etl")]
-          assert not forbidden, f"Unexpected ETL files in wheel: {forbidden}"
+          forbidden = [
+              n
+              for n in names
+              if n.startswith("etl") or ("escolas-" in n and n.endswith(".json.gz"))
+          ]
+          assert not forbidden, f"Unexpected ETL or escolas shard files in wheel: {forbidden}"
           print(f"Verified wheel ({whl_size} bytes):", sorted(required))
           PY
 

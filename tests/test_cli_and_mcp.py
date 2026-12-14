@@ -403,6 +403,76 @@ def test_cli_all_subcommands_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert upd.exit_code == 0
     assert json.loads(upd.output)["tag_release"] == "data-sisu-2027-01"
 
+    from estudante_br.core import snapshot as snap_mod
+
+    monkeypatch.setattr(
+        snap_mod,
+        "update_tecnico_snapshot",
+        lambda **kwargs: SnapshotUpdateResult(
+            atualizado=False,
+            origem="embutido",
+            tag_release="data-tecnico-2024",
+            sha256_anterior="b" * 64,
+            sha256_novo="b" * 64,
+            total_ofertas=17461,
+            cache_path=str(tmp_path / "tecnico-catalog.json.gz"),
+            mensagem="Técnico OK (mock).",
+        ),
+    )
+    upd_tec = runner.invoke(
+        cli.main, ["update-data", "--catalog", "tecnico", "--check-only", "--json"]
+    )
+    assert upd_tec.exit_code == 0
+    assert json.loads(upd_tec.output)["tag_release"] == "data-tecnico-2024"
+
+    monkeypatch.setattr(
+        snap_mod,
+        "update_escolas_uf_snapshot",
+        lambda **kwargs: SnapshotUpdateResult(
+            atualizado=False,
+            origem="cache",
+            tag_release="data-escolas-2025",
+            sha256_anterior="c" * 64,
+            sha256_novo="c" * 64,
+            total_ofertas=40,
+            cache_path=str(tmp_path / "escolas-DF.json.gz"),
+            mensagem="DF OK (mock).",
+        ),
+    )
+    upd_esc = runner.invoke(
+        cli.main,
+        ["update-data", "--catalog", "escolas", "--uf", "DF", "--check-only", "--json"],
+    )
+    assert upd_esc.exit_code == 0
+    assert json.loads(upd_esc.output)["tag_release"] == "data-escolas-2025"
+
+    upd_esc_no_uf = runner.invoke(cli.main, ["update-data", "--catalog", "escolas"])
+    assert upd_esc_no_uf.exit_code != 0
+
+    cat_tec = runner.invoke(
+        cli.main,
+        ["catalogo-tecnico", "--uf", "SP", "--rede", "etec", "--limite", "5", "--json"],
+    )
+    assert cat_tec.exit_code == 0
+    cat_tec_data = json.loads(cat_tec.output)
+    assert cat_tec_data["total_ofertas_filtradas"] >= 1
+    assert all(o["rede"] == "etec" for o in cat_tec_data["ofertas"])
+
+    df_fixture = Path(__file__).resolve().parent / "fixtures" / "escolas_DF_sample.json.gz"
+    df_man_fixture = Path(__file__).resolve().parent / "fixtures" / "escolas_manifest_sample.json"
+    monkeypatch.setenv("ESTUDANTE_BR_ESCOLAS_MANIFEST_PATH", str(df_man_fixture))
+    esc_cli = runner.invoke(
+        cli.main,
+        ["escolas", "--uf", "DF", "--catalog", str(df_fixture), "--limite", "5", "--json"],
+    )
+    assert esc_cli.exit_code == 0
+    assert json.loads(esc_cli.output)["uf"] == "DF"
+
+    monkeypatch.setenv("ESTUDANTE_BR_ESCOLAS_DIR", str(tmp_path / "empty_shards"))
+    esc_missing = runner.invoke(cli.main, ["escolas", "--uf", "RR"])
+    assert esc_missing.exit_code != 0
+    assert "update-data --catalog escolas --uf RR" in esc_missing.output
+
     bad_pii = runner.invoke(
         cli.main,
         ["sisu", "-e", "2026:650:650:650:650:650", "--curso", "Direito 123.456.789-01"],
@@ -411,12 +481,24 @@ def test_cli_all_subcommands_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert "zero-PII" in bad_pii.output
 
 
-def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None:
+def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    shards_dir = tmp_path / "shards"
+    shards_dir.mkdir(parents=True, exist_ok=True)
+    df_fix = Path(__file__).resolve().parent / "fixtures" / "escolas_DF_sample.json.gz"
+    df_man = Path(__file__).resolve().parent / "fixtures" / "escolas_manifest_sample.json"
+    (shards_dir / "escolas-DF.json.gz").write_bytes(df_fix.read_bytes())
+    (shards_dir / "escolas-manifest.json").write_bytes(df_man.read_bytes())
+    monkeypatch.setenv("ESTUDANTE_BR_ESCOLAS_DIR", str(shards_dir))
+    monkeypatch.setenv("ESTUDANTE_BR_ESCOLAS_MANIFEST_PATH", str(df_man))
+
     server = create_mcp_server()
 
     async def _run() -> dict[str, Any]:
         tools = await server.list_tools()
-        assert len(tools) == 20
+        assert len(tools) == 22
         for tool in tools:
             assert tool.annotations is not None
             assert tool.annotations.read_only_hint is True
@@ -480,6 +562,30 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None
         assert etec_res.structured_content is not None
         assert etec_res.structured_content["nota_final"] == "50.85"
 
+        cat_tec_res = await server.call_tool(
+            "consultar_catalogo_tecnico",
+            {"entrada": {"uf": "SP", "rede": "etec", "limite": 5}},
+        )
+        assert isinstance(cat_tec_res, CallToolResult)
+        assert cat_tec_res.is_error is False
+        assert cat_tec_res.structured_content is not None
+        assert cat_tec_res.structured_content["total_ofertas_filtradas"] >= 1
+
+        esc_mcp_res = await server.call_tool(
+            "buscar_escolas_educacao_basica",
+            {"entrada": {"uf": "DF", "limite": 5}},
+        )
+        assert isinstance(esc_mcp_res, CallToolResult)
+        assert esc_mcp_res.is_error is False
+        assert esc_mcp_res.structured_content is not None
+        assert esc_mcp_res.structured_content["uf"] == "DF"
+
+        with pytest.raises(ToolError, match="update-data --catalog escolas --uf RR"):
+            await server.call_tool(
+                "buscar_escolas_educacao_basica",
+                {"entrada": {"uf": "RR"}},
+            )
+
         freq_res = await server.call_tool(
             "avaliar_frequencia_multi_regra",
             {
@@ -511,12 +617,18 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None
 
         param_raw = await server.read_resource("estudante-br://parametros/2026-12")
         manifest_raw = await server.read_resource("estudante-br://catalogo-sisu/manifesto")
+        tec_man_raw = await server.read_resource("estudante-br://catalogo-tecnico/manifesto")
+        esc_man_raw = await server.read_resource("estudante-br://catalogo-escolas/manifesto")
         assert isinstance(param_raw, list)
         assert isinstance(manifest_raw, list)
+        assert isinstance(tec_man_raw, list)
+        assert isinstance(esc_man_raw, list)
         return {
             "tool_names": sorted(t.name for t in tools),
             "param_text": str(param_raw[0].content),
             "manifest_text": str(manifest_raw[0].content),
+            "tec_man_text": str(tec_man_raw[0].content),
+            "esc_man_text": str(esc_man_raw[0].content),
         }
 
     out = asyncio.run(_run())
@@ -524,6 +636,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None
         "auditar_lista_material",
         "avaliar_certificacao_eja",
         "avaliar_frequencia_multi_regra",
+        "buscar_escolas_educacao_basica",
         "calcular_corte_etario_e_vaga",
         "calcular_direitos_aprendiz",
         "calcular_direitos_estagio",
@@ -531,6 +644,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None
         "classificar_cotas_sisu",
         "classificar_cotas_tecnico",
         "conferir_carga_novo_ensino_medio",
+        "consultar_catalogo_tecnico",
         "consultar_meia_entrada_e_passe_livre",
         "orientar_rotas_eja",
         "simular_fies_financeiro",
@@ -544,6 +658,8 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii() -> None
     ]
     assert json.loads(out["param_text"])["parametros"]["salario_minimo"]["mensal"] == "1621.00"
     assert json.loads(out["manifest_text"])["manifesto"]["total_ofertas"] >= 6000
+    assert json.loads(out["tec_man_text"])["manifesto"]["total_ofertas"] >= 15000
+    assert json.loads(out["esc_man_text"])["total_ufs"] == 27
 
 
 def test_mcp_stdio_client_subprocess_e2e() -> None:
@@ -560,7 +676,7 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert init_res.server_info.name == "estudante-br"
 
             tools_res = await session.list_tools()
-            assert len(tools_res.tools) == 20
+            assert len(tools_res.tools) == 22
 
             call_res = await session.call_tool(
                 "calcular_direitos_estagio",
