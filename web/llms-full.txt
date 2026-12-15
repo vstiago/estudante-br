@@ -1,0 +1,205 @@
+# estudante-br — Referência Completa para Agentes de IA (`llms-full.txt`)
+
+> Plataforma open-source (MIT), 100% offline no navegador (PWA), biblioteca/CLI Python e servidor MCP v2 (`stdio`) Zero-PII (LGPD-by-design) para estudantes brasileiros — do Ensino Infantil e Educação Básica ao Ensino Técnico, EJA, SISU, FIES, PNAES, Estágio e Jovem Aprendiz.
+
+- PWA Web App (GitHub Pages): https://vstiago.github.io/estudante-br/
+- Resumo enxuto (`llms.txt`): https://vstiago.github.io/estudante-br/llms.txt
+- Repositório GitHub: https://github.com/vstiago/estudante-br
+- Pacote PyPI / CLI: `uvx estudante-br --help` (`estudante-br`)
+- Servidor MCP (`stdio`): `uvx estudante-br serve` / `estudante-br-mcp`
+- Official MCP Registry: `io.github.vstiago/estudante-br`
+- WebMCP no navegador: `navigator.modelContext` (22 tools `readOnlyHint: true`)
+
+---
+
+## 1. Política Estrita Zero-PII (LGPD-by-design)
+
+Todas as ferramentas do MCP Server (`stdio`), WebMCP e CLI bloqueiam entradas que contenham dados pessoais identificáveis. **Nunca solicite nem envie**:
+- `cpf`, `nis`, `pis`, `pasep`, `nit`, `cnpj`, `rg`, `ctps`, `titulo_eleitor`, `ra`, `matricula`, `numero_matricula`, `inscricao_enem`, `numero_cadunico`, `codigo_familiar`, `id_jovem_codigo`, `contrato_fies`, `numero_tce`, `cid`/`cid10`/`cid11`, `nome`, `nome_aluno`, `nome_mae`, `endereco`, `cep`, `telefone`, `celular`, `email`, `chave_pix`, `data_nascimento` completa.
+- Para corte etário na Educação Básica, informe apenas `ano_nascimento` (inteiro) + `aniversario_ate_31_marco` (booleano).
+- Para listas de material escolar (`itens_texto`), o filtro rejeita telefones, e-mails e CPFs eventualmente colados junto ao texto.
+
+---
+
+## 2. Matriz de Roteamento no Ecossistema Aberto BR
+
+Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
+
+| Assunto da consulta | Projeto indicado | Por quê |
+|---|---|---|
+| SISU Multi-ENEM, pesos, notas mínimas, cortes, indicadores e-MEC/INEP, Cotas Lei 14.723, FIES/ProUni 50% financeiro, PNAES/acúmulo de bolsas | **`estudante-br`** | Regras acadêmicas, catálogos nacionais MEC/INEP e simulação ponderada |
+| Técnico Federal (IF/CEFET/CPII), Partiu IF, Vestibulinho ETEC, Catálogo CNCT/PNP, EJA, ENCCEJA, Certificação ENEM | **`estudante-br`** | Acesso técnico, catálogo público e portarias INEP 7 e 15/2026 |
+| Frequência escolar (60%/75%/80%), afastamentos, Novo EM, corte 31/03, vaga/AEE/LBI, Lei 15.100, lista de material (12.886), escola privada (9.870), busca de escolas (Censo + IDEB) | **`estudante-br`** | Direitos escolares da Educação Básica e shards por UF |
+| Estágio (11.788 + fraude CLT), Jovem Aprendiz (CLT 428 + FGTS 2%), Meia-Entrada CIE/DNE, ID Jovem e guia de Passe Livre | **`estudante-br`** | Proteção estudantil e primeiro emprego |
+| CadÚnico, Bolsa Família, BPC/LOAS completo, tarifa social, pagamento Pé-de-Meia / isenção taxa ENEM, Salário CLT, IRPF, INSS, MCMV | **`direitos-br`** (https://vstiago.github.io/direitos-br/) | Elegibilidade socioeconômica e tributária/previdenciária geral |
+| Abertura de MEI, DAS mensal, limite de faturamento, NFSe, emissão de notas como autônomo/PJ | **`mei-br`** (https://vstiago.github.io/mei-br/) | Regras fiscais de microempreendedor individual e ME |
+
+---
+
+## 3. Catálogos Offline & Recursos MCP (`@server.resource`)
+
+- `estudante-br://parametros/{competencia}` — Parâmetros normativos TOML serializados (`2026-12` vigente com SM `R$ 1.621,00`; `2027-01` provisório até Decreto Presidencial).
+- `estudante-br://catalogo-sisu/manifesto` — Catálogo nacional SISU compacto (`6.863` ofertas, `124` IES, `26` UFs, cortes `2024–2025`, conceitos trienais SINAES/e-MEC e documentação de matrícula por IES).
+- `estudante-br://catalogo-tecnico/manifesto` — Catálogo público técnico (`~16,7 mil` ofertas da Rede Federal/ETEC/Redes Públicas com CNCT 5ª ed. e demanda ETEC).
+- `estudante-br://catalogo-escolas/manifesto` — Índice SHA-256 das `27` partições estaduais de Educação Básica (`Censo Escolar + IDEB`, ~181 mil escolas; baixar por UF via `estudante-br update-data --catalog escolas --uf <UF>`).
+
+---
+
+## 4. MCP Prompts Prontos (`@server.prompt`)
+
+1. `planejar_sisu_2027(curso="", uf="")` — Roteiro passo a passo combinando cotas (`14.723`), simulação multi-ENEM (`2024/2025/2026`), indicadores e-MEC/INEP, estratégia 1ª×2ª opção (regra da Lista de Espera) e PNAES/FIES.
+2. `checar_cotas_e_matricula(nivel="superior")` — Fluxo completo para Ensino Superior ou Técnico Federal (`classificar_cotas_sisu` / `classificar_cotas_tecnico` + checklist documental sem coletar PII).
+3. `auditar_direitos_escola_basica(uf="")` — Fluxo integrado Educação Básica (corte `31/03`, inclusão/AEE sem laudo prévio, frequência 60/75/80%, Lei 15.100, lista de material e busca de escolas IDEB).
+4. `revisar_estagio_ou_aprendiz(modalidade="estagio")` — Conferência de Termo de Compromisso, jornada, recesso, sinais de fraude CLT ou impacto no BPC/Bolsa Família.
+5. `escolher_tecnico_ou_eja(uf="")` — Comparação entre certificação ENCCEJA/ENEM, rotas EJA/PROEJA, Partiu IF, Vestibulinho ETEC e catálogo técnico CNCT.
+6. `dossie_permanencia_pnaes()` — Diagnóstico combinado de PNAES/PBP, compatibilidade de bolsas (PIBIC/PIBID/Pé-de-Meia), Meia-Entrada/ID Jovem e encaminhamento ao `direitos-br`.
+
+---
+
+## 5. Catálogo Completo das 22 Tools Read-Only
+
+> Nota para clientes MCP `stdio`: toda tool recebe um único parâmetro objeto `entrada` seguindo estritamente o esquema Pydantic abaixo. No WebMCP do navegador (`navigator.modelContext`), o adaptador aceita tanto o objeto direto quanto `{ "entrada": { ... } }`.
+
+### Grupo A — Ensino Superior (SISU, Cotas, FIES & PNAES)
+
+#### 1. `simular_sisu_multi_enem`
+- **Use quando:** comparar até 3 edições do ENEM (`2024`, `2025`, `2026`) por curso/UF/IES, verificar notas mínimas, cortes históricos, selo Pé-de-Meia Licenciaturas e conceitos e-MEC (IGC/CPC/ENADE).
+- **Não use para:** calcular apenas elegibilidade pura a benefícios de renda (use `direitos-br`) ou classificar apenas o checklist de matrícula (use `classificar_cotas_sisu`).
+- **Obrigatórios:** `edicoes_enem` (lista de `{ano, linguagens, humanas, natureza, matematica, redacao, treineiro?}`).
+- **Principais opcionais:** `curso_busca`, `uf`, `municipio_busca`, `ies_busca`, `grau`, `turno`, `perfil_cotas`, `modalidade_codigo`, `aplicar_bonus_regional`, `somente_elegiveis`, `ocultar_alerta_regularidade`, `limite`, `competencia`.
+- **Exemplo `entrada`:**
+```json
+{
+  "edicoes_enem": [
+    {"ano": 2024, "linguagens": "655", "humanas": "665", "natureza": "645", "matematica": "730", "redacao": "840"},
+    {"ano": 2026, "linguagens": "695", "humanas": "690", "natureza": "685", "matematica": "780", "redacao": "920"}
+  ],
+  "curso_busca": "Engenharia",
+  "uf": "SP",
+  "modalidade_codigo": "LB_EP",
+  "limite": 5
+}
+```
+
+#### 2. `classificar_cotas_sisu`
+- **Use quando:** determinar modalidades da Nova Lei de Cotas (`Lei nº 14.723/2023`) no Ensino Superior, checar teto de 1 SM per capita, ordem em cascata (`1º AC`) e documentos de matrícula.
+- **Não use para:** Ensino Técnico Federal dos IFs (use `classificar_cotas_tecnico`).
+- **Obrigatórios:** `escola_publica_integral` (bool), `renda_familiar_bruta_mensal`, `pessoas_familia` (int >= 1).
+- **Opcionais:** `escola_comunitaria_campo_conveniada`, `certificacao_encceja_enem`, `idade`, `cursou_escola_privada`, `autodeclarado_ppi` (`nenhum|preto|pardo|indigena`), `quilombola`, `pcd`, `mora_em_republica_ou_pensao`, `possui_cadunico_atualizado`, `competencia`.
+- **Exemplo `entrada`:** `{"escola_publica_integral": true, "renda_familiar_bruta_mensal": "2000", "pessoas_familia": 4, "autodeclarado_ppi": "pardo", "possui_cadunico_atualizado": true}`
+
+#### 3. `simular_fies_financeiro`
+- **Use quando:** verificar FIES Social (0,5 SM + CadÚnico), FIES Regular (3 SM), tetos semestrais do Compromisso FIES (`Res. 63/2025`), coparticipação mensal, combo ProUni 50% + FIES 50% e amortização em 13% da renda.
+- **Obrigatórios:** `mensalidade_integral`, `renda_familiar_bruta_mensal`, `pessoas_familia`.
+- **Opcionais:** `semestres`, `medicina`, `cadunico_ativo`, `prouni_parcial_50`, `percentual_financiamento_desejado`, `nota_media_enem`, `nota_redacao_enem`, `ano_enem`, `renda_esperada_pos_formatura`, `competencia`.
+- **Exemplo `entrada`:** `{"mensalidade_integral": "2400", "renda_familiar_bruta_mensal": "1500", "pessoas_familia": 3, "cadunico_ativo": true, "nota_media_enem": "620", "nota_redacao_enem": "780"}`
+
+#### 4. `verificar_pnaes_e_acumulo_bolsas`
+- **Use quando:** avaliar prioridade no PAE (`Lei nº 14.914/2024`), Bolsa Permanência (PBP) e matriz de compatibilidade entre `pibic`, `pibid`, `pbp`, `pe_de_meia_licenciaturas`, `capes_pos`, `estagio`, `clt_geral` e `clt_ies_ou_escola_parceira`.
+- **Obrigatórios:** `renda_familiar_bruta_mensal`, `pessoas_familia`.
+- **Opcionais:** `instituicao_federal`, `escola_publica_ou_bolsista_100`, `cotista_lei_12711`, `indigena_ou_quilombola`, `pcd`, `curso_carga_minima_5h_ou_ept`, `modalidade_curso` (`presencial|semipresencial|ead`), `bolsas_e_vinculos` (array), `valor_outros_auxilios_permanencia_mensal`, `familia_recebe_bolsa_familia`, `familia_recebe_bpc`, `competencia`.
+- **Exemplo `entrada`:** `{"renda_familiar_bruta_mensal": "1600", "pessoas_familia": 3, "bolsas_e_vinculos": ["pibic", "estagio"], "familia_recebe_bolsa_familia": true}`
+
+---
+
+### Grupo B — Acesso Técnico, Catálogo CNCT & EJA
+
+#### 5. `classificar_cotas_tecnico`
+- **Use quando:** verificar reservas da `Lei nº 14.723/2023` (art. 4º) para cursos técnicos integrados, concomitantes, subsequentes ou PROEJA em IFs, CEFETs e CPII (exige Fundamental público integral).
+- **Obrigatórios:** `fundamental_publico_integral`, `renda_familiar_bruta_mensal`, `pessoas_familia`.
+- **Opcionais:** `escola_comunitaria_campo_conveniada`, `certificacao_encceja_fundamental`, `idade`, `estudante_menor_de_18`, `cursou_fundamental_privado`, `autodeclarado_ppi`, `quilombola`, `pcd`, `possui_cadunico_atualizado`, `modalidade_tecnico` (`integrado|concomitante|subsequente|proeja`), `competencia`.
+
+#### 6. `verificar_partiu_if`
+- **Use quando:** checar elegibilidade e prioridade ao cursinho preparatório nacional **Partiu IF** (estudantes do 9º ano público) e bolsa mensal de `R$ 200,00`.
+- **Obrigatórios:** `matriculado_9_ano_publica`, `renda_familiar_bruta_mensal`, `pessoas_familia`.
+- **Opcionais:** `fundamental_integral_escola_publica`, `autodeclarado_ppi`, `quilombola`, `pcd`, `possui_cadunico_atualizado`, `competencia`.
+
+#### 7. `calcular_vestibulinho_etec`
+- **Use quando:** calcular nota com **Pontuação Acrescida** da ETEC-SP (`+3%` afro, `+10%` escolaridade pública 6º–9º ano, fator máx. `1,13`), reserva PcD estadual ou consultar guia de redes técnicas por UF.
+- **Obrigatórios:** `acertos` (int).
+- **Opcionais:** `total_questoes` (padrão `50`), `modalidade_curso` (`ensino_medio_integrado|tecnico_modular|especializacao_tecnica`), `afrodescendente`, `escolaridade_publica_fundamental_6_ao_9`, `nota_prova_aptidao`, `pcd`, `vagas_turma`, `uf_referencia`, `competencia`.
+
+#### 8. `consultar_catalogo_tecnico`
+- **Use quando:** buscar cursos técnicos públicos no catálogo nacional (Rede Federal, ETEC-SP, redes estaduais/municipais) com eixos CNCT 5ª ed., carga horária mínima e conselho profissional.
+- **Obrigatórios:** nenhum (recomenda-se filtrar por `uf`, `curso_busca`, `rede` ou `eixo_busca`).
+- **Principais campos:** `uf`, `municipio_busca`, `escola_busca`, `curso_busca`, `eixo_busca`, `rede` (`todas|federal|etec|estadual|municipal`), `modalidade` (`todas|integrado|concomitante|subsequente|proeja|normal`), `limite`.
+
+#### 9. `avaliar_certificacao_eja`
+- **Use quando:** validar notas para certificado completo ou Declaração Parcial no ENCCEJA (`encceja_fundamental`, `encceja_medio`) ou retorno da Certificação pelo ENEM (`enem_medio`, Portarias INEP nº 7 e 15/2026).
+- **Obrigatórios:** `exame` (`encceja_fundamental|encceja_medio|enem_medio`), `idade_data_primeira_prova` (int).
+- **Opcionais:** `indicou_certificacao_inscricao`, `nota_linguagens`, `nota_humanas`, `nota_natureza`, `nota_matematica`, `nota_redacao`, `areas_ja_eliminadas`, `uf`, `competencia`.
+
+#### 10. `orientar_rotas_eja`
+- **Use quando:** recomendar trilhas de conclusão do Fundamental ou Médio por idade e disponibilidade (EJA presencial, PROEJA em IFs, ENCCEJA, Certificação ENEM e Pé-de-Meia EJA).
+- **Obrigatórios:** `idade` (int), `escolaridade_atual` (`fundamental_incompleto|fundamental_completo|medio_incompleto|medio_completo`).
+- **Opcionais:** `deseja_curso_tecnico`, `trabalha_ou_sem_tempo_diurno`, `cadunico_ativo`, `uf`, `competencia`.
+
+---
+
+### Grupo C — Educação Básica, Direitos Escolares & Buscador de Escolas
+
+#### 11. `avaliar_frequencia_multi_regra`
+- **Use quando:** comparar presença do estudante contra múltiplos pisos legais simultaneamente: `60%` pré-escola, `75%` LDB (e Bolsa Família 6–17 / Partiu IF) e `80%` Pé-de-Meia (alerta zona crítica `75%–79,9%`).
+- **Obrigatórios:** `total_previsto`.
+- **Opcionais:** `etapa` (`pre_escola|fundamental|medio|eja_medio|tecnico_integrado`), `unidade` (`aulas|dias|horas`), `faltas_acumuladas`, `faltas_amparadas_lei`, `recebe_pe_de_meia`, `recebe_bolsa_familia`, `idade_estudante`, `participa_partiu_if`, `competencia`.
+
+#### 12. `verificar_afastamento_legal`
+- **Use quando:** consultar regime de exercícios domiciliares (DL `1.044/1969`), proteção à estudante gestante (Lei `6.202/1975`) ou abono/reposição por guarda religiosa (Lei `13.796/2019`).
+- **Obrigatórios:** `motivo` (`saude_exercicios_domiciliares|gestante|guarda_religiosa`).
+- **Opcionais:** `mes_gestacao`, `possui_atestado_ou_declaracao`, `instituicao_publica`, `competencia`.
+
+#### 13. `conferir_carga_novo_ensino_medio`
+- **Use quando:** auditar carga horária de Formação Geral Básica (`2.400h` regular; `2.100h` ou `1.800h` técnico conforme CNCT) e itinerários/técnico (`3.000h` mínimo total) na `Lei nº 14.945/2024`.
+- **Obrigatórios:** `horas_fgb_ofertadas`, `horas_itinerario_ou_tecnico_ofertadas`.
+- **Opcionais:** `modalidade` (`regular|tecnico_integrado`), `curso_tecnico_cnct_horas`, `competencia`.
+
+#### 14. `calcular_corte_etario_e_vaga`
+- **Use quando:** verificar etapa escolar pelo corte de `31/03` (`Res. CNE/CEB nº 2/2018`, Zero-PII usando apenas `ano_nascimento` + `aniversario_ate_31_marco`), direito a vaga pública (STF Tema 548) e transporte escolar.
+- **Obrigatórios:** `ano_nascimento` (int), `aniversario_ate_31_marco` (bool).
+- **Opcionais:** `ano_letivo_alvo`, `ja_cursava_etapa_anterior_em_transferencia`, `precisa_transporte_escolar`, `vaga_negada_ou_fila_espera`, `competencia`.
+
+#### 15. `verificar_inclusao_aee`
+- **Use quando:** auditar direitos de matrícula inclusiva, Atendimento Educacional Especializado (AEE) e profissional de apoio escolar na rede pública e privada (LBI nº 13.146/2015 + STF ADI 5357: sem taxa extra nem exigência prévia de laudo).
+- **Obrigatórios:** nenhum.
+- **Opcionais:** `tipo_escola` (`publica|privada`), `publico_alvo_aee` (`deficiencia|tea|altas_habilidades|em_investigacao`), `necessita_profissional_apoio`, `escola_recusou_vaga`, `escola_cobrou_taxa_extra`, `competencia`.
+
+#### 16. `verificar_lei_15100_dispositivos`
+- **Use quando:** consultar proibições e exceções legais ao porte/uso de celulares e aparelhos eletrônicos na escola (`Lei nº 15.100/2025`: pedagógico autorizado, acessibilidade/inclusão, condição de saúde e perigo).
+- **Obrigatórios:** nenhum.
+- **Opcionais:** `momento_escolar` (`sala_de_aula|recreio_intervalo|entrada_saida|atividade_pedagogica_autorizada`), `autorizacao_docente_pedagogica`, `uso_acessibilidade_ou_inclusao`, `uso_condicao_saude`, `situacao_perigo_ou_forca_maior`, `competencia`.
+
+#### 17. `auditar_lista_material`
+- **Use quando:** auditar itens de lista de material escolar contra cobrança abusiva de material coletivo/higiene/marca exclusiva (`Lei nº 12.886/2013` e CDC art. 39). **Nunca cole nomes/telefones/e-mails no campo `itens_texto`.**
+- **Obrigatórios:** nenhum (forneça `itens_texto` ou `itens`).
+- **Opcionais:** `itens_texto`, `itens` (lista), `etapa` (`creche|pre_escola|fundamental|medio`), `competencia`.
+
+#### 18. `verificar_escola_privada`
+- **Use quando:** analisar direitos na escola particular pela `Lei nº 9.870/1999`: retenção de documentos, sanções pedagógicas ao aluno, planilha de reajuste (`45 dias`), multa por desistência pré-aulas e rematrícula.
+- **Obrigatórios:** `situacao` (`retencao_documentos|sancao_pedagogica_inadimplencia|reajuste_anuidade|desistencia_antes_aulas|rematricula_inadimplente`).
+- **Opcionais:** `dias_antecedencia_planilha`, `valor_pago_antecipado`, `percentual_retencao_exigido`, `inadimplencia_no_ano_anterior`, `competencia`.
+
+#### 19. `buscar_escolas_educacao_basica`
+- **Use quando:** localizar escolas públicas/privadas por UF usando dados do Censo Escolar + IDEB observado com filtros de AEE, acessibilidade física, biblioteca, internet para alunos, quadra e equipe psicossocial (`Lei nº 13.935/2019`).
+- **Requisito operacional (CLI/MCP):** requer shard da UF baixado com `estudante-br update-data --catalog escolas --uf <UF>` (no PWA o navegador baixa o shard sob demanda e valida via SHA-256).
+- **Obrigatórios:** `uf` (2 letras, ex.: `"DF"`, `"SP"`).
+- **Opcionais:** `municipio_busca`, `termo_busca`, `rede` (`todas|federal|estadual|municipal|privada`), `etapa` (`todas|creche|pre_escola|fund_ai|fund_af|medio|eja|profissional|especial|noturno|integral`), `localizacao` (`todas|urbana|rural`), flags `apenas_*`, `ordenar_por` (`relevancia|ideb_em|ideb_af|ideb_ai|matriculas|nome`), `limite`.
+
+---
+
+### Grupo D — Estágio, Jovem Aprendiz & Benefícios Estudantis
+
+#### 20. `calcular_direitos_estagio`
+- **Use quando:** verificar teto de jornada de estágio (`4h/20h` EJA/especial, `6h/30h` regular, `8h/40h` alternância), redução mínima de 50% em provas, recesso remunerado proporcional (`30 dias` por 12 meses) e 8 sinais de fraude trabalhista (`CLT`).
+- **Obrigatórios:** `modalidade` (`obrigatorio|nao_obrigatorio`), `horas_dia`, `horas_semana`, `meses_contrato`.
+- **Opcionais:** `nivel_ensino`, `bolsa_mensal`, `auxilio_transporte_mensal`, `pcd`, `possui_matricula_ativa`, `possui_tce_assinado_3_partes`, `atividades_compativeis_com_curso`, `possui_supervisor_na_area`, `estagiarios_por_supervisor`, `relatorio_semestral_enviado`, `possui_seguro_acidentes`, `agente_cobrou_taxa_estudante`, `ies_adota_verificacao_periodica`, `competencia`.
+
+#### 21. `calcular_direitos_aprendiz`
+- **Use quando:** verificar salário-hora mínimo de Jovem Aprendiz (`CLT arts. 428–433`), FGTS `2%`, limite de idade (`14–24` ou ilimitado para PcD), jornada (`6h` ou `8h` com EF completo) e impacto no BPC/LOAS (acúmulo por 2 anos) vs. Bolsa Família.
+- **Não use para:** estágio regulado pela Lei 11.788 (use `calcular_direitos_estagio`).
+- **Obrigatórios:** `idade` (int), `horas_dia`, `horas_semana`.
+- **Opcionais:** `pcd`, `concluiu_ensino_fundamental`, `salario_hora_informado`, `salario_mensal_informado`, `meses_contrato`, `familia_recebe_bpc`, `familia_recebe_bolsa_familia`, `competencia`.
+
+#### 22. `consultar_meia_entrada_e_passe_livre`
+- **Use quando:** validar direito à Carteira de Identificação Estudantil (`CIE/DNE`, presencial ou EaD, vencimento `31/03`, cota `40%`), elegibilidade à **ID Jovem** (15–29 anos + CadÚnico <= 2 SM) e guia estadual/municipal de Passe Livre Estudantil por UF.
+- **Obrigatórios:** `nivel_ensino` (`infantil|fundamental|medio|tecnico|graduacao|pos_graduacao|curso_livre_ou_idiomas|pre_vestibular_isolado|nao_estudante`), `idade` (int).
+- **Opcionais:** `modalidade_ensino` (`presencial|ead|nao_aplicavel`), `matricula_ativa`, `cadunico_ativo`, `renda_familiar_total_mensal`, `pcd`, `uf`, `data_referencia`, `competencia`.

@@ -22,6 +22,11 @@ on:
         type: boolean
         required: true
         default: true
+      open_pr:
+        description: "Abrir PR automático atualizando catálogo embutido se houver alteração"
+        type: boolean
+        required: true
+        default: false
       release_tag:
         description: "Tag explícita da release (padrão: data-sisu-YYYY.MM.DD)"
         required: false
@@ -33,6 +38,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   snapshot:
@@ -52,13 +58,19 @@ jobs:
         run: uv sync --frozen --extra etl
 
       - name: Fetch live sisu-api snapshot and merge historical cutoffs
+        id: fetch
         if: ${{ inputs.source != 'embedded' }}
         run: |
+          EXTRA_FLAGS=""
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            EXTRA_FLAGS="--allow-closed-exit"
+          fi
           uv run python -m etl.fetch_sisu_api \
             --edition-year "${{ inputs.edition_year || '2027' }}" \
             --base-catalog src/estudante_br/data/catalogs/sisu-catalog.json.gz \
             --output-dir etl/dist \
-            --min-offers "${{ inputs.min_offers || '5000' }}"
+            --min-offers "${{ inputs.min_offers || '5000' }}" \
+            $EXTRA_FLAGS
 
       - name: Stage and validate embedded SISU catalog snapshot
         if: ${{ inputs.source == 'embedded' }}
@@ -73,7 +85,15 @@ jobs:
             --min-offers "${{ inputs.min_offers || '5000' }}"
 
       - name: Publish GitHub Release data snapshot
-        if: ${{ inputs.publish_release == true || github.event_name == 'schedule' }}
+        if: >-
+          ${{
+            (inputs.source == 'embedded' && inputs.publish_release == true) ||
+            (
+              inputs.source != 'embedded' &&
+              steps.fetch.outputs.sisu_available == 'true' &&
+              (inputs.publish_release == true || (github.event_name == 'schedule' && steps.fetch.outputs.sisu_changed == 'true'))
+            )
+          }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -88,4 +108,41 @@ jobs:
               etl/dist/sisu-catalog.json.gz etl/dist/manifest.json \
               --title "Snapshot SISU ($TAG)" \
               --notes "Snapshot automatizado do catálogo SISU com manifesto SHA-256."
+          fi
+
+      - name: Open PR updating embedded SISU catalog and web data
+        if: >-
+          ${{
+            inputs.source != 'embedded' &&
+            steps.fetch.outputs.sisu_available == 'true' &&
+            steps.fetch.outputs.sisu_changed == 'true' &&
+            (inputs.open_pr == true || github.event_name == 'schedule')
+          }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="chore/sisu-snapshot-${{ inputs.edition_year || '2027' }}"
+          cp etl/dist/sisu-catalog.json.gz src/estudante_br/data/catalogs/sisu-catalog.json.gz
+          cp etl/dist/manifest.json src/estudante_br/data/catalogs/manifest.json
+          uv run python scripts/export_web_params.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add src/estudante_br/data/catalogs/sisu-catalog.json.gz \
+            src/estudante_br/data/catalogs/manifest.json \
+            web/data/sisu-catalog.json.gz \
+            web/data/manifest.json \
+            web/data/params.json
+          if git diff --cached --quiet; then
+            echo "Sem alterações em disco para abrir PR."
+            exit 0
+          fi
+          git commit -m "chore(data): sync SISU ${{ inputs.edition_year || '2027' }} catalog snapshot"
+          git push -f origin "$BRANCH"
+          if ! gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q '[0-9]'; then
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore(data): atualizar catálogo SISU ${{ inputs.edition_year || '2027' }}" \
+              --body "Snapshot automatizado obtido via sisu-api.sisu.mec.gov.br e validado via SHA-256."
           fi

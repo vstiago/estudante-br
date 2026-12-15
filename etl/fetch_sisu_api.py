@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import os
 import re
 import ssl
 import sys
@@ -21,6 +22,11 @@ from etl.validate_snapshot import validate_catalog_files
 SISU_API_BASE = "https://sisu-api.sisu.mec.gov.br/api/v1/oferta"
 
 _URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+", re.I)
+
+
+class SisuApiClosedError(RuntimeError):
+    """Erro quando a sisu-api está fora da janela ativa (HTTP 403/404/503 ou bloqueio)."""
+
 
 _BROWSER_HEADERS = {
     "User-Agent": (
@@ -71,10 +77,26 @@ def _fetch_json(url: str, retries: int = 3, timeout: int = 20) -> Any:
         req = urllib.request.Request(url, headers=_BROWSER_HEADERS)
         try:
             with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
-                return json.loads(resp.read().decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ssl.SSLError) as exc:
+                raw_text = resp.read().decode("utf-8", errors="replace")
+            try:
+                return json.loads(raw_text)
+            except json.JSONDecodeError as exc:
+                if "<html" in raw_text.lower() or "cloudfront" in raw_text.lower():
+                    raise SisuApiClosedError(
+                        f"Bloqueio HTML/CloudFront retornado por {url}."
+                    ) from exc
+                last_exc = exc
+        except urllib.error.HTTPError as exc:
+            if exc.code in {403, 404, 410}:
+                raise SisuApiClosedError(
+                    f"sisu-api indisponível fora da janela (HTTP {exc.code} em {url})."
+                ) from exc
             last_exc = exc
-            time.sleep(0.5 * (2**attempt))
+        except (urllib.error.URLError, TimeoutError, ssl.SSLError) as exc:
+            last_exc = exc
+        time.sleep(0.5 * (2**attempt))
+    if isinstance(last_exc, urllib.error.HTTPError) and last_exc.code in {500, 502, 503, 504}:
+        raise SisuApiClosedError(f"sisu-api temporariamente fora (HTTP {last_exc.code}).")
     raise RuntimeError(f"Falha ao consultar {url}: {last_exc}")
 
 
@@ -263,6 +285,8 @@ def fetch_live_sisu_catalog(
     instituicoes = _fetch_json(f"{SISU_API_BASE}/instituicoes")
     if not isinstance(instituicoes, list):
         raise RuntimeError("Resposta inesperada de /instituicoes na sisu-api.")
+    if not instituicoes:
+        raise SisuApiClosedError("Lista de instituições vazia na sisu-api.")
 
     if max_ies is not None:
         instituicoes = instituicoes[:max_ies]
@@ -355,6 +379,31 @@ def fetch_live_sisu_catalog(
     return catalog
 
 
+def _write_github_output(output_path: Path | None, values: dict[str, str]) -> None:
+    target = output_path
+    if target is None:
+        env_path = os.environ.get("GITHUB_OUTPUT", "").strip()
+        if env_path:
+            target = Path(env_path)
+    if target is None:
+        return
+    lines = "".join(f"{k}={v}\n" for k, v in values.items())
+    with target.open("a", encoding="utf-8") as fh:
+        fh.write(lines)
+
+
+def _read_base_manifest_sha(base_catalog: Path | None) -> str | None:
+    if base_catalog is None:
+        return None
+    man = base_catalog.parent / "manifest.json"
+    if not man.exists():
+        return None
+    try:
+        return str(json.loads(man.read_text(encoding="utf-8")).get("sha256") or "") or None
+    except Exception:
+        return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Ingestor oficial da sisu-api.sisu.mec.gov.br.")
     parser.add_argument("--edition-year", type=int, default=2027)
@@ -367,14 +416,48 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--delay", type=float, default=0.12)
     parser.add_argument("--min-offers", type=int, default=5000)
     parser.add_argument("--max-ies", type=int, default=None)
+    parser.add_argument(
+        "--allow-closed-exit",
+        action="store_true",
+        help="Encerra com código 0 (no-op) quando a sisu-api estiver fechada ou parcial.",
+    )
+    parser.add_argument(
+        "--github-output",
+        type=Path,
+        default=None,
+        help="Arquivo opcional para exportar sisu_available e sisu_changed.",
+    )
     args = parser.parse_args(argv)
 
-    catalog = fetch_live_sisu_catalog(
-        edition_year=args.edition_year,
-        base_catalog_path=args.base_catalog,
-        delay_seconds=args.delay,
-        max_ies=args.max_ies,
-    )
+    try:
+        catalog = fetch_live_sisu_catalog(
+            edition_year=args.edition_year,
+            base_catalog_path=args.base_catalog,
+            delay_seconds=args.delay,
+            max_ies=args.max_ies,
+        )
+    except SisuApiClosedError as exc:
+        if args.allow_closed_exit:
+            print(f"AVISO (no-op): {exc}")
+            _write_github_output(
+                args.github_output,
+                {"sisu_available": "false", "sisu_changed": "false"},
+            )
+            return 0
+        raise
+
+    total_ofertas = len(catalog.get("ofertas", []))
+    if total_ofertas < args.min_offers and args.allow_closed_exit:
+        print(
+            f"AVISO (no-op): sisu-api retornou apenas {total_ofertas} ofertas "
+            f"(mínimo exigido: {args.min_offers})."
+        )
+        _write_github_output(
+            args.github_output,
+            {"sisu_available": "false", "sisu_changed": "false"},
+        )
+        return 0
+
     cat_path = args.output_dir / "sisu-catalog.json.gz"
     man_path = args.output_dir / "manifest.json"
     manifest = write_catalog_and_manifest(catalog, cat_path, man_path)
@@ -383,9 +466,16 @@ def main(argv: list[str] | None = None) -> int:
         for err in errors:
             print(f"ERRO: {err}", file=sys.stderr)
         return 1
+
+    base_sha = _read_base_manifest_sha(args.base_catalog)
+    changed = "false" if base_sha and base_sha == str(manifest["sha256"]) else "true"
+    _write_github_output(
+        args.github_output,
+        {"sisu_available": "true", "sisu_changed": changed},
+    )
     print(
         f"Snapshot API gravado e validado: {manifest['total_ofertas']} ofertas "
-        f"({manifest['size_bytes']:,} bytes)"
+        f"({manifest['size_bytes']:,} bytes) · changed={changed}"
     )
     return 0
 

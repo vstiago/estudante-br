@@ -1,0 +1,39 @@
+name: "Reportar Bug (PWA / CLI / MCP)"
+description: "Informe erro determinístico de cálculo, divergência Python ↔ JS ou falha de interface."
+title: "[Bug] "
+labels: ["bug", "zero-pii"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **ALERTA ZERO-PII:** Nunca cole CPF, NIS, RG, número de inscrição do ENEM, RA/matrícula, nome completo, telefone ou e-mail neste formulário.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: "Onde ocorreu?"
+      options:
+        - "PWA Offline no Navegador"
+        - "CLI (`estudante-br`)"
+        - "Servidor MCP (`stdio` / `WebMCP`)"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Passos para reproduzir & entradas anônimas"
+      placeholder: "Ex.: /sisu/, curso Engenharia, SP, ENEM 2026 notas 700/700/700/700/800..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Comportamento esperado vs. observado"
+    validations:
+      required: true
+  - type: checkboxes
+    id: zero_pii
+    attributes:
+      label: "Confirmação Zero-PII"
+      options:
+        - label: "Confirmo que removi todos os dados pessoais identificáveis (CPF, NIS, nome, inscrição ENEM, telefone/e-mail)."
+          required: true

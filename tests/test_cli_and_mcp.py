@@ -615,6 +615,27 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
                 },
             )
 
+        for tool in tools:
+            assert tool.description and len(tool.description.strip()) >= 50, tool.name
+
+        prompts = await server.list_prompts()
+        prompt_names = sorted(p.name for p in prompts)
+        assert prompt_names == [
+            "auditar_direitos_escola_basica",
+            "checar_cotas_e_matricula",
+            "dossie_permanencia_pnaes",
+            "escolher_tecnico_ou_eja",
+            "planejar_sisu_2027",
+            "revisar_estagio_ou_aprendiz",
+        ]
+        from mcp.types import GetPromptResult
+
+        prompt_res = await server.get_prompt(
+            "planejar_sisu_2027", {"curso": "Medicina", "uf": "MG"}
+        )
+        assert isinstance(prompt_res, GetPromptResult)
+        assert len(prompt_res.messages) >= 1
+
         param_raw = await server.read_resource("estudante-br://parametros/2026-12")
         manifest_raw = await server.read_resource("estudante-br://catalogo-sisu/manifesto")
         tec_man_raw = await server.read_resource("estudante-br://catalogo-tecnico/manifesto")
@@ -677,6 +698,11 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
 
             tools_res = await session.list_tools()
             assert len(tools_res.tools) == 22
+
+            prompts_res = await session.list_prompts()
+            assert len(prompts_res.prompts) == 6
+            got_prompt = await session.get_prompt("checar_cotas_e_matricula", {"nivel": "tecnico"})
+            assert got_prompt.messages
 
             call_res = await session.call_tool(
                 "calcular_direitos_estagio",

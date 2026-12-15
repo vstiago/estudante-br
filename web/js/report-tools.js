@@ -366,7 +366,7 @@ export function mountReportToolbar(
   btnShare.type = "button";
   btnShare.id = "btn-report-share";
   btnShare.className = "btn btn-sm";
-  btnShare.textContent = "Compartilhar Link / QR";
+  btnShare.textContent = "Compartilhar Link / QR / PNG";
   btnShare.addEventListener("click", () => onOpenShare());
 
   actions.append(btnPrint, btnCopy, btnProtocol, btnShare);

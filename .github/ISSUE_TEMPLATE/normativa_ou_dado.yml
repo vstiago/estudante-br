@@ -1,0 +1,30 @@
+name: "Dado Oficial / Norma Desatualizada"
+description: "Sinalize alteração em portaria MEC/INEP, corte SISU, teto TOML ou passe livre estadual."
+title: "[Normativa/Dado] "
+labels: ["documentation", "zero-pii"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **ALERTA ZERO-PII:** Informe apenas links de fontes oficiais (.gov.br / Planalto / CEETEPS) e valores impessoais. Nunca envie documentos pessoais.
+  - type: input
+    id: source_url
+    attributes:
+      label: "Link oficial (.gov.br, DOU, Planalto ou portal da instituição)"
+      placeholder: "https://www.planalto.gov.br/..."
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: "O que precisa ser atualizado?"
+      placeholder: "Indique qual arquivo TOML, módulo ou dado estadual divergiu e o novo critério vigente."
+    validations:
+      required: true
+  - type: checkboxes
+    id: zero_pii
+    attributes:
+      label: "Confirmação Zero-PII"
+      options:
+        - label: "Confirmo que esta issue não contém nenhum dado pessoal ou documento de terceiros."
+          required: true

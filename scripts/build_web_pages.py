@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import html as html_lib
 import json
 import re
 import shutil
+import struct
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,6 +16,8 @@ from typing import Final
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 BASE_URL: Final[str] = "https://vstiago.github.io/estudante-br"
+SITEMAP_LASTMOD: Final[str] = "2026-12-15"
+OG_PNG_MAX_BYTES: Final[int] = 120_000
 
 _FORBIDDEN_DOMAINS: Final[tuple[str, ...]] = (
     "fonts.googleapis.com",
@@ -30,124 +34,475 @@ _FORBIDDEN_DOMAINS: Final[tuple[str, ...]] = (
 
 @dataclass(frozen=True, slots=True)
 class ToolPageSpec:
-    """Metadados SEO e slug de cada calculadora para rotas dedicadas no GitHub Pages."""
+    """Metadados SEO, slug, FAQ e texto SSR de cada calculadora para rotas dedicadas."""
 
     slug: str
+    short_title: str
+    category: str
     title: str
     description: str
+    og_alt: str
+    legal_summary: str
+    faqs: tuple[tuple[str, str], ...]
 
 
 TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="sisu",
+        short_title="Simulador SISU Multi-ENEM (2024-2026) & e-MEC",
+        category="Ensino Superior",
         title="Simulador SISU Multi-ENEM 2027 (2024-2026) — estudante-br",
         description=(
             "Simule gratuitamente e 100% offline sua melhor média ponderada entre ENEM 2024, "
             "2025 e 2026 por curso, turno, UF, cotas e cortes históricos do SISU."
         ),
+        og_alt="Simulador SISU Multi-ENEM 2027, Cortes e Indicadores e-MEC — estudante-br",
+        legal_summary=(
+            "Edital MEC/SESu nº 86/2026 (Multi-ENEM 2024-2026), Portaria MEC nº 21/2012, "
+            "Nova Lei de Cotas (Lei nº 14.723/2023) e conceitos INEP/SINAES."
+        ),
+        faqs=(
+            (
+                "Como o SISU 2027 escolhe entre as notas do ENEM 2024, 2025 e 2026?",
+                "Para cada curso e instituição, o sistema calcula a média ponderada de todas as "
+                "edições elegíveis (descartando treineiro e redação zero) e seleciona "
+                "automaticamente a maior média.",
+            ),
+            (
+                "Posso simular cursos com pesos, notas mínimas e indicadores e-MEC?",
+                "Sim. O catálogo nacional offline traz pesos por área, notas mínimas, cortes "
+                "históricos 2024-2025, conceitos ENADE/CPC/IGC e documentos de matrícula por IES.",
+            ),
+            (
+                "Como funciona a Lista de Espera quando marco 1ª e 2ª opção?",
+                "Pelas regras do MEC, quem é selecionado na chamada regular em qualquer uma das "
+                "duas opções (1ª ou 2ª) fica impedido de participar da Lista de Espera.",
+            ),
+        ),
     ),
     ToolPageSpec(
         slug="cotas",
+        short_title="Nova Lei de Cotas (Lei nº 14.723/2023) & Checklist",
+        category="Ensino Superior",
         title="Nova Lei de Cotas (Lei nº 14.723/2023) e Checklist — estudante-br",
         description=(
             "Verifique sua elegibilidade nas 9 modalidades da Lei de Cotas, teto de 1 salário "
             "mínimo per capita, ordem em cascata e checklist documental de matrícula."
         ),
+        og_alt="Nova Lei de Cotas (Lei 14.723/2023) e Checklist de Matrícula — estudante-br",
+        legal_summary=(
+            "Lei nº 14.723/2023 (altera a Lei nº 12.711/2012) e Decreto nº 11.781/2023: "
+            "concorrência em cascata iniciando na Ampla Concorrência e teto de 1 SM per capita."
+        ),
+        faqs=(
+            (
+                "Qual é o limite de renda das cotas LB_* na Nova Lei de Cotas?",
+                "A Lei nº 14.723/2023 reduziu o teto de baixa renda para 1 salário mínimo bruto "
+                "per capita familiar (R$ 1.621,00 na tabela 2026-12).",
+            ),
+            (
+                "O candidato cotista ainda pode perder vaga se tirar nota alta?",
+                "Não. Todo candidato concorre primeiro na Ampla Concorrência e só passa às "
+                "modalidades de reserva em cascata se não for aprovado na AC.",
+            ),
+            (
+                "Qual é a ordem das modalidades para escola pública + PPI + baixa renda?",
+                "A regra começa em AC, segue pelas reservas independentes de renda (LI_EP, "
+                "LI_PCD, LI_Q, LI_PPI) e depois pelas reservas até 1 SM "
+                "(LB_EP, LB_PCD, LB_Q, LB_PPI).",
+            ),
+        ),
     ),
     ToolPageSpec(
         slug="fies",
+        short_title="Simulador Financeiro FIES / FIES Social & ProUni 50%",
+        category="Ensino Superior",
         title="Simulador Financeiro FIES, FIES Social e ProUni 50% — estudante-br",
         description=(
             "Calcule enquadramento no FIES Social ou Regular, tetos semestrais do Compromisso "
             "FIES (Res. 63/2025), coparticipação mensal e parcela travada em 13% da renda."
         ),
+        og_alt="Simulador FIES Social, FIES Regular e ProUni 50% — estudante-br",
+        legal_summary=(
+            "Lei nº 10.260/2001 (Novo FIES), Resolução CG-Fies nº 58/2024 (FIES Social) e "
+            "Resolução CG-Fies nº 63/2025 (tetos e Compromisso FIES)."
+        ),
+        faqs=(
+            (
+                "Quem tem direito ao FIES Social com até 100% de financiamento?",
+                "Estudantes inscritos no CadÚnico com renda familiar mensal bruta per capita de "
+                "até 0,5 salário mínimo e nota média no ENEM >= 450 pontos (com redação > 0).",
+            ),
+            (
+                "O que muda com o Compromisso FIES e os tetos semestrais?",
+                "A IES aderente não pode cobrar do estudante valor excedente ao teto semestral "
+                "financiável (R$ 78 mil em Medicina ou R$ 42.983,70 nos demais cursos).",
+            ),
+            (
+                "Posso combinar bolsa parcial de 50% do ProUni com o FIES?",
+                "Sim, respeitado o limite de 50% restante da mensalidade e as regras de renda "
+                "e nota mínima vigentes.",
+            ),
+        ),
     ),
     ToolPageSpec(
         slug="bolsas",
+        short_title="PNAES (Lei nº 14.914/2024) & Acúmulo de Bolsas",
+        category="Ensino Superior",
         title="PNAES (Lei nº 14.914/2024) e Acúmulo de Bolsas — estudante-br",
         description=(
             "Consulte elegibilidade ao PAE e Bolsa Permanência (PBP), compatibilidade entre "
             "PIBIC, PIBID, Pé-de-Meia Licenciaturas, estágio, CLT e impacto no CadÚnico."
         ),
-    ),
-    ToolPageSpec(
-        slug="estagio",
-        title="Lei do Estágio (Lei nº 11.788/2008): Recesso e Fraude CLT — estudante-br",
-        description=(
-            "Calcule limite de jornada (4h/6h/8h), redução de 50% em provas, recesso remunerado "
-            "proporcional e checklist de 8 sinais de fraude trabalhista no estágio."
+        og_alt="PNAES (Lei 14.914/2024) e Matriz de Acúmulo de Bolsas — estudante-br",
+        legal_summary=(
+            "Lei nº 14.914/2024 (PNAES estatutário), Portaria MEC nº 389/2013 (PBP) e regras "
+            "CAPES/CNPq de acúmulo com trabalho e CadÚnico/Bolsa Família."
         ),
-    ),
-    ToolPageSpec(
-        slug="aprendiz",
-        title="Jovem Aprendiz: Salário-Hora, FGTS 2% e BPC/Bolsa Família — estudante-br",
-        description=(
-            "Confira salário-hora mínimo nacional, FGTS de 2%, férias escolares e impacto "
-            "diferenciado da renda de aprendiz no BPC/LOAS e no Programa Bolsa Família."
-        ),
-    ),
-    ToolPageSpec(
-        slug="meia-entrada",
-        title="Meia-Entrada (CIE/DNE), ID Jovem e Passe Livre por UF — estudante-br",
-        description=(
-            "Verifique direito à Carteira de Identificação Estudantil presencial ou EaD, ID Jovem "
-            "(CadÚnico e transporte interestadual) e guia estadual/municipal de Passe Livre."
+        faqs=(
+            (
+                "Quem tem prioridade no Programa de Assistência Estudantil (PAE)?",
+                "Estudantes de graduação presencial das IFES oriundos da rede pública ou com "
+                "renda familiar per capita de até 1 salário mínimo "
+                "(prioridade absoluta até 0,5 SM).",
+            ),
+            (
+                "Bolsa acadêmica ou estágio faz perder o Bolsa Família imediatamente?",
+                "Auxílios estritamente assistenciais costumam ser excluídos ou avaliados caso a "
+                "caso, enquanto remuneração salarial/bolsa-trabalho entra na renda per capita e "
+                "pode acionar a Regra de Proteção do Bolsa Família.",
+            ),
+            (
+                "Bolsistas PIBIC ou CAPES podem acumular estágio ou CLT?",
+                "Depende da portaria da agência e da anuência da instituição/orientador; a "
+                "ferramenta mostra a matriz oficial par a par antes da assinatura do termo.",
+            ),
         ),
     ),
     ToolPageSpec(
         slug="tecnico",
+        short_title="Ensino Técnico: IFs, Cotas, Partiu IF & ETEC",
+        category="Técnico & EJA",
         title="Ensino Técnico, Institutos Federais, ETEC e Partiu IF — estudante-br",
         description=(
             "Calcule Pontuação Acrescida ETEC-SP (+3%/+10%), cotas da Lei nº 14.723/2023 nos "
             "Institutos Federais, Programa Partiu IF (9º ano) e guia de redes técnicas estaduais."
         ),
-    ),
-    ToolPageSpec(
-        slug="eja",
-        title="EJA, ENCCEJA e Certificação pelo ENEM — estudante-br",
-        description=(
-            "Verifique certificação completa ou declaração parcial no ENCCEJA e retorno do ENEM "
-            "(Portarias INEP nº 7 e nº 15/2026), rotas EJA/PROEJA e Pé-de-Meia EJA."
+        og_alt="Ensino Técnico Federal, Partiu IF e Vestibulinho ETEC — estudante-br",
+        legal_summary=(
+            "Lei nº 14.723/2023 art. 4º (Técnico Federal), Portaria MEC nº 1.169/2024 (Partiu IF) "
+            "e Deliberação CEETEPS/CPS para Pontuação Acrescida na ETEC-SP."
         ),
-    ),
-    ToolPageSpec(
-        slug="frequencia",
-        title="Frequência Escolar (60%/75%/80%), Afastamentos e Novo Ensino Médio — estudante-br",
-        description=(
-            "Compare os pisos de frequência escolar (60%, 75% LDB e 80% Pé-de-Meia), confira "
-            "afastamentos amparados por lei e valide carga horária da Lei nº 14.945/2024."
-        ),
-    ),
-    ToolPageSpec(
-        slug="basica",
-        title="Corte Etário (31/03), Vaga, Inclusão/AEE (LBI) e Lei do Celular — estudante-br",
-        description=(
-            "Consulte corte etário de 31/03 sem PII, exigibilidade de vaga (STF Tema 548), "
-            "direitos de Educação Inclusiva/AEE (ADI 5357) e exceções da Lei nº 15.100/2025."
-        ),
-    ),
-    ToolPageSpec(
-        slug="material-escolar",
-        title="Auditor de Lista de Material (Lei 12.886) e Escudo Escola Privada — estudante-br",
-        description=(
-            "Audite offline listas de material escolar contra itens de uso coletivo e práticas "
-            "abusivas do CDC, e consulte direitos em escolas privadas pela Lei nº 9.870/1999."
+        faqs=(
+            (
+                "Como funciona a Pontuação Acrescida no Vestibulinho ETEC?",
+                "Candidatos afrodescendentes somam +3% e egressos da rede pública (6º ao 9º ano) "
+                "somam +10% sobre a nota objetiva, chegando a fator multiplicador de 1,13.",
+            ),
+            (
+                "As cotas da Lei nº 14.723/2023 valem no Ensino Técnico dos IFs?",
+                "Sim, com o mesmo teto de 1 SM per capita e concorrência prioritária em Ampla "
+                "Concorrência, exigindo comprovação integral do Ensino Fundamental público.",
+            ),
+            (
+                "Quem recebe a ajuda de custo de R$ 200 no Partiu IF?",
+                "Estudantes do 9º ano do Ensino Fundamental em escola pública que ingressam no "
+                "cursinho preparatório dos Institutos Federais com frequência mínima de 75%.",
+            ),
         ),
     ),
     ToolPageSpec(
         slug="catalogo-tecnico",
+        short_title="Catálogo Técnico Público (Rede Federal, ETEC & CNCT)",
+        category="Técnico & EJA",
         title="Catálogo Técnico Público, Rede Federal, ETEC e CNCT — estudante-br",
         description=(
             "Busque offline cursos técnicos da Rede Federal (IFs, CEFETs), ETECs e redes "
             "públicas com carga horária CNCT, conselho profissional e demanda ETEC."
         ),
+        og_alt="Catálogo Técnico Público Offline, Rede Federal, ETEC e CNCT — estudante-br",
+        legal_summary=(
+            "Censo Escolar INEP, Plataforma Nilo Peçanha (SETEC/MEC), Catálogo Nacional de "
+            "Cursos Técnicos (CNCT 5ª ed.) e histórico de demanda ETEC/CPS."
+        ),
+        faqs=(
+            (
+                "O catálogo técnico funciona sem conexão após o primeiro carregamento?",
+                "Sim. O snapshot nacional comprimido (~280 KB) fica pré-cacheado pelo Service "
+                "Worker para buscas instantâneas por UF, município, rede e eixo CNCT.",
+            ),
+            (
+                "Consigo verificar a carga horária mínima e o conselho profissional do curso?",
+                "Sim. Cada curso vinculado ao CNCT 5ª edição exibe horas mínimas (800h/1.000h/"
+                "1.200h), ocupações CBO e conselho fiscalizador (CFT, COREN, CREA etc.).",
+            ),
+            (
+                "O catálogo diferencia Técnico Integrado ao Médio, Subsequente e PROEJA?",
+                "Sim. Há filtros dedicados para modalidade, turno, dependência administrativa e "
+                "histórico de relação candidato/vaga na rede ETEC-SP.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="eja",
+        short_title="EJA, ENCCEJA & Certificação ENEM (Portarias INEP 7 e 15/2026)",
+        category="Técnico & EJA",
+        title="EJA, ENCCEJA e Certificação pelo ENEM — estudante-br",
+        description=(
+            "Verifique certificação completa ou declaração parcial no ENCCEJA e retorno do ENEM "
+            "(Portarias INEP nº 7 e nº 15/2026), rotas EJA/PROEJA e Pé-de-Meia EJA."
+        ),
+        og_alt="Certificação EJA, ENCCEJA e ENEM (Portaria INEP 7/2026) — estudante-br",
+        legal_summary=(
+            "LDB arts. 37-38, Portaria INEP nº 7/2026 e nº 15/2026 (certificação ENEM) e regras "
+            "oficiais do ENCCEJA Nacional para Fundamental e Médio."
+        ),
+        faqs=(
+            (
+                "Quais são as notas mínimas para certificar o Ensino Médio pelo ENEM?",
+                "Ter 18 anos completos na data da primeira prova, indicar certificação na "
+                "inscrição, alcançar >= 450 pontos em cada área objetiva e >= 500 pontos "
+                "na redação.",
+            ),
+            (
+                "Como funciona a Declaração Parcial de Proficiência no ENCCEJA?",
+                "Cada área aprovada (>= 100 pontos; e Linguagens exige >= 5,0 na redação) gera "
+                "aproveitamento permanente que pode ser somado em edições futuras.",
+            ),
+            (
+                "Quem tem direito ao Pé-de-Meia na modalidade EJA?",
+                "Estudantes de 19 a 24 anos matriculados na EJA da rede pública, com CPF, "
+                "frequência mínima exigida e família inscrita no CadÚnico.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="frequencia",
+        short_title="Frequência Escolar (60%/75%/80%), Afastamentos & Novo EM",
+        category="Educação Básica",
+        title="Frequência Escolar (60%/75%/80%), Afastamentos e Novo Ensino Médio — estudante-br",
+        description=(
+            "Compare os pisos de frequência escolar (60%, 75% LDB e 80% Pé-de-Meia), confira "
+            "afastamentos amparados por lei e valide carga horária da Lei nº 14.945/2024."
+        ),
+        og_alt="Frequência Escolar 60%/75%/80%, Afastamentos e Novo EM — estudante-br",
+        legal_summary=(
+            "LDB art. 24 e 31, Lei nº 14.818/2024 (Pé-de-Meia), Decreto-Lei nº 1.044/1969, "
+            "Lei nº 6.202/1975 (gestante), Lei nº 13.796/2019 e Lei nº 14.945/2024."
+        ),
+        faqs=(
+            (
+                "Por que existe zona crítica entre 75% e 79,9% de presença?",
+                "Com 75% a escola aprova pela LDB, mas a parcela de R$ 200 do Pé-de-Meia exige "
+                "pelo menos 80% de frequência mensal/acumulada.",
+            ),
+            (
+                "Atestado médico ou gestação garantem exercícios domiciliares?",
+                "Sim. O Decreto-Lei nº 1.044/1969 (afecções incapacitantes) e a Lei nº 6.202/1975 "
+                "(3 meses a partir do 8º mês de gestação) asseguram compensação de ausências.",
+            ),
+            (
+                "Qual é a carga horária mínima de Formação Geral Básica no Novo Ensino Médio?",
+                "A Lei nº 14.945/2024 fixa 2.400h de FGB (ou até 2.100h/1.800h no técnico "
+                "conforme o catálogo CNCT) somando no mínimo 3.000h totais.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="basica",
+        short_title="Corte Etário (31/03), Vaga, Inclusão/AEE & Lei 15.100",
+        category="Educação Básica",
+        title="Corte Etário (31/03), Vaga, Inclusão/AEE (LBI) e Lei do Celular — estudante-br",
+        description=(
+            "Consulte corte etário de 31/03 sem PII, exigibilidade de vaga (STF Tema 548), "
+            "direitos de Educação Inclusiva/AEE (ADI 5357) e exceções da Lei nº 15.100/2025."
+        ),
+        og_alt="Corte Etário 31/03, Inclusão/AEE (LBI) e Lei do Celular 15.100 — estudante-br",
+        legal_summary=(
+            "Resolução CNE/CEB nº 2/2018 (corte 31/03), STF Tema 548 (creche/pré-escola), "
+            "LBI nº 13.146/2015 + STF ADI 5357 e Lei nº 15.100/2025."
+        ),
+        faqs=(
+            (
+                "Preciso informar a data de nascimento completa da criança para ver o "
+                "corte etário?",
+                "Não. Por proteção Zero-PII, basta informar mês, ano ou se faz 4 ou 6 anos até "
+                "31 de março do ano letivo (Resolução CNE/CEB nº 2/2018).",
+            ),
+            (
+                "A escola privada pode cobrar taxa extra por profissional de apoio ou "
+                "exigir laudo?",
+                "Não. Pelo STF (ADI 5357) e pela LBI (Lei nº 13.146/2015), é vedada cobrança "
+                "adicional, e o atendimento educacional não depende de laudo médico prévio.",
+            ),
+            (
+                "Quais são as exceções da Lei nº 15.100/2025 sobre celulares na escola?",
+                "O uso segue permitido para fins estritamente pedagógicos autorizados, condições "
+                "de saúde (ex.: monitoramento médico) ou necessidades de acessibilidade e "
+                "segurança.",
+            ),
+        ),
     ),
     ToolPageSpec(
         slug="escolas",
+        short_title="Buscador de Escolas Básicas por UF (Censo Escolar + IDEB)",
+        category="Educação Básica",
         title="Buscador de Escolas Básicas (Censo Escolar + IDEB) — estudante-br",
         description=(
             "Consulte escolas públicas e privadas por UF com dados oficiais do Censo Escolar, "
             "IDEB, AEE, acessibilidade e equipe psicossocial."
+        ),
+        og_alt="Buscador Nacional de Escolas Básicas por UF (Censo + IDEB) — estudante-br",
+        legal_summary=(
+            "Censo Escolar da Educação Básica e IDEB por escola (INEP/MEC) + Lei nº 13.935/2019 "
+            "(psicólogos e assistentes sociais nas redes públicas)."
+        ),
+        faqs=(
+            (
+                "Por que o buscador de escolas baixa apenas o estado (UF) selecionado?",
+                "O Brasil possui mais de 180 mil escolas; particionar em 27 shards por UF evita "
+                "sobrecarregar seu celular e valida cada download via SHA-256.",
+            ),
+            (
+                "Quais filtros de inclusão e infraestrutura existem na busca escolar?",
+                "É possível filtrar por dependência administrativa, oferta de AEE, acessibilidade "
+                "física, tempo integral, EJA noturno e presença de equipe psicossocial.",
+            ),
+            (
+                "Posso usar os resultados na solicitação de vaga na secretaria de educação?",
+                "Sim. O resumo e o rascunho formal de protocolo permitem solicitar matrícula com "
+                "base no código INEP e infraestrutura apurada.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="material-escolar",
+        short_title="Auditor de Lista de Material (12.886) & Escola Privada (9.870)",
+        category="Educação Básica",
+        title="Auditor de Lista de Material (Lei 12.886) e Escudo Escola Privada — estudante-br",
+        description=(
+            "Audite offline listas de material escolar contra itens de uso coletivo e práticas "
+            "abusivas do CDC, e consulte direitos em escolas privadas pela Lei nº 9.870/1999."
+        ),
+        og_alt="Auditor de Material Escolar (Lei 12.886) e Lei 9.870 — estudante-br",
+        legal_summary=(
+            "Lei nº 12.886/2013 e CDC art. 39 (nulidade de itens coletivos/marca); Lei nº "
+            "9.870/1999 arts. 1º e 6º (anuidades, planilha 45 dias e proibição de retenção)."
+        ),
+        faqs=(
+            (
+                "A escola pode exigir papel higiênico, produto de limpeza ou marca específica?",
+                "Não. A Lei nº 12.886/2013 torna nula cláusula que obrigue fornecimento de "
+                "material de uso coletivo da instituição ou compra em local/marca exclusivos.",
+            ),
+            (
+                "A escola particular pode reter boletim ou histórico por inadimplência?",
+                "Não. O art. 6º da Lei nº 9.870/1999 proíbe retenção de documentos escolares, "
+                "suspensão de provas ou sanções pedagógicas ao aluno.",
+            ),
+            (
+                "O texto da lista colada no auditor sai do meu navegador?",
+                "Não. A verificação usa regras locais em JavaScript com filtro Zero-PII que "
+                "bloqueia telefones, e-mails, CPFs e nomes antes de gerar minutas ao PROCON.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="estagio",
+        short_title="Lei do Estágio (11.788/2008): Jornada, Recesso & Fraude CLT",
+        category="Estágio & Direitos",
+        title="Lei do Estágio (Lei nº 11.788/2008): Recesso e Fraude CLT — estudante-br",
+        description=(
+            "Calcule limite de jornada (4h/6h/8h), redução de 50% em provas, recesso remunerado "
+            "proporcional e checklist de 8 sinais de fraude trabalhista no estágio."
+        ),
+        og_alt="Lei do Estágio (11.788): Jornada, Recesso e Sinais de Fraude — estudante-br",
+        legal_summary=(
+            "Lei nº 11.788/2008 arts. 10, 11, 12, 13 e 15 + Lei nº 14.913/2024 (estágio de "
+            "estudantes e jornada/recesso)."
+        ),
+        faqs=(
+            (
+                "Como calcular o recesso remunerado proporcional no estágio?",
+                "A cada 12 meses de estágio são devidos 30 dias de recesso remunerado (quando há "
+                "bolsa-auxílio), ou fração proporcional em contratos mais curtos.",
+            ),
+            (
+                "O estagiário tem direito a redução de carga em períodos de prova?",
+                "Sim. O art. 10 § 2º da Lei nº 11.788/2008 garante redução de pelo menos metade "
+                "da jornada nos dias de avaliação periódica se a IES adotar calendário oficial.",
+            ),
+            (
+                "Quais sinais indicam fraude trabalhista com reconhecimento de vínculo CLT?",
+                "Ausência de Termo de Compromisso, falta de supervisão na área, jornada acima do "
+                "teto ou substituição direta de funcionário podem gerar vínculo pela CLT "
+                "(art. 15).",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="aprendiz",
+        short_title="Jovem Aprendiz (CLT 428-433): Piso, FGTS 2% & BPC/PBF",
+        category="Estágio & Direitos",
+        title="Jovem Aprendiz: Salário-Hora, FGTS 2% e BPC/Bolsa Família — estudante-br",
+        description=(
+            "Confira salário-hora mínimo nacional, FGTS de 2%, férias escolares e impacto "
+            "diferenciado da renda de aprendiz no BPC/LOAS e no Programa Bolsa Família."
+        ),
+        og_alt="Jovem Aprendiz (CLT arts. 428-433): Piso, FGTS 2% e Benefícios — estudante-br",
+        legal_summary=(
+            "CLT arts. 428-433 (Lei nº 10.097/2000), Decreto nº 11.479/2023, LOAS art. 20 § 11 "
+            "(BPC por até 2 anos) e regulação vigente do Bolsa Família."
+        ),
+        faqs=(
+            (
+                "Qual é a diferença entre estágio e Jovem Aprendiz?",
+                "O Jovem Aprendiz (14 a 24 anos, sem limite para PcD) tem carteira assinada na CLT "
+                "(art. 428), 13º salário, FGTS de 2% e formação teórico-prática vinculada.",
+            ),
+            (
+                "Quem recebe BPC/LOAS perde o benefício ao assinar contrato de aprendiz?",
+                "Pessoas com deficiência que recebem BPC podem acumular o salário de aprendizagem "
+                "com o benefício por até 2 anos (LOAS art. 20 § 11).",
+            ),
+            (
+                "A renda de Jovem Aprendiz entra no cálculo do Bolsa Família?",
+                "Diferente do BPC, a remuneração de aprendizagem compõe o cálculo per capita do "
+                "CadÚnico/Bolsa Família, podendo enquadrar a família na Regra de Proteção.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="meia-entrada",
+        short_title="Meia-Entrada (CIE/DNE), ID Jovem & Passe Livre por UF",
+        category="Estágio & Direitos",
+        title="Meia-Entrada (CIE/DNE), ID Jovem e Passe Livre por UF — estudante-br",
+        description=(
+            "Verifique direito à Carteira de Identificação Estudantil presencial ou EaD, ID Jovem "
+            "(CadÚnico e transporte interestadual) e guia estadual/municipal de Passe Livre."
+        ),
+        og_alt="Meia-Entrada (Lei 12.933), ID Jovem e Passe Livre Estudantil — estudante-br",
+        legal_summary=(
+            "Lei nº 12.933/2013 + Decreto nº 8.537/2015 (CIE/DNE e 40% dos ingressos) + "
+            "Decreto nº 8.537/2015 (ID Jovem CadÚnico até 2 SM)."
+        ),
+        faqs=(
+            (
+                "Estudante de curso EaD ou pós-graduação tem direito à meia-entrada?",
+                "Sim. Alunos regularmente matriculados na Educação Básica ou Superior, presencial "
+                "ou EaD, têm direito à CIE emitida por entidades autorizadas.",
+            ),
+            (
+                "Qual é a diferença entre a Carteira de Estudante (CIE) e a ID Jovem?",
+                "A CIE comprova matrícula estudantil; já a ID Jovem exige idade entre 15 e 29 anos "
+                "e CadÚnico atualizado com renda familiar até 2 SM, dando também "
+                "passagens interestaduais.",
+            ),
+            (
+                "Como funcionam as regras de Passe Livre Estudantil?",
+                "O Passe Livre varia por estado e município (SP/BOM/Bilhete Único, DF, RJ, RS, CE "
+                "etc.). A ferramenta resume exigências por UF para agilizar o pedido local.",
+            ),
         ),
     ),
 )
@@ -167,17 +522,23 @@ def extract_precache_urls(sw_text: str) -> list[str]:
 
 
 def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
-    """Audita integridade offline, CSP estrita, manifest e ausência de CDNs externos."""
+    """Audita integridade offline, CSP estrita, manifest, SEO/OG e ausência de CDNs externos."""
     errors: list[str] = []
     index_path = web_dir / "index.html"
     sw_path = web_dir / "sw.js"
     manifest_path = web_dir / "manifest.webmanifest"
+    gsc_path = web_dir / "google92b539d17b95fd22.html"
+    llms_path = web_dir / "llms.txt"
+    llms_full_path = web_dir / "llms-full.txt"
 
-    for required in (index_path, sw_path, manifest_path):
+    for required in (index_path, sw_path, manifest_path, gsc_path, llms_path, llms_full_path):
         if not required.exists():
             errors.append(f"Arquivo obrigatório ausente em web/: {required}")
     if errors:
         return errors
+
+    if "google92b539d17b95fd22.html" not in gsc_path.read_text(encoding="utf-8"):
+        errors.append("web/google92b539d17b95fd22.html com conteúdo inesperado.")
 
     index_html = index_path.read_text(encoding="utf-8")
     if 'http-equiv="Content-Security-Policy"' not in index_html:
@@ -186,6 +547,23 @@ def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
         errors.append(
             "CSP em web/index.html precisa restringir default-src e connect-src a 'self'."
         )
+
+    for page in TOOL_PAGES:
+        og_path = web_dir / "og" / f"{page.slug}.png"
+        if not og_path.exists():
+            errors.append(f"Cartão OG ausente em web/og/: {og_path}")
+            continue
+        raw_png = og_path.read_bytes()
+        if len(raw_png) > OG_PNG_MAX_BYTES:
+            errors.append(
+                f"Cartão OG excede {OG_PNG_MAX_BYTES} bytes: {og_path} ({len(raw_png)} bytes)"
+            )
+        if raw_png[:8] != b"\x89PNG\r\n\x1a\n" or len(raw_png) < 24:
+            errors.append(f"Cartão OG inválido (assinatura PNG): {og_path}")
+            continue
+        w, h = struct.unpack(">II", raw_png[16:24])
+        if (w, h) != (1200, 630):
+            errors.append(f"Cartão OG deve ter 1200x630 (atual {w}x{h}): {og_path}")
 
     try:
         precache_urls = extract_precache_urls(sw_path.read_text(encoding="utf-8"))
@@ -219,7 +597,7 @@ def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
 
 
 def render_sitemap_xml(pages: tuple[ToolPageSpec, ...] = TOOL_PAGES) -> str:
-    """Gera sitemap.xml determinístico com URL raiz + 7 rotas de ferramentas."""
+    """Gera sitemap.xml determinístico com URL raiz + 14 rotas de ferramentas."""
     urls = [f"{BASE_URL}/", *(f"{BASE_URL}/{page.slug}/" for page in pages)]
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -231,6 +609,7 @@ def render_sitemap_xml(pages: tuple[ToolPageSpec, ...] = TOOL_PAGES) -> str:
             [
                 "  <url>",
                 f"    <loc>{loc}</loc>",
+                f"    <lastmod>{SITEMAP_LASTMOD}</lastmod>",
                 "    <changefreq>monthly</changefreq>",
                 f"    <priority>{priority}</priority>",
                 "  </url>",
@@ -240,34 +619,124 @@ def render_sitemap_xml(pages: tuple[ToolPageSpec, ...] = TOOL_PAGES) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _build_route_jsonld(page: ToolPageSpec, canonical: str) -> str:
+    graph = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "WebApplication",
+                "name": page.title,
+                "url": canonical,
+                "description": page.description,
+                "applicationCategory": "EducationalApplication",
+                "operatingSystem": "Any",
+                "browserRequirements": "Requires JavaScript",
+                "inLanguage": "pt-BR",
+                "isAccessibleForFree": True,
+                "license": "https://opensource.org/licenses/MIT",
+                "offers": {
+                    "@type": "Offer",
+                    "price": "0",
+                    "priceCurrency": "BRL",
+                },
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": 1,
+                        "name": "Início",
+                        "item": f"{BASE_URL}/",
+                    },
+                    {
+                        "@type": "ListItem",
+                        "position": 2,
+                        "name": page.category,
+                        "item": f"{BASE_URL}/#{page.slug}",
+                    },
+                    {
+                        "@type": "ListItem",
+                        "position": 3,
+                        "name": page.short_title,
+                        "item": canonical,
+                    },
+                ],
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": question,
+                        "acceptedAnswer": {"@type": "Answer", "text": answer},
+                    }
+                    for question, answer in page.faqs
+                ],
+            },
+        ],
+    }
+    encoded = json.dumps(graph, indent=6, ensure_ascii=False).replace("</", "<\\/")
+    return f'    <script type="application/ld+json">\n{encoded}\n    </script>'
+
+
+def _render_route_faq_html(page: ToolPageSpec) -> str:
+    items = "\n".join(
+        [
+            '          <details class="details-box">\n'
+            f"            <summary>{html_lib.escape(q)}</summary>\n"
+            f"            <p>{html_lib.escape(a)}</p>\n"
+            "          </details>"
+            for q, a in page.faqs
+        ]
+    )
+    return (
+        '\n        <section id="route-faq" class="sheet route-faq no-print" '
+        'aria-labelledby="route-faq-title">\n'
+        f'          <h2 id="route-faq-title">Perguntas frequentes — '
+        f"{html_lib.escape(page.short_title)}</h2>\n"
+        f'          <p class="sheet-lead">{html_lib.escape(page.legal_summary)}</p>\n'
+        f"{items}\n"
+        "        </section>\n      "
+    )
+
+
 def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
-    """Gera HTML completo para /<slug>/index.html mantendo 100% do app funcional offline."""
+    """Gera HTML SSR-ready completo para /<slug>/index.html com OG, JSON-LD e painel aberto."""
     canonical = f"{BASE_URL}/{page.slug}/"
+    og_image_url = f"{BASE_URL}/og/{page.slug}.png"
+    esc_title = html_lib.escape(page.title)
+    esc_desc = html_lib.escape(page.description)
+    esc_alt = html_lib.escape(page.og_alt)
+
     out = base_html
     out = re.sub(
         r"<title>.*?</title>",
-        f"<title>{page.title}</title>",
+        f"<title>{esc_title}</title>",
         out,
         count=1,
         flags=re.DOTALL,
     )
     out = re.sub(
         r'<meta\s+name="description"\s+content="[^"]*"\s*/?>',
-        f'<meta name="description" content="{page.description}" />',
+        f'<meta name="description" content="{esc_desc}" />',
         out,
         count=1,
+        flags=re.DOTALL,
     )
     out = re.sub(
         r'<meta\s+property="og:title"\s+content="[^"]*"\s*/?>',
-        f'<meta property="og:title" content="{page.title}" />',
+        f'<meta property="og:title" content="{esc_title}" />',
         out,
         count=1,
+        flags=re.DOTALL,
     )
     out = re.sub(
         r'<meta\s+property="og:description"\s+content="[^"]*"\s*/?>',
-        f'<meta property="og:description" content="{page.description}" />',
+        f'<meta property="og:description" content="{esc_desc}" />',
         out,
         count=1,
+        flags=re.DOTALL,
     )
     out = re.sub(
         r'<meta\s+property="og:url"\s+content="[^"]*"\s*/?>',
@@ -276,14 +745,40 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         count=1,
     )
     out = re.sub(
-        r'<meta\s+name="twitter:title"\s+content="[^"]*"\s*/?>',
-        f'<meta name="twitter:title" content="{page.title}" />',
+        r'<meta\s+property="og:image"\s+content="[^"]*"\s*/?>',
+        f'<meta property="og:image" content="{og_image_url}" />',
         out,
         count=1,
     )
     out = re.sub(
+        r'<meta\s+property="og:image:alt"\s+content="[^"]*"\s*/?>',
+        f'<meta property="og:image:alt" content="{esc_alt}" />',
+        out,
+        count=1,
+    )
+    out = re.sub(
+        r'<meta\s+name="twitter:title"\s+content="[^"]*"\s*/?>',
+        f'<meta name="twitter:title" content="{esc_title}" />',
+        out,
+        count=1,
+        flags=re.DOTALL,
+    )
+    out = re.sub(
         r'<meta\s+name="twitter:description"\s+content="[^"]*"\s*/?>',
-        f'<meta name="twitter:description" content="{page.description}" />',
+        f'<meta name="twitter:description" content="{esc_desc}" />',
+        out,
+        count=1,
+        flags=re.DOTALL,
+    )
+    out = re.sub(
+        r'<meta\s+name="twitter:image"\s+content="[^"]*"\s*/?>',
+        f'<meta name="twitter:image" content="{og_image_url}" />',
+        out,
+        count=1,
+    )
+    out = re.sub(
+        r'<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*/?>',
+        f'<meta name="twitter:image:alt" content="{esc_alt}" />',
         out,
         count=1,
     )
@@ -293,15 +788,78 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         out,
         count=1,
     )
-    # Ajusta referências locais relativas './' na raiz para '../' na subpasta /<slug>/
+    out = re.sub(
+        r'\s*<script\s+type="application/ld\+json">.*?</script>',
+        "\n" + _build_route_jsonld(page, canonical),
+        out,
+        count=1,
+        flags=re.DOTALL,
+    )
+
+    # Ajusta referências locais relativas './' e llms para '../' na subpasta /<slug>/
     out = re.sub(r'(href|src)="\./', r'\1="../', out)
     out = re.sub(r'href="llms\.txt"', 'href="../llms.txt"', out)
+    out = re.sub(r'href="llms-full\.txt"', 'href="../llms-full.txt"', out)
 
     def _rewrite_body(match: re.Match[str]) -> str:
         attrs = re.sub(r'\s*data-(?:base-path|initial-tab)="[^"]*"', "", match.group(1))
         return f'<body{attrs} data-initial-tab="{page.slug}" data-base-path="../">'
 
     out = re.sub(r"<body([^>]*)>", _rewrite_body, out, count=1)
+
+    # SSR-ready DOM pré-JS: oculta hub inicial, revela barra ativa + painel da rota + noscript/FAQ
+    out = out.replace(
+        '<div id="active-calc-bar" class="active-calc-bar no-print" hidden>',
+        '<div id="active-calc-bar" class="active-calc-bar no-print">',
+        1,
+    )
+    out = out.replace(
+        '<span id="active-calc-breadcrumb" class="active-calc-breadcrumb"></span>',
+        (
+            '<span id="active-calc-breadcrumb" class="active-calc-breadcrumb">'
+            f"{html_lib.escape(page.category)} \u203a {html_lib.escape(page.short_title)}</span>"
+        ),
+        1,
+    )
+    out = out.replace(
+        f'<option value="{page.slug}">',
+        f'<option value="{page.slug}" selected>',
+        1,
+    )
+    hub_tag = (
+        '<section id="hub-view" class="hub-view no-print" aria-label="Hub de módulos estudante-br">'
+    )
+    out = out.replace(
+        hub_tag,
+        f"{hub_tag[:-1]} hidden>",
+        1,
+    )
+
+    noscript_block = (
+        '<noscript id="noscript-overview" class="sheet">\n'
+        f"        <h2>{esc_title}</h2>\n"
+        f"        <p>{esc_desc}</p>\n"
+        f"        <p><strong>Base legal:</strong> {html_lib.escape(page.legal_summary)}</p>\n"
+        "        <p>Ative o JavaScript para simular offline no navegador ou volte para "
+        '<a href="../">todos os 14 módulos</a>.</p>\n'
+        "      </noscript>"
+    )
+    out = re.sub(
+        r'<noscript\s+id="noscript-overview"[^>]*>.*?</noscript>',
+        noscript_block,
+        out,
+        count=1,
+        flags=re.DOTALL,
+    )
+
+    faq_html = _render_route_faq_html(page)
+    panel_re = re.compile(
+        rf'(<section\s+id="panel-{re.escape(page.slug)}"\s+[^>]*?)\s+hidden(>)(.*?)(</section>)',
+        flags=re.DOTALL,
+    )
+    out, replaced = panel_re.subn(rf"\1\2\3{faq_html}\4", out, count=1)
+    if replaced != 1:
+        raise ValueError(f"Painel SSR não localizado para slug {page.slug!r}")
     return out
 
 

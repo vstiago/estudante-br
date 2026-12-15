@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Política Zero-PII & Guia de Contribuição"
+    url: https://github.com/vstiago/estudante-br/blob/main/CONTRIBUTING.md
+    about: "Leia antes de abrir issues: nunca envie CPF, NIS, nome completo ou número de inscrição do ENEM."
+  - name: "Ecossistema Irmão — direitos-br"
+    url: https://vstiago.github.io/direitos-br/
+    about: "Elegibilidade a Bolsa Família, CadÚnico, BPC/LOAS, CLT/IRPF e auxílio financeiro Pé-de-Meia."

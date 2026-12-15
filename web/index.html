@@ -16,9 +16,13 @@
       property="og:description"
       content="Simule SISU, Cotas 14.723, FIES, ETEC/IFs, EJA/ENCCEJA, Frequência Escolar (Pé-de-Meia), Corte 31/03, AEE, Lei 15.100, Material Escolar, Estágio e Meia-Entrada sem cadastro e Zero-PII."
     />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="estudante-br" />
     <meta property="og:url" content="https://vstiago.github.io/estudante-br/" />
     <meta property="og:image" content="https://vstiago.github.io/estudante-br/og-image.png" />
+    <meta property="og:image:alt" content="estudante-br — Plataforma 100% Offline e Zero-PII para Estudantes Brasileiros" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -28,10 +32,12 @@
       content="Simule SISU, Cotas 14.723, FIES, IF/ETEC/CNCT, EJA/ENCCEJA, Frequência Escolar, Corte 31/03, AEE, Material Escolar, Escolas IDEB, Estágio e Meia-Entrada."
     />
     <meta name="twitter:image" content="https://vstiago.github.io/estudante-br/og-image.png" />
+    <meta name="twitter:image:alt" content="estudante-br — Plataforma 100% Offline e Zero-PII para Estudantes Brasileiros" />
     <meta name="theme-color" content="#146341" />
     <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href="https://vstiago.github.io/estudante-br/" />
     <link rel="alternate" type="text/plain" href="llms.txt" title="LLMs Guide" />
+    <link rel="alternate" type="text/plain" href="llms-full.txt" title="LLMs Full Reference" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
@@ -68,6 +74,51 @@
               "Certificação EJA, ENCCEJA e ENEM (Portaria INEP nº 7/2026)",
               "Educação Básica: Frequência 60/75/80%, Corte 31/03, AEE/LBI, Lei 15.100, Material 12.886 e Escolas IDEB",
               "Lei do Estágio (11.788), Jovem Aprendiz (CLT 428) e Meia-Entrada / ID Jovem"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Como funciona o aproveitamento das 3 últimas edições do ENEM no SISU 2027?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Pelo Edital MEC nº 86/2026, o SISU calcula automaticamente a melhor média ponderada válida entre ENEM 2024, 2025 e 2026 para cada curso pretendido, descartando edições feitas como treineiro ou com nota zero na redação."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "O estudante-br coleta CPF, NIS ou número de inscrição do ENEM?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Não. Todos os cálculos e buscas rodam 100% localmente no navegador em modo Zero-PII (LGPD-by-design), sem cadastro, cookies de rastreio ou envio de dados pessoais para servidores."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Quais são as regras da Nova Lei de Cotas (Lei nº 14.723/2023)?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Todos os candidatos concorrem primeiro na Ampla Concorrência e só entram nas reservas em cascata se não alcançarem a nota em AC. As cotas de baixa renda (LB_*) exigem renda familiar bruta per capita igual ou inferior a 1 salário mínimo."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Qual a diferença entre o piso de 75% da LDB e 80% do Pé-de-Meia?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Na LDB (art. 24), 75% de frequência anual garante aprovação escolar (e 60% na pré-escola). Porém, o incentivo mensal de R$ 200 do Pé-de-Meia (Lei nº 14.818/2024) exige 80% de frequência, criando uma zona crítica entre 75% e 79,9%."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "As ferramentas funcionam sem internet e também via terminal/IA?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sim. O Web App é um PWA pré-cacheado pelo Service Worker para rodar offline no celular ou desktop, e o mesmo núcleo determinístico está disponível em Python/CLI (uvx estudante-br) e servidor MCP/WebMCP."
+                }
+              }
             ]
           }
         ]
@@ -178,6 +229,11 @@
         </span>
         <span id="privacy-feedback" class="badge badge-green" hidden></span>
       </div>
+
+      <noscript id="noscript-overview" class="sheet">
+        <h2>estudante-br — Simuladores 100% Offline e Zero-PII</h2>
+        <p>Ative o JavaScript no navegador para rodar os 14 simuladores localmente em modo offline, ou execute a mesma lógica no terminal/IA com <code>uvx estudante-br --help</code>.</p>
+      </noscript>
 
       <section id="hub-view" class="hub-view no-print" aria-label="Hub de módulos estudante-br">
         <div class="hub-header">
@@ -389,6 +445,50 @@
             <a href="https://vstiago.github.io/mei-br/" class="btn btn-sm" target="_blank" rel="noopener noreferrer">mei-br · MEI &amp; Autônomos ↗</a>
           </div>
         </div>
+
+        <section id="hub-faq" class="hub-faq sheet" aria-labelledby="hub-faq-title">
+          <h2 id="hub-faq-title">Perguntas frequentes sobre o estudante-br</h2>
+          <details class="details-box">
+            <summary>Como funciona o aproveitamento das 3 últimas edições do ENEM no SISU 2027?</summary>
+            <p>
+              Pelo Edital MEC nº 86/2026, o SISU calcula automaticamente a melhor média ponderada
+              válida entre ENEM 2024, 2025 e 2026 para cada curso pretendido, descartando edições
+              feitas como treineiro ou com nota zero na redação.
+            </p>
+          </details>
+          <details class="details-box">
+            <summary>O estudante-br coleta CPF, NIS ou número de inscrição do ENEM?</summary>
+            <p>
+              Não. Todos os cálculos e buscas rodam 100% localmente no navegador em modo Zero-PII
+              (LGPD-by-design), sem cadastro, cookies de rastreio ou envio de dados pessoais para
+              servidores.
+            </p>
+          </details>
+          <details class="details-box">
+            <summary>Quais são as regras da Nova Lei de Cotas (Lei nº 14.723/2023)?</summary>
+            <p>
+              Todos os candidatos concorrem primeiro na Ampla Concorrência e só entram nas reservas
+              em cascata se não alcançarem a nota em AC. As cotas de baixa renda (LB_*) exigem
+              renda familiar bruta per capita igual ou inferior a 1 salário mínimo.
+            </p>
+          </details>
+          <details class="details-box">
+            <summary>Qual a diferença entre o piso de 75% da LDB e 80% do Pé-de-Meia?</summary>
+            <p>
+              Na LDB (art. 24), 75% de frequência anual garante aprovação escolar (e 60% na
+              pré-escola). Porém, o incentivo mensal de R$ 200 do Pé-de-Meia (Lei nº 14.818/2024)
+              exige 80% de frequência, criando uma zona crítica entre 75% e 79,9%.
+            </p>
+          </details>
+          <details class="details-box">
+            <summary>As ferramentas funcionam sem internet e também via terminal/IA?</summary>
+            <p>
+              Sim. O Web App é um PWA pré-cacheado pelo Service Worker para rodar offline no
+              celular ou desktop, e o mesmo núcleo determinístico está disponível em Python/CLI
+              (<code>uvx estudante-br</code>) e servidor MCP/WebMCP.
+            </p>
+          </details>
+        </section>
       </section>
 
       <div id="print-dossier-header" class="print-only print-dossier-header"></div>
@@ -1719,6 +1819,21 @@
           <button type="button" id="btn-copy-share-url" class="btn btn-primary btn-sm">
             Copiar link
           </button>
+        </div>
+        <div class="share-card-section">
+          <div class="share-card-head">
+            <strong>Cartão Visual PNG (Zero-PII · 100% offline)</strong>
+            <span>Gera imagem anônima no navegador com métricas principais, base legal e QR Code.</span>
+          </div>
+          <div class="share-card-actions">
+            <button type="button" id="btn-download-card-square" class="btn btn-sm">
+              Baixar PNG Quadrado (1080×1080 · WhatsApp)
+            </button>
+            <button type="button" id="btn-download-card-landscape" class="btn btn-sm">
+              Baixar PNG Paisagem (1200×630 · X/LinkedIn)
+            </button>
+            <span id="share-card-feedback" class="badge badge-green" hidden></span>
+          </div>
         </div>
       </div>
     </dialog>

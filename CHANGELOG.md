@@ -2,6 +2,23 @@
 
 Todas as mudanças relevantes deste projeto seguem [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e Versionamento Semântico (`SemVer`).
 
+## [0.6.0] - 2026-12-15
+
+### Adicionado
+- **Social Sharing Cards (`#31`, WBS 12.1):**
+  - Gerador determinístico [`scripts/generate_og_cards.py`](scripts/generate_og_cards.py) criando 14 cartões `og:image` / `twitter:image` dedicados (`1200×630` em `web/og/<slug>.png`) e textos `og:image:alt` por rota.
+  - Novo módulo [`web/js/share-card.js`](web/js/share-card.js) para gerar **Cartões Visuais PNG Zero-PII 100% offline** no Canvas 2D (`1080×1080` WhatsApp/Stories e `1200×630` X/LinkedIn) com métricas anônimas, base legal e QR Code ISO/IEC 18004 embutido no modal de compartilhamento.
+- **Busca & SEO Técnico (`#32`, WBS 12.2):**
+  - Verificação Google Search Console ([`web/google92b539d17b95fd22.html`](web/google92b539d17b95fd22.html)), `<meta name="robots" ...>`, `<lastmod>` no `sitemap.xml` e `manifest.webmanifest` refinado.
+  - Evolução de [`scripts/build_web_pages.py`](scripts/build_web_pages.py) para compilar todas as 14 rotas (`/<slug>/index.html`) já no HTML pré-JS (**SSR-ready**: `#hub-view` oculto, `#active-calc-bar` e `#panel-<slug>` abertos, `<noscript>` contextual e `JSON-LD @graph` com `WebApplication`, `BreadcrumbList` e `FAQPage` visível sincronizada em `#hub-faq` e `#route-faq`).
+- **Fine-Tuning para Agentes de IA (`#33`, WBS 12.3):**
+  - Referência completa [`web/llms-full.txt`](web/llms-full.txt) + [`web/llms.txt`](web/llms.txt) atualizado com matriz de roteamento (`estudante-br` × `direitos-br` × `mei-br`).
+  - Servidor MCP (`src/estudante_br/mcp_server.py`) ampliado com instruções dos 3 catálogos, refinamento das descrições das 22 tools ("Use quando / Não use para") e **6 MCP Prompts (`@server.prompt`)**: `planejar_sisu_2027`, `checar_cotas_e_matricula`, `auditar_direitos_escola_basica`, `revisar_estagio_ou_aprendiz`, `escolher_tecnico_ou_eja` e `dossie_permanencia_pnaes`; espelhado em [`web/js/webmcp.js`](web/js/webmcp.js).
+- **Estratégia SISU 1ª × 2ª Opção, Hardening ETL 2027 & Governança (`#34`, WBS 12.4):**
+  - Planejador interativo **1ª × 2ª Opção & Lista de Espera** ([`avaliarEstrategiaDuasOpcoes`](web/js/sisu-simulador.js) + fixação de opções em `/sisu/`) alertando a regra oficial do MEC (convocação em qualquer opção impede Lista de Espera).
+  - Auditoria ao vivo em 15/12/2026 confirmando `gov.br/mec/pt-br/sisu/relatorios` atualizado em `10/11/2025` (até planilhas 2025; sem cortes 2026 divulgados) e `sisu-api.sisu.mec.gov.br` em `HTTP 403` fora da janela ativa; [`etl/fetch_sisu_api.py`](etl/fetch_sisu_api.py) e [`.github/workflows/etl-sisu-snapshot.yml`](.github/workflows/etl-sisu-snapshot.yml) endurecidos com `--allow-closed-exit`, detecção de mudança via SHA-256 e PR automatizado.
+  - Helper determinístico [`scripts/bump_normative_2027.py`](scripts/bump_normative_2027.py) para finalizar `2027-01.toml` em 1 comando após Decreto do Salário Mínimo 2027, além de [`CONTRIBUTING.md`](CONTRIBUTING.md) e templates Zero-PII em `.github/ISSUE_TEMPLATE/`.
+
 ## [0.5.0] - 2026-12-14
 
 ### Adicionado

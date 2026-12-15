@@ -652,3 +652,137 @@ export function simularSisuMultiEnem(entrada, catalog, params, cotasChecklists) 
     aviso_legal: AVISO_LEGAL_ACESSO,
   };
 }
+
+function getOfferSignature(offer) {
+  if (!offer || typeof offer !== "object") return "";
+  if (offer.offerKey) return String(offer.offerKey);
+  return [
+    offer.co_ies ?? "",
+    offer.co_curso ?? "",
+    offer.ies_sigla ?? "",
+    offer.campus ?? "",
+    offer.turno ?? "",
+  ].join("|");
+}
+
+function getOfferMargin(offer) {
+  if (!offer || typeof offer !== "object") return null;
+  if (offer.melhor_margem_corte !== null && offer.melhor_margem_corte !== undefined) {
+    const num = Number(offer.melhor_margem_corte);
+    return Number.isFinite(num) ? num : null;
+  }
+  return null;
+}
+
+export function avaliarEstrategiaDuasOpcoes(opcao1, opcao2) {
+  if (!opcao1 || !opcao2) {
+    return {
+      perfil_estrategia: "incompleta",
+      risco_lista_espera: false,
+      alerta_ordem: false,
+      resumo:
+        "Fixe uma 1ª e uma 2ª opção para comparar notas ponderadas, margens de corte e a regra da Lista de Espera.",
+      recomendacoes: [
+        "Use a 1ª opção para sua prioridade principal e avalie com cuidado se deseja concorrer em uma 2ª opção.",
+      ],
+    };
+  }
+
+  const sig1 = getOfferSignature(opcao1);
+  const sig2 = getOfferSignature(opcao2);
+  if (sig1 && sig1 === sig2) {
+    return {
+      perfil_estrategia: "duplicada",
+      risco_lista_espera: false,
+      alerta_ordem: true,
+      resumo:
+        "As duas opções apontam para a mesma oferta de curso, campus e turno. No SISU oficial, escolha ofertas distintas.",
+      recomendacoes: [
+        "Selecione uma oferta diferente para a 2ª opção ou mantenha apenas uma inscrição confirmada no portal.",
+      ],
+    };
+  }
+
+  const elig1 = opcao1.elegivel_minimos !== false;
+  const elig2 = opcao2.elegivel_minimos !== false;
+  if (!elig1 && !elig2) {
+    return {
+      perfil_estrategia: "inelegivel",
+      risco_lista_espera: false,
+      alerta_ordem: false,
+      resumo:
+        "Nenhuma das duas opções fixadas atinge as notas mínimas exigidas pelas instituições.",
+      recomendacoes: [
+        "Filtre ofertas com 'Ocultar ofertas em que nenhuma edição atinge as notas mínimas' para encontrar opções válidas.",
+      ],
+    };
+  }
+
+  const m1 = getOfferMargin(opcao1);
+  const m2 = getOfferMargin(opcao2);
+  const recs = [];
+  let perfil = "equilibrada";
+  let riscoEspera = false;
+  let alertaOrdem = false;
+  let resumo = "";
+
+  if (!elig1 && elig2 && m2 !== null && m2 >= 0) {
+    perfil = "equilibrada";
+    riscoEspera = true;
+    alertaOrdem = true;
+    resumo =
+      "A 1ª opção não cumpre mínimos, mas a 2ª supera o corte: atenção máxima à regra da Lista de Espera.";
+    recs.push(
+      "No SISU, ser selecionado na chamada regular em qualquer uma das duas opções impede participar da Lista de Espera da outra.",
+    );
+  } else if (elig1 && elig2 && m1 !== null && m2 !== null && m1 >= 0 && m2 >= 0) {
+    perfil = "conservadora_risco_espera";
+    riscoEspera = true;
+    resumo =
+      "Ambas as opções superam o último corte histórico. Se passar na 2ª opção na chamada regular, você NÃO poderá ir para a Lista de Espera da 1ª.";
+    recs.push(
+      "Só mantenha uma 2ª opção acima do corte se aceitar matricular-se nela caso a nota de corte da 1ª opção suba durante o período de inscrições.",
+    );
+  } else if (elig1 && elig2 && m1 !== null && m1 < 0 && m2 !== null && m2 >= 0) {
+    perfil = "equilibrada";
+    riscoEspera = true;
+    resumo =
+      "Estratégia mista (1ª opção mais disputada + 2ª opção como garantia): cuidado com a trava da Lista de Espera do MEC.";
+    recs.push(
+      "Regra oficial MEC: se for pré-selecionado na 2ª opção, você fica automaticamente impedido de disputar a Lista de Espera da 1ª opção.",
+      "Se preferir apostar tudo na Lista de Espera da 1ª opção, reavalie manter uma 2ª opção garantida.",
+    );
+  } else if (elig1 && m1 !== null && m1 >= 0 && (m2 === null || m2 < 0 || !elig2)) {
+    perfil = "equilibrada";
+    riscoEspera = false;
+    alertaOrdem = m2 !== null && m2 < m1 - 30;
+    resumo =
+      "A 1ª opção tem margem positiva em relação ao último corte histórico e concentra sua chance principal na chamada regular.";
+    recs.push(
+      "Se houver convocação na 1ª opção, a 2ª opção é automaticamente desconsiderada pela regra oficial.",
+    );
+  } else {
+    perfil = "ambiciosa_dupla";
+    riscoEspera = false;
+    resumo =
+      "Ambas as opções estão abaixo do último corte histórico (ou sem corte comparável): cenário propício para disputar a Lista de Espera.";
+    recs.push(
+      "Caso não seja chamado em nenhuma das duas opções na chamada regular, o MEC permite manifestar interesse na Lista de Espera de apenas UM dos cursos escolhidos.",
+    );
+    if (m1 !== null && m2 !== null && m2 > m1 + 15) {
+      alertaOrdem = true;
+      recs.push(
+        "A 2ª opção tem margem significativamente maior que a 1ª; confirme se a ordem de preferência reflete qual curso você realmente prioriza.",
+      );
+    }
+  }
+
+  return {
+    perfil_estrategia: perfil,
+    risco_lista_espera: riscoEspera,
+    alerta_ordem: alertaOrdem,
+    resumo,
+    recomendacoes: recs,
+  };
+}
+

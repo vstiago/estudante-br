@@ -2,3 +2,6 @@ User-agent: *
 Allow: /
 
 Sitemap: https://vstiago.github.io/estudante-br/sitemap.xml
+# Referência para agentes e indexadores IA:
+# https://vstiago.github.io/estudante-br/llms.txt
+# https://vstiago.github.io/estudante-br/llms-full.txt

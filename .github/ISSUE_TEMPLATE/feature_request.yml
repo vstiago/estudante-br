@@ -1,0 +1,22 @@
+name: "Sugestão de Ferramenta ou Melhoria"
+description: "Proponha novo cálculo determinístico, ajuste de UX/acessibilidade ou melhoria em catálogo."
+title: "[Enhancement] "
+labels: ["enhancement", "zero-pii"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **ALERTA ZERO-PII:** O `estudante-br` aceita apenas regras determinísticas públicas sem armazenamento de perfil pessoal.
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Descrição da sugestão & base legal/oficial"
+    validations:
+      required: true
+  - type: checkboxes
+    id: zero_pii
+    attributes:
+      label: "Confirmação Zero-PII"
+      options:
+        - label: "Confirmo que removi qualquer dado pessoal identificável da descrição."
+          required: true

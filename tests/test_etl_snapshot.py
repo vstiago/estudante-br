@@ -322,3 +322,81 @@ def test_update_sisu_snapshot_atom_fallback_on_api_403_and_direct_tag(
     assert res_direct.atualizado is True
     assert all("/api.github.com/" not in u for u in seen_urls)
     assert compute_sha256(cache_dir / snapshot.CATALOG_FILENAME) == good_sha
+
+
+def test_fetch_sisu_api_allow_closed_exit_and_github_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gh_out = tmp_path / "github_output.txt"
+
+    import urllib.request
+
+    def fake_urlopen(*args: Any, **kwargs: Any) -> Any:
+        url = str(args[0].full_url) if hasattr(args[0], "full_url") else str(args[0])
+        raise urllib.error.HTTPError(url, 403, "Forbidden", hdrs=HTTPMessage(), fp=None)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+
+    with pytest.raises(fetch_sisu_api.SisuApiClosedError):
+        fetch_sisu_api._fetch_json("https://sisu-api.sisu.mec.gov.br/api/v1/oferta/instituicoes")
+
+    code = fetch_sisu_api.main(
+        [
+            "--output-dir",
+            str(tmp_path / "dist"),
+            "--allow-closed-exit",
+            "--github-output",
+            str(gh_out),
+        ]
+    )
+    assert code == 0
+    out_text = gh_out.read_text(encoding="utf-8")
+    assert "sisu_available=false" in out_text
+    assert "sisu_changed=false" in out_text
+
+
+def test_bump_normative_2027_helper_isolated(tmp_path: Path) -> None:
+    import shutil
+    import tomllib
+    from decimal import Decimal
+
+    from scripts.bump_normative_2027 import bump_normative_toml
+
+    from estudante_br.core.params import EstudanteParams
+
+    src_toml = _REPO_ROOT / "src" / "estudante_br" / "data" / "2027-01.toml"
+    shutil.copy2(src_toml, tmp_path / "2027-01.toml")
+
+    dry = bump_normative_toml(
+        "1750.00",
+        "Decreto nº 12.999/2026 (DOU 30/12/2026)",
+        data_dir=tmp_path,
+        dry_run=True,
+    )
+    assert dry["dry_run"] == "True"
+    assert (
+        tomllib.loads((tmp_path / "2027-01.toml").read_text(encoding="utf-8"))["meta"][
+            "provisional"
+        ]
+        is True
+    )
+
+    applied = bump_normative_toml(
+        "1750.00",
+        "Decreto nº 12.999/2026 (DOU 30/12/2026)",
+        data_dir=tmp_path,
+        dry_run=False,
+    )
+    assert applied["mensal"] == "1750.00"
+    assert applied["diario"] == "58.33"
+    assert applied["horario"] == "7.95"
+
+    parsed = EstudanteParams.model_validate(
+        tomllib.loads((tmp_path / "2027-01.toml").read_text(encoding="utf-8"))
+    )
+    assert parsed.meta.provisional is False
+    assert parsed.salario_minimo.mensal == Decimal("1750.00")
+    assert parsed.salario_minimo.diario == Decimal("58.33")
+    assert parsed.salario_minimo.horario == Decimal("7.95")
+    assert "12.999/2026" in parsed.meta.base_legal_sm

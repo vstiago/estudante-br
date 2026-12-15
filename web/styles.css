@@ -1701,3 +1701,129 @@ details.legal-drawer summary {
   }
 }
 
+/* ---------- Wave 6 (v0.6): Share Card PNG, FAQ Blocks & SISU Strategy ---------- */
+.share-card-section {
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.share-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 0.55rem;
+}
+
+.share-card-head strong {
+  font-size: 0.9rem;
+  color: var(--ink-primary);
+}
+
+.share-card-head span {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.share-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hub-faq,
+.route-faq {
+  margin-top: 1.25rem;
+}
+
+.hub-faq h2,
+.route-faq h2 {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  margin: 0 0 0.75rem;
+}
+
+.hub-faq details + details,
+.route-faq details + details {
+  margin-top: 0.55rem;
+}
+
+.hub-faq details p,
+.route-faq details p {
+  margin: 0.45rem 0 0;
+  color: var(--ink-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.sisu-strategy-box {
+  border: 1px solid var(--civic-green-border);
+  background: var(--civic-green-soft);
+  border-radius: var(--radius-md);
+  padding: 0.95rem 1rem;
+  margin: 0.85rem 0 1rem;
+}
+
+.sisu-strategy-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.sisu-strategy-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--civic-green-ink);
+}
+
+.sisu-strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+@media (max-width: 720px) {
+  .sisu-strategy-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sisu-slot-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 0.8rem;
+}
+
+.sisu-slot-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.sisu-slot-title {
+  margin: 0.2rem 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.sisu-slot-meta {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.offer-pin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+
+

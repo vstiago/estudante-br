@@ -1072,3 +1072,173 @@ console.log("V05_NODE_OK");
         check=True,
     )
     assert "V05_NODE_OK" in proc.stdout
+
+
+def test_v06_og_cards_seo_ssr_subpages_and_llms_full(tmp_path: Path) -> None:
+    import struct
+
+    assert validate_web_integrity(WEB_DIR) == []
+    assert (WEB_DIR / "google92b539d17b95fd22.html").exists()
+    llms_full = (WEB_DIR / "llms-full.txt").read_text(encoding="utf-8")
+    assert "planejar_sisu_2027" in llms_full
+    assert "direitos-br" in llms_full
+
+    for page in TOOL_PAGES:
+        og_path = WEB_DIR / "og" / f"{page.slug}.png"
+        assert og_path.exists(), f"Missing OG PNG: {og_path}"
+        raw = og_path.read_bytes()
+        assert raw[:8] == b"\x89PNG\r\n\x1a\n"
+        assert struct.unpack(">II", raw[16:24]) == (1200, 630)
+        assert len(raw) < 120_000
+
+    site_dir = tmp_path / "_site_v06"
+    count, errors = build_site(WEB_DIR, site_dir)
+    assert count == len(TOOL_PAGES)
+    assert errors == []
+
+    sitemap_text = (site_dir / "sitemap.xml").read_text(encoding="utf-8")
+    assert "<lastmod>" in sitemap_text
+
+    home_html = (site_dir / "index.html").read_text(encoding="utf-8")
+    assert 'id="hub-faq"' in home_html
+    home_ld_match = re.search(
+        r'<script\s+type="application/ld\+json">\s*(\{.*?\})\s*</script>',
+        home_html,
+        flags=re.DOTALL,
+    )
+    assert home_ld_match is not None
+    home_graph = json.loads(home_ld_match.group(1))["@graph"]
+    assert {item["@type"] for item in home_graph} >= {"WebApplication", "FAQPage"}
+
+    for slug in ("sisu", "cotas", "escolas"):
+        sub_html = (site_dir / slug / "index.html").read_text(encoding="utf-8")
+        assert f"https://vstiago.github.io/estudante-br/og/{slug}.png" in sub_html
+        assert f'id="panel-{slug}"' in sub_html
+        assert (
+            f'id="panel-{slug}" role="tabpanel" aria-labelledby="tab-{slug}" hidden' not in sub_html
+        )
+        assert (
+            'id="hub-view" class="hub-view no-print" '
+            'aria-label="Hub de módulos estudante-br" hidden' in sub_html
+        )
+        assert 'id="route-faq"' in sub_html
+
+        sub_ld_match = re.search(
+            r'<script\s+type="application/ld\+json">\s*(\{.*?\})\s*</script>',
+            sub_html,
+            flags=re.DOTALL,
+        )
+        assert sub_ld_match is not None
+        sub_types = [item["@type"] for item in json.loads(sub_ld_match.group(1))["@graph"]]
+        assert sub_types == ["WebApplication", "BreadcrumbList", "FAQPage"]
+
+
+def test_v06_node_share_card_and_sisu_strategy() -> None:
+    params_json = json.loads((WEB_DIR / "data" / "params.json").read_text(encoding="utf-8"))
+
+    script = f"""
+import assert from "node:assert/strict";
+import {{ buildSafeCardPayload }} from "./web/js/share-card.js";
+import {{ avaliarEstrategiaDuasOpcoes }} from "./web/js/sisu-simulador.js";
+import {{ buildWebMcpTools }} from "./web/js/webmcp.js";
+
+const paramsData = {json.dumps(params_json)};
+
+// 1. share-card.js Zero-PII validation
+const blocked = buildSafeCardPayload({{
+  slug: "cotas",
+  title: "Cotas",
+  shareUrl: "https://vstiago.github.io/estudante-br/#cotas&cpf=123.456.789-01",
+  highlights: ["Modalidade LB_PPI"],
+}});
+assert.equal(blocked.ok, false);
+
+const safe = buildSafeCardPayload({{
+  slug: "sisu",
+  title: "Simulador SISU Multi-ENEM",
+  category: "Ensino Superior",
+  competencia: "2026-12",
+  highlights: [
+    "Compartilhar Link / QR / PNG",
+    "Melhor nota ENEM 2026: 745.20 pts",
+    "Contato pessoal: aluno@escola.br",
+    "UFBA Engenharia Civil: +18.40 pts vs. corte",
+  ],
+  legalBasis: "Edital MEC/SESu nº 86/2026",
+  shareUrl: "https://vstiago.github.io/estudante-br/#sisu",
+}});
+assert.equal(safe.ok, true);
+assert.equal(safe.payload.highlights.length, 2);
+assert.ok(!safe.payload.highlights.some((h) => h.includes("aluno@escola.br")));
+
+// 2. avaliarEstrategiaDuasOpcoes
+const incomplete = avaliarEstrategiaDuasOpcoes({{ co_ies: 1, co_curso: 2 }}, null);
+assert.equal(incomplete.perfil_estrategia, "incompleta");
+
+const dup = avaliarEstrategiaDuasOpcoes(
+  {{ co_ies: 1, co_curso: 2, campus: "A", turno: "Matutino" }},
+  {{ co_ies: 1, co_curso: 2, campus: "A", turno: "Matutino" }},
+);
+assert.equal(dup.perfil_estrategia, "duplicada");
+
+const inelig = avaliarEstrategiaDuasOpcoes(
+  {{ co_ies: 1, co_curso: 2, elegivel_minimos: false }},
+  {{ co_ies: 1, co_curso: 3, elegivel_minimos: false }},
+);
+assert.equal(inelig.perfil_estrategia, "inelegivel");
+
+const bothPass = avaliarEstrategiaDuasOpcoes(
+  {{
+    co_ies: 1, co_curso: 2, campus: "A", turno: "Matutino",
+    elegivel_minimos: true, melhor_margem_corte: 12.5,
+  }},
+  {{
+    co_ies: 1, co_curso: 3, campus: "A", turno: "Noturno",
+    elegivel_minimos: true, melhor_margem_corte: 25.0,
+  }},
+);
+assert.equal(bothPass.perfil_estrategia, "conservadora_risco_espera");
+assert.equal(bothPass.risco_lista_espera, true);
+
+const trap2nd = avaliarEstrategiaDuasOpcoes(
+  {{
+    co_ies: 1, co_curso: 2, campus: "A", turno: "Matutino",
+    elegivel_minimos: true, melhor_margem_corte: -14.0,
+  }},
+  {{
+    co_ies: 1, co_curso: 3, campus: "B", turno: "Noturno",
+    elegivel_minimos: true, melhor_margem_corte: 18.0,
+  }},
+);
+assert.equal(trap2nd.perfil_estrategia, "equilibrada");
+assert.equal(trap2nd.risco_lista_espera, true);
+
+const bothBelow = avaliarEstrategiaDuasOpcoes(
+  {{
+    co_ies: 1, co_curso: 2, campus: "A", turno: "Matutino",
+    elegivel_minimos: true, melhor_margem_corte: -12.0,
+  }},
+  {{
+    co_ies: 1, co_curso: 3, campus: "B", turno: "Noturno",
+    elegivel_minimos: true, melhor_margem_corte: -5.0,
+  }},
+);
+assert.equal(bothBelow.perfil_estrategia, "ambiciosa_dupla");
+assert.equal(bothBelow.risco_lista_espera, false);
+
+// 3. webmcp upgraded descriptions
+const tools = buildWebMcpTools({{ paramsData }});
+assert.equal(tools.length, 22);
+for (const tool of tools) {{
+  assert.ok(tool.description.length >= 60, tool.name);
+}}
+console.log("V06_NODE_OK");
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "V06_NODE_OK" in proc.stdout

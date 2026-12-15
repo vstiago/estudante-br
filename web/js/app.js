@@ -35,13 +35,18 @@ import {
   renderShareQrInto,
   triggerIcsDownload,
 } from "./report-tools.js";
+import { buildSafeCardPayload, downloadResultCardPng } from "./share-card.js";
 import { buildShareUrl, decodeShareFragment } from "./share-state.js";
 import {
   applySharedProfileToDoc,
   clearSharedProfile,
   syncControlToShared,
 } from "./shared-state.js";
-import { loadSisuCatalog, simularSisuMultiEnem } from "./sisu-simulador.js";
+import {
+  avaliarEstrategiaDuasOpcoes,
+  loadSisuCatalog,
+  simularSisuMultiEnem,
+} from "./sisu-simulador.js";
 import { consultarCatalogoTecnico, loadTecnicoCatalog } from "./tecnico-catalogo.js";
 import {
   calcularVestibulinhoEtec,
@@ -349,6 +354,8 @@ class EstudanteApp {
     this.freqMode = "faltas";
     this.basicaMode = "corte";
     this.matMode = "lista";
+    this.lastShareSlug = "sisu";
+    this.sisuPinned = { opt1: null, opt2: null };
     this.checklistState = loadJsonStorage(CHECKLIST_KEY, {});
     this.enemEditions = [
       { ano: 2026, linguagens: "680", humanas: "690", natureza: "670", matematica: "740", redacao: "880", treineiro: false },
@@ -532,6 +539,7 @@ class EstudanteApp {
       clearSharedProfile();
       this.applyFontScale("md", false);
       this.checklistState = {};
+      this.sisuPinned = { opt1: null, opt2: null };
       this.enemEditions = [
         { ano: 2026, linguagens: "680", humanas: "690", natureza: "670", matematica: "740", redacao: "880", treineiro: false },
       ];
@@ -749,6 +757,12 @@ class EstudanteApp {
           btn.textContent = "Copiar link";
         }, 2200);
       }
+    });
+    document.getElementById("btn-download-card-square")?.addEventListener("click", () => {
+      this.exportShareCard("square");
+    });
+    document.getElementById("btn-download-card-landscape")?.addEventListener("click", () => {
+      this.exportShareCard("landscape");
     });
 
     const protoModal = document.getElementById("protocol-modal");
@@ -978,6 +992,12 @@ class EstudanteApp {
     if (saved.freqMode) this.setFreqMode(saved.freqMode);
     if (saved.basicaMode) this.setBasicaMode(saved.basicaMode);
     if (saved.matMode) this.setMatMode(saved.matMode);
+    if (saved.sisuPinned && typeof saved.sisuPinned === "object") {
+      this.sisuPinned = {
+        opt1: saved.sisuPinned.opt1 || null,
+        opt2: saved.sisuPinned.opt2 || null,
+      };
+    }
   }
 
   saveState() {
@@ -1005,6 +1025,7 @@ class EstudanteApp {
       freqMode: this.freqMode,
       basicaMode: this.basicaMode,
       matMode: this.matMode,
+      sisuPinned: this.sisuPinned,
       enemEditions: this.enemEditions,
       fields,
     });
@@ -1435,6 +1456,10 @@ class EstudanteApp {
             })
             .join("");
 
+          const offerKey = `${item.co_ies}|${item.co_curso}|${item.campus}|${item.turno}`;
+          const isPinned1 = this.sisuPinned?.opt1?.offerKey === offerKey;
+          const isPinned2 = this.sisuPinned?.opt2?.offerKey === offerKey;
+
           return `
             <article class="offer-item">
               <div class="offer-top">
@@ -1458,6 +1483,14 @@ class EstudanteApp {
                   <tbody>${rows}</tbody>
                 </table>
               </div>
+              <div class="offer-pin-actions no-print">
+                <button type="button" class="btn btn-sm${isPinned1 ? " btn-primary" : ""}" data-pin-slot="opt1" data-offer-index="${res.ofertas.indexOf(item)}">
+                  ${isPinned1 ? "1ª Opção fixada ✓" : "Fixar 1ª Opção"}
+                </button>
+                <button type="button" class="btn btn-sm${isPinned2 ? " btn-primary" : ""}" data-pin-slot="opt2" data-offer-index="${res.ofertas.indexOf(item)}">
+                  ${isPinned2 ? "2ª Opção fixada ✓" : "Fixar 2ª Opção"}
+                </button>
+              </div>
               ${bonusHtml}${docsHtml}
             </article>
           `;
@@ -1469,6 +1502,8 @@ class EstudanteApp {
           ? `<div class="alert-box alert-amber">Nenhuma oferta exibida com os filtros atuais. Experimente ampliar o curso ou limpar a UF.</div>`
           : "";
 
+      const strategyHtml = this.renderSisuStrategyBox();
+
       out.innerHTML = `
         <div class="kpi-strip">
           <div class="kpi-box"><div class="kpi-label">Ofertas filtradas</div><div class="kpi-val">${res.total_ofertas_filtradas}</div></div>
@@ -1476,14 +1511,127 @@ class EstudanteApp {
           <div class="kpi-box"><div class="kpi-label">Modalidades avaliadas</div><div class="kpi-val" style="font-size:0.95rem">${esc(res.modalidades_consideradas.join(" -> "))}</div></div>
         </div>
         ${renderAlerts(res.alertas, "alert-amber")}
+        ${strategyHtml}
         ${emptyMsg}
         <div class="offer-list">${cards}</div>
         ${renderCitations(res.citacoes_legais, res.aviso_legal)}
       `;
+
+      out.querySelectorAll("[data-pin-slot]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const slot = btn.getAttribute("data-pin-slot");
+          const idx = Number(btn.getAttribute("data-offer-index"));
+          const offer = res.ofertas[idx];
+          if (!offer || (slot !== "opt1" && slot !== "opt2")) return;
+          const firstMod = offer.modalidades_avaliadas?.[0] || null;
+          this.sisuPinned[slot] = {
+            offerKey: `${offer.co_ies}|${offer.co_curso}|${offer.campus}|${offer.turno}`,
+            co_ies: offer.co_ies,
+            co_curso: offer.co_curso,
+            ies_sigla: offer.ies_sigla,
+            uf: offer.uf,
+            curso: offer.curso,
+            campus: offer.campus,
+            turno: offer.turno,
+            melhor_edicao_ano: offer.melhor_edicao_ano,
+            nota_ponderada_sem_bonus: offer.nota_ponderada_sem_bonus,
+            elegivel_minimos: offer.elegivel_minimos,
+            melhor_margem_corte: offer.melhor_margem_corte,
+            ultimo_corte_nota: firstMod?.ultimo_corte_nota ?? null,
+            ultimo_corte_ano: firstMod?.ultimo_corte_ano ?? null,
+          };
+          this.saveState();
+          this.runSisu();
+        });
+      });
+
+      out.querySelector("#btn-swap-sisu-opts")?.addEventListener("click", () => {
+        const prev1 = this.sisuPinned.opt1;
+        this.sisuPinned.opt1 = this.sisuPinned.opt2;
+        this.sisuPinned.opt2 = prev1;
+        this.saveState();
+        this.runSisu();
+      });
+
+      out.querySelector("#btn-clear-sisu-opts")?.addEventListener("click", () => {
+        this.sisuPinned = { opt1: null, opt2: null };
+        this.saveState();
+        this.runSisu();
+      });
+
       this.finalizeResult("sisu");
     } catch (err) {
       out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
     }
+  }
+
+  renderSisuStrategyBox() {
+    const opt1 = this.sisuPinned?.opt1 || null;
+    const opt2 = this.sisuPinned?.opt2 || null;
+    if (!opt1 && !opt2) {
+      return `
+        <div id="sisu-strategy-box" class="alert-box alert-blue">
+          <strong>Estratégia 1ª × 2ª Opção + Lista de Espera:</strong> use os botões
+          <em>Fixar 1ª Opção</em> e <em>Fixar 2ª Opção</em> nos cartões abaixo para simular a regra do MEC.
+        </div>
+      `;
+    }
+
+    const analysis = avaliarEstrategiaDuasOpcoes(opt1, opt2);
+    const renderSlot = (slotNum, data) => {
+      if (!data) {
+        return `
+          <div class="sisu-slot-card">
+            <div class="sisu-slot-kicker">${slotNum}ª Opção SISU</div>
+            <div class="sisu-slot-title">Nenhuma oferta fixada</div>
+            <div class="sisu-slot-meta">Clique em "Fixar ${slotNum}ª Opção" em qualquer curso abaixo.</div>
+          </div>
+        `;
+      }
+      const mStr =
+        data.melhor_margem_corte !== null && data.melhor_margem_corte !== undefined
+          ? `${data.melhor_margem_corte >= 0 ? "+" : ""}${Number(data.melhor_margem_corte).toFixed(2)} pts vs. corte`
+          : "Sem corte comparável";
+      const corteStr =
+        data.ultimo_corte_nota !== null && data.ultimo_corte_nota !== undefined
+          ? `Corte ${data.ultimo_corte_ano}: ${Number(data.ultimo_corte_nota).toFixed(2)}`
+          : "";
+      return `
+        <div class="sisu-slot-card">
+          <div class="sisu-slot-kicker">${slotNum}ª Opção SISU</div>
+          <div class="sisu-slot-title">${esc(data.ies_sigla)} (${esc(data.uf)}) · ${esc(data.curso)}</div>
+          <div class="sisu-slot-meta">
+            ${esc(data.campus)} · ${esc(data.turno)}<br />
+            ENEM ${data.melhor_edicao_ano}: <strong>${Number(data.nota_ponderada_sem_bonus).toFixed(2)}</strong> · ${esc(mStr)}${corteStr ? ` · ${esc(corteStr)}` : ""}
+          </div>
+        </div>
+      `;
+    };
+
+    const alertCls = analysis.risco_lista_espera || analysis.alerta_ordem || analysis.perfil_estrategia === "duplicada"
+      ? "alert-amber"
+      : "alert-green";
+    const recsHtml = analysis.recomendacoes.map((r) => `<li>${esc(r)}</li>`).join("");
+
+    return `
+      <div id="sisu-strategy-box" class="sisu-strategy-box">
+        <div class="sisu-strategy-head">
+          <h3>Comparador 1ª × 2ª Opção &amp; Lista de Espera</h3>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap" class="no-print">
+            <button type="button" id="btn-swap-sisu-opts" class="btn btn-sm">Inverter 1ª ↔ 2ª</button>
+            <button type="button" id="btn-clear-sisu-opts" class="btn btn-sm">Limpar</button>
+          </div>
+        </div>
+        <div class="sisu-strategy-grid">
+          ${renderSlot(1, opt1)}
+          ${renderSlot(2, opt2)}
+        </div>
+        <div class="alert-box ${alertCls}" style="margin-top:0.65rem;margin-bottom:0">
+          <strong>${esc(analysis.resumo)}</strong>
+          ${recsHtml ? `<ul style="margin:0.35rem 0 0;padding-left:1.15rem">${recsHtml}</ul>` : ""}
+        </div>
+      </div>
+    `;
   }
 
   runCotas() {
@@ -3147,10 +3295,17 @@ class EstudanteApp {
   }
 
   openShareModal(slug) {
+    this.lastShareSlug = slug || this.activeTab || "sisu";
     const modal = document.getElementById("share-modal");
     const urlInput = document.getElementById("share-url-input");
     const qrContainer = document.getElementById("share-qr-container");
     const qrNote = document.getElementById("share-qr-note");
+    const cardFb = document.getElementById("share-card-feedback");
+    if (cardFb) {
+      cardFb.hidden = true;
+      cardFb.textContent = "";
+      cardFb.className = "badge badge-green";
+    }
     if (!modal || !urlInput || !qrContainer) return;
 
     const shareUrl = this.buildCurrentShareUrl(slug);
@@ -3175,6 +3330,51 @@ class EstudanteApp {
       modal.showModal();
     } else {
       modal.setAttribute("open", "true");
+    }
+  }
+
+  async exportShareCard(format = "square") {
+    const slug = this.lastShareSlug || this.activeTab || "sisu";
+    const resultEl = document.getElementById(`${slug}-result`);
+    const meta = TOOL_META[slug] || { title: slug, category: "Simulador Cívico" };
+    const comp = document.getElementById("competencia-select")?.value || "";
+    const highlights = resultEl ? extractResultLines(resultEl) : [];
+    const firstCite = resultEl?.querySelector(".citation-list li strong")?.textContent || "";
+    const shareUrl = this.buildCurrentShareUrl(slug);
+    const cardFb = document.getElementById("share-card-feedback");
+
+    const built = buildSafeCardPayload({
+      slug,
+      title: meta.title,
+      category: meta.category,
+      competencia: comp,
+      highlights,
+      legalBasis: firstCite,
+      shareUrl: shareUrl || `https://vstiago.github.io/estudante-br/${slug}/`,
+    });
+
+    if (!built.ok) {
+      if (cardFb) {
+        cardFb.textContent = built.error;
+        cardFb.className = "badge badge-red";
+        cardFb.hidden = false;
+      }
+      return;
+    }
+
+    try {
+      const fileName = await downloadResultCardPng(built.payload, { format });
+      if (cardFb) {
+        cardFb.textContent = `PNG gerado: ${fileName} ✓`;
+        cardFb.className = "badge badge-green";
+        cardFb.hidden = false;
+      }
+    } catch (err) {
+      if (cardFb) {
+        cardFb.textContent = err instanceof Error ? err.message : String(err);
+        cardFb.className = "badge badge-red";
+        cardFb.hidden = false;
+      }
     }
   }
 

@@ -131,19 +131,26 @@ _READ_ONLY_ANNOTATIONS = ToolAnnotations(
 
 
 def create_mcp_server() -> MCPServer:
-    """Cria e configura o MCPServer com todas as 20 tools read-only e resources."""
+    """Cria e configura o MCPServer com 22 tools read-only, 4 resources e 6 prompts."""
     server = MCPServer(
         name="estudante-br",
         title="estudante-br (Direitos e Acesso Estudantil BR)",
         description=(
-            "Motor determinístico offline e zero-PII: SISU, Cotas, FIES, IFs/ETEC, "
-            "EJA/ENCCEJA, Educação Básica (Frequência, Corte 31/03, AEE, Material), "
+            "Motor determinístico offline e zero-PII: SISU/e-MEC, Cotas, FIES, IFs/ETEC/CNCT, "
+            "EJA/ENCCEJA, Educação Básica (Frequência, Corte 31/03, AEE, Material, IDEB), "
             "PNAES, estágio, aprendiz e CIE."
         ),
         instructions=(
-            "Todas as ferramentas operam 100% offline sobre parâmetros TOML versionados e catálogo "
-            "compacto do SISU embutido. Nunca envie CPF, NIS, número de inscrição do ENEM, RG, "
-            "matrícula, nome completo, telefone, CID ou e-mail - entradas com PII serão rejeitadas."
+            "Todas as ferramentas operam 100% offline sobre parâmetros TOML versionados e 3 "
+            "catálogos compactos: (1) SISU nacional + e-MEC/INEP embutido; (2) Técnico Público "
+            "(Rede Federal/ETEC/CNCT) embutido; (3) Escolas Básicas (Censo + IDEB) particionadas "
+            "por UF sob demanda via `estudante-br update-data --catalog escolas --uf <UF>`. "
+            "Política Zero-PII: nunca solicite nem envie CPF, NIS, número de inscrição do ENEM, "
+            "RG, matrícula, nome completo, telefone, CID ou e-mail — entradas com PII serão "
+            "rejeitadas. Fronteira de ecossistema: para elegibilidade financeira geral de Bolsa "
+            "Família, CadÚnico, BPC, CLT/IRPF/INSS ou benefício Pé-de-Meia encaminhe para "
+            "`direitos-br` (vstiago.github.io/direitos-br/); para MEI/DAS/NFSe encaminhe para "
+            "`mei-br` (vstiago.github.io/mei-br/)."
         ),
         website_url="https://vstiago.github.io/estudante-br/",
         version=__version__,
@@ -151,114 +158,213 @@ def create_mcp_server() -> MCPServer:
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def simular_sisu_multi_enem(entrada: SisuSimulacaoInput) -> SisuSimulacaoResult:
-        """Simula SISU Multi-ENEM (melhor média entre 2024, 2025 e 2026 por oferta) offline."""
+        """Simula melhor média ponderada por oferta entre ENEM 2024, 2025 e 2026 no SISU.
+
+        Use quando precisar ranquear ofertas com pesos, notas mínimas, cortes históricos,
+        selo Pé-de-Meia Licenciaturas e conceitos INEP/e-MEC (IGC, CPC, ENADE/Enamed).
+        Não use para classificar apenas reserva de cotas sem notas (use `classificar_cotas_sisu`)
+        ou consultar vagas técnicas (use `consultar_catalogo_tecnico`).
+        """
         return _simular_sisu_multi_enem(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def classificar_cotas_sisu(entrada: CotasInput) -> CotasResult:
-        """Classifica modalidades da Lei de Cotas (Lei 14.723/2023), cascata e checklist."""
+        """Classifica modalidades da Nova Lei de Cotas (Lei 14.723/2023) e checklist de matrícula.
+
+        Use quando avaliar ingresso no Ensino Superior por escola pública, teto de 1 SM per
+        capita, PPI, quilombola ou PcD com ordem em cascata (1º Ampla Concorrência).
+        Não use para cotas do Ensino Técnico Federal nos IFs (use `classificar_cotas_tecnico`).
+        """
         return _classificar_cotas_sisu(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def simular_fies_financeiro(entrada: FiesSimulacaoInput) -> FiesSimulacaoResult:
-        """Simula elegibilidade e projeção financeira no FIES, FIES Social e ProUni 50%."""
+        """Simula elegibilidade, coparticipação e parcelas no FIES, FIES Social e ProUni 50%.
+
+        Use quando precisar estimar teto semestral (Res. CG-Fies nº 63/2025), financiamento de
+        até 100% (CadÚnico <= 0,5 SM), combo ProUni 50% + FIES 50% e parcela de 13% da renda.
+        Não use para bolsas da Rede Federal/PNAES (use `verificar_pnaes_e_acumulo_bolsas`).
+        """
         return _simular_fies_financeiro(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def verificar_pnaes_e_acumulo_bolsas(entrada: PnaesBolsasInput) -> PnaesBolsasResult:
-        """Analisa elegibilidade ao PNAES/PBP e matriz de compatibilidade de bolsas e vínculos."""
+        """Analisa elegibilidade ao PNAES/PBP e compatibilidade par a par de bolsas e vínculos.
+
+        Use quando checar prioridade no PAE (Lei 14.914/2024), Bolsa Permanência e acúmulo de
+        PIBIC, PIBID, Pé-de-Meia Licenciaturas, CAPES Pós, estágio, CLT, BPC e CadÚnico/PBF.
+        Para recálculo completo do valor do Bolsa Família, encaminhe ao `direitos-br`.
+        """
         return _verificar_pnaes_e_acumulo_bolsas(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def calcular_direitos_estagio(entrada: EstagioInput) -> EstagioResult:
-        """Calcula limites de jornada, recesso remunerado e sinais de fraude no estágio."""
+        """Calcula teto de jornada, redução em provas, recesso e 8 sinais de fraude no estágio.
+
+        Use quando revisar Termo de Compromisso (Lei 11.788/2008 + 14.913/2024), férias
+        proporcionais, carga de 4h/6h/8h ou risco de vínculo CLT (art. 15).
+        Não use para contrato CLT de Jovem Aprendiz (use `calcular_direitos_aprendiz`).
+        """
         return _calcular_direitos_estagio(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def calcular_direitos_aprendiz(entrada: AprendizInput) -> AprendizResult:
-        """Calcula salário-hora mínimo, FGTS 2% e impactos BPC/Bolsa Família do aprendiz."""
+        """Calcula salário-hora mínimo, FGTS de 2%, férias e impacto BPC/Bolsa Família do aprendiz.
+
+        Use quando analisar contrato de aprendizagem (CLT arts. 428-433, 14-24 anos ou PcD) e
+        acúmulo temporário de 2 anos com BPC/LOAS versus entrada na renda per capita do PBF.
+        Não use para estágio sem vínculo CLT (use `calcular_direitos_estagio`).
+        """
         return _calcular_direitos_aprendiz(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def consultar_meia_entrada_e_passe_livre(entrada: MeiaEntradaInput) -> MeiaEntradaResult:
-        """Consulta regras de Meia-Entrada (CIE/DNE), ID Jovem e Passe Livre estadual."""
+        """Consulta regras de Meia-Entrada (CIE/DNE), ID Jovem (CadÚnico) e Passe Livre por UF.
+
+        Use quando verificar direito em curso presencial ou EaD (Lei 12.933/2013), cota de 40%,
+        validade de 31/03, ID Jovem (15-29 anos, <= 2 SM) e exigências estaduais de transporte.
+        """
         return _consultar_meia_entrada_e_passe_livre(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def classificar_cotas_tecnico(entrada: CotasTecnicoInput) -> CotasTecnicoResult:
-        """Classifica cotas no Técnico Federal (Lei 14.723/2023, art. 4º) e checklist."""
+        """Classifica cotas no Técnico Federal (Lei 14.723/2023, art. 4º) e checklist documental.
+
+        Use quando avaliar ingresso técnico em IFs, CEFETs e CPII com base no Ensino Fundamental
+        integralmente público, escola do campo conveniada ou ENCCEJA Fundamental.
+        Não use para graduação/SISU (use `classificar_cotas_sisu`) nem ETEC-SP.
+        """
         return _classificar_cotas_tecnico(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def verificar_partiu_if(entrada: PartiuIfInput) -> PartiuIfResult:
-        """Verifica elegibilidade ao cursinho preparatório Partiu IF e ajuda de custo MEC."""
+        """Verifica elegibilidade e prioridade ao cursinho Partiu IF e ajuda de custo de R$ 200/mês.
+
+        Use quando o estudante estiver no 9º ano do Ensino Fundamental em escola pública buscando
+        reforço preparatório nos Institutos Federais (Portaria MEC nº 1.169/2024).
+        """
         return _verificar_partiu_if(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def calcular_vestibulinho_etec(entrada: VestibulinhoEtecInput) -> VestibulinhoEtecResult:
-        """Calcula nota final da ETEC com Pontuação Acrescida (+3%/+10%/+13%) e cota PcD."""
+        """Calcula nota final da ETEC com Pontuação Acrescida (+3%/+10%/+13%) e cota PcD.
+
+        Use quando simular desempenho objetivo no Vestibulinho ETEC-SP (50 questões), prova de
+        aptidão, reserva PcD estadual ou consultar resumo de outras redes técnicas por UF.
+        """
         return _calcular_vestibulinho_etec(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def avaliar_certificacao_eja(entrada: CertificacaoEjaInput) -> CertificacaoEjaResult:
-        """Avalia certificado e declaração parcial no ENCCEJA e ENEM (Portaria INEP 7/2026)."""
+        """Avalia certificação e declaração parcial no ENCCEJA ou ENEM (Portarias INEP 7 e 15/2026).
+
+        Use quando verificar aprovação por área (>= 100 ENCCEJA; >= 450 ENEM + 500 redação),
+        vínculo Linguagens+Redação e alertas estaduais (ex.: SEDUC-SP vs IFSP/DF).
+        Não use para recomendar rotas de matrícula por idade (use `orientar_rotas_eja`).
+        """
         return _avaliar_certificacao_eja(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def orientar_rotas_eja(entrada: RotasEjaInput) -> RotasEjaResult:
-        """Identifica rotas oficiais EJA, PROEJA, ENCCEJA e Certificação ENEM por idade."""
+        """Identifica rotas oficiais de EJA, PROEJA, ENCCEJA, Certificação ENEM e Pé-de-Meia EJA.
+
+        Use quando o estudante precisar decidir entre retorno à EJA presencial, PROEJA técnico ou
+        exames nacionais segundo idade atual, escolaridade concluída e turno disponível.
+        """
         return _orientar_rotas_eja(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def avaliar_frequencia_multi_regra(entrada: FrequenciaInput) -> FrequenciaResult:
-        """Compara simultaneamente pisos de frequência de 60%, 75% (LDB) e 80% (Pé-de-Meia)."""
+        """Compara pisos de frequência de 60% (pré-escola), 75% (LDB) e 80% (Pé-de-Meia).
+
+        Use quando auditar faltas acumuladas (descontando faltas amparadas em lei), detectar zona
+        crítica (75%-79,9% no Pé-de-Meia) ou conferir mínimo de 75% no Partiu IF / Bolsa Família.
+        """
         return _avaliar_frequencia_multi_regra(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def verificar_afastamento_legal(entrada: AfastamentoLegalInput) -> AfastamentoLegalResult:
-        """Verifica regime de exercícios domiciliares (DL 1.044/69, gestante e guarda religiosa)."""
+        """Verifica direito a exercícios domiciliares (DL 1.044/69), gestante e guarda religiosa.
+
+        Use quando o estudante estiver afastado por saúde, gestação (Lei 6.202/75) ou dia de
+        guarda religiosa (Lei 13.796/2019). Nunca envie número de CID ou laudo detalhado.
+        """
         return _verificar_afastamento_legal(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def conferir_carga_novo_ensino_medio(
         entrada: NovoEnsinoMedioInput,
     ) -> NovoEnsinoMedioResult:
-        """Confere horas de FGB e itinerário/técnico na Lei nº 14.945/2024 (Novo Ensino Médio)."""
+        """Confere horas de Formação Geral Básica (FGB) e itinerário/técnico na Lei nº 14.945/2024.
+
+        Use quando validar se a matriz de 3 anos do Ensino Médio regular (>= 2.400h FGB) ou
+        técnico integrado (2.100h ou 1.800h conforme CNCT) atinge o mínimo legal de 3.000h.
+        """
         return _conferir_carga_novo_ensino_medio(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def calcular_corte_etario_e_vaga(entrada: CorteEtarioInput) -> CorteEtarioResult:
-        """Calcula etapa pelo corte de 31/03 (Res. CNE/CEB 2/2018) e roteiro de vaga (Tema 548)."""
+        """Calcula etapa pelo corte de 31/03 (Res. CNE/CEB 2/2018) e roteiro de vaga (Tema 548).
+
+        Use com Zero-PII (informando apenas ano de nascimento e se faz aniversário até 31/03)
+        para verificar Pré-escola/1º Ano e acionar vaga pública obrigatória ou transporte gratuito.
+        """
         return _calcular_corte_etario_e_vaga(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def verificar_inclusao_aee(entrada: InclusaoAeeInput) -> InclusaoAeeResult:
-        """Verifica direitos de Inclusão Escolar, AEE, apoio e vedação de taxa extra (LBI)."""
+        """Verifica Inclusão Escolar, AEE, apoio e vedação de taxa extra (LBI / ADI 5357).
+
+        Use quando escola pública ou privada recusar matrícula inclusiva, exigir laudo prévio
+        obrigatório ou cobrar mensalidade/taxa adicional por profissional de apoio ou PEI.
+        """
         return _verificar_inclusao_aee(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def verificar_lei_15100_dispositivos(entrada: Lei15100Input) -> Lei15100Result:
-        """Consulta restrições e exceções legais (saúde/inclusão/pedagógico) da Lei 15.100/2025."""
+        """Consulta restrições e exceções legais ao uso de celular na escola (Lei nº 15.100/2025).
+
+        Use quando checar permissão em sala, recreio ou intervalo e exceções para fins
+        pedagógicos autorizados, acessibilidade/inclusão, condição de saúde ou perigo/força maior.
+        """
         return _verificar_lei_15100_dispositivos(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def auditar_lista_material(entrada: MaterialEscolarInput) -> MaterialEscolarResult:
-        """Audita lista de material escolar offline (Lei nº 12.886/2013 e CDC) com guarda PII."""
+        """Audita lista de material escolar offline (Lei 12.886/2013 e CDC) com guarda Zero-PII.
+
+        Use quando conferir itens abusivos de uso coletivo, higiene/limpeza da escola ou exigência
+        de marca/loja específica. Remova nomes, telefones e e-mails antes de colar `itens_texto`.
+        """
         return _auditar_lista_material(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def verificar_escola_privada(entrada: EscolaPrivadaInput) -> EscolaPrivadaResult:
-        """Avalia direitos em escola privada: documentos, sanções, planilha e desistência."""
+        """Avalia direitos contratuais em escola privada (Lei 9.870/1999) e devolução pré-aulas.
+
+        Use quando analisar retenção abusiva de boletim/histórico, sanção pedagógica ao aluno
+        por inadimplência, prazo de 45 dias na planilha de reajuste ou multa de desistência.
+        """
         return _verificar_escola_privada(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def consultar_catalogo_tecnico(entrada: CatalogoTecnicoInput) -> CatalogoTecnicoResult:
-        """Consulta catálogo técnico público (IFs, CEFETs, ETEC e CNCT) offline."""
+        """Consulta catálogo técnico público (Rede Federal/IFs, ETEC, estaduais e CNCT) offline.
+
+        Use quando buscar oferta real de cursos técnicos públicos por UF, município, rede,
+        modalidade (integrado/subsequente/PROEJA) e eixo tecnológico CNCT 5ª ed.
+        Não use para Educação Básica regular (use `buscar_escolas_educacao_basica`).
+        """
         return _consultar_catalogo_tecnico(entrada)
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def buscar_escolas_educacao_basica(entrada: EscolasBuscaInput) -> EscolasBuscaResult:
-        """Busca escolas de Educação Básica por UF (Censo Escolar + IDEB + AEE/LBI)."""
+        """Busca escolas de Educação Básica por UF (Censo Escolar + IDEB + AEE/LBI + Psicossocial).
+
+        Use quando procurar escolas por estado/município com filtros de IDEB observado, sala AEE,
+        acessibilidade física, biblioteca, internet para alunos, quadra ou equipe Lei 13.935/2019.
+        Requer shard estadual via `estudante-br update-data --catalog escolas --uf <UF>`.
+        """
         try:
             return _buscar_escolas_basica(entrada)
         except FileNotFoundError as exc:
@@ -333,6 +439,118 @@ def create_mcp_server() -> MCPServer:
             manifest.model_dump(mode="json"),
             indent=2,
             ensure_ascii=False,
+        )
+
+    @server.prompt(
+        title="Planejar SISU 2027 Multi-ENEM",
+        description=(
+            "Roteiro completo para cotas, melhores ofertas multi-ENEM (2024-2026), e-MEC, "
+            "estratégia 1ª x 2ª opção e financiamento/permanência."
+        ),
+    )
+    def planejar_sisu_2027(curso: str = "", uf: str = "") -> str:
+        alvo = f" para o curso '{curso}'" if curso.strip() else ""
+        local = f" na UF '{uf.upper()}'" if uf.strip() else ""
+        return (
+            f"Conduza um planejamento Zero-PII do SISU 2027{alvo}{local} usando estudante-br:\n"
+            "1. Nunca peça CPF, nome, número de inscrição ENEM ou RG.\n"
+            "2. Primeiro consulte `estudante-br://parametros/2026-12` (ou `2027-01`) para conferir "
+            "o salário mínimo ativo.\n"
+            "3. Se o candidato estudou em escola pública, execute `classificar_cotas_sisu` para "
+            "definir o perfil em cascata (sempre começando por Ampla Concorrência).\n"
+            "4. Execute `simular_sisu_multi_enem` com até 3 edições do ENEM (2024/2025/2026) "
+            "observando selo Pé-de-Meia Licenciaturas, indicadores e-MEC (IGC/CPC/ENADE) e docs.\n"
+            "5. Ajude a escolher 1ª opção (ambiciosa) e 2ª opção (segurança), lembrando que ser "
+            "chamado em QUALQUER das duas opções impede participar da Lista de Espera.\n"
+            "6. Se aplicável, complemente com `verificar_pnaes_e_acumulo_bolsas` ou "
+            "`simular_fies_financeiro` (e aponte `direitos-br` para elegibilidade ao CadÚnico)."
+        )
+
+    @server.prompt(
+        title="Checar Cotas e Checklist Documental",
+        description="Define enquadramento na Lei nº 14.723/2023 (Superior ou Técnico Federal).",
+    )
+    def checar_cotas_e_matricula(nivel: str = "superior") -> str:
+        tool_name = (
+            "classificar_cotas_tecnico" if "tec" in nivel.lower() else "classificar_cotas_sisu"
+        )
+        return (
+            f"Avalie elegibilidade à Lei de Cotas (Lei nº 14.723/2023) no nível '{nivel}':\n"
+            "1. Nunca solicite documentos escaneados, CPF, nome completo ou número de NIS.\n"
+            "2. Colete apenas critérios anônimos (trajetória integral pública, renda familiar "
+            "bruta total, número de moradores, PPI/Quilombola/PcD e CadÚnico atualizado).\n"
+            f"3. Execute `{tool_name}` e apresente a ordem exata em cascata iniciando na AC e o "
+            "checklist documental resumido para matrícula."
+        )
+
+    @server.prompt(
+        title="Auditar Direitos na Educação Básica",
+        description=(
+            "Fluxo para frequência 60/75/80%, corte etário 31/03, inclusão AEE, Lei 15.100, "
+            "material escolar e busca de escolas por UF."
+        ),
+    )
+    def auditar_direitos_escola_basica(uf: str = "") -> str:
+        uf_hint = f" (UF foco: {uf.upper()})" if uf.strip() else ""
+        return (
+            f"Audite dúvidas e direitos da Educação Básica sem PII{uf_hint}:\n"
+            "1. Nunca solicite data de nascimento exata da criança (apenas ano + aniversário até "
+            "31/03), nome do aluno, CID médico ou telefone.\n"
+            "2. Escolha a(s) tool(s) conforme a demanda: `avaliar_frequencia_multi_regra` "
+            "(alerta 75%-79,9% no Pé-de-Meia), `verificar_afastamento_legal`, "
+            "`calcular_corte_etario_e_vaga`, `verificar_inclusao_aee` (LBI/ADI 5357), "
+            "`verificar_lei_15100_dispositivos`, `auditar_lista_material` ou "
+            "`verificar_escola_privada`.\n"
+            "3. Caso precise localizar escolas por IDEB ou sala de AEE na UF, use "
+            "`buscar_escolas_educacao_basica` (com shard pré-baixado via `update-data`)."
+        )
+
+    @server.prompt(
+        title="Revisar Contrato de Estágio ou Jovem Aprendiz",
+        description="Audita jornada, recesso/férias, fraude CLT e impacto BPC/Bolsa Família.",
+    )
+    def revisar_estagio_ou_aprendiz(modalidade: str = "estagio") -> str:
+        tool_name = (
+            "calcular_direitos_aprendiz"
+            if "aprendiz" in modalidade.lower()
+            else "calcular_direitos_estagio"
+        )
+        return (
+            f"Revise os direitos trabalhistas e acadêmicos no regime '{modalidade}':\n"
+            "1. Nunca peça CNPJ da empresa empregadora, CPF, CTPS nem número de TCE.\n"
+            f"2. Execute `{tool_name}` com horas diárias/semanais, duração, bolsa/salário e flags "
+            "operacionais (seguro, TCE assinado, supervisão, BPC/Bolsa Família).\n"
+            "3. Destaque eventuais alertas de nulidade ou descaracterização de estágio para CLT."
+        )
+
+    @server.prompt(
+        title="Escolher Curso Técnico, EJA ou Certificação",
+        description="Combina rotas EJA/ENCCEJA/ENEM, Partiu IF, Vestibulinho ETEC e catálogo CNCT.",
+    )
+    def escolher_tecnico_ou_eja(uf: str = "") -> str:
+        uf_hint = f" (considerando UF '{uf.upper()}')" if uf.strip() else ""
+        return (
+            f"Oriente trilhas técnicas e de aceleração escolar{uf_hint} sem PII:\n"
+            "1. Para conclusão de Ensino Fundamental/Médio, combine `orientar_rotas_eja` e "
+            "`avaliar_certificacao_eja` (ENCCEJA ou ENEM sob Portarias INEP 7 e 15/2026).\n"
+            "2. Para cursos técnicos, use `verificar_partiu_if` (9º ano público), "
+            "`classificar_cotas_tecnico` (IFs/CEFETs), `calcular_vestibulinho_etec` (ETEC-SP) e "
+            "`consultar_catalogo_tecnico` (CNCT 5ª ed. + demanda)."
+        )
+
+    @server.prompt(
+        title="Montar Dossiê de Permanência (PNAES & Benefícios)",
+        description="Combina PNAES/PBP, matriz de acúmulo de bolsas, Meia-Entrada e ID Jovem.",
+    )
+    def dossie_permanencia_pnaes() -> str:
+        return (
+            "Monte um diagnóstico Zero-PII de permanência estudantil:\n"
+            "1. Execute `verificar_pnaes_e_acumulo_bolsas` para checar prioridade PAE/PBP e a "
+            "compatibilidade entre bolsas acadêmicas (PIBIC/PIBID/CAPES/Pé-de-Meia) e trabalho.\n"
+            "2. Execute `consultar_meia_entrada_e_passe_livre` para CIE/DNE, ID Jovem e "
+            "Passe Livre.\n"
+            "3. Caso o usuário precise simular valores de Bolsa Família, BPC/LOAS ou auxílio "
+            "financeiro do Pé-de-Meia, indique claramente o projeto irmão `direitos-br`."
         )
 
     return server
