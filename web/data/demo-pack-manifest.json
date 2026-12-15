@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "pack_id": "demo-calibracao-mit-v1",
+  "title": "Pacote de Calibração Zero-Copyright (MIT — 12 Questões)",
+  "exam_type": "calibracao_mit",
+  "source_license": "MIT",
+  "copyright_notice": "Obra original e autoral de calibração do projeto estudante-br (licença MIT, zero material de terceiros).",
+  "contains_third_party_copyright": false,
+  "is_core_bundle_safe": true,
+  "total_questions": 12,
+  "sha256_gzip": "27250f61fd70b62caa3c6d45b306b8c4e933f92ba305e074767eb3b019f6bf23",
+  "sha256_json": "72c04f56fda920e981578b3ebf55b02f15df734e7653a43aafa2522feeff01ff",
+  "size_bytes": 3955
+}

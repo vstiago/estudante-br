@@ -55,6 +55,13 @@ AVISO_LEGAL_CATALOGOS = (
     "confirmadas diretamente na instituição de ensino ou secretaria de educação."
 )
 
+AVISO_LEGAL_ESTUDO = (
+    "Módulo estático, determinístico, Zero-AI e Zero-PII baseado na Grade Específica do INEP "
+    "(Cartilha do Participante do ENEM), algoritmo SM-2 e auditoria LDA (Lei nº 9.610/1998). "
+    "O linter estrutural opcional opera apenas em memória RAM sem persistir rascunhos e não "
+    "avalia profundidade argumentativa, pertinência temática nem desvios sutis de norma culta."
+)
+
 
 class LegalCitation(BaseModel):
     """Citação normativa estruturada a fonte oficial primária."""
@@ -125,6 +132,7 @@ __all__ = [
     "AVISO_LEGAL_ACESSO",
     "AVISO_LEGAL_BASICA",
     "AVISO_LEGAL_CATALOGOS",
+    "AVISO_LEGAL_ESTUDO",
     "AVISO_LEGAL_TECNICO_EJA",
     "AVISO_LEGAL_TRABALHO",
     "ActionStep",

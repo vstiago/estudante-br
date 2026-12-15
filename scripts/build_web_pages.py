@@ -505,6 +505,72 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             ),
         ),
     ),
+    ToolPageSpec(
+        slug="redacao",
+        short_title="Redação ENEM Zero-AI (5 Competências INEP & SISU)",
+        category="Estudo & Redação",
+        title="Redação ENEM: Grade INEP, Nota Zero e Impacto no SISU — estudante-br",
+        description=(
+            "Audite gatilhos de Nota Zero (<= 7 linhas), calcule C1 a C5 (5 elementos INEP), "
+            "meça o impacto na média do SISU e rode linter estrutural em RAM sem IA."
+        ),
+        og_alt="Redação ENEM Zero-AI: Grade INEP C1-C5, Nota Zero e SISU — estudante-br",
+        legal_summary=(
+            "Grade Específica de Correção da Redação do ENEM (INEP / Cartilha do Participante) "
+            "e Edital MEC/SESu nº 86/2026 (eliminação de edição com redação zero no SISU)."
+        ),
+        faqs=(
+            (
+                "O auditor de Redação ENEM envia meu rascunho para alguma IA externa?",
+                "Não. Toda a autoavaliação funciona 100% offline e sem IA; o linter estrutural "
+                "opcional analisa o texto apenas na RAM do navegador e nunca o grava ou "
+                "exporta.",
+            ),
+            (
+                "Como funciona a pontuação da Competência 5 (Proposta de Intervenção)?",
+                "Cada um dos cinco elementos obrigatórios do INEP (Agente, Ação, Meio/Modo, "
+                "Efeito/Finalidade e Detalhamento) soma 40 pontos, indo de 0 a 200 pontos.",
+            ),
+            (
+                "Por que tirar Nota Zero na redação impede participar do SISU Multi-ENEM?",
+                "Pelo Edital MEC nº 86/2026, edições com nota zero na redação são "
+                "automaticamente descartadas no cálculo da melhor média ponderada entre "
+                "2024, 2025 e 2026.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="estudo",
+        short_title="Simulados Offline, Caderno de Erros & Revisão SM-2",
+        category="Estudo & Redação",
+        title="Simulados Offline, Caderno de Erros e SM-2 Zero-PII — estudante-br",
+        description=(
+            "Resolva simulados offline sem cadastro com pacote autoral MIT, importe pacotes "
+            ".estudante-pack.json.gz verificados por SHA-256 e revise via SM-2 local."
+        ),
+        og_alt="Simulados Offline, Caderno de Erros e SM-2 Zero-PII — estudante-br",
+        legal_summary=(
+            "Algoritmo SuperMemo SM-2 local em IndexedDB Zero-PII e especificação "
+            ".estudante-pack.json.gz com auditoria de licenças pela Lei nº 9.610/1998 (LDA)."
+        ),
+        faqs=(
+            (
+                "O repositório distribui questões protegidas por direitos autorais?",
+                "Não. O núcleo embute apenas um pacote de calibração de 12 questões autorais "
+                "sob licença MIT; provas externas seguem o formato opt-in .estudante-pack.json.gz.",
+            ),
+            (
+                "Como o algoritmo SM-2 organiza meu Caderno de Erros offline?",
+                "Itens avaliados com qualidade abaixo de 3 retornam ao Caderno de Erros com "
+                "revisão em 1 dia; acertos expandem o intervalo conforme o Ease Factor >= 1,30.",
+            ),
+            (
+                "Como exportar ou apagar todo o meu histórico de estudo do navegador?",
+                "Você pode exportar ou restaurar um JSON anônimo a qualquer momento ou limpar "
+                "tudo com o botão 'Apagar meus dados locais' no topo da página.",
+            ),
+        ),
+    ),
 )
 
 
@@ -841,7 +907,7 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         f"        <p>{esc_desc}</p>\n"
         f"        <p><strong>Base legal:</strong> {html_lib.escape(page.legal_summary)}</p>\n"
         "        <p>Ative o JavaScript para simular offline no navegador ou volte para "
-        '<a href="../">todos os 14 módulos</a>.</p>\n'
+        '<a href="../">todos os 16 módulos</a>.</p>\n'
         "      </noscript>"
     )
     out = re.sub(

@@ -23,6 +23,7 @@ import {
 import { auditarListaMaterial, verificarEscolaPrivada } from "./material-escolar.js";
 import { consultarMeiaEntradaEPasseLivre } from "./meia-entrada.js";
 import { detectPII, foldText, formatBRL } from "./money.js";
+import { avaliarRubricaRedacaoEnem } from "./redacao.js";
 import {
   buildEstudanteCalendarIcs,
   buildPlainTextSummary,
@@ -35,6 +36,18 @@ import {
   renderShareQrInto,
   triggerIcsDownload,
 } from "./report-tools.js";
+import {
+  calcularRevisaoSm2,
+  decodePackArrayBuffer,
+  exportEstudoProgressJson,
+  getDefaultEstudoStore,
+  importEstudoProgressJson,
+  listDueAndErrorCards,
+  loadSameOriginPack,
+  recordStudyOutcome,
+  validarPacoteEstudante,
+  wipeEstudoStore,
+} from "./estudo-sm2.js";
 import { buildSafeCardPayload, downloadResultCardPng } from "./share-card.js";
 import { buildShareUrl, decodeShareFragment } from "./share-state.js";
 import {
@@ -76,6 +89,8 @@ const TAB_SLUGS = [
   "estagio",
   "aprendiz",
   "meia-entrada",
+  "redacao",
+  "estudo",
 ];
 
 const TOOL_META = {
@@ -93,6 +108,8 @@ const TOOL_META = {
   estagio: { title: "Lei do Estágio (11.788/2008): Jornada, Recesso & Fraude CLT", category: "Estágio & Direitos", showIcs: false },
   aprendiz: { title: "Jovem Aprendiz (CLT 428–433): Piso, FGTS 2% & BPC/PBF", category: "Estágio & Direitos", showIcs: false },
   "meia-entrada": { title: "Meia-Entrada (CIE/DNE), ID Jovem & Passe Livre por UF", category: "Estágio & Direitos", showIcs: false },
+  redacao: { title: "Redação ENEM Zero-AI (5 Competências INEP, Nota Zero & SISU)", category: "Estudo & Redação", showIcs: true },
+  estudo: { title: "Simulado Offline, Caderno de Erros & Revisão SM-2", category: "Estudo & Redação", showIcs: true },
 };
 
 const TRIAGE_GUIDES = {
@@ -136,6 +153,14 @@ const TRIAGE_GUIDES = {
       { slug: "estagio", label: "1. Lei do Estágio & Fraude CLT" },
       { slug: "aprendiz", label: "2. Jovem Aprendiz (FGTS 2% & BPC)" },
       { slug: "meia-entrada", label: "3. Meia-Entrada CIE, ID Jovem & Passe" },
+    ],
+  },
+  estudo: {
+    summary: "Para treino offline rumo ao ENEM, ENCCEJA ou Vestibulinho sem enviar dados:",
+    tools: [
+      { slug: "redacao", label: "1. Avaliar Redação ENEM (INEP + SISU)" },
+      { slug: "estudo", label: "2. Fazer Simulado MIT & Revisão SM-2" },
+      { slug: "sisu", label: "3. Projetar Nota no Simulador SISU" },
     ],
   },
 };
@@ -230,6 +255,34 @@ const PRESETS = {
       "estagio-tce": false,
       "estagio-supervisor": false,
       "estagio-seguro": false,
+    },
+  },
+  "redacao-c5-sisu": {
+    slug: "redacao",
+    fields: {
+      "redacao-linhas": "28",
+      "redacao-c1": "160",
+      "redacao-c2": "160",
+      "redacao-c3": "160",
+      "redacao-c4": "200",
+      "redacao-c5-agente": true,
+      "redacao-c5-acao": true,
+      "redacao-c5-meio": true,
+      "redacao-c5-efeito": true,
+      "redacao-c5-detalhamento": false,
+      "redacao-peso-l": "2",
+      "redacao-peso-h": "1",
+      "redacao-peso-n": "2",
+      "redacao-peso-m": "2",
+      "redacao-peso-r": "3",
+      "redacao-meta": "960",
+    },
+  },
+  "estudo-demo-sm2": {
+    slug: "estudo",
+    submode: "simulado",
+    fields: {
+      "estudo-area-filtro": "todas",
     },
   },
 };
@@ -354,6 +407,13 @@ class EstudanteApp {
     this.freqMode = "faltas";
     this.basicaMode = "corte";
     this.matMode = "lista";
+    this.estudoMode = "simulado";
+    this.estudoStore = getDefaultEstudoStore();
+    this.estudoPacks = [];
+    this.estudoActivePackId = null;
+    this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+    this.estudoReviewReveal = false;
+    this.lastRedacaoResult = null;
     this.lastShareSlug = "sisu";
     this.sisuPinned = { opt1: null, opt2: null };
     this.checklistState = loadJsonStorage(CHECKLIST_KEY, {});
@@ -528,7 +588,7 @@ class EstudanteApp {
       if (this.viewMode === "tool") this.finalizeResult(this.activeTab);
     });
 
-    document.getElementById("btn-clear-local")?.addEventListener("click", () => {
+    document.getElementById("btn-clear-local")?.addEventListener("click", async () => {
       try {
         window.localStorage.removeItem(STORAGE_KEY);
         window.localStorage.removeItem(CHECKLIST_KEY);
@@ -537,9 +597,17 @@ class EstudanteApp {
         // ignore
       }
       clearSharedProfile();
+      await wipeEstudoStore(this.estudoStore);
+      const draftEl = document.getElementById("redacao-rascunho");
+      if (draftEl) draftEl.value = "";
       this.applyFontScale("md", false);
       this.checklistState = {};
       this.sisuPinned = { opt1: null, opt2: null };
+      this.estudoPacks = [];
+      this.estudoActivePackId = null;
+      this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+      this.estudoReviewReveal = false;
+      this.lastRedacaoResult = null;
       this.enemEditions = [
         { ano: 2026, linguagens: "680", humanas: "690", natureza: "670", matematica: "740", redacao: "880", treineiro: false },
       ];
@@ -551,8 +619,15 @@ class EstudanteApp {
       this.setFreqMode("faltas");
       this.setBasicaMode("corte");
       this.setMatMode("lista");
+      this.setEstudoMode("simulado");
+      const estudoBadge = document.getElementById("estudo-status-badge");
+      if (estudoBadge) {
+        estudoBadge.textContent = "Dados locais apagados";
+        estudoBadge.className = "badge badge-blue";
+      }
       this.renderEnemEditions();
       this.runAllNonCatalogCalculators();
+      await this.renderEstudo();
       if (this.catalogData) this.runSisu();
       if (window.location.hash.includes("&s=")) {
         history.replaceState(null, "", window.location.pathname);
@@ -705,6 +780,7 @@ class EstudanteApp {
       else if (preset.slug === "frequencia") this.setFreqMode(preset.submode);
       else if (preset.slug === "basica") this.setBasicaMode(preset.submode);
       else if (preset.slug === "material-escolar") this.setMatMode(preset.submode);
+      else if (preset.slug === "estudo") this.setEstudoMode(preset.submode);
     }
 
     if (Array.isArray(preset.enemEditions)) {
@@ -728,7 +804,9 @@ class EstudanteApp {
     this.saveState();
     this.runAllNonCatalogCalculators();
     if (this.catalogData) this.runSisu();
-    this.selectTab(preset.slug, true);
+    this.selectTab(preset.slug, true, {
+      autoLoadEstudoDemo: presetId === "estudo-demo-sm2",
+    });
   }
 
   bindModalControls() {
@@ -889,6 +967,8 @@ class EstudanteApp {
       } else if (slug === "escolas") {
         this.updateEscolasShardStatus();
         this.runEscolas(false);
+      } else if (slug === "estudo") {
+        this.initEstudoView(Boolean(opts.autoLoadEstudoDemo));
       } else {
         this.finalizeResult(slug);
       }
@@ -949,6 +1029,7 @@ class EstudanteApp {
         this.setFreqMode(mapped);
       } else if (slug === "basica") this.setBasicaMode(shared.submode);
       else if (slug === "material-escolar") this.setMatMode(shared.submode === "privada" ? "privada" : "lista");
+      else if (slug === "estudo") this.setEstudoMode(shared.submode);
     }
     if (Array.isArray(shared.enemEditions) && shared.enemEditions.length > 0) {
       this.enemEditions = shared.enemEditions.slice(0, 3);
@@ -957,6 +1038,7 @@ class EstudanteApp {
       for (const [id, val] of Object.entries(shared.fields)) {
         const el = document.getElementById(id);
         if (!el) continue;
+        if (el.getAttribute("data-no-persist") === "true" || el.dataset?.noPersist === "true") continue;
         if (el.type === "checkbox") el.checked = Boolean(val);
         else el.value = String(val);
       }
@@ -980,6 +1062,7 @@ class EstudanteApp {
       for (const [id, val] of Object.entries(saved.fields)) {
         const el = document.getElementById(id);
         if (!el) continue;
+        if (el.getAttribute("data-no-persist") === "true" || el.dataset?.noPersist === "true") continue;
         if (el.type === "checkbox") {
           el.checked = Boolean(val);
         } else {
@@ -992,6 +1075,7 @@ class EstudanteApp {
     if (saved.freqMode) this.setFreqMode(saved.freqMode);
     if (saved.basicaMode) this.setBasicaMode(saved.basicaMode);
     if (saved.matMode) this.setMatMode(saved.matMode);
+    if (saved.estudoMode) this.setEstudoMode(saved.estudoMode);
     if (saved.sisuPinned && typeof saved.sisuPinned === "object") {
       this.sisuPinned = {
         opt1: saved.sisuPinned.opt1 || null,
@@ -1007,6 +1091,7 @@ class EstudanteApp {
       "form.calc-form input[id], form.calc-form select[id], form.calc-form textarea[id]",
     )) {
       if (el.closest("#enem-editions-list")) continue;
+      if (el.getAttribute("data-no-persist") === "true" || el.dataset?.noPersist === "true") continue;
       if (el.type === "checkbox") {
         fields[el.id] = el.checked;
       } else {
@@ -1025,6 +1110,7 @@ class EstudanteApp {
       freqMode: this.freqMode,
       basicaMode: this.basicaMode,
       matMode: this.matMode,
+      estudoMode: this.estudoMode,
       sisuPinned: this.sisuPinned,
       enemEditions: this.enemEditions,
       fields,
@@ -1271,6 +1357,104 @@ class EstudanteApp {
         this.finalizeResult("material-escolar");
       });
     });
+
+    wireForm("form-redacao", "redacao", () => this.runRedacao());
+    document.getElementById("btn-redacao-limpar-rascunho")?.addEventListener("click", () => {
+      const draftEl = document.getElementById("redacao-rascunho");
+      if (draftEl) draftEl.value = "";
+      this.runRedacao();
+      this.finalizeResult("redacao");
+    });
+
+    document.getElementById("form-estudo")?.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      this.renderEstudo();
+    });
+    document.querySelectorAll("[data-estudo-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-estudo-mode") || "simulado";
+        this.setEstudoMode(mode);
+        this.estudoReviewReveal = false;
+        this.saveState();
+        this.renderEstudo();
+      });
+    });
+    document.getElementById("btn-estudo-demo")?.addEventListener("click", () => {
+      this.loadEstudoDemoPack().catch((err) => {
+        const badge = document.getElementById("estudo-status-badge");
+        if (badge) {
+          badge.textContent = "Falha ao carregar Demo";
+          badge.className = "badge badge-red";
+        }
+        const out = document.getElementById("estudo-result");
+        if (out) {
+          out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+        }
+      });
+    });
+    document.getElementById("estudo-import-pack")?.addEventListener("change", async (ev) => {
+      const input = ev.target;
+      const file = input?.files?.[0];
+      if (file) {
+        await this.importEstudoPackFile(file);
+      }
+      if (input) input.value = "";
+    });
+    document.getElementById("estudo-pack-select")?.addEventListener("change", (ev) => {
+      this.estudoActivePackId = ev.target?.value || null;
+      this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+      this.renderEstudo();
+    });
+    document.getElementById("estudo-area-filtro")?.addEventListener("change", () => {
+      this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+      this.renderEstudo();
+    });
+    document.getElementById("estudo-export-progresso")?.addEventListener("click", async () => {
+      try {
+        const json = await exportEstudoProgressJson(this.estudoStore);
+        const blob = new Blob([json], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "estudante-br-progresso-sm2.json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const badge = document.getElementById("estudo-status-badge");
+        if (badge) {
+          badge.textContent = "Progresso exportado ✓";
+          badge.className = "badge badge-green";
+        }
+      } catch (err) {
+        const out = document.getElementById("estudo-result");
+        if (out) {
+          out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+        }
+      }
+    });
+    document.getElementById("estudo-import-progresso")?.addEventListener("change", async (ev) => {
+      const input = ev.target;
+      const file = input?.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const imported = await importEstudoProgressJson(this.estudoStore, text);
+        const badge = document.getElementById("estudo-status-badge");
+        if (badge) {
+          badge.textContent = `Progresso restaurado (${imported} cartões)`;
+          badge.className = "badge badge-green";
+        }
+        await this.renderEstudo();
+      } catch (err) {
+        const out = document.getElementById("estudo-result");
+        if (out) {
+          out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+        }
+      } finally {
+        if (input) input.value = "";
+      }
+    });
   }
 
   runAllNonCatalogCalculators() {
@@ -1285,6 +1469,7 @@ class EstudanteApp {
     this.runFrequencia();
     this.runBasica();
     this.runMaterialEscolar();
+    this.runRedacao();
     if (this.viewMode === "tool") {
       this.finalizeResult(this.activeTab);
     }
@@ -3103,12 +3288,476 @@ class EstudanteApp {
     }
   }
 
+  readRedacaoInput() {
+    const val = (id, fallback) => document.getElementById(id)?.value ?? fallback;
+    const chk = (id) => Boolean(document.getElementById(id)?.checked);
+    return {
+      folha_em_branco: chk("redacao-folha-branco"),
+      linhas_escritas: Number(val("redacao-linhas", "28")),
+      fuga_total_tema: chk("redacao-fuga-tema"),
+      tipo_nao_dissertativo: chk("redacao-nao-dissertativo"),
+      copia_integral_motivadores: chk("redacao-copia-motivadores"),
+      identificacao_ou_sinal_proibido: chk("redacao-identificacao"),
+      desrespeito_ou_improperios_folha: chk("redacao-desrespeito"),
+      c1_norma_culta: Number(val("redacao-c1", "160")),
+      c2_compreensao_repertorio: Number(val("redacao-c2", "160")),
+      c3_projeto_argumentacao: Number(val("redacao-c3", "160")),
+      c4_coesao_operadores: Number(val("redacao-c4", "160")),
+      c5_agente: chk("redacao-c5-agente"),
+      c5_acao: chk("redacao-c5-acao"),
+      c5_meio_modo: chk("redacao-c5-meio"),
+      c5_efeito_finalidade: chk("redacao-c5-efeito"),
+      c5_detalhamento: chk("redacao-c5-detalhamento"),
+      peso_linguagens: val("redacao-peso-l", "1"),
+      peso_humanas: val("redacao-peso-h", "1"),
+      peso_natureza: val("redacao-peso-n", "1"),
+      peso_matematica: val("redacao-peso-m", "1"),
+      peso_redacao: val("redacao-peso-r", "2"),
+      nota_redacao_meta: Number(val("redacao-meta", "920")),
+      texto_rascunho: document.getElementById("redacao-rascunho")?.value || null,
+    };
+  }
+
+  runRedacao() {
+    const out = document.getElementById("redacao-result");
+    if (!out) return;
+    try {
+      const res = avaliarRubricaRedacaoEnem(this.readRedacaoInput());
+      this.lastRedacaoResult = res;
+
+      const compCards = res.competencias
+        .map(
+          (c) => `
+          <div class="offer-item">
+            <div class="offer-top">
+              <h4 class="offer-title">${esc(c.codigo)} · ${esc(c.nome_competencia)}</h4>
+              <span class="badge ${c.pontuacao >= 160 ? "badge-green" : c.pontuacao >= 120 ? "badge-amber" : "badge-red"}">${c.pontuacao}/200</span>
+            </div>
+            <div class="offer-meta">${esc(c.nivel_label)} · ${esc(c.diagnostico)}</div>
+          </div>`,
+        )
+        .join("");
+
+      let linterHtml = "";
+      if (res.linter_estrutural) {
+        const lt = res.linter_estrutural;
+        linterHtml = `
+          <div class="sheet" style="margin:0.85rem 0;padding:0.85rem;border:1px solid var(--border-hairline)">
+            <div class="offer-top">
+              <h4 class="offer-title">Linter Estrutural (apenas RAM · Zero-AI)</h4>
+              <span class="badge ${lt.alertas_estruturais.length === 0 ? "badge-green" : "badge-amber"}">${lt.linhas_estimadas} linhas est. · ${lt.total_paragrafos} parágrafos</span>
+            </div>
+            <div class="offer-meta" style="margin-top:0.35rem">
+              ${lt.total_palavras} palavras · ${lt.total_caracteres} caracteres · Conectivos C4 interparágrafos: <strong>${lt.paragrafos_com_operador_c4}</strong>${lt.operadores_c4_encontrados.length ? ` (${esc(lt.operadores_c4_encontrados.join(", "))})` : ""}
+            </div>
+            ${renderAlerts(lt.alertas_estruturais, "alert-amber")}
+            <p class="disclaimer" style="margin-top:0.45rem">${esc(lt.aviso_limite_linter)}</p>
+          </div>`;
+      }
+
+      const prioHtml = res.prioridades_estudo
+        .map((p) => `<li>${esc(p)}</li>`)
+        .join("");
+
+      out.innerHTML = `
+        <div class="badges-row" style="margin-bottom:0.75rem">
+          <span class="badge ${res.nota_zero_ativada ? "badge-red" : res.nota_total >= 800 ? "badge-green" : "badge-amber"}">
+            ${res.nota_zero_ativada ? "NOTA ZERO ATIVADA" : `Nota INEP: ${res.nota_total}/1000`}
+          </span>
+          <span class="badge badge-blue">C5: ${res.c5_elementos_presentes}/5 (${res.c5_pontuacao} pts)</span>
+          <span class="badge badge-blue">Peso SISU: ${res.peso_redacao_percentual.toFixed(2)}%</span>
+        </div>
+        ${res.nota_zero_ativada ? `<div class="alert-box alert-red"><strong>Motivos Nota Zero INEP:</strong> ${esc(res.motivos_nota_zero.join(" | "))}</div>` : ""}
+        <div class="kpi-strip">
+          <div class="kpi-box"><div class="kpi-label">Nota Simulada</div><div class="kpi-val">${res.nota_total}/1000</div></div>
+          <div class="kpi-box"><div class="kpi-label">C5 (5 elementos)</div><div class="kpi-val">${res.c5_elementos_presentes}/5 (${res.c5_pontuacao})</div></div>
+          <div class="kpi-box"><div class="kpi-label">Ganho até Meta</div><div class="kpi-val">+${res.impacto_sisu_meta_pontos.toFixed(2)} pts SISU</div></div>
+          <div class="kpi-box"><div class="kpi-label">+1 nível / +40 pts</div><div class="kpi-val">+${res.impacto_por_elemento_c5_pontos.toFixed(2)} pts SISU</div></div>
+        </div>
+        ${linterHtml}
+        <h3 style="margin:0.85rem 0 0.45rem;font-size:1rem">Detalhamento das 5 Competências INEP</h3>
+        <div class="offer-list">${compCards}</div>
+        <h3 style="margin:0.85rem 0 0.45rem;font-size:1rem">Plano de Ação Prioritário</h3>
+        <ul class="bullet-list">${prioHtml}</ul>
+        <div style="margin:0.85rem 0">
+          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.45rem">
+            <button type="button" id="btn-copy-rubrica-byoai" class="btn btn-sm btn-primary">Copiar Rubrica INEP (BYO-AI)</button>
+            <span id="redacao-byo-feedback" class="badge badge-green" hidden></span>
+          </div>
+          <textarea class="rubrica-preview" rows="5" readonly aria-label="Rubrica INEP anônima para BYO-AI">${esc(res.rubrica_byo_ai_texto)}</textarea>
+        </div>
+        ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+      `;
+
+      out.querySelector("#btn-copy-rubrica-byoai")?.addEventListener("click", async () => {
+        const ok = await this.copyText(res.rubrica_byo_ai_texto);
+        const fb = out.querySelector("#redacao-byo-feedback");
+        if (ok && fb) {
+          fb.textContent = "Rubrica INEP copiada ✓";
+          fb.hidden = false;
+          setTimeout(() => {
+            fb.hidden = true;
+          }, 2500);
+        }
+      });
+    } catch (err) {
+      out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+    }
+  }
+
+  setEstudoMode(mode) {
+    const valid = new Set(["simulado", "sm2", "caderno", "pacotes"]);
+    const target = valid.has(mode) ? mode : "simulado";
+    this.estudoMode = target;
+    document.querySelectorAll("[data-estudo-mode]").forEach((btn) => {
+      const active = btn.getAttribute("data-estudo-mode") === target;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  async initEstudoView(autoLoadDemoIfRequested = false) {
+    try {
+      this.estudoPacks = await this.estudoStore.listPacks();
+      if (this.estudoPacks.length > 0 && !this.estudoActivePackId) {
+        this.estudoActivePackId = this.estudoPacks[0].pack_id;
+      }
+      if (autoLoadDemoIfRequested && this.estudoPacks.length === 0) {
+        await this.loadEstudoDemoPack();
+        return;
+      }
+      await this.renderEstudo();
+    } catch (err) {
+      const out = document.getElementById("estudo-result");
+      if (out) {
+        out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+      }
+    }
+  }
+
+  async loadEstudoDemoPack() {
+    const badge = document.getElementById("estudo-status-badge");
+    if (badge) {
+      badge.textContent = "Carregando Demo MIT…";
+      badge.className = "badge badge-blue";
+    }
+    const loaded = await loadSameOriginPack(
+      `${this.basePath}data/demo-pack.estudante-pack.json.gz`,
+      `${this.basePath}data/demo-pack-manifest.json`,
+    );
+    await this.estudoStore.savePack(loaded.pack, loaded.sha256_gzip);
+    this.estudoPacks = await this.estudoStore.listPacks();
+    this.estudoActivePackId = loaded.pack.pack_id;
+    this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+    if (badge) {
+      badge.textContent = `Demo MIT pronto (${loaded.pack.questions.length} itens · SHA-256 ✓)`;
+      badge.className = "badge badge-green";
+    }
+    await this.renderEstudo();
+  }
+
+  async importEstudoPackFile(file) {
+    if (!file) return;
+    const badge = document.getElementById("estudo-status-badge");
+    try {
+      const ab = await file.arrayBuffer();
+      const decoded = await decodePackArrayBuffer(ab);
+      const val = validarPacoteEstudante(decoded.pack, {
+        actualSha256: decoded.sha256_gzip,
+      });
+      if (!val.valido) {
+        throw new Error(val.erros.join(" | "));
+      }
+      await this.estudoStore.savePack(decoded.pack, decoded.sha256_gzip);
+      this.estudoPacks = await this.estudoStore.listPacks();
+      this.estudoActivePackId = decoded.pack.pack_id;
+      this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+      if (badge) {
+        badge.textContent = `Importado: ${decoded.pack.pack_id} (${decoded.pack.questions.length} itens)`;
+        badge.className = "badge badge-green";
+      }
+      await this.renderEstudo();
+    } catch (err) {
+      if (badge) {
+        badge.textContent = "Pacote rejeitado";
+        badge.className = "badge badge-red";
+      }
+      const out = document.getElementById("estudo-result");
+      if (out) {
+        out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+      }
+    }
+  }
+
+  syncEstudoPackSelectors() {
+    const packSel = document.getElementById("estudo-pack-select");
+    const areaSel = document.getElementById("estudo-area-filtro");
+    if (packSel) {
+      if (this.estudoPacks.length === 0) {
+        packSel.innerHTML = `<option value="">Nenhum pacote carregado ainda</option>`;
+      } else {
+        packSel.innerHTML = this.estudoPacks
+          .map(
+            (p) =>
+              `<option value="${esc(p.pack_id)}"${p.pack_id === this.estudoActivePackId ? " selected" : ""}>${esc(p.title)} (${p.total_questions})</option>`,
+          )
+          .join("");
+      }
+    }
+    const activeEntry = this.estudoPacks.find((p) => p.pack_id === this.estudoActivePackId) || this.estudoPacks[0] || null;
+    if (activeEntry) {
+      this.estudoActivePackId = activeEntry.pack_id;
+    }
+    if (areaSel) {
+      const prevArea = areaSel.value || "todas";
+      const areas = activeEntry?.pack?.questions
+        ? Array.from(new Set(activeEntry.pack.questions.map((q) => q.area).filter(Boolean))).sort()
+        : [];
+      areaSel.innerHTML =
+        `<option value="todas">Todas as áreas</option>` +
+        areas.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
+      if (areas.includes(prevArea)) areaSel.value = prevArea;
+      else areaSel.value = "todas";
+    }
+    return activeEntry;
+  }
+
+  async renderEstudo() {
+    const stage = document.getElementById("estudo-view-stage");
+    const out = document.getElementById("estudo-result");
+    if (!stage || !out) return;
+
+    const activeEntry = this.syncEstudoPackSelectors();
+    const pack = activeEntry?.pack || null;
+    const areaFilter = document.getElementById("estudo-area-filtro")?.value || "todas";
+    const { due, errors, all } = await listDueAndErrorCards(this.estudoStore);
+
+    if (!pack) {
+      stage.innerHTML = `
+        <div class="alert-box alert-blue">
+          Biblioteca local vazia. Clique em <strong>Carregar Pacote Demo MIT (12 questões)</strong>
+          acima ou importe um arquivo local <code>.estudante-pack.json.gz</code>.
+        </div>`;
+    } else if (this.estudoMode === "simulado") {
+      const deck = (pack.questions || []).filter((q) => areaFilter === "todas" || q.area === areaFilter);
+      if (deck.length === 0) {
+        stage.innerHTML = `<div class="alert-box alert-amber">Nenhuma questão encontrada para a área selecionada.</div>`;
+      } else {
+        const idx = Math.min(this.estudoSession.index, deck.length - 1);
+        this.estudoSession.index = idx;
+        const q = deck[idx];
+        const prevAnswer = this.estudoSession.answered[q.id] || null;
+        const altHtml = q.question_kind === "discursiva_rubrica"
+          ? `<ul class="bullet-list">${(q.rubric_criteria || []).map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`
+          : `<div class="estudo-option-list">${Object.entries(q.alternatives || {})
+              .map(([k, text]) => {
+                let cls = "estudo-option-btn";
+                if (prevAnswer) {
+                  if (k === q.correct_option) cls += " is-correct";
+                  else if (k === prevAnswer.selected) cls += " is-wrong";
+                }
+                return `<button type="button" class="${cls}" data-estudo-opt="${esc(k)}"${prevAnswer ? " disabled" : ""}><strong>${esc(k)})</strong> ${esc(text)}</button>`;
+              })
+              .join("")}</div>`;
+
+        stage.innerHTML = `
+          <article class="offer-item" data-estudo-qid="${esc(q.id)}">
+            <div class="offer-top">
+              <h4 class="offer-title">Questão ${idx + 1} de ${deck.length} · ${esc(q.area)}</h4>
+              <span class="badge badge-blue">${esc(q.discipline)} · ${esc(String(q.year))}</span>
+            </div>
+            <p style="margin:0.55rem 0;line-height:1.5">${esc(q.stem)}</p>
+            ${q.has_image_dependency && q.alt_text ? `<div class="alert-box alert-blue"><strong>Audiodescrição WCAG:</strong> ${esc(q.alt_text)}</div>` : ""}
+            ${altHtml}
+            ${
+              prevAnswer
+                ? `<div class="alert-box ${prevAnswer.correct ? "alert-green" : "alert-red"}">
+                    <strong>${prevAnswer.correct ? "Resposta correta!" : `Incorreta (Gabarito: ${esc(q.correct_option)}). Enviada ao Caderno de Erros para amanhã.`}</strong><br />
+                    ${esc(q.explanation)}
+                    <div class="offer-meta" style="margin-top:0.35rem">${esc(q.copyright_notice)}</div>
+                  </div>`
+                : ""
+            }
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.65rem">
+              ${idx > 0 ? `<button type="button" id="btn-estudo-prev" class="btn btn-sm">← Anterior</button>` : ""}
+              ${idx < deck.length - 1 ? `<button type="button" id="btn-estudo-next" class="btn btn-sm btn-primary">Próxima questão →</button>` : ""}
+              <button type="button" id="btn-estudo-restart" class="btn btn-sm">Reiniciar simulado</button>
+            </div>
+          </article>`;
+
+        stage.querySelectorAll("[data-estudo-opt]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const chosen = btn.getAttribute("data-estudo-opt");
+            const isCorrect = chosen === q.correct_option;
+            this.estudoSession.answered[q.id] = { selected: chosen, correct: isCorrect };
+            if (isCorrect) this.estudoSession.correct += 1;
+            else this.estudoSession.wrong += 1;
+            await recordStudyOutcome(this.estudoStore, {
+              packId: pack.pack_id,
+              question: q,
+              qualidade: isCorrect ? 4 : 1,
+            });
+            await this.renderEstudo();
+          });
+        });
+        stage.querySelector("#btn-estudo-prev")?.addEventListener("click", () => {
+          this.estudoSession.index = Math.max(0, this.estudoSession.index - 1);
+          this.renderEstudo();
+        });
+        stage.querySelector("#btn-estudo-next")?.addEventListener("click", () => {
+          this.estudoSession.index = Math.min(deck.length - 1, this.estudoSession.index + 1);
+          this.renderEstudo();
+        });
+        stage.querySelector("#btn-estudo-restart")?.addEventListener("click", () => {
+          this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+          this.renderEstudo();
+        });
+      }
+    } else if (this.estudoMode === "sm2") {
+      const packMap = new Map(this.estudoPacks.map((p) => [p.pack_id, p.pack]));
+      const queue = due.length > 0 ? due : errors;
+      if (queue.length === 0) {
+        stage.innerHTML = `<div class="alert-box alert-green">Nenhum item pendente na fila SM-2 hoje. Resolva questões no Simulado para alimentar a fila!</div>`;
+      } else {
+        const card = queue[0];
+        const cardPack = packMap.get(card.pack_id) || pack;
+        const q = (cardPack?.questions || []).find((item) => item.id === card.question_id);
+        stage.innerHTML = `
+          <article class="offer-item" data-sm2-card="${esc(card.card_key)}">
+            <div class="offer-top">
+              <h4 class="offer-title">Revisão SM-2 · ${esc(card.discipline || card.area)}</h4>
+              <span class="badge ${card.caderno_erros ? "badge-red" : "badge-blue"}">${card.caderno_erros ? "Caderno de Erros" : `Rep: ${card.repeticoes}`} · EF ${Number(card.fator_facilidade).toFixed(2)}</span>
+            </div>
+            <p style="margin:0.5rem 0">${esc(q ? q.stem : `Questão ${card.question_id}`)}</p>
+            ${
+              this.estudoReviewReveal && q
+                ? `<div class="alert-box alert-green">
+                    <strong>Gabarito: ${esc(q.correct_option || "Rubrica")}</strong> — ${esc(q.explanation)}
+                  </div>
+                  <div style="font-size:0.84rem;font-weight:600;margin-top:0.5rem">Avalie sua lembrança (SM-2):</div>
+                  <div class="sm2-rating-row">
+                    <button type="button" class="btn btn-sm" data-sm2-rate="0">0 · Errei</button>
+                    <button type="button" class="btn btn-sm" data-sm2-rate="2">2 · Familiar (Caderno)</button>
+                    <button type="button" class="btn btn-sm" data-sm2-rate="3">3 · Difícil</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-sm2-rate="4">4 · Bom</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-sm2-rate="5">5 · Fácil</button>
+                  </div>`
+                : `<button type="button" id="btn-sm2-reveal" class="btn btn-primary btn-sm">Revelar gabarito &amp; avaliar SM-2</button>`
+            }
+          </article>`;
+
+        stage.querySelector("#btn-sm2-reveal")?.addEventListener("click", () => {
+          this.estudoReviewReveal = true;
+          this.renderEstudo();
+        });
+        stage.querySelectorAll("[data-sm2-rate]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const qual = Number(btn.getAttribute("data-sm2-rate"));
+            if (q) {
+              const outcome = await recordStudyOutcome(this.estudoStore, {
+                packId: card.pack_id,
+                question: q,
+                qualidade: qual,
+              });
+              const badge = document.getElementById("estudo-status-badge");
+              if (badge) {
+                badge.textContent = `SM-2 q=${qual}: próx. em ${outcome.sm2.intervalo_novo_dias}d (${outcome.sm2.proxima_revisao_data})`;
+                badge.className = outcome.sm2.entra_caderno_erros ? "badge badge-amber" : "badge badge-green";
+              }
+            }
+            this.estudoReviewReveal = false;
+            await this.renderEstudo();
+          });
+        });
+      }
+    } else if (this.estudoMode === "caderno") {
+      if (errors.length === 0) {
+        stage.innerHTML = `<div class="alert-box alert-green">Caderno de Erros vazio! Questões erradas (qualidade &lt; 3) aparecem aqui automaticamente.</div>`;
+      } else {
+        const rows = errors
+          .map(
+            (c) => `
+            <article class="offer-item">
+              <div class="offer-top">
+                <h4 class="offer-title">${esc(c.discipline || c.area)} · ${esc(c.topic || c.question_id)}</h4>
+                <span class="badge badge-red">Revisão: ${esc(c.proxima_revisao_data)}</span>
+              </div>
+              <div class="offer-meta">ID: ${esc(c.question_id)} · Revisões: ${c.total_revisoes} · EF: ${Number(c.fator_facilidade).toFixed(2)}</div>
+            </article>`,
+          )
+          .join("");
+        stage.innerHTML = `
+          <div style="margin-bottom:0.65rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+            <strong>${errors.length} item(ns) no Caderno de Erros</strong>
+            <button type="button" id="btn-caderno-ir-sm2" class="btn btn-primary btn-sm">Revisar fila SM-2 agora</button>
+          </div>
+          <div class="offer-list">${rows}</div>`;
+        stage.querySelector("#btn-caderno-ir-sm2")?.addEventListener("click", () => {
+          this.setEstudoMode("sm2");
+          this.estudoReviewReveal = false;
+          this.renderEstudo();
+        });
+      }
+    } else {
+      const packsHtml = this.estudoPacks
+        .map(
+          (p) => `
+          <article class="offer-item">
+            <div class="offer-top">
+              <h4 class="offer-title">${esc(p.title)}</h4>
+              <span class="badge badge-green">${esc(p.source_license)} · ${p.total_questions} questões</span>
+            </div>
+            <div class="offer-meta">${esc(p.copyright_notice)}<br />SHA-256: <code>${esc(String(p.sha256_gzip || "N/A").slice(0, 16))}…</code></div>
+          </article>`,
+        )
+        .join("");
+      stage.innerHTML = `
+        <div class="alert-box alert-blue">
+          <strong>Auditoria LDA (Lei nº 9.610/1998):</strong> somente pacotes locais ou compatíveis
+          (MIT / Apache-2.0 / CC-BY-4.0 / CC0 / Domínio Público) são aceitos; <code>yunger7/enem-api</code>
+          (GPL-2.0) e <code>BLUEX v1</code> são bloqueados automaticamente na validação.
+        </div>
+        <div class="offer-list">${packsHtml}</div>`;
+    }
+
+    const totalAnswered = this.estudoSession.correct + this.estudoSession.wrong;
+    const pctAcerto = totalAnswered > 0 ? Math.round((this.estudoSession.correct * 100) / totalAnswered) : 0;
+    const shaPreview = activeEntry?.sha256_gzip ? `${String(activeEntry.sha256_gzip).slice(0, 10)}…` : "N/A";
+
+    out.innerHTML = `
+      <div class="kpi-strip">
+        <div class="kpi-box"><div class="kpi-label">Pacotes locais</div><div class="kpi-val">${this.estudoPacks.length}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Sessão (Acertos)</div><div class="kpi-val">${this.estudoSession.correct}/${totalAnswered} (${pctAcerto}%)</div></div>
+        <div class="kpi-box"><div class="kpi-label">Caderno de Erros</div><div class="kpi-val">${errors.length}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Cartões / Vencidos</div><div class="kpi-val">${all.length} / ${due.length}</div></div>
+      </div>
+      <div class="alert-box alert-blue">
+        <strong>Armazenamento Local Zero-PII:</strong> histórico SM-2 salvo exclusivamente no <code>IndexedDB</code> deste navegador (${esc(this.estudoStore.backend)} · pacote SHA-256 <code>${esc(shaPreview)}</code>).
+      </div>
+      ${renderCitations(
+        [
+          {
+            norma: "Algoritmo SuperMemo SM-2 & Lei nº 9.610/1998 (LDA)",
+            dispositivo: "Revisão Espaçada Local Zero-PII & Contrato `.estudante-pack.json.gz` v1.0",
+            url_oficial: "https://github.com/vstiago/estudante-br/blob/main/docs/PACK_SPEC.md",
+            resumo: "Sem envio a servidores externos; dados e pacotes removíveis em 1 clique.",
+          },
+        ],
+        "Módulo estático 100% local e Zero-PII. Utilize apenas pacotes cuja licença respeite a Lei de Direitos Autorais.",
+      )}
+    `;
+    if (this.activeTab === "estudo") {
+      this.finalizeResult("estudo");
+    }
+  }
+
   getActiveSubmode(slug) {
     if (slug === "tecnico") return this.tecMode === "partiu" ? "partiu_if" : this.tecMode;
     if (slug === "eja") return this.ejaMode;
     if (slug === "frequencia") return this.freqMode === "nem" ? "novo_em" : this.freqMode;
     if (slug === "basica") return this.basicaMode;
     if (slug === "material-escolar") return this.matMode;
+    if (slug === "estudo") return this.estudoMode;
     return null;
   }
 
@@ -3118,6 +3767,7 @@ class EstudanteApp {
     if (!panel) return { fields, enemEditions: null };
     for (const el of panel.querySelectorAll("form.calc-form input[id], form.calc-form select[id], form.calc-form textarea[id]")) {
       if (el.closest("#enem-editions-list")) continue;
+      if (el.getAttribute("data-no-persist") === "true" || el.dataset?.noPersist === "true") continue;
       if (el.type === "checkbox") {
         if (el.checked) fields[el.id] = true;
       } else if (el.value !== "") {

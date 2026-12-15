@@ -480,6 +480,84 @@ def test_cli_all_subcommands_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert bad_pii.exit_code != 0
     assert "zero-PII" in bad_pii.output
 
+    red_cli = runner.invoke(
+        cli.main,
+        [
+            "redacao",
+            "--c1",
+            "160",
+            "--c2",
+            "160",
+            "--c3",
+            "160",
+            "--c4",
+            "160",
+            "--detalhamento",
+            "--pesos",
+            "1,1,1,1,2",
+            "--meta",
+            "920",
+            "--texto",
+            (
+                "Introducao sobre educacao publica.\n\n"
+                "Ademais, argumentacao clara.\n\n"
+                "Portanto, intervencao."
+            ),
+            "--json",
+        ],
+    )
+    assert red_cli.exit_code == 0
+    red_data = json.loads(red_cli.output)
+    assert red_data["nota_total"] == 840
+    assert red_data["c5_pontuacao"] == 200
+    assert red_data["linter_estrutural"] is not None
+    assert red_data["linter_estrutural"]["total_paragrafos"] == 3
+
+    red_zero = runner.invoke(cli.main, ["redacao", "--folha-branco", "--json"])
+    assert red_zero.exit_code == 0
+    assert json.loads(red_zero.output)["nota_zero_ativada"] is True
+
+    red_pii = runner.invoke(cli.main, ["redacao", "--texto", "Aluno CPF 123.456.789-01"])
+    assert red_pii.exit_code != 0
+    assert "zero-PII" in red_pii.output
+
+    sm2_cli = runner.invoke(
+        cli.main,
+        [
+            "revisao-sm2",
+            "--qualidade",
+            "4",
+            "--repeticoes",
+            "2",
+            "--intervalo",
+            "6",
+            "--ef",
+            "2.50",
+            "--data",
+            "2026-12-15",
+            "--json",
+        ],
+    )
+    assert sm2_cli.exit_code == 0
+    sm2_data = json.loads(sm2_cli.output)
+    assert sm2_data["repeticoes_novas"] == 3
+    assert sm2_data["intervalo_novo_dias"] == 15
+    assert sm2_data["proxima_revisao_data"] == "2026-12-30"
+    assert sm2_data["entra_caderno_erros"] is False
+
+    demo_pack = (
+        Path(__file__).resolve().parents[1] / "web" / "data" / "demo-pack.estudante-pack.json.gz"
+    )
+    pack_cli = runner.invoke(
+        cli.main,
+        ["pack-validar", str(demo_pack), "--exigir-core-safe", "--json"],
+    )
+    assert pack_cli.exit_code == 0
+    pack_data = json.loads(pack_cli.output)
+    assert pack_data["valido"] is True
+    assert pack_data["total_questions"] == 12
+    assert pack_data["is_core_bundle_safe"] is True
+
 
 def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
     monkeypatch: pytest.MonkeyPatch,
@@ -498,7 +576,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
 
     async def _run() -> dict[str, Any]:
         tools = await server.list_tools()
-        assert len(tools) == 22
+        assert len(tools) == 24
         for tool in tools:
             assert tool.annotations is not None
             assert tool.annotations.read_only_hint is True
@@ -626,6 +704,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
             "dossie_permanencia_pnaes",
             "escolher_tecnico_ou_eja",
             "planejar_sisu_2027",
+            "preparar_redacao_e_revisao_enem",
             "revisar_estagio_ou_aprendiz",
         ]
         from mcp.types import GetPromptResult
@@ -640,16 +719,19 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
         manifest_raw = await server.read_resource("estudante-br://catalogo-sisu/manifesto")
         tec_man_raw = await server.read_resource("estudante-br://catalogo-tecnico/manifesto")
         esc_man_raw = await server.read_resource("estudante-br://catalogo-escolas/manifesto")
+        pack_spec_raw = await server.read_resource("estudante-br://estudo/pack-spec")
         assert isinstance(param_raw, list)
         assert isinstance(manifest_raw, list)
         assert isinstance(tec_man_raw, list)
         assert isinstance(esc_man_raw, list)
+        assert isinstance(pack_spec_raw, list)
         return {
             "tool_names": sorted(t.name for t in tools),
             "param_text": str(param_raw[0].content),
             "manifest_text": str(manifest_raw[0].content),
             "tec_man_text": str(tec_man_raw[0].content),
             "esc_man_text": str(esc_man_raw[0].content),
+            "pack_spec_text": str(pack_spec_raw[0].content),
         }
 
     out = asyncio.run(_run())
@@ -657,10 +739,12 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
         "auditar_lista_material",
         "avaliar_certificacao_eja",
         "avaliar_frequencia_multi_regra",
+        "avaliar_rubrica_redacao_enem",
         "buscar_escolas_educacao_basica",
         "calcular_corte_etario_e_vaga",
         "calcular_direitos_aprendiz",
         "calcular_direitos_estagio",
+        "calcular_revisao_sm2",
         "calcular_vestibulinho_etec",
         "classificar_cotas_sisu",
         "classificar_cotas_tecnico",
@@ -681,6 +765,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
     assert json.loads(out["manifest_text"])["manifesto"]["total_ofertas"] >= 6000
     assert json.loads(out["tec_man_text"])["manifesto"]["total_ofertas"] >= 15000
     assert json.loads(out["esc_man_text"])["total_ufs"] == 27
+    assert json.loads(out["pack_spec_text"])["schema_version"] == "1.0"
 
 
 def test_mcp_stdio_client_subprocess_e2e() -> None:
@@ -697,12 +782,34 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert init_res.server_info.name == "estudante-br"
 
             tools_res = await session.list_tools()
-            assert len(tools_res.tools) == 22
+            assert len(tools_res.tools) == 24
 
             prompts_res = await session.list_prompts()
-            assert len(prompts_res.prompts) == 6
+            assert len(prompts_res.prompts) == 7
             got_prompt = await session.get_prompt("checar_cotas_e_matricula", {"nivel": "tecnico"})
             assert got_prompt.messages
+
+            red_res = await session.call_tool(
+                "avaliar_rubrica_redacao_enem",
+                {
+                    "entrada": {
+                        "c1_norma_culta": 160,
+                        "c5_detalhamento": True,
+                        "nota_redacao_meta": 920,
+                    }
+                },
+            )
+            assert red_res.is_error is False
+            assert red_res.structured_content is not None
+            assert red_res.structured_content["nota_total"] == 840
+
+            sm2_res = await session.call_tool(
+                "calcular_revisao_sm2",
+                {"entrada": {"qualidade": 4, "data_revisao": "2026-12-15"}},
+            )
+            assert sm2_res.is_error is False
+            assert sm2_res.structured_content is not None
+            assert sm2_res.structured_content["intervalo_novo_dias"] == 1
 
             call_res = await session.call_tool(
                 "calcular_direitos_estagio",

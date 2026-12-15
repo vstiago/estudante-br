@@ -59,6 +59,7 @@ export function collectPanelParameters(panelEl) {
   const seenLabels = new Set();
   for (const ctrl of panelEl.querySelectorAll("input, select, textarea")) {
     if (ctrl.disabled || ctrl.type === "button" || ctrl.type === "submit") continue;
+    if (ctrl.getAttribute?.("data-no-persist") === "true" || ctrl.dataset?.noPersist === "true") continue;
     if (ctrl.closest?.("[data-report-toolbar]")) continue;
     if (isHiddenInPanel(ctrl, panelEl)) continue;
     const label = resolveFieldLabel(ctrl, panelEl);
@@ -244,6 +245,16 @@ const PROTOCOL_CHANNELS = {
     destinatario: "À Secretaria de Transportes / Empresa Operadora / PROCON / CRAS (ID Jovem)",
     assunto: "Exercício do Direito à Meia-Entrada Estudantil (Lei nº 12.933/2013), ID Jovem ou Passe Livre Estudantil",
     canal: "Bilheteria/SAC do Promotor / PROCON / Gestor de Transporte Local",
+  },
+  redacao: {
+    destinatario: "Ao Participante / Coordenação Pedagógica / Estudo Autônomo ENEM",
+    assunto: "Autoavaliação Zero-AI da Redação ENEM (Grade INEP C1-C5) e Impacto na Média Ponderada SISU",
+    canal: "Checklist de Revisão Pessoal / Edital MEC-INEP & Portal Acesso Único SISU",
+  },
+  estudo: {
+    destinatario: "Ao Caderno de Erros Pessoal Zero-PII / Plano Semanal de Revisão Espaçada",
+    assunto: "Relatório Anônimo de Simulado Offline, Lacunas por Disciplina e Agenda SM-2",
+    canal: "Biblioteca Local IndexedDB / Backup JSON Sem Dados Pessoais",
   },
 };
 
@@ -854,6 +865,34 @@ const COMPANION_MAP = {
         url: "https://vstiago.github.io/direitos-br/",
         label: "ID Jovem, ONTT & Prioridades no direitos-br ↗",
         desc: "Confira gratuidade interestadual de ônibus e tarifas sociais.",
+      },
+    ],
+  },
+  redacao: {
+    internal: [
+      { slug: "sisu", label: "Testar impacto no Simulador SISU", desc: "Aplique sua meta de redação nos pesos reais de cada IES e curso." },
+      { slug: "estudo", label: "Revisar Linguagens & C5 no SM-2", desc: "Pratique coesão e proposta de intervenção no modo offline." },
+    ],
+    external: [
+      {
+        site: "direitos-br",
+        url: "https://vstiago.github.io/direitos-br/",
+        label: "Isenção ENEM & CadÚnico no direitos-br ↗",
+        desc: "Confira regras de isenção da taxa do ENEM e ENCCEJA.",
+      },
+    ],
+  },
+  estudo: {
+    internal: [
+      { slug: "redacao", label: "Auditar Redação ENEM (Grade INEP)", desc: "Cheque Nota Zero, 5 elementos de C5 e ganho ponderado." },
+      { slug: "sisu", label: "Simular notas no SISU Multi-ENEM", desc: "Compare evoluções de simulados com cortes históricos." },
+    ],
+    external: [
+      {
+        site: "direitos-br",
+        url: "https://vstiago.github.io/direitos-br/",
+        label: "Pé-de-Meia & Programas Educacionais no direitos-br ↗",
+        desc: "Consulte regras financeiras de permanência no Ensino Médio e EJA.",
       },
     ],
   },

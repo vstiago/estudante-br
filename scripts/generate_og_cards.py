@@ -49,6 +49,12 @@ CATEGORY_PALETTE: dict[str, dict[str, str]] = {
         "ink": "#0B4040",
         "border": "#B8DADA",
     },
+    "Estudo & Redação": {
+        "accent": "#5B328A",
+        "soft": "#F3EEFA",
+        "ink": "#3D1E63",
+        "border": "#D5C3ED",
+    },
 }
 
 CARD_SPECS: dict[str, dict[str, Any]] = {
@@ -177,6 +183,24 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
             "12.933/2013), viagens interestaduais com ID Jovem e guia estadual de Passe Livre."
         ),
         "pills": ["Lei 12.933 (40% cota)", "ID Jovem CadÚnico", "Guia Passe Livre UF"],
+    },
+    "redacao": {
+        "category": "Estudo & Redação",
+        "headline": "Redação ENEM: Grade INEP, Nota Zero & SISU",
+        "subtitle": (
+            "Autoavaliação determinística Zero-AI nas 5 competências (C5 por 5 elementos), "
+            "linter estrutural em RAM e impacto exato na média ponderada do SISU."
+        ),
+        "pills": ["Zero-AI & Zero-PII", "C5 5 Elementos INEP", "Impacto Peso SISU"],
+    },
+    "estudo": {
+        "category": "Estudo & Redação",
+        "headline": "Simulado Offline, Caderno de Erros & SM-2",
+        "subtitle": (
+            "Pratique offline sem rastreamento com pacote demonstrativo MIT, importação "
+            ".estudante-pack.json.gz (SHA-256 + LDA) e algoritmo espaçado SuperMemo SM-2."
+        ),
+        "pills": ["Algoritmo SM-2", "Auditoria LDA & SHA-256", "IndexedDB Zero-PII"],
     },
 }
 

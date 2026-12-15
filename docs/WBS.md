@@ -86,10 +86,10 @@ estudante-br
 │   ├── 12.3 Fine-Tuning Agentes: llms-full.txt, MCP Prompts, 22 Tools & WebMCP ......... [#33 ✅]
 │   └── 12.4 Estratégia SISU (1ª×2ª), Cortes 2026, Hardening ETL 2027 & Comunidade ...... [#34 ✅]
 │
-└── 13. Estudo Offline Opt-In, SM-2 & Redação INEP [M6: v0.7.0 📋]
-    ├── 13.1 Motor Simulado, Caderno de Erros & SM-2 (ENEM, ENCCEJA, Vestibulinhos) ..... [#16 📋]
-    ├── 13.2 Spec & Compilador `.estudante-pack.json.gz` (ENEM/ENCCEJA/Vestib. + LDA) ... [#26 📋]
-    └── 13.3 Checklist & Linter Determinístico Redação ENEM (INEP, Zero-AI & SISU) ...... [#35 📋]
+└── 13. Estudo Offline Opt-In, SM-2 & Redação INEP [M6: v0.7.0 ✅]
+    ├── 13.1 Motor Simulado, Caderno de Erros & SM-2 (ENEM, ENCCEJA, Vestibulinhos) ..... [#16 ✅]
+    ├── 13.2 Spec & Compilador `.estudante-pack.json.gz` (ENEM/ENCCEJA/Vestib. + LDA) ... [#26 ✅]
+    └── 13.3 Checklist & Linter Determinístico Redação ENEM (INEP, Zero-AI & SISU) ...... [#35 ✅]
 ```
 
 ---
@@ -130,9 +130,9 @@ estudante-br
 | **12.2** | [#32](https://github.com/vstiago/estudante-br/issues/32) | ✅ | Fine-Tuning de Busca & SEO Técnico: Google Search Console, Subpáginas Indexáveis (SSR-Ready), JSON-LD (FAQPage/Breadcrumb) & Auditoria Offline | `v0.6.0` | Alta | [#31](https://github.com/vstiago/estudante-br/issues/31) |
 | **12.3** | [#33](https://github.com/vstiago/estudante-br/issues/33) | ✅ | Fine-Tuning para Agentes de IA: `llms-full.txt`, MCP Prompts (`@server.prompt`), Descrições/Schemas de 22 Tools, `WebMCP` & `server.json` | `v0.6.0` | Alta | [#30](https://github.com/vstiago/estudante-br/issues/30) |
 | **12.4** | [#34](https://github.com/vstiago/estudante-br/issues/34) | ✅ | Estratégia SISU (1ª × 2ª Opção + Lista de Espera), Checagem Cortes SISU 2026, Hardening ETL Jan/2027 & Comunidade Zero-PII | `v0.6.0` | Alta | [#4](https://github.com/vstiago/estudante-br/issues/4), [#15](https://github.com/vstiago/estudante-br/issues/15), [#30](https://github.com/vstiago/estudante-br/issues/30) |
-| **13.1** | [#16](https://github.com/vstiago/estudante-br/issues/16) | 📋 | Módulo Opt-In de Simulado, Caderno de Erros & Revisão Espaçada (SM-2) Offline via Pacotes Externos (ENEM, ENCCEJA & Vestibulinhos) | `v0.7.0` | Média | [#13](https://github.com/vstiago/estudante-br/issues/13) |
-| **13.2** | [#26](https://github.com/vstiago/estudante-br/issues/26) | 📋 | Especificação & Compilador de Pacotes Abertos de Questões (`.estudante-pack.json.gz`, ENEM, ENCCEJA, Vestibulinhos & Auditoria LDA) | `v0.7.0` | Média | [#16](https://github.com/vstiago/estudante-br/issues/16) |
-| **13.3** | [#35](https://github.com/vstiago/estudante-br/issues/35) | 📋 | Checklist & Autoavaliação Determinística de Redação ENEM (5 Competências INEP, Linter Estrutural Zero-AI & Impacto no SISU) | `v0.7.0` | Média | [#16](https://github.com/vstiago/estudante-br/issues/16), [#30](https://github.com/vstiago/estudante-br/issues/30) |
+| **13.1** | [#16](https://github.com/vstiago/estudante-br/issues/16) | ✅ | Módulo Opt-In de Simulado, Caderno de Erros & Revisão Espaçada (SM-2) Offline via Pacotes Externos (ENEM, ENCCEJA & Vestibulinhos) | `v0.7.0` | Média | [#13](https://github.com/vstiago/estudante-br/issues/13) |
+| **13.2** | [#26](https://github.com/vstiago/estudante-br/issues/26) | ✅ | Especificação & Compilador de Pacotes Abertos de Questões (`.estudante-pack.json.gz`, ENEM, ENCCEJA, Vestibulinhos & Auditoria LDA) | `v0.7.0` | Média | [#16](https://github.com/vstiago/estudante-br/issues/16) |
+| **13.3** | [#35](https://github.com/vstiago/estudante-br/issues/35) | ✅ | Checklist & Autoavaliação Determinística de Redação ENEM (5 Competências INEP, Linter Estrutural Zero-AI & Impacto no SISU) | `v0.7.0` | Média | [#16](https://github.com/vstiago/estudante-br/issues/16), [#30](https://github.com/vstiago/estudante-br/issues/30) |
 
 ---
 
@@ -147,4 +147,4 @@ estudante-br
 | **`v0.4.0` — Catálogos Oficiais & Qualidade** | Dez/2026 (entregue em 14/12/2026) | ✅ Entregue | `#15`, `#24`, `#25` (`WBS 10.1`–`10.3`) | Qualidade Superior e-MEC/INEP (ENADE/CPC/IGC + Docs por IES), Catálogo Técnico/Rede Federal (CNCT 5ª ed. + PNP + Demanda ETEC) e 27 *shards* por UF de Escolas Básicas (`data-escolas-2025` com Censo 2024 + IDEB 2025) |
 | **`v0.5.0` — Paridade UX, Dossiê/Protocolo, Link+QR & WebMCP** | Dez/2026 (entregue em 14/12/2026) | ✅ Entregue | `#27`–`#30` (`WBS 11.1`–`11.4`) | Hub estilo `direitos-br`, controle de fonte (`A−/A/A+`), triagem, 8 cenários, perfil compartilhado Zero-PII, Dossiê A4, Texto para Protocolo (14 canais), Link/QR offline, `.ics`, `direitos-br`/`mei-br` contextual, WebMCP e SEO/OG |
 | **`v0.6.0` — Pré-SISU 2027: Social Cards, SEO, Agentes & Estratégia** | Dez/2026 (entregue em 15/12/2026) | ✅ Entregue | `#31`–`#34` (`WBS 12.1`–`12.4`) | Social cards OG `1200×630` por rota + Cartão PNG Zero-PII offline, GSC + subpáginas SSR-ready + `JSON-LD`, `llms-full.txt` + 6 MCP Prompts + WebMCP, SISU 1ª×2ª opção, checagem cortes 2026, hardening ETL 2027 & `CONTRIBUTING.md` |
-| **`v0.7.0` — Estudo Offline Opt-In (SM-2 & Redação INEP)** | Mai–Jun/2027 | 📋 Planejada | `#16`, `#26`, `#35` (`WBS 13.1`–`13.3`) | Simulado offline + Caderno de Erros zero-PII + Revisão Espaçada SM-2 + `.estudante-pack.json.gz` com auditoria LDA (ENEM, ENCCEJA, Vestibulinhos) + Checklist/Linter determinístico Zero-AI de Redação ENEM |
+| **`v0.7.0` — Estudo Offline Opt-In (SM-2 & Redação INEP)** | Entregue (15/12/2026) | ✅ Concluída | `#16`, `#26`, `#35` (`WBS 13.1`–`13.3`) | Simulado offline + Caderno de Erros zero-PII + Revisão Espaçada SM-2 + `.estudante-pack.json.gz` com auditoria LDA (ENEM, ENCCEJA, Vestibulinhos) + Checklist/Linter determinístico Zero-AI de Redação ENEM |

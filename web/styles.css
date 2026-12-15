@@ -1826,4 +1826,79 @@ details.legal-drawer summary {
   margin-top: 0.55rem;
 }
 
+.estudo-pack-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  margin-bottom: 0.85rem;
+}
+
+.estudo-pack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.estudo-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0.75rem 0;
+}
+
+.estudo-option-btn {
+  appearance: none;
+  text-align: left;
+  padding: 0.6rem 0.78rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.estudo-option-btn:hover {
+  border-color: var(--civic-green);
+  background: var(--civic-green-soft);
+}
+
+.estudo-option-btn.is-correct {
+  border-color: var(--civic-green);
+  background: var(--civic-green-soft);
+  font-weight: 700;
+}
+
+.estudo-option-btn.is-wrong {
+  border-color: #b42318;
+  background: rgba(180, 35, 24, 0.08);
+}
+
+.sm2-rating-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+
+.rubrica-preview {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  padding: 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+}
+
+
 

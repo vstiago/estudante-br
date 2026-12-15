@@ -1,0 +1,63 @@
+"""Domínio Estudo Offline: Redação INEP Zero-AI, Agendador SM-2 e Pacotes Opt-In."""
+
+from estudante_br.estudo.packs import (
+    PACK_SCHEMA_VERSION,
+    AllowedLicense,
+    EstudantePack,
+    EstudantePackManifest,
+    ExamType,
+    PackQuestion,
+    PackValidationResult,
+    QuestionKind,
+    build_demo_calibration_pack,
+    decode_pack_bytes,
+    serialize_pack_gz,
+    sha256_hex,
+    validate_pack_bytes,
+    validate_pack_file,
+)
+from estudante_br.estudo.redacao import (
+    AVISO_LEGAL_REDACAO,
+    AVISO_LIMITE_LINTER,
+    CompetenciaNivel,
+    CompetenciaResumo,
+    LinterEstruturalRedacao,
+    RedacaoEnemInput,
+    RedacaoEnemResult,
+    auditar_estrutura_redacao,
+    avaliar_rubrica_redacao_enem,
+)
+from estudante_br.estudo.sm2 import (
+    Sm2RevisaoInput,
+    Sm2RevisaoResult,
+    calcular_revisao_sm2,
+)
+
+__all__ = [
+    "AVISO_LEGAL_REDACAO",
+    "AVISO_LIMITE_LINTER",
+    "PACK_SCHEMA_VERSION",
+    "AllowedLicense",
+    "CompetenciaNivel",
+    "CompetenciaResumo",
+    "EstudantePack",
+    "EstudantePackManifest",
+    "ExamType",
+    "LinterEstruturalRedacao",
+    "PackQuestion",
+    "PackValidationResult",
+    "QuestionKind",
+    "RedacaoEnemInput",
+    "RedacaoEnemResult",
+    "Sm2RevisaoInput",
+    "Sm2RevisaoResult",
+    "auditar_estrutura_redacao",
+    "avaliar_rubrica_redacao_enem",
+    "build_demo_calibration_pack",
+    "calcular_revisao_sm2",
+    "decode_pack_bytes",
+    "serialize_pack_gz",
+    "sha256_hex",
+    "validate_pack_bytes",
+    "validate_pack_file",
+]

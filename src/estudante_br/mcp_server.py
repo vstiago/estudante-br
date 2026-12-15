@@ -93,6 +93,19 @@ from estudante_br.eja.certificacao import (
 from estudante_br.eja.certificacao import (
     orientar_rotas_eja as _orientar_rotas_eja,
 )
+from estudante_br.estudo import (
+    PACK_SCHEMA_VERSION,
+    RedacaoEnemInput,
+    RedacaoEnemResult,
+    Sm2RevisaoInput,
+    Sm2RevisaoResult,
+)
+from estudante_br.estudo import (
+    avaliar_rubrica_redacao_enem as _avaliar_rubrica_redacao_enem,
+)
+from estudante_br.estudo import (
+    calcular_revisao_sm2 as _calcular_revisao_sm2,
+)
 from estudante_br.sisu.cotas import CotasInput, CotasResult
 from estudante_br.sisu.cotas import classificar_cotas_sisu as _classificar_cotas_sisu
 from estudante_br.sisu.engine import SisuSimulacaoInput, SisuSimulacaoResult
@@ -131,26 +144,26 @@ _READ_ONLY_ANNOTATIONS = ToolAnnotations(
 
 
 def create_mcp_server() -> MCPServer:
-    """Cria e configura o MCPServer com 22 tools read-only, 4 resources e 6 prompts."""
+    """Cria e configura o MCPServer com 24 tools read-only, 5 resources e 7 prompts."""
     server = MCPServer(
         name="estudante-br",
         title="estudante-br (Direitos e Acesso Estudantil BR)",
         description=(
             "Motor determinístico offline e zero-PII: SISU/e-MEC, Cotas, FIES, IFs/ETEC/CNCT, "
             "EJA/ENCCEJA, Educação Básica (Frequência, Corte 31/03, AEE, Material, IDEB), "
-            "PNAES, estágio, aprendiz e CIE."
+            "Redação ENEM Zero-AI, SM-2, PNAES, estágio, aprendiz e CIE."
         ),
         instructions=(
-            "Todas as ferramentas operam 100% offline sobre parâmetros TOML versionados e 3 "
-            "catálogos compactos: (1) SISU nacional + e-MEC/INEP embutido; (2) Técnico Público "
-            "(Rede Federal/ETEC/CNCT) embutido; (3) Escolas Básicas (Censo + IDEB) particionadas "
-            "por UF sob demanda via `estudante-br update-data --catalog escolas --uf <UF>`. "
-            "Política Zero-PII: nunca solicite nem envie CPF, NIS, número de inscrição do ENEM, "
-            "RG, matrícula, nome completo, telefone, CID ou e-mail — entradas com PII serão "
-            "rejeitadas. Fronteira de ecossistema: para elegibilidade financeira geral de Bolsa "
-            "Família, CadÚnico, BPC, CLT/IRPF/INSS ou benefício Pé-de-Meia encaminhe para "
-            "`direitos-br` (vstiago.github.io/direitos-br/); para MEI/DAS/NFSe encaminhe para "
-            "`mei-br` (vstiago.github.io/mei-br/)."
+            "Todas as ferramentas operam 100% offline sobre parâmetros TOML versionados, 3 "
+            "catálogos compactos (SISU + e-MEC, Técnico/CNCT e Escolas por UF sob demanda via "
+            "`estudante-br update-data --catalog escolas --uf <UF>`), grade oficial Zero-AI da "
+            "Redação ENEM e agendador SM-2. Política Zero-PII: nunca solicite nem envie CPF, NIS, "
+            "inscrição do ENEM, RG, matrícula, nome completo, telefone, CID ou e-mail — entradas "
+            "com PII serão rejeitadas, e rascunhos de redação nunca devem ser persistidos. "
+            "Fronteira de ecossistema: para elegibilidade financeira geral de Bolsa Família, "
+            "CadÚnico, BPC, CLT/IRPF/INSS ou benefício Pé-de-Meia encaminhe para `direitos-br` "
+            "(vstiago.github.io/direitos-br/); para MEI/DAS/NFSe encaminhe para `mei-br` "
+            "(vstiago.github.io/mei-br/)."
         ),
         website_url="https://vstiago.github.io/estudante-br/",
         version=__version__,
@@ -376,6 +389,25 @@ def create_mcp_server() -> MCPServer:
                 f"estudante-br update-data --catalog escolas --uf {entrada.uf}"
             ) from exc
 
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def avaliar_rubrica_redacao_enem(entrada: RedacaoEnemInput) -> RedacaoEnemResult:
+        """Autoavalia Redação ENEM (5 Competências INEP, Nota Zero, SISU e linter Zero-AI).
+
+        Use para verificar gatilhos de Nota Zero (<= 7 linhas, fuga ao tema, cópia), contar
+        elementos da Proposta de Intervenção C5 (40 pts cada), calcular impacto exato na média
+        ponderada do SISU, gerar rubrica BYO-AI sem PII e rodar linter estrutural em RAM.
+        """
+        return _avaliar_rubrica_redacao_enem(entrada)
+
+    @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    def calcular_revisao_sm2(entrada: Sm2RevisaoInput) -> Sm2RevisaoResult:
+        """Calcula próxima revisão espaçada SuperMemo SM-2 e status no Caderno de Erros.
+
+        Use com autoavaliação de qualidade (0 a 5), repetições anteriores e Ease Factor para
+        definir intervalo em dias e encaminhar erros (q < 3) ao Caderno de Erros em 1 dia.
+        """
+        return _calcular_revisao_sm2(entrada)
+
     @server.resource(
         "estudante-br://parametros/{competencia}",
         name="parametros_normativos",
@@ -437,6 +469,36 @@ def create_mcp_server() -> MCPServer:
         manifest = load_escolas_manifest()
         return json.dumps(
             manifest.model_dump(mode="json"),
+            indent=2,
+            ensure_ascii=False,
+        )
+
+    @server.resource(
+        "estudante-br://estudo/pack-spec",
+        name="estudo_pack_spec",
+        description="Contrato v1.0 `.estudante-pack.json.gz`, regras LDA (Lei 9.610) e WCAG.",
+        mime_type="application/json",
+    )
+    def read_estudo_pack_spec() -> str:
+        return json.dumps(
+            {
+                "schema_version": PACK_SCHEMA_VERSION,
+                "allowed_licenses": [
+                    "MIT",
+                    "Apache-2.0",
+                    "CC-BY-4.0",
+                    "CC0-1.0",
+                    "Public-Domain-BR",
+                ],
+                "blocked_sources": [
+                    "yunger7/enem-api (GPL-2.0)",
+                    "portuguese-benchmark-datasets/bluex (sem licença)",
+                ],
+                "wcag_alt_text_min_chars": 20,
+                "zero_pii_enforced": True,
+                "core_bundle_rule": "Zero conteúdo de terceiros embutido no core ou PyPI wheel.",
+                "docs_url": "https://github.com/vstiago/estudante-br/blob/main/docs/PACK_SPEC.md",
+            },
             indent=2,
             ensure_ascii=False,
         )
@@ -551,6 +613,21 @@ def create_mcp_server() -> MCPServer:
             "Passe Livre.\n"
             "3. Caso o usuário precise simular valores de Bolsa Família, BPC/LOAS ou auxílio "
             "financeiro do Pé-de-Meia, indique claramente o projeto irmão `direitos-br`."
+        )
+
+    @server.prompt(
+        title="Preparar Redação ENEM e Revisão Espaçada SM-2",
+        description="Combina grade INEP Zero-AI (C1-C5 + impacto SISU) e agenda SM-2 sem PII.",
+    )
+    def preparar_redacao_e_revisao_enem(meta_nota: int = 920) -> str:
+        return (
+            f"Conduza um ciclo de preparo para ENEM (meta de redação {meta_nota}/1000) sem PII:\n"
+            "1. Nunca peça nome do candidato nem armazene rascunhos em histórico persistente.\n"
+            "2. Execute `avaliar_rubrica_redacao_enem` com níveis C1-C4, flags dos 5 elementos "
+            "de C5 e pesos do curso desejado no SISU para medir o ganho na média ponderada.\n"
+            "3. Use `calcular_revisao_sm2` (qualidade 0-5) para agendar revisões e encaminhar "
+            "lacunas (q < 3) ao Caderno de Erros com retorno em 1 dia.\n"
+            "4. Consulte `estudante-br://estudo/pack-spec` caso o usuário importe simulados."
         )
 
     return server

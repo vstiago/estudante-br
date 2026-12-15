@@ -8,7 +8,7 @@
 - Pacote PyPI / CLI: `uvx estudante-br --help` (`estudante-br`)
 - Servidor MCP (`stdio`): `uvx estudante-br serve` / `estudante-br-mcp`
 - Official MCP Registry: `io.github.vstiago/estudante-br`
-- WebMCP no navegador: `navigator.modelContext` (22 tools `readOnlyHint: true`)
+- WebMCP no navegador: `navigator.modelContext` (24 tools `readOnlyHint: true`)
 
 ---
 
@@ -18,6 +18,7 @@ Todas as ferramentas do MCP Server (`stdio`), WebMCP e CLI bloqueiam entradas qu
 - `cpf`, `nis`, `pis`, `pasep`, `nit`, `cnpj`, `rg`, `ctps`, `titulo_eleitor`, `ra`, `matricula`, `numero_matricula`, `inscricao_enem`, `numero_cadunico`, `codigo_familiar`, `id_jovem_codigo`, `contrato_fies`, `numero_tce`, `cid`/`cid10`/`cid11`, `nome`, `nome_aluno`, `nome_mae`, `endereco`, `cep`, `telefone`, `celular`, `email`, `chave_pix`, `data_nascimento` completa.
 - Para corte etário na Educação Básica, informe apenas `ano_nascimento` (inteiro) + `aniversario_ate_31_marco` (booleano).
 - Para listas de material escolar (`itens_texto`), o filtro rejeita telefones, e-mails e CPFs eventualmente colados junto ao texto.
+- Rascunhos opcionais de redação colados para linter estrutural rodam exclusivamente em memória RAM e nunca são persistidos ou incluídos em links compartilhados.
 
 ---
 
@@ -31,6 +32,7 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 | Técnico Federal (IF/CEFET/CPII), Partiu IF, Vestibulinho ETEC, Catálogo CNCT/PNP, EJA, ENCCEJA, Certificação ENEM | **`estudante-br`** | Acesso técnico, catálogo público e portarias INEP 7 e 15/2026 |
 | Frequência escolar (60%/75%/80%), afastamentos, Novo EM, corte 31/03, vaga/AEE/LBI, Lei 15.100, lista de material (12.886), escola privada (9.870), busca de escolas (Censo + IDEB) | **`estudante-br`** | Direitos escolares da Educação Básica e shards por UF |
 | Estágio (11.788 + fraude CLT), Jovem Aprendiz (CLT 428 + FGTS 2%), Meia-Entrada CIE/DNE, ID Jovem e guia de Passe Livre | **`estudante-br`** | Proteção estudantil e primeiro emprego |
+| Redação ENEM (5 competências INEP Zero-AI, C5, impacto SISU, linter estrutural), Simulados offline (`.estudante-pack.json.gz`), Caderno de Erros & SM-2 | **`estudante-br`** | Grade oficial do INEP, estudo espaçado local e conformidade LDA (Lei 9.610) |
 | CadÚnico, Bolsa Família, BPC/LOAS completo, tarifa social, pagamento Pé-de-Meia / isenção taxa ENEM, Salário CLT, IRPF, INSS, MCMV | **`direitos-br`** (https://vstiago.github.io/direitos-br/) | Elegibilidade socioeconômica e tributária/previdenciária geral |
 | Abertura de MEI, DAS mensal, limite de faturamento, NFSe, emissão de notas como autônomo/PJ | **`mei-br`** (https://vstiago.github.io/mei-br/) | Regras fiscais de microempreendedor individual e ME |
 
@@ -40,8 +42,9 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 
 - `estudante-br://parametros/{competencia}` — Parâmetros normativos TOML serializados (`2026-12` vigente com SM `R$ 1.621,00`; `2027-01` provisório até Decreto Presidencial).
 - `estudante-br://catalogo-sisu/manifesto` — Catálogo nacional SISU compacto (`6.863` ofertas, `124` IES, `26` UFs, cortes `2024–2025`, conceitos trienais SINAES/e-MEC e documentação de matrícula por IES).
-- `estudante-br://catalogo-tecnico/manifesto` — Catálogo público técnico (`~16,7 mil` ofertas da Rede Federal/ETEC/Redes Públicas com CNCT 5ª ed. e demanda ETEC).
+- `estudante-br://catalogo-tecnico/manifesto` — Catálogo público técnico (`~17,5 mil` ofertas da Rede Federal/ETEC/Redes Públicas com CNCT 5ª ed. e demanda ETEC).
 - `estudante-br://catalogo-escolas/manifesto` — Índice SHA-256 das `27` partições estaduais de Educação Básica (`Censo Escolar + IDEB`, ~181 mil escolas; baixar por UF via `estudante-br update-data --catalog escolas --uf <UF>`).
+- `estudante-br://estudo/pack-spec` — Especificação v1.0 do formato `.estudante-pack.json.gz`, licenças permitidas (`MIT`, `Apache-2.0`, `CC-BY-4.0`, `CC0-1.0`, `Public-Domain-BR`), fontes bloqueadas por auditoria LDA e exigência de `alt_text` WCAG >= 20 caracteres.
 
 ---
 
@@ -53,10 +56,11 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 4. `revisar_estagio_ou_aprendiz(modalidade="estagio")` — Conferência de Termo de Compromisso, jornada, recesso, sinais de fraude CLT ou impacto no BPC/Bolsa Família.
 5. `escolher_tecnico_ou_eja(uf="")` — Comparação entre certificação ENCCEJA/ENEM, rotas EJA/PROEJA, Partiu IF, Vestibulinho ETEC e catálogo técnico CNCT.
 6. `dossie_permanencia_pnaes()` — Diagnóstico combinado de PNAES/PBP, compatibilidade de bolsas (PIBIC/PIBID/Pé-de-Meia), Meia-Entrada/ID Jovem e encaminhamento ao `direitos-br`.
+7. `preparar_redacao_e_revisao_enem(meta_nota=920)` — Roteiro Zero-AI combinando autoavaliação na Grade INEP (C1–C5 + impacto SISU) e agendamento SM-2 / Caderno de Erros.
 
 ---
 
-## 5. Catálogo Completo das 22 Tools Read-Only
+## 5. Catálogo Completo das 24 Tools Read-Only
 
 > Nota para clientes MCP `stdio`: toda tool recebe um único parâmetro objeto `entrada` seguindo estritamente o esquema Pydantic abaixo. No WebMCP do navegador (`navigator.modelContext`), o adaptador aceita tanto o objeto direto quanto `{ "entrada": { ... } }`.
 
@@ -203,3 +207,17 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 - **Use quando:** validar direito à Carteira de Identificação Estudantil (`CIE/DNE`, presencial ou EaD, vencimento `31/03`, cota `40%`), elegibilidade à **ID Jovem** (15–29 anos + CadÚnico <= 2 SM) e guia estadual/municipal de Passe Livre Estudantil por UF.
 - **Obrigatórios:** `nivel_ensino` (`infantil|fundamental|medio|tecnico|graduacao|pos_graduacao|curso_livre_ou_idiomas|pre_vestibular_isolado|nao_estudante`), `idade` (int).
 - **Opcionais:** `modalidade_ensino` (`presencial|ead|nao_aplicavel`), `matricula_ativa`, `cadunico_ativo`, `renda_familiar_total_mensal`, `pcd`, `uf`, `data_referencia`, `competencia`.
+
+---
+
+### Grupo E — Estudo Offline, Redação ENEM & SM-2
+
+#### 23. `avaliar_rubrica_redacao_enem`
+- **Use quando:** auditar gatilhos de Nota Zero da Cartilha do Participante (`<= 7` linhas, fuga ao tema, cópia, identificação), calcular C5 por 5 elementos (`40` pts cada), medir ganho exato na média ponderada do SISU pelos pesos do curso, gerar texto BYO-AI Zero-PII e executar linter estrutural opcional sem IA nem armazenamento.
+- **Obrigatórios:** nenhum (todos os parâmetros possuem valores padrão anônimos).
+- **Opcionais:** `folha_em_branco`, `linhas_escritas`, `fuga_total_tema`, `tipo_nao_dissertativo`, `copia_integral_motivadores`, `identificacao_ou_sinal_proibido`, `desrespeito_ou_improperios_folha`, `c1_norma_culta`..`c4_coesao_operadores` (`0|40|80|120|160|200`), `c5_agente`, `c5_acao`, `c5_meio_modo`, `c5_efeito_finalidade`, `c5_detalhamento`, `peso_linguagens`..`peso_redacao`, `nota_redacao_meta`, `texto_rascunho` (analisado apenas em RAM, nunca persistido).
+
+#### 24. `calcular_revisao_sm2`
+- **Use quando:** calcular a próxima data de revisão espaçada via algoritmo clássico SuperMemo **SM-2**, atualizar Ease Factor (`>= 1.30`) e decidir encaminhamento ao Caderno de Erros local quando `qualidade < 3`.
+- **Obrigatórios:** `qualidade` (inteiro `0..5`).
+- **Opcionais:** `repeticoes_anteriores`, `intervalo_anterior_dias`, `fator_facilidade_anterior` (`1.30..4.00`), `data_revisao` (`YYYY-MM-DD`).

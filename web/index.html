@@ -73,7 +73,9 @@
               "Cotas Técnico Federal, Partiu IF, Pontuação ETEC e Catálogo CNCT 5ª ed.",
               "Certificação EJA, ENCCEJA e ENEM (Portaria INEP nº 7/2026)",
               "Educação Básica: Frequência 60/75/80%, Corte 31/03, AEE/LBI, Lei 15.100, Material 12.886 e Escolas IDEB",
-              "Lei do Estágio (11.788), Jovem Aprendiz (CLT 428) e Meia-Entrada / ID Jovem"
+              "Lei do Estágio (11.788), Jovem Aprendiz (CLT 428) e Meia-Entrada / ID Jovem",
+              "Redação ENEM Zero-AI (5 Competências INEP, Nota Zero, linter RAM e impacto no SISU)",
+              "Simulado Offline, Caderno de Erros & SM-2 (.estudante-pack.json.gz + auditoria LDA)"
             ]
           },
           {
@@ -180,7 +182,7 @@
     <div id="active-calc-bar" class="active-calc-bar no-print" hidden>
       <div class="wrap active-calc-inner">
         <button type="button" id="btn-back-hub" class="btn btn-primary btn-sm">
-          ← Todos os módulos (14)
+          ← Todos os módulos (16)
         </button>
         <div class="active-calc-meta">
           <span id="active-calc-breadcrumb" class="active-calc-breadcrumb"></span>
@@ -214,6 +216,10 @@
                 <option value="aprendiz">Jovem Aprendiz (CLT 428 / FGTS 2%)</option>
                 <option value="meia-entrada">Meia-Entrada (CIE/DNE), ID Jovem &amp; Passe Livre</option>
               </optgroup>
+              <optgroup label="Estudo &amp; Redação (2)">
+                <option value="redacao">Redação ENEM Zero-AI (Grade INEP &amp; SISU)</option>
+                <option value="estudo">Simulados Offline, Caderno de Erros &amp; SM-2</option>
+              </optgroup>
             </select>
           </label>
         </div>
@@ -232,14 +238,14 @@
 
       <noscript id="noscript-overview" class="sheet">
         <h2>estudante-br — Simuladores 100% Offline e Zero-PII</h2>
-        <p>Ative o JavaScript no navegador para rodar os 14 simuladores localmente em modo offline, ou execute a mesma lógica no terminal/IA com <code>uvx estudante-br --help</code>.</p>
+        <p>Ative o JavaScript no navegador para rodar os 16 simuladores localmente em modo offline, ou execute a mesma lógica no terminal/IA com <code>uvx estudante-br --help</code>.</p>
       </noscript>
 
       <section id="hub-view" class="hub-view no-print" aria-label="Hub de módulos estudante-br">
         <div class="hub-header">
           <h2>Escolha a calculadora ou catálogo para o seu momento</h2>
           <p class="hub-subtitle">
-            14 ferramentas cívicas offline com geração de <strong>Dossiê A4</strong>,
+            16 ferramentas cívicas offline com geração de <strong>Dossiê A4</strong>,
             <strong>Texto para Protocolo</strong> e <strong>Link/QR Code</strong> sem nenhum dado pessoal.
           </p>
         </div>
@@ -250,14 +256,14 @@
             id="hub-search"
             type="search"
             autocomplete="off"
-            placeholder="Buscar por SISU, ENEM, cotas, FIES, ETEC, AEE, material escolar, frequência, estágio, IDEB…"
+            placeholder="Buscar por SISU, ENEM, redação, SM-2, simulado, cotas, FIES, ETEC, AEE, material, frequência…"
           />
-          <span id="hub-search-count" class="hub-search-count">14 módulos disponíveis</span>
+          <span id="hub-search-count" class="hub-search-count">16 módulos disponíveis</span>
         </div>
 
         <div id="hub-empty" class="hub-empty" hidden>
           <p>Nenhum módulo encontrado para o termo digitado.</p>
-          <button type="button" id="btn-hub-clear-search" class="btn btn-sm">Mostrar todos os 14 módulos</button>
+          <button type="button" id="btn-hub-clear-search" class="btn btn-sm">Mostrar todos os 16 módulos</button>
         </div>
 
         <div id="hub-triage" class="hub-triage" aria-label="Triagem guiada por situação">
@@ -286,6 +292,10 @@
               <span class="triage-title">Faço estágio, aprendizagem ou busco direitos</span>
               <span class="triage-sub">Recesso e fraude CLT, Jovem Aprendiz, CIE e Passe Livre</span>
             </button>
+            <button type="button" class="triage-btn" data-triage="estudo" aria-expanded="false">
+              <span class="triage-title">Treinar Redação ENEM e Simulados SM-2</span>
+              <span class="triage-sub">Grade INEP Zero-AI (C1–C5), simulado e Caderno de Erros</span>
+            </button>
           </div>
           <div id="hub-triage-panel" class="triage-panel" hidden></div>
         </div>
@@ -301,15 +311,18 @@
             <button type="button" class="btn btn-sm" data-preset="freq-pedemeia">Frequência 60/75/80% (Pé-de-Meia)</button>
             <button type="button" class="btn btn-sm" data-preset="material-abusivo">Lista Material Escolar c/ Itens Proibidos</button>
             <button type="button" class="btn btn-sm" data-preset="estagio-clt">Estágio 6h + Alerta Fraude CLT</button>
+            <button type="button" class="btn btn-sm" data-preset="redacao-c5-sisu">Redação ENEM (C5 + Peso SISU 3)</button>
+            <button type="button" class="btn btn-sm" data-preset="estudo-demo-sm2">Simulado MIT (12 questões + SM-2)</button>
           </div>
         </details>
 
         <div id="hub-filters" class="hub-category-filters" role="group" aria-label="Filtrar módulos por categoria">
-          <button type="button" class="hub-filter-chip is-active" data-group-filter="all" aria-pressed="true">Todos (14)</button>
+          <button type="button" class="hub-filter-chip is-active" data-group-filter="all" aria-pressed="true">Todos (16)</button>
           <button type="button" class="hub-filter-chip" data-group-filter="superior" aria-pressed="false">Ensino Superior (4)</button>
           <button type="button" class="hub-filter-chip" data-group-filter="tecnico_eja" aria-pressed="false">Técnico &amp; EJA (3)</button>
           <button type="button" class="hub-filter-chip" data-group-filter="basica" aria-pressed="false">Educação Básica (4)</button>
           <button type="button" class="hub-filter-chip" data-group-filter="trabalho_direitos" aria-pressed="false">Estágio &amp; Direitos (3)</button>
+          <button type="button" class="hub-filter-chip" data-group-filter="estudo" aria-pressed="false">Estudo &amp; Redação (2)</button>
         </div>
 
         <div class="hub-group" data-group-section="superior">
@@ -428,6 +441,27 @@
               <span class="hub-card-title">Meia-Entrada, ID Jovem &amp; Passe Livre</span>
               <span class="hub-card-desc">Verifica direito à CIE/DNE (presencial e EaD), ID Jovem (CadÚnico) e guia estadual/municipal de Passe Livre.</span>
               <span class="hub-card-cta">Consultar direitos →</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hub-group" data-group-section="estudo">
+          <div class="hub-group-head">
+            <h3>Estudo Offline Opt-In, SM-2 &amp; Redação ENEM Zero-AI</h3>
+            <p>Autoavaliação na Grade INEP sem IA, simulados offline verificados por SHA-256 e Caderno de Erros.</p>
+          </div>
+          <div class="hub-grid">
+            <button type="button" id="tab-redacao" class="hub-card" data-tool="redacao" data-group="estudo" data-keywords="redacao enem inep competencia c5 proposta intervencao nota zero linter sisu">
+              <span class="hub-card-kicker">15 · REDAÇÃO ENEM ZERO-AI</span>
+              <span class="hub-card-title">Redação ENEM (Grade INEP &amp; SISU)</span>
+              <span class="hub-card-desc">Audita gatilhos de Nota Zero, pontua C1–C5 (5 elementos INEP), roda linter em RAM e mede o ganho no SISU.</span>
+              <span class="hub-card-cta">Avaliar redação →</span>
+            </button>
+            <button type="button" id="tab-estudo" class="hub-card" data-tool="estudo" data-group="estudo" data-keywords="simulado estudo sm2 caderno de erros flashcards enem encceja etec pack indexeddb">
+              <span class="hub-card-kicker">16 · SIMULADO &amp; SM-2</span>
+              <span class="hub-card-title">Simulado Offline, Caderno de Erros &amp; SM-2</span>
+              <span class="hub-card-desc">Pratique offline com pacote MIT (12 itens), importe `.estudante-pack.json.gz` (SHA-256) e agende revisões SM-2.</span>
+              <span class="hub-card-cta">Abrir módulo de estudo →</span>
             </button>
           </div>
         </div>
@@ -1761,6 +1795,201 @@
         </div>
       </section>
 
+      <section id="panel-redacao" role="tabpanel" aria-labelledby="tab-redacao" hidden>
+        <div class="calc-layout">
+          <form id="form-redacao" class="sheet calc-form">
+            <div class="sheet-head">
+              <h2>Redação ENEM Zero-AI (Grade INEP &amp; SISU)</h2>
+              <span class="badge badge-green">Sem IA · RAM apenas</span>
+            </div>
+            <p class="sheet-lead">
+              Audite causas de Nota Zero da Cartilha do Participante, pontue as 5 competências do
+              INEP (C5 por contagem exata dos 5 elementos), simule o ganho na média ponderada do
+              SISU e rode opcionalmente o linter estrutural sem gravar nem enviar seu texto.
+            </p>
+
+            <h3 class="fieldset-title">1. Verificação de Nota Zero (INEP)</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label for="redacao-linhas">Linhas manuscritas estimadas</label>
+                <input id="redacao-linhas" class="num-input" type="number" min="0" max="60" value="28" />
+                <span class="field-hint">Até 7 linhas escritas gera Nota Zero automática.</span>
+              </div>
+              <div class="field full checkbox-stack">
+                <label class="check-row"><input id="redacao-folha-branco" type="checkbox" /><span>Folha de redação entregue em branco</span></label>
+                <label class="check-row"><input id="redacao-fuga-tema" type="checkbox" /><span>Fuga total ao tema proposto</span></label>
+                <label class="check-row"><input id="redacao-nao-dissertativo" type="checkbox" /><span>Não atendimento ao tipo dissertativo-argumentativo</span></label>
+                <label class="check-row"><input id="redacao-copia-motivadores" type="checkbox" /><span>Cópia integral dos textos motivadores (&lt; 8 linhas autorais)</span></label>
+                <label class="check-row"><input id="redacao-identificacao" type="checkbox" /><span>Assinatura, rubrica ou sinal de identificação na folha</span></label>
+                <label class="check-row"><input id="redacao-desrespeito" type="checkbox" /><span>Desenhos, impropérios ou recados intencionais à banca</span></label>
+              </div>
+            </div>
+
+            <h3 class="fieldset-title">2. Grade Específica — Competências C1 a C4</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label for="redacao-c1">C1 · Norma padrão escrita</label>
+                <select id="redacao-c1">
+                  <option value="0">0 pts — Desconhecimento</option>
+                  <option value="40">40 pts — Precário</option>
+                  <option value="80">80 pts — Insuficiente</option>
+                  <option value="120">120 pts — Mediano</option>
+                  <option value="160" selected>160 pts — Bom (poucos desvios)</option>
+                  <option value="200">200 pts — Excelente (máx. 2 desvios leves)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="redacao-c2">C2 · Tema &amp; repertório sociocultural</label>
+                <select id="redacao-c2">
+                  <option value="0">0 pts — Tangenciamento grave / Ausente</option>
+                  <option value="40">40 pts — Tangenciamento ao tema</option>
+                  <option value="80">80 pts — Cópia / repertório nulo</option>
+                  <option value="120">120 pts — Repertório legitimado não produtivo</option>
+                  <option value="160" selected>160 pts — Repertório pertinente e produtivo</option>
+                  <option value="200">200 pts — Domínio completo + repertório produtivo</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="redacao-c3">C3 · Projeto de texto e argumentação</label>
+                <select id="redacao-c3">
+                  <option value="0">0 pts — Aglomerado de palavras</option>
+                  <option value="40">40 pts — Sem foco argumentativo</option>
+                  <option value="80">80 pts — Informações desconexas</option>
+                  <option value="120">120 pts — Projeto com falhas de desenvolvimento</option>
+                  <option value="160" selected>160 pts — Projeto consistente com pequenas lacunas</option>
+                  <option value="200">200 pts — Projeto estratégico sem lacunas</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="redacao-c4">C4 · Coesão e operadores argumentativos</label>
+                <select id="redacao-c4">
+                  <option value="0">0 pts — Sem articulação</option>
+                  <option value="40">40 pts — Articulação precária</option>
+                  <option value="80">80 pts — Articulação insuficiente</option>
+                  <option value="120">120 pts — Poucos conectivos / repetições</option>
+                  <option value="160" selected>160 pts — Boa articulação com poucas falhas</option>
+                  <option value="200">200 pts — Repertório diversificado (2+ interparágrafos)</option>
+                </select>
+              </div>
+            </div>
+
+            <h3 class="fieldset-title">3. Competência C5 — Contagem dos 5 Elementos (40 pts cada)</h3>
+            <div class="checkbox-stack">
+              <label class="check-row"><input id="redacao-c5-agente" type="checkbox" checked /><span>Agente (quem executa a intervenção)</span></label>
+              <label class="check-row"><input id="redacao-c5-acao" type="checkbox" checked /><span>Ação (o que deve ser feito)</span></label>
+              <label class="check-row"><input id="redacao-c5-meio" type="checkbox" checked /><span>Meio / Modo (por intermédio de quê / como)</span></label>
+              <label class="check-row"><input id="redacao-c5-efeito" type="checkbox" checked /><span>Efeito / Finalidade (com o objetivo de / para)</span></label>
+              <label class="check-row"><input id="redacao-c5-detalhamento" type="checkbox" /><span>Detalhamento ou exemplificação de um dos elementos acima (+40 pts)</span></label>
+            </div>
+
+            <h3 class="fieldset-title">4. Pesos do Curso Alvo no SISU &amp; Linter Estrutural em RAM</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label for="redacao-peso-l">Peso Linguagens</label>
+                <input id="redacao-peso-l" class="num-input" type="number" step="0.1" min="0.1" max="20" value="1" />
+              </div>
+              <div class="field">
+                <label for="redacao-peso-h">Peso Humanas</label>
+                <input id="redacao-peso-h" class="num-input" type="number" step="0.1" min="0.1" max="20" value="1" />
+              </div>
+              <div class="field">
+                <label for="redacao-peso-n">Peso Natureza</label>
+                <input id="redacao-peso-n" class="num-input" type="number" step="0.1" min="0.1" max="20" value="1" />
+              </div>
+              <div class="field">
+                <label for="redacao-peso-m">Peso Matemática</label>
+                <input id="redacao-peso-m" class="num-input" type="number" step="0.1" min="0.1" max="20" value="1" />
+              </div>
+              <div class="field">
+                <label for="redacao-peso-r">Peso Redação</label>
+                <input id="redacao-peso-r" class="num-input" type="number" step="0.1" min="0.1" max="20" value="2" />
+              </div>
+              <div class="field">
+                <label for="redacao-meta">Nota-meta de Redação (0–1000)</label>
+                <input id="redacao-meta" class="num-input" type="number" step="20" min="0" max="1000" value="920" />
+              </div>
+              <div class="field full">
+                <label for="redacao-rascunho">Rascunho opcional (linter RegEx apenas em memória RAM — nunca salvo nem enviado)</label>
+                <textarea
+                  id="redacao-rascunho"
+                  data-no-persist="true"
+                  rows="5"
+                  placeholder="Cole um rascunho sem nomes/CPF para checar linhas, parágrafos, conectivos C4, coloquialidades e repetições próximas…"
+                ></textarea>
+                <div style="margin-top:0.45rem;display:flex;gap:0.5rem;flex-wrap:wrap">
+                  <button type="button" id="btn-redacao-limpar-rascunho" class="btn btn-sm">Limpar rascunho da RAM</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:0.9rem">
+              <button type="submit" class="btn btn-primary">Avaliar Redação &amp; Impacto SISU</button>
+            </div>
+          </form>
+          <div id="redacao-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="panel-estudo" role="tabpanel" aria-labelledby="tab-estudo" hidden>
+        <div class="calc-layout">
+          <form id="form-estudo" class="sheet calc-form">
+            <div class="sheet-head">
+              <h2>Simulado Offline, Caderno de Erros &amp; Revisão SM-2</h2>
+              <span id="estudo-status-badge" class="badge badge-blue">IndexedDB Zero-PII</span>
+            </div>
+            <p class="sheet-lead">
+              Pratique 100% offline com o pacote demonstrativo autoral MIT (12 questões, zero
+              direitos de terceiros) ou importe um arquivo local <code>.estudante-pack.json.gz</code>
+              validado pela Lei nº 9.610/1998 e SHA-256.
+            </p>
+
+            <div class="subtab-bar" role="group" aria-label="Modo de estudo">
+              <button type="button" class="subtab-btn is-active" data-estudo-mode="simulado">Simulado</button>
+              <button type="button" class="subtab-btn" data-estudo-mode="sm2">Revisão SM-2</button>
+              <button type="button" class="subtab-btn" data-estudo-mode="caderno">Caderno de Erros</button>
+              <button type="button" class="subtab-btn" data-estudo-mode="pacotes">Pacotes &amp; Backup</button>
+            </div>
+
+            <div class="estudo-pack-bar">
+              <div class="estudo-pack-actions">
+                <button type="button" id="btn-estudo-demo" class="btn btn-primary btn-sm">
+                  Carregar Pacote Demo MIT (12 questões)
+                </button>
+                <label class="btn btn-sm" for="estudo-import-pack" style="cursor:pointer">
+                  Importar `.estudante-pack.json.gz`
+                </label>
+                <input id="estudo-import-pack" data-no-persist="true" type="file" accept=".gz,.json" hidden />
+              </div>
+              <div class="form-grid" style="width:100%;margin-top:0.5rem">
+                <div class="field">
+                  <label for="estudo-pack-select">Pacote ativo na biblioteca local</label>
+                  <select id="estudo-pack-select"></select>
+                </div>
+                <div class="field">
+                  <label for="estudo-area-filtro">Filtrar por área / disciplina</label>
+                  <select id="estudo-area-filtro">
+                    <option value="todas" selected>Todas as áreas</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div id="estudo-view-stage"></div>
+
+            <div style="margin-top:0.85rem;display:flex;gap:0.5rem;flex-wrap:wrap">
+              <button type="button" id="estudo-export-progresso" class="btn btn-sm">
+                Exportar Progresso Anônimo (.json)
+              </button>
+              <label class="btn btn-sm" for="estudo-import-progresso" style="cursor:pointer">
+                Restaurar Progresso (.json)
+              </label>
+              <input id="estudo-import-progresso" data-no-persist="true" type="file" accept=".json" hidden />
+            </div>
+          </form>
+          <div id="estudo-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
       <aside id="companion-links-slot" class="companion-strip no-print" aria-label="Próximos passos e ecossistema irmão" hidden></aside>
       <div id="print-dossier-footer" class="print-only print-dossier-footer"></div>
     </main>
@@ -1783,7 +2012,7 @@
           </a>
         </div>
         <p style="margin:0;font-size:0.8rem;color:var(--ink-muted)">
-          Plataforma cívica informativa sem fins lucrativos (14 módulos, Dossiê A4, Protocolo e Link/QR).
+          Plataforma cívica informativa sem fins lucrativos (16 módulos, Dossiê A4, Protocolo e Link/QR).
           Dados locais ficam exclusivamente no armazenamento deste navegador. Confirme editais específicos
           no Portal Acesso Único e na instituição de ensino.
         </p>

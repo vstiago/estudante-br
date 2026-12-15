@@ -61,6 +61,14 @@ from estudante_br.eja import (
     avaliar_certificacao_eja,
     orientar_rotas_eja,
 )
+from estudante_br.estudo import (
+    CompetenciaNivel,
+    RedacaoEnemInput,
+    Sm2RevisaoInput,
+    avaliar_rubrica_redacao_enem,
+    calcular_revisao_sm2,
+    validate_pack_file,
+)
 from estudante_br.mcp_server import run_stdio
 from estudante_br.sisu.cotas import CotasInput, classificar_cotas_sisu
 from estudante_br.sisu.engine import (
@@ -1725,6 +1733,185 @@ def cmd_update_data(
         raise click.ClickException(str(exc)) from exc
 
     _emit_model(res, as_json, [f"[{res.tag_release}] {res.mensagem}"])
+
+
+@main.command("redacao")
+@click.option("--c1", type=click.Choice(["0", "40", "80", "120", "160", "200"]), default="160")
+@click.option("--c2", type=click.Choice(["0", "40", "80", "120", "160", "200"]), default="160")
+@click.option("--c3", type=click.Choice(["0", "40", "80", "120", "160", "200"]), default="160")
+@click.option("--c4", type=click.Choice(["0", "40", "80", "120", "160", "200"]), default="160")
+@click.option("--linhas", type=int, default=28, show_default=True)
+@click.option("--folha-branco", is_flag=True, help="Folha de redação entregue em branco.")
+@click.option("--fuga-tema", is_flag=True, help="Fuga total ao tema.")
+@click.option("--nao-dissertativo", is_flag=True, help="Texto não dissertativo-argumentativo.")
+@click.option("--copia-motivadores", is_flag=True, help="Cópia dos textos motivadores.")
+@click.option("--identificacao", is_flag=True, help="Assinatura/sinal de identificação.")
+@click.option("--desrespeito", is_flag=True, help="Desrespeito/impropérios ou recados.")
+@click.option("--sem-agente", is_flag=True, help="C5 sem Agente.")
+@click.option("--sem-acao", is_flag=True, help="C5 sem Ação.")
+@click.option("--sem-meio", is_flag=True, help="C5 sem Meio/Modo.")
+@click.option("--sem-efeito", is_flag=True, help="C5 sem Efeito/Finalidade.")
+@click.option("--detalhamento/--sem-detalhamento", default=False)
+@click.option(
+    "--pesos",
+    default="1,1,1,1,2",
+    show_default=True,
+    help="Pesos SISU na ordem L,H,N,M,Red (ex.: 2,1,2,3,2).",
+)
+@click.option("--meta", type=int, default=920, show_default=True)
+@click.option("--texto", default=None, help="Rascunho opcional para linter estrutural em RAM.")
+@click.option(
+    "--arquivo",
+    type=click.Path(path_type=Path, exists=True, dir_okay=False),
+    default=None,
+    help="Arquivo TXT opcional para linter estrutural local (nunca armazenado).",
+)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_redacao(
+    c1: str,
+    c2: str,
+    c3: str,
+    c4: str,
+    linhas: int,
+    folha_branco: bool,
+    fuga_tema: bool,
+    nao_dissertativo: bool,
+    copia_motivadores: bool,
+    identificacao: bool,
+    desrespeito: bool,
+    sem_agente: bool,
+    sem_acao: bool,
+    sem_meio: bool,
+    sem_efeito: bool,
+    detalhamento: bool,
+    pesos: str,
+    meta: int,
+    texto: str | None,
+    arquivo: Path | None,
+    as_json: bool,
+) -> None:
+    """Autoavalia Redação ENEM (5 Competências INEP, Nota Zero, linter Zero-AI e SISU)."""
+    partes = [p.strip() for p in pesos.split(",") if p.strip()]
+    if len(partes) != 5:
+        raise click.UsageError("--pesos deve conter 5 números separados por vírgula: L,H,N,M,Red.")
+    p_vals = [_dec_req(p) for p in partes]
+    rascunho = arquivo.read_text(encoding="utf-8") if arquivo is not None else texto
+
+    try:
+        entrada = RedacaoEnemInput(
+            folha_em_branco=folha_branco,
+            linhas_escritas=linhas,
+            fuga_total_tema=fuga_tema,
+            tipo_nao_dissertativo=nao_dissertativo,
+            copia_integral_motivadores=copia_motivadores,
+            identificacao_ou_sinal_proibido=identificacao,
+            desrespeito_ou_improperios_folha=desrespeito,
+            c1_norma_culta=cast(CompetenciaNivel, int(c1)),
+            c2_compreensao_repertorio=cast(CompetenciaNivel, int(c2)),
+            c3_projeto_argumentacao=cast(CompetenciaNivel, int(c3)),
+            c4_coesao_operadores=cast(CompetenciaNivel, int(c4)),
+            c5_agente=not sem_agente,
+            c5_acao=not sem_acao,
+            c5_meio_modo=not sem_meio,
+            c5_efeito_finalidade=not sem_efeito,
+            c5_detalhamento=detalhamento,
+            peso_linguagens=p_vals[0],
+            peso_humanas=p_vals[1],
+            peso_natureza=p_vals[2],
+            peso_matematica=p_vals[3],
+            peso_redacao=p_vals[4],
+            nota_redacao_meta=meta,
+            texto_rascunho=rascunho,
+        )
+    except ValidationError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    res = avaliar_rubrica_redacao_enem(entrada)
+    lines = [
+        f"Nota Redação: {res.nota_total}/1000 | Nota Zero: {res.nota_zero_ativada} | "
+        f"C5: {res.c5_elementos_presentes}/5 ({res.c5_pontuacao} pts)",
+        f"Peso da Redação no SISU: {res.peso_redacao_percentual}% | "
+        f"Ganho até meta ({meta}): +{res.impacto_sisu_meta_pontos} pts",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("revisao-sm2")
+@click.option("--qualidade", type=int, required=True, help="Nota de revisão de 0 a 5.")
+@click.option("--repeticoes", type=int, default=0, show_default=True)
+@click.option("--intervalo", type=int, default=0, show_default=True)
+@click.option("--ef", default="2.50", show_default=True, help="Ease Factor atual (1.30 a 4.00).")
+@click.option("--data", "data_str", default=None, help="Data base YYYY-MM-DD (padrão: hoje).")
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_revisao_sm2(
+    qualidade: int,
+    repeticoes: int,
+    intervalo: int,
+    ef: str,
+    data_str: str | None,
+    as_json: bool,
+) -> None:
+    """Agenda próxima revisão e Caderno de Erros via algoritmo determinístico SM-2."""
+    from datetime import date
+
+    base_date = date.fromisoformat(data_str) if data_str else date.today()
+    try:
+        entrada = Sm2RevisaoInput(
+            qualidade=qualidade,
+            repeticoes_anteriores=repeticoes,
+            intervalo_anterior_dias=intervalo,
+            fator_facilidade_anterior=_dec_req(ef),
+            data_revisao=base_date,
+        )
+    except ValidationError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    res = calcular_revisao_sm2(entrada)
+    lines = [
+        f"Qualidade {res.qualidade} | Próxima revisão: {res.proxima_revisao_data} "
+        f"({res.intervalo_novo_dias} dia(s)) | EF novo: {res.fator_facilidade_novo}",
+        f"Caderno de Erros: {res.entra_caderno_erros} | {res.recomendacao}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("pack-validar")
+@click.argument("arquivo", type=click.Path(path_type=Path, exists=True, dir_okay=False))
+@click.option(
+    "--sha256",
+    default=None,
+    help="SHA-256 esperado do arquivo `.estudante-pack.json.gz`.",
+)
+@click.option(
+    "--exigir-core-safe",
+    is_flag=True,
+    help="Exige is_core_bundle_safe=True e zero direitos de terceiros.",
+)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON.")
+def cmd_pack_validar(
+    arquivo: Path,
+    sha256: str | None,
+    exigir_core_safe: bool,
+    as_json: bool,
+) -> None:
+    """Valida contrato, auditoria LDA, WCAG alt_text e SHA-256 de `.estudante-pack.json.gz`."""
+    res = validate_pack_file(
+        arquivo,
+        expected_sha256=sha256,
+        require_core_safe=exigir_core_safe,
+    )
+    if as_json:
+        click.echo(res.model_dump_json(indent=2))
+        if not res.valido:
+            raise SystemExit(1)
+        return
+    if not res.valido:
+        raise click.ClickException("; ".join(res.erros))
+    click.echo(
+        f"OK: pacote '{res.pack_id}' válido ({res.total_questions} questões, "
+        f"licença={res.source_license}, sha256={res.sha256_gzip[:12]}...)"
+    )
 
 
 @main.command("serve")

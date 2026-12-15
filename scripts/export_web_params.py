@@ -19,6 +19,7 @@ from estudante_br.core.params import (
     load_passe_livre_guia,
     load_vestibulinhos_guia,
 )
+from estudante_br.estudo.packs import build_demo_calibration_pack, serialize_pack_gz
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG_SRC = ROOT / "src" / "estudante_br" / "data" / "catalogs" / "sisu-catalog.json.gz"
@@ -68,6 +69,11 @@ def export_web_assets(
     params_text = json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
     params_bytes = params_text.encode("utf-8")
 
+    demo_pack_gz, demo_manifest = serialize_pack_gz(build_demo_calibration_pack())
+    demo_manifest_bytes = (
+        json.dumps(demo_manifest.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n"
+    ).encode("utf-8")
+
     cat_dir = root / "src" / "estudante_br" / "data" / "catalogs"
     expected_files: dict[Path, bytes] = {
         web_data_dir / "params.json": params_bytes,
@@ -78,6 +84,8 @@ def export_web_assets(
         ).read_bytes(),
         web_data_dir / "tecnico-manifest.json": (cat_dir / "tecnico-manifest.json").read_bytes(),
         web_data_dir / "escolas-manifest.json": (cat_dir / "escolas-manifest.json").read_bytes(),
+        web_data_dir / "demo-pack.estudante-pack.json.gz": demo_pack_gz,
+        web_data_dir / "demo-pack-manifest.json": demo_manifest_bytes,
     }
 
     if check_only:

@@ -2,6 +2,18 @@
 
 Todas as mudanças relevantes deste projeto seguem [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e Versionamento Semântico (`SemVer`).
 
+## [0.7.0] - 2026-12-15
+
+### Adicionado
+- **Autoavaliador Zero-AI de Redação ENEM (`#35`, WBS 13.3):**
+  - Novo motor [`src/estudante_br/estudo/redacao.py`](src/estudante_br/estudo/redacao.py) com paridade Python ↔ JS em [`web/js/redacao.js`](web/js/redacao.js) e rota PWA `/redacao/` implementando a Grade Oficial do INEP (C1–C5, `0–1000`), os 7 gatilhos objetivos de Nota Zero (<= 7 linhas, folha em branco, fuga ao tema, tipo não dissertativo, cópia integral dos motivadores, identificação e desrespeito), contagem dos 5 elementos obrigatórios da Proposta de Intervenção em C5 (`40` pts cada), **linter estrutural opcional apenas em RAM** (extensão em linhas, contagem de parágrafos, alerta de monobloco, conectivos interparágrafos em C4, marcas de 1ª pessoa/coloquialidade e repetição lexical em janela curta — bloqueado em URL/storage via `data-no-persist="true"`), cálculo do impacto exato na média ponderada do SISU e exportação anônima **Copiar Rubrica INEP (BYO-AI)**.
+  - Nova tool MCP `avaliar_rubrica_redacao_enem`, comando CLI `estudante-br redacao` e registro WebMCP.
+- **Especificação `.estudante-pack.json.gz`, Auditoria LDA & Compiladores Externos (`#26`, WBS 13.2):**
+  - Contrato [`docs/PACK_SPEC.md`](docs/PACK_SPEC.md), validador rigoroso em [`src/estudante_br/estudo/packs.py`](src/estudante_br/estudo/packs.py) (`schema_version = "1.0"`, verificação SHA-256, `alt_text >= 20` caracteres para itens visuais segundo WCAG e atribuição `copyright_notice`/`source_license`), comando CLI `pack-validar`, resource MCP `estudante-br://estudo/pack-spec` e compiladores/auditoria LDA (Lei nº 9.610/1998) em [`etl/packs/`](etl/packs/compile_pack.py) — rejeitando `yunger7/enem-api` (GPL-2.0) e `BLUEX v1` sem licença explícita e mantendo **zero questões ou imagens de terceiros** no core e no wheel PyPI.
+- **Simulado Offline Opt-In, Caderno de Erros & Revisão Espaçada SM-2 (`#16`, WBS 13.1):**
+  - Agendador determinístico SuperMemo SM-2 ([`src/estudante_br/estudo/sm2.py`](src/estudante_br/estudo/sm2.py) ↔ [`web/js/estudo-sm2.js`](web/js/estudo-sm2.js)) com rota PWA `/estudo/` baseada em `IndexedDB` (`estudante_br_estudo_v1`), importação local `.estudante-pack.json.gz`, **pacote demonstrativo autoral MIT com 12 questões inéditas** em `web/data/demo-pack.estudante-pack.json.gz`, fila automática do Caderno de Erros (`qualidade < 3`), backup/restauração JSON anônima e limpeza completa pelo botão *"Apagar meus dados locais"*.
+  - Nova tool MCP `calcular_revisao_sm2`, 7º MCP Prompt `preparar_redacao_e_revisao_enem`, comando CLI `revisao-sm2`, cartões OG dedicados (`web/og/redacao.png`, `web/og/estudo.png`) e **16 módulos PWA / 24 tools MCP & WebMCP**.
+
 ## [0.6.0] - 2026-12-15
 
 ### Adicionado

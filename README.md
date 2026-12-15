@@ -1,6 +1,6 @@
 # estudante-br
 
-> **v0.5.0** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`) + WebMCP** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (educação básica/escolar, ensino superior, ensino técnico/IFs/ETEC, EJA/ENCCEJA, estágio e aprendizagem).  
+> **v0.7.0** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`) + WebMCP** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (educação básica/escolar, ensino superior, ensino técnico/IFs/ETEC, EJA/ENCCEJA, redação ENEM, revisão SM-2, estágio e aprendizagem).  
 > Acesse o Web App offline: **https://vstiago.github.io/estudante-br/** · Planejamento: [docs/WBS.md](docs/WBS.md) · [Issues](https://github.com/vstiago/estudante-br/issues)
 
 ---
@@ -8,11 +8,12 @@
 ## Como Usar
 
 ### 1. No Navegador (PWA 100% Offline, Sem Cadastro)
-Acesse **https://vstiago.github.io/estudante-br/** (Hub Inteligente estilo `direitos-br` ou rota direta para `/sisu/`, `/cotas/`, `/fies/`, `/bolsas/`, `/tecnico/`, `/catalogo-tecnico/`, `/eja/`, `/frequencia/`, `/basica/`, `/escolas/`, `/material-escolar/`, `/estagio/`, `/aprendiz/`, `/meia-entrada/`):
-- **Hub Inteligente, Acessibilidade & Dossiê:** busca instantânea, triagem guiada por situação, **8 cenários prontos** de 1 clique, **controle de tamanho da fonte (`A− / A / A+`)**, perfil compartilhado de sessão Zero-PII, **Imprimir Dossiê (A4)**, **Copiar Resumo**, **Texto pronto para Protocolo (14 canais)**, **Compartilhar Link (`#fragmento`) + QR Code SVG offline**, exportação de **Calendário 2027 (`.ics`)** e **WebMCP (`navigator.modelContext`)** com links contextuais para [`direitos-br`](https://vstiago.github.io/direitos-br/) e [`mei-br`](https://vstiago.github.io/mei-br/).
-- **Catálogos offline e *shards* sob demanda:** após o primeiro acesso, o Service Worker mantém todas as **14 calculadoras/consultas**, o catálogo completo do SISU enriquecido com indicadores **e-MEC/INEP (ENADE, CPC, IGC)** e documentação por IES e o **Catálogo Técnico/CNCT (17.461 ofertas)** operando sem internet; já o buscador de **Escolas de Educação Básica (181.065 escolas em 27 UFs)** baixa sob demanda apenas o *shard* `.json.gz` da UF escolhida (verificado via SHA-256 e salvo no `Cache API`).
-- **Zero-PII no navegador:** nenhum dado sai do dispositivo; há botão de 1 clique **"Apagar meus dados locais"** no cabeçalho.
-- **Paridade Python ↔ JS verificada em CI:** todas as regras financeiras, cotas, pontuação acrescida, frequência/carga horária e médias ponderadas usam aritmética decimal exata (`BigInt` `ROUND_HALF_UP`) com saída idêntica ao núcleo Python.
+Acesse **https://vstiago.github.io/estudante-br/** (Hub Inteligente estilo `direitos-br` ou rota direta para `/sisu/`, `/cotas/`, `/fies/`, `/bolsas/`, `/tecnico/`, `/catalogo-tecnico/`, `/eja/`, `/frequencia/`, `/basica/`, `/escolas/`, `/material-escolar/`, `/redacao/`, `/estudo/`, `/estagio/`, `/aprendiz/`, `/meia-entrada/`):
+- **Hub Inteligente, Acessibilidade & Dossiê:** busca instantânea, triagem guiada por situação, **10 cenários prontos** de 1 clique, **controle de tamanho da fonte (`A− / A / A+`)**, perfil compartilhado de sessão Zero-PII, **Imprimir Dossiê (A4)**, **Copiar Resumo**, **Texto pronto para Protocolo (16 canais)**, **Compartilhar Link (`#fragmento`) + QR Code SVG offline**, exportação de **Cartão Visual PNG (1080×1080 / 1200×630)** e **Calendário 2027 (`.ics`)** e **WebMCP (`navigator.modelContext`)** com links contextuais para [`direitos-br`](https://vstiago.github.io/direitos-br/) e [`mei-br`](https://vstiago.github.io/mei-br/).
+- **Estudo Zero-AI & Zero-Copyright em Core:** `/redacao/` roda a rubrica INEP (0–1000, Nota Zero, 5 elementos de C5, linter estrutural apenas em RAM e exportação anônima **Copiar Rubrica INEP (BYO-AI)**); `/estudo/` executa simulados offline, Caderno de Erros e revisão espaçada **SuperMemo SM-2** em `IndexedDB` sobre o pacote demonstrativo autoral MIT (12 questões) ou arquivos locais `.estudante-pack.json.gz` verificados por SHA-256 e LDA ([`docs/PACK_SPEC.md`](docs/PACK_SPEC.md)).
+- **Catálogos offline e *shards* sob demanda:** após o primeiro acesso, o Service Worker mantém todas as **16 calculadoras/consultas**, o catálogo completo do SISU enriquecido com indicadores **e-MEC/INEP (ENADE, CPC, IGC)** e documentação por IES e o **Catálogo Técnico/CNCT (17.461 ofertas)** operando sem internet; já o buscador de **Escolas de Educação Básica (181.065 escolas em 27 UFs)** baixa sob demanda apenas o *shard* `.json.gz` da UF escolhida (verificado via SHA-256 e salvo no `Cache API`).
+- **Zero-PII no navegador:** nenhum dado sai do dispositivo; há botão de 1 clique **"Apagar meus dados locais"** no cabeçalho (inclui `IndexedDB` de estudo e rascunhos em RAM).
+- **Paridade Python ↔ JS verificada em CI:** todas as regras financeiras, cotas, pontuação acrescida, frequência/carga horária, redação INEP, algoritmo SM-2 e médias ponderadas usam aritmética decimal exata (`BigInt` `ROUND_HALF_UP`) com saída idêntica ao núcleo Python.
 
 ### 2. Via CLI ou Python (`uvx estudante-br`)
 
@@ -45,6 +46,11 @@ uvx estudante-br lei-15100 --etapa medio --contexto saude_acessibilidade
 uvx estudante-br material-escolar -i "2 cadernos marca Tilibra" -i "1 pincel para quadro branco"
 uvx estudante-br escola-privada --valor-pago 1500 --percentual-retido 30 --dias-antes 30
 
+# Redação ENEM (Grade INEP Zero-AI), Revisão Espaçada SM-2 e Validação de Pacotes
+uvx estudante-br redacao --c1 160 --c2 160 --c3 160 --c4 200 --detalhamento --pesos 1,1,1,1,2 --meta 920
+uvx estudante-br revisao-sm2 --qualidade 4 --repeticoes 2 --intervalo 6 --ef 2.50 --data 2026-12-15
+uvx estudante-br pack-validar web/data/demo-pack.estudante-pack.json.gz --exigir-core-safe
+
 # Simular FIES / FIES Social, PNAES/bolsas, Estágio, Jovem Aprendiz e Meia-Entrada
 uvx estudante-br fies --mensalidade 2400 --renda 1500 --pessoas 3 --cadunico
 uvx estudante-br bolsas --renda 1800 --pessoas 3 --carga-5h-ou-ept -v pbp -v pibic
@@ -75,13 +81,14 @@ uvx estudante-br update-data --catalog sisu
 }
 ```
 
-Expõe **22 ferramentas `read_only` Zero-PII** (`simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `consultar_catalogo_tecnico`, `avaliar_certificacao_eja`, `orientar_rotas_eja`, `calcular_frequencia_e_alertas`, `consultar_afastamento_escolar`, `validar_carga_novo_ensino_medio`, `verificar_corte_etario_e_vaga`, `auditar_direito_inclusao_aee`, `consultar_lei_celulares_escola`, `auditar_lista_material_escolar`, `simular_escudo_escola_privada`, `buscar_escolas_educacao_basica`) e os 4 resources `estudante-br://parametros/{competencia}`, `estudante-br://catalogo-sisu/manifesto`, `estudante-br://catalogo-tecnico/manifesto` e `estudante-br://catalogo-escolas/manifesto`.
+Expõe **24 ferramentas `read_only` Zero-PII** (`simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `consultar_catalogo_tecnico`, `avaliar_certificacao_eja`, `orientar_rotas_eja`, `calcular_frequencia_e_alertas`, `consultar_afastamento_escolar`, `validar_carga_novo_ensino_medio`, `verificar_corte_etario_e_vaga`, `auditar_direito_inclusao_aee`, `consultar_lei_celulares_escola`, `auditar_lista_material_escolar`, `simular_escudo_escola_privada`, `buscar_escolas_educacao_basica`, `avaliar_rubrica_redacao_enem`, `calcular_revisao_sm2`), **7 MCP Prompts** (incluindo `preparar_redacao_e_revisao_enem`) e os **5 resources** `estudante-br://parametros/{competencia}`, `estudante-br://catalogo-sisu/manifesto`, `estudante-br://catalogo-tecnico/manifesto`, `estudante-br://catalogo-escolas/manifesto` e `estudante-br://estudo/pack-spec`.
 
 ---
 
 ## Princípios & Arquitetura
 
-- **Zero-PII (LGPD-by-design):** recusa CPF, NIS, número de inscrição do ENEM, RG, matrícula ou dados pessoais identificáveis (`StrictZeroPIIModel` no Python e guarda em tempo real no JS).
+- **Zero-PII (LGPD-by-design):** recusa CPF, NIS, número de inscrição do ENEM, RG, matrícula ou dados pessoais identificáveis (`StrictZeroPIIModel` no Python e guarda em tempo real no JS). Rascunhos no avaliador de Redação rodam apenas em RAM (`data-no-persist="true"`).
+- **Zero-Copyright no Core (LDA / Lei nº 9.610/1998):** o wheel PyPI e o repositório principal não embarcam questões nem imagens de terceiros; bancos públicos compatíveis podem ser compilados externamente via [`etl/packs/`](etl/packs/compile_pack.py) em pacotes `.estudante-pack.json.gz` validados por SHA-256 e audiodescrição WCAG (`docs/PACK_SPEC.md`).
 - **Catálogos Compactos & *Shards* por UF (`gzip` + *string interning*):** o catálogo SISU enriquecido com e-MEC/INEP (`6.863` ofertas, `437 KB`) e o catálogo Técnico/CNCT (`17.461` ofertas, `269 KB`) vêm embutidos no wheel PyPI e descomprimidos nativamente via `DecompressionStream` (sem DuckDB-Wasm); já as `181.065` escolas de educação básica (Censo 2024 + IDEB 2025) ficam em **27 *shards* estaduais** publicados separadamente na release `data-escolas-2025` e baixados sob demanda via SHA-256.
 - **Separação ETL vs. Core CI:** `duckdb` e `openpyxl` ficam isolados no extra `[etl]` e nos workflows `.github/workflows/etl-sisu-snapshot.yml` e `.github/workflows/etl-catalogs.yml`; a instalação padrão roda apenas com `pydantic`, `mcp` e `click`.
 - **Competências Versionadas em TOML:** tabelas `2026-12.toml` (vigente) e `2027-01.toml` (provisória) compartilhadas por `scripts/export_web_params.py` com o PWA.

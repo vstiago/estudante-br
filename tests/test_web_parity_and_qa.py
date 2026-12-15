@@ -1035,7 +1035,7 @@ assert.ok(
 );
 assert.ok(ics.includes("20270118"));
 
-// 5. webmcp.js 22 read-only tools + PII guard + real execution
+// 5. webmcp.js 24 read-only tools + PII guard + real execution
 assert.ok(containsPiiInInput({{ cpf: "12345678901" }}) !== null);
 assert.ok(containsPiiInInput({{ curso_busca: "123.456.789-01" }}) !== null);
 assert.ok(containsPiiInInput({{ uf: "aluno@escola.br" }}) !== null);
@@ -1046,7 +1046,7 @@ assert.equal(
 );
 
 const tools = buildWebMcpTools({{ paramsData }});
-assert.equal(tools.length, 22);
+assert.equal(tools.length, 24);
 for (const t of tools) {{
   assert.equal(t.annotations.readOnlyHint, true);
 }}
@@ -1228,7 +1228,7 @@ assert.equal(bothBelow.risco_lista_espera, false);
 
 // 3. webmcp upgraded descriptions
 const tools = buildWebMcpTools({{ paramsData }});
-assert.equal(tools.length, 22);
+assert.equal(tools.length, 24);
 for (const tool of tools) {{
   assert.ok(tool.description.length >= 60, tool.name);
 }}
@@ -1242,3 +1242,217 @@ console.log("V06_NODE_OK");
         check=True,
     )
     assert "V06_NODE_OK" in proc.stdout
+
+
+def test_v07_redacao_sm2_parity_non_persistence_and_web_assets() -> None:
+    from datetime import date
+    from decimal import Decimal
+
+    from estudante_br.estudo import (
+        RedacaoEnemInput,
+        Sm2RevisaoInput,
+        avaliar_rubrica_redacao_enem,
+        calcular_revisao_sm2,
+    )
+
+    draft = (
+        "Na sociedade contemporanea brasileira, a democratizacao do acesso a leitura "
+        "enfrenta desafios historicos e estruturais.\n\n"
+        "Ademais, a carencia de bibliotecas escolares atinge municipios vulneraveis, "
+        "conforme dados de infraestrutura basica.\n\n"
+        "Portanto, o Ministerio da Educacao deve ampliar verbas de acervo por meio de "
+        "convenios estaduais para assegurar equidade educacional."
+    )
+    py_red = avaliar_rubrica_redacao_enem(
+        RedacaoEnemInput(
+            linhas_escritas=26,
+            c1_norma_culta=160,
+            c2_compreensao_repertorio=160,
+            c3_projeto_argumentacao=160,
+            c4_coesao_operadores=200,
+            c5_agente=True,
+            c5_acao=True,
+            c5_meio_modo=True,
+            c5_efeito_finalidade=True,
+            c5_detalhamento=False,
+            peso_linguagens=Decimal("1"),
+            peso_humanas=Decimal("1"),
+            peso_natureza=Decimal("1"),
+            peso_matematica=Decimal("1"),
+            peso_redacao=Decimal("2"),
+            nota_redacao_meta=920,
+            texto_rascunho=draft,
+        )
+    )
+    assert py_red.linter_estrutural is not None
+    py_zero = avaliar_rubrica_redacao_enem(RedacaoEnemInput(linhas_escritas=5, c1_norma_culta=200))
+    py_sm2_err = calcular_revisao_sm2(
+        Sm2RevisaoInput(
+            qualidade=1,
+            repeticoes_anteriores=2,
+            intervalo_anterior_dias=6,
+            fator_facilidade_anterior=Decimal("2.50"),
+            data_revisao=date(2026, 12, 15),
+        )
+    )
+    py_sm2_ok = calcular_revisao_sm2(
+        Sm2RevisaoInput(
+            qualidade=4,
+            repeticoes_anteriores=2,
+            intervalo_anterior_dias=6,
+            fator_facilidade_anterior=Decimal("2.50"),
+            data_revisao=date(2026, 12, 15),
+        )
+    )
+
+    js_script = f"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {{ avaliarRubricaRedacaoEnem }} from "./web/js/redacao.js";
+import {{
+  calcularRevisaoSm2,
+  decodePackArrayBuffer,
+  validarPacoteEstudante,
+}} from "./web/js/estudo-sm2.js";
+import {{ buildShareUrl, decodeShareFragment }} from "./web/js/share-state.js";
+
+const jsRed = avaliarRubricaRedacaoEnem({{
+  linhas_escritas: 26,
+  c1_norma_culta: 160,
+  c2_compreensao_repertorio: 160,
+  c3_projeto_argumentacao: 160,
+  c4_coesao_operadores: 200,
+  c5_agente: true,
+  c5_acao: true,
+  c5_meio_modo: true,
+  c5_efeito_finalidade: true,
+  c5_detalhamento: false,
+  peso_linguagens: "1",
+  peso_humanas: "1",
+  peso_natureza: "1",
+  peso_matematica: "1",
+  peso_redacao: "2",
+  nota_redacao_meta: 920,
+  texto_rascunho: {json.dumps(draft)},
+}});
+assert.equal(jsRed.nota_total, {py_red.nota_total});
+assert.equal(jsRed.c5_pontuacao, {py_red.c5_pontuacao});
+assert.equal(jsRed.nota_zero_ativada, false);
+assert.ok(
+  Math.abs(jsRed.impacto_sisu_meta_pontos - {float(py_red.impacto_sisu_meta_pontos)}) < 1e-6,
+);
+assert.ok(Math.abs(jsRed.peso_redacao_percentual - {float(py_red.peso_redacao_percentual)}) < 1e-6);
+assert.equal(
+  jsRed.linter_estrutural.total_paragrafos,
+  {py_red.linter_estrutural.total_paragrafos},
+);
+assert.equal(
+  jsRed.linter_estrutural.paragrafos_com_operador_c4,
+  {py_red.linter_estrutural.paragrafos_com_operador_c4},
+);
+assert.ok(!jsRed.rubrica_byo_ai_texto.includes("sociedade contemporanea"));
+
+const jsZero = avaliarRubricaRedacaoEnem({{ linhas_escritas: 5, c1_norma_culta: 200 }});
+assert.equal(jsZero.nota_zero_ativada, true);
+assert.equal(jsZero.nota_total, {py_zero.nota_total});
+assert.equal(jsZero.c5_pontuacao, {py_zero.c5_pontuacao});
+
+const jsErr = calcularRevisaoSm2({{
+  qualidade: 1,
+  repeticoes_anteriores: 2,
+  intervalo_anterior_dias: 6,
+  fator_facilidade_anterior: "2.50",
+  data_revisao: "2026-12-15",
+}});
+assert.equal(jsErr.repeticoes_novas, {py_sm2_err.repeticoes_novas});
+assert.equal(jsErr.intervalo_novo_dias, {py_sm2_err.intervalo_novo_dias});
+assert.equal(jsErr.fator_facilidade_novo, {float(py_sm2_err.fator_facilidade_novo)});
+assert.equal(jsErr.proxima_revisao_data, {json.dumps(py_sm2_err.proxima_revisao_data.isoformat())});
+assert.equal(jsErr.entra_caderno_erros, true);
+
+const jsOk = calcularRevisaoSm2({{
+  qualidade: 4,
+  repeticoes_anteriores: 2,
+  intervalo_anterior_dias: 6,
+  fator_facilidade_anterior: "2.50",
+  data_revisao: "2026-12-15",
+}});
+assert.equal(jsOk.repeticoes_novas, {py_sm2_ok.repeticoes_novas});
+assert.equal(jsOk.intervalo_novo_dias, {py_sm2_ok.intervalo_novo_dias});
+assert.equal(jsOk.fator_facilidade_novo, {float(py_sm2_ok.fator_facilidade_novo)});
+assert.equal(jsOk.proxima_revisao_data, {json.dumps(py_sm2_ok.proxima_revisao_data.isoformat())});
+assert.equal(jsOk.entra_caderno_erros, false);
+
+const packBytes = fs.readFileSync(path.resolve("web/data/demo-pack.estudante-pack.json.gz"));
+const manifestJson = fs.readFileSync(
+  path.resolve("web/data/demo-pack-manifest.json"),
+  "utf8",
+);
+const manifest = JSON.parse(manifestJson);
+const decoded = await decodePackArrayBuffer(packBytes);
+assert.equal(decoded.sha256_gzip, manifest.sha256_gzip);
+const val = validarPacoteEstudante(decoded.pack, {{
+  expectedSha256: manifest.sha256_gzip,
+  actualSha256: decoded.sha256_gzip,
+  requireCoreSafe: true,
+}});
+assert.equal(val.valido, true, val.erros.join("; "));
+assert.equal(decoded.pack.questions.length, 12);
+
+assert.throws(
+  () =>
+    buildShareUrl({{
+      baseUrl: "https://vstiago.github.io/estudante-br/",
+      slug: "redacao",
+      fields: {{ "redacao-rascunho": "Texto privado em RAM" }},
+    }}),
+  /Zero-PII/,
+);
+assert.throws(
+  () =>
+    buildShareUrl({{
+      baseUrl: "https://vstiago.github.io/estudante-br/",
+      slug: "redacao",
+      fields: {{ texto_rascunho: "Outro rascunho" }},
+    }}),
+  /Zero-PII/,
+);
+const shareUrl = buildShareUrl({{
+  baseUrl: "https://vstiago.github.io/estudante-br/",
+  slug: "redacao",
+  competencia: "2026-12",
+  fields: {{ "redacao-c1": "160" }},
+}});
+const parsed = decodeShareFragment(new URL(shareUrl).hash);
+assert.equal(parsed.slug, "redacao");
+assert.equal(parsed.shared.fields["redacao-c1"], "160");
+console.log("V07_NODE_OK");
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", js_script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "V07_NODE_OK" in proc.stdout
+
+    index_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert 'id="redacao-rascunho"' in index_html
+    assert 'data-no-persist="true"' in index_html
+    assert (ROOT / "web" / "og" / "redacao.png").exists()
+    assert (ROOT / "web" / "og" / "estudo.png").exists()
+
+    sw_js = (ROOT / "web" / "sw.js").read_text(encoding="utf-8")
+    for asset in (
+        "./js/redacao.js",
+        "./js/estudo-sm2.js",
+        "./data/demo-pack.estudante-pack.json.gz",
+        "./data/demo-pack-manifest.json",
+    ):
+        assert asset in sw_js
+
+    llms_full = (ROOT / "web" / "llms-full.txt").read_text(encoding="utf-8")
+    assert "avaliar_rubrica_redacao_enem" in llms_full
+    assert "calcular_revisao_sm2" in llms_full

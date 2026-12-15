@@ -10,9 +10,9 @@
 - Ecossistema Irmão (fronteira limpa): para elegibilidade geral de Bolsa Família/CadÚnico/BPC/CLT/IRPF/MEI encaminhe para `direitos-br` (https://vstiago.github.io/direitos-br/) ou `mei-br` (https://vstiago.github.io/mei-br/).
 
 ## Política Zero-PII & Recursos PWA (LGPD-by-design)
-Todas as calculadoras e catálogos operam determinísticamente sem envio de dados pessoais identificáveis (CPF, NIS, número de inscrição ENEM, RG, matrícula ou e-mail). No PWA (`https://vstiago.github.io/estudante-br/`), todos os **14 módulos** contam com Hub Inteligente com triagem e cenários prontos, controle de tamanho de fonte (`A−/A/A+`), perfil compartilhado em sessão Zero-PII, **Dossiê A4 imprimível**, **Cópia de Resumo**, **Texto formal para Protocolo**, **Compartilhamento por Link (`#fragmento`) + QR Code SVG offline**, exportação de **Cartão PNG offline (Canvas Zero-PII)** e **Calendário 2027 (`.ics`)** e adaptador **WebMCP (`navigator.modelContext`)** com 22 tools read-only.
+Todas as calculadoras e catálogos operam determinísticamente sem envio de dados pessoais identificáveis (CPF, NIS, número de inscrição ENEM, RG, matrícula ou e-mail). No PWA (`https://vstiago.github.io/estudante-br/`), todos os **16 módulos** contam com Hub Inteligente com triagem e cenários prontos, controle de tamanho de fonte (`A−/A/A+`), perfil compartilhado em sessão Zero-PII, **Dossiê A4 imprimível**, **Cópia de Resumo**, **Texto formal para Protocolo**, **Compartilhamento por Link (`#fragmento`) + QR Code SVG offline**, exportação de **Cartão PNG offline (Canvas Zero-PII)** e **Calendário 2027 (`.ics`)** e adaptador **WebMCP (`navigator.modelContext`)** com 24 tools read-only.
 
-## Ferramentas Disponíveis (14 módulos)
+## Ferramentas Disponíveis (16 módulos)
 1. `/sisu/` — Simulador SISU Multi-ENEM 2027 (melhor média entre ENEM 2024, 2025 e 2026 por oferta, mínimos, desempate oficial MEC, bônus regional com alerta ADI 7486, selo Pé-de-Meia Licenciaturas, indicadores trienais INEP/e-MEC IGC/CPC/ENADE/Enamed e documentação por IES).
 2. `/cotas/` — Classificador da Nova Lei de Cotas (Lei nº 14.723/2023), teto de 1 salário mínimo per capita, ordem em cascata (1º AC) e checklist documental de matrícula.
 3. `/fies/` — Simulador financeiro do FIES, FIES Social, Compromisso FIES (Res. CG-Fies 63/2025), combo ProUni 50% + FIES 50% e parcela travada em 13%.
@@ -27,11 +27,13 @@ Todas as calculadoras e catálogos operam determinísticamente sem envio de dado
 12. `/estagio/` — Lei do Estágio (Lei nº 11.788/2008 + 14.913/2024): limites de jornada (incluindo 4h/20h para EJA), redução de 50% em provas, recesso proporcional e detector de 8 sinais de fraude trabalhista.
 13. `/aprendiz/` — Jovem Aprendiz (CLT arts. 428–433): salário-hora mínimo, FGTS 2%, férias escolares e impacto distinto em BPC/LOAS vs. Bolsa Família.
 14. `/meia-entrada/` — Meia-Entrada (Lei nº 12.933/2013), CIE/DNE presencial/EaD, ID Jovem e guia estadual/municipal de Passe Livre Estudantil.
+15. `/redacao/` — Autoavaliação Determinística Zero-AI da Redação ENEM (5 Competências INEP 0–1000, auditor de Nota Zero `<= 7` linhas/fuga/identificação, C5 por 5 elementos, linter estrutural opcional em RAM nunca persistido, impacto exato na média SISU e exportação Zero-PII `Copiar Rubrica INEP` para BYO-AI).
+16. `/estudo/` — Estudo Offline Opt-In (Simulado, Caderno de Erros & Revisão Espaçada SM-2) em `IndexedDB` local Zero-PII com pacote demonstrativo MIT de 12 questões e importação local de pacotes `.estudante-pack.json.gz` auditados via SHA-256 e Lei nº 9.610/1998 (LDA).
 
-## Servidor MCP v2 (`stdio`, 22 tools read-only, 4 resources e 6 prompts)
-Tools: `simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `consultar_catalogo_tecnico`, `avaliar_certificacao_eja`, `orientar_rotas_eja`, `avaliar_frequencia_multi_regra`, `verificar_afastamento_legal`, `conferir_carga_novo_ensino_medio`, `calcular_corte_etario_e_vaga`, `verificar_inclusao_aee`, `verificar_lei_15100_dispositivos`, `auditar_lista_material`, `verificar_escola_privada`, `buscar_escolas_educacao_basica`.
+## Servidor MCP v2 (`stdio`, 24 tools read-only, 5 resources e 7 prompts)
+Tools: `simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `consultar_catalogo_tecnico`, `avaliar_certificacao_eja`, `orientar_rotas_eja`, `avaliar_frequencia_multi_regra`, `verificar_afastamento_legal`, `conferir_carga_novo_ensino_medio`, `calcular_corte_etario_e_vaga`, `verificar_inclusao_aee`, `verificar_lei_15100_dispositivos`, `auditar_lista_material`, `verificar_escola_privada`, `buscar_escolas_educacao_basica`, `avaliar_rubrica_redacao_enem`, `calcular_revisao_sm2`.
 
-Resources: `estudante-br://parametros/{competencia}`, `estudante-br://catalogo-sisu/manifesto`, `estudante-br://catalogo-tecnico/manifesto`, `estudante-br://catalogo-escolas/manifesto`.
+Resources: `estudante-br://parametros/{competencia}`, `estudante-br://catalogo-sisu/manifesto`, `estudante-br://catalogo-tecnico/manifesto`, `estudante-br://catalogo-escolas/manifesto`, `estudante-br://estudo/pack-spec`.
 
-Prompts: `planejar_sisu_2027`, `checar_cotas_e_matricula`, `auditar_direitos_escola_basica`, `revisar_estagio_ou_aprendiz`, `escolher_tecnico_ou_eja`, `dossie_permanencia_pnaes`.
+Prompts: `planejar_sisu_2027`, `checar_cotas_e_matricula`, `auditar_direitos_escola_basica`, `revisar_estagio_ou_aprendiz`, `escolher_tecnico_ou_eja`, `dossie_permanencia_pnaes`, `preparar_redacao_e_revisao_enem`.
 

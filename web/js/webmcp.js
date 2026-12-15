@@ -1,5 +1,5 @@
 /**
- * Adaptador WebMCP Zero-PII (`navigator.modelContext`) expondo as 22 ferramentas
+ * Adaptador WebMCP Zero-PII (`navigator.modelContext`) expondo as 24 ferramentas
  * read-only determinísticas do estudante-br diretamente no navegador.
  */
 
@@ -14,6 +14,7 @@ import { classificarCotasSisu } from "./cotas.js";
 import { avaliarCertificacaoEja, orientarRotasEja } from "./eja.js";
 import { buscarEscolasBasica } from "./escolas.js";
 import { calcularDireitosEstagio } from "./estagio.js";
+import { calcularRevisaoSm2 } from "./estudo-sm2.js";
 import { simularFiesFinanceiro } from "./fies.js";
 import {
   avaliarFrequenciaMultiRegra,
@@ -23,6 +24,7 @@ import {
 import { auditarListaMaterial, verificarEscolaPrivada } from "./material-escolar.js";
 import { consultarMeiaEntradaEPasseLivre } from "./meia-entrada.js";
 import { detectPII } from "./money.js";
+import { avaliarRubricaRedacaoEnem } from "./redacao.js";
 import { simularSisuMultiEnem } from "./sisu-simulador.js";
 import { consultarCatalogoTecnico } from "./tecnico-catalogo.js";
 import {
@@ -581,6 +583,57 @@ export function buildWebMcpTools(runtime) {
           origem: loaded.origem || "webmcp",
         });
       },
+    },
+    {
+      name: "avaliar_rubrica_redacao_enem",
+      description:
+        "Autoavalia Redação do ENEM sem IA (Grade Específica INEP: Nota Zero <= 7 linhas/fuga, 5 competências 0–1000, C5 por 5 elementos), calcula impacto na média ponderada do SISU, gera rubrica BYO-AI Zero-PII e roda linter estrutural em RAM.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          folha_em_branco: { type: "boolean" },
+          linhas_escritas: { type: "integer" },
+          fuga_total_tema: { type: "boolean" },
+          tipo_nao_dissertativo: { type: "boolean" },
+          copia_integral_motivadores: { type: "boolean" },
+          identificacao_ou_sinal_proibido: { type: "boolean" },
+          desrespeito_ou_improperios_folha: { type: "boolean" },
+          c1_norma_culta: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+          c2_compreensao_repertorio: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+          c3_projeto_argumentacao: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+          c4_coesao_operadores: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+          c5_agente: { type: "boolean" },
+          c5_acao: { type: "boolean" },
+          c5_meio_modo: { type: "boolean" },
+          c5_efeito_finalidade: { type: "boolean" },
+          c5_detalhamento: { type: "boolean" },
+          peso_linguagens: { type: "number" },
+          peso_humanas: { type: "number" },
+          peso_natureza: { type: "number" },
+          peso_matematica: { type: "number" },
+          peso_redacao: { type: "number" },
+          nota_redacao_meta: { type: "integer" },
+          texto_rascunho: { type: "string", description: "Analisado apenas em RAM, nunca persistido." },
+        },
+      },
+      run: (inp) => avaliarRubricaRedacaoEnem(inp),
+    },
+    {
+      name: "calcular_revisao_sm2",
+      description:
+        "Agenda próxima revisão espaçada SuperMemo SM-2 (intervalo em dias e Ease Factor >= 1.30) e indica encaminhamento ao Caderno de Erros local quando qualidade < 3.",
+      inputSchema: {
+        type: "object",
+        required: ["qualidade"],
+        properties: {
+          qualidade: { type: "integer", minimum: 0, maximum: 5 },
+          repeticoes_anteriores: { type: "integer", minimum: 0 },
+          intervalo_anterior_dias: { type: "integer", minimum: 0 },
+          fator_facilidade_anterior: { type: "number", minimum: 1.3, maximum: 4.0 },
+          data_revisao: { type: "string", description: "Data base YYYY-MM-DD." },
+        },
+      },
+      run: (inp) => calcularRevisaoSm2(inp),
     },
   ];
 
