@@ -563,7 +563,8 @@
               </div>
               <div class="field">
                 <label for="sisu-ies">IES (sigla ou nome)</label>
-                <input id="sisu-ies" type="text" placeholder="Ex.: USP, UFMG, UFBA, IFSP" />
+                <input id="sisu-ies" type="text" placeholder="Ex.: UFSCAR, UFMG, UEL, IFSP" />
+                <span class="field-hint">124 IES no SISU (95 federais e 29 estaduais/municipais). USP, Unicamp e Unesp usam seleção ENEM própria.</span>
               </div>
               <div class="field">
                 <label for="sisu-municipio">Município</label>
@@ -630,6 +631,22 @@
             <div style="margin-top:0.9rem">
               <button type="submit" class="btn btn-primary">Simular SISU Offline</button>
             </div>
+            <details class="details-box" id="sisu-fora-details">
+              <summary>Procurando USP, Unicamp, Unesp, UERJ, UnB ou UFPA?</summary>
+              <p>
+                Essas instituições não participam do SISU do MEC e realizam seleção própria pela
+                nota do ENEM (enquanto estaduais como UEL, UEM, UNEB, UEMG, UDESC, UPE e FAMEMA
+                estão no catálogo acima):
+              </p>
+              <ul style="margin:0.45rem 0 0;padding-left:1.15rem">
+                <li><strong>USP (<a href="https://www.fuvest.br/enem-usp/" target="_blank" rel="noopener">ENEM-USP / FUVEST</a>):</strong> 1.500 vagas com ENEM 2026 (inscrições de 08/12/2026 a 08/01/2027, taxa de R$ 50).</li>
+                <li><strong>Unicamp (<a href="https://www.comvest.unicamp.br/" target="_blank" rel="noopener">ENEM-Unicamp / COMVEST</a>):</strong> 431 vagas em edital próprio antecipado.</li>
+                <li><strong>Unesp (<a href="https://vestibular.unesp.br/" target="_blank" rel="noopener">Unesp-Enem / VUNESP</a>):</strong> 726 vagas aceitando ENEM 2025 ou 2026 (23/11/2026 a 14/01/2027).</li>
+                <li><strong>UERJ (<a href="https://www.vestibular.uerj.br/" target="_blank" rel="noopener">Vestibular &amp; Edital ENEM UERJ</a>):</strong> seleção estadual própria e editais específicos via ENEM.</li>
+                <li><strong>UnB (<a href="https://saa.unb.br/acesso-enem-unb/" target="_blank" rel="noopener">Acesso Enem UnB / Cebraspe</a>):</strong> edital próprio e gratuito para ingresso via ENEM.</li>
+                <li><strong>UFPA (<a href="https://www.ceps.ufpa.br/" target="_blank" rel="noopener">PS UFPA / CEPS</a>) &amp; FATEC (<a href="https://vestibular.fatec.sp.gov.br/" target="_blank" rel="noopener">Centro Paula Souza</a>):</strong> seleções próprias fora do SISU.</li>
+              </ul>
+            </details>
           </form>
           <div id="sisu-result" class="sheet" aria-live="polite"></div>
         </div>

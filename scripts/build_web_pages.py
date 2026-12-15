@@ -78,6 +78,14 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
                 "Pelas regras do MEC, quem é selecionado na chamada regular em qualquer uma das "
                 "duas opções (1ª ou 2ª) fica impedido de participar da Lista de Espera.",
             ),
+            (
+                "Por que USP, Unicamp, Unesp, UERJ, UnB e UFPA não aparecem no Simulador SISU?",
+                "Essas instituições não participam do SISU do MEC e realizam processos próprios "
+                "com a nota do ENEM (ENEM-USP/FUVEST, ENEM-Unicamp/COMVEST, Unesp-Enem/VUNESP, "
+                "Acesso Enem UnB e PS UFPA). Já o catálogo nacional do SISU reúne 124 "
+                "instituições públicas (95 federais e 29 estaduais/distritais/municipais, como "
+                "UEL, UEM, UNEB, UEMG, UDESC, UPE e FAMEMA).",
+            ),
         ),
     ),
     ToolPageSpec(

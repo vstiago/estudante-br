@@ -1569,3 +1569,68 @@ console.log("V071_NODE_OK");
     assert 'data-estudo-mode="criar"' in index_html
     sw_js = (ROOT / "web" / "sw.js").read_text(encoding="utf-8")
     assert "./js/pack-builder.js" in sw_js
+
+
+def test_sisu_non_sisu_university_guidance_and_faq() -> None:
+    index_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert 'id="sisu-ies" type="text" placeholder="Ex.: UFSCAR, UFMG, UEL, IFSP"' in index_html
+    assert "Ex.: USP" not in index_html
+    assert 'id="sisu-fora-details"' in index_html
+    assert "https://www.fuvest.br/enem-usp/" in index_html
+
+    app_js = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "detectarIesForaDoSisu" in app_js
+    assert 'id="sisu-non-sisu-guide"' in app_js
+    assert 'id="btn-clear-sisu-ies"' in app_js
+
+    sisu_page = next(p for p in TOOL_PAGES if p.slug == "sisu")
+    assert any(
+        "USP" in q and "Unicamp" in q and "SISU" in q
+        for q, _ in sisu_page.faqs
+    )
+
+    js_script = """
+import assert from "node:assert/strict";
+import { NON_SISU_IES_GUIDE, detectarIesForaDoSisu } from "./web/js/sisu-simulador.js";
+
+assert.ok(NON_SISU_IES_GUIDE.length >= 7);
+
+for (const [query, expectedSigla] of [
+  ["USP", "USP"],
+  ["fuvest", "USP"],
+  ["ENEM-USP", "USP"],
+  ["Universidade de São Paulo", "USP"],
+  ["Unicamp", "UNICAMP"],
+  ["comvest", "UNICAMP"],
+  ["unesp", "UNESP"],
+  ["Unesp-Enem", "UNESP"],
+  ["UERJ", "UERJ"],
+  ["UnB", "UnB"],
+  ["Universidade de Brasília", "UnB"],
+  ["UFPA", "UFPA"],
+  ["FATEC", "FATEC"],
+]) {
+  const res = detectarIesForaDoSisu(query);
+  assert.ok(
+    res.some((item) => item.sigla === expectedSigla),
+    `Expected ${expectedSigla} for query ${query}`,
+  );
+}
+
+for (const negative of ["", "   ", "UFMG", "UFSCAR", "suspenso", "uspbrasilfake"]) {
+  assert.equal(detectarIesForaDoSisu(negative).length, 0, `Unexpected match for ${negative}`);
+}
+
+const multi = detectarIesForaDoSisu("USP e Unicamp");
+assert.deepEqual(multi.map((m) => m.sigla), ["USP", "UNICAMP"]);
+console.log("NON_SISU_GUIDE_NODE_OK");
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", js_script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "NON_SISU_GUIDE_NODE_OK" in proc.stdout
+

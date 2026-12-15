@@ -786,3 +786,85 @@ export function avaliarEstrategiaDuasOpcoes(opcao1, opcao2) {
   };
 }
 
+export const NON_SISU_IES_GUIDE = [
+  {
+    sigla: "USP",
+    nome: "Universidade de São Paulo (FUVEST)",
+    processo: "ENEM-USP 2027 (FUVEST)",
+    resumo:
+      "1.500 vagas próprias com a nota do ENEM 2026 (inscrições de 08/12/2026 a 08/01/2027, taxa de R$ 50). Não participa do SISU.",
+    url: "https://www.fuvest.br/enem-usp/",
+    aliases: ["usp", "fuvest", "enem usp", "universidade de sao paulo"],
+  },
+  {
+    sigla: "UNICAMP",
+    nome: "Universidade Estadual de Campinas (COMVEST)",
+    processo: "ENEM-Unicamp 2027 (COMVEST)",
+    resumo:
+      "431 vagas em edital próprio pela COMVEST com nota do ENEM (inscrições próprias antecipadas). Não participa do SISU.",
+    url: "https://www.comvest.unicamp.br/",
+    aliases: ["unicamp", "comvest", "enem unicamp", "universidade estadual de campinas"],
+  },
+  {
+    sigla: "UNESP",
+    nome: "Universidade Estadual Paulista (VUNESP)",
+    processo: "Unesp-Enem 2027 (VUNESP)",
+    resumo:
+      "726 vagas próprias aceitando notas do ENEM 2025 ou 2026 (inscrições de 23/11/2026 a 14/01/2027). Não participa do SISU.",
+    url: "https://vestibular.unesp.br/",
+    aliases: ["unesp", "vunesp", "unesp enem", "enem unesp", "universidade estadual paulista"],
+  },
+  {
+    sigla: "UERJ",
+    nome: "Universidade do Estado do Rio de Janeiro",
+    processo: "Vestibular Estadual & Editais ENEM UERJ",
+    resumo:
+      "Ingresso por Vestibular Estadual e editais próprios via nota do ENEM. Não participa do SISU.",
+    url: "https://www.vestibular.uerj.br/",
+    aliases: ["uerj", "universidade do estado do rio de janeiro"],
+  },
+  {
+    sigla: "UnB",
+    nome: "Universidade de Brasília (Cebraspe)",
+    processo: "Acesso Enem UnB",
+    resumo:
+      "Seleção própria e gratuita organizada pelo Cebraspe para ingresso via nota do ENEM (fora do SISU).",
+    url: "https://saa.unb.br/acesso-enem-unb/",
+    aliases: ["unb", "universidade de brasilia", "acesso enem unb"],
+  },
+  {
+    sigla: "UFPA",
+    nome: "Universidade Federal do Pará (CEPS)",
+    processo: "Processo Seletivo UFPA (PS UFPA)",
+    resumo:
+      "Seleção própria organizada pelo CEPS/UFPA utilizando a nota do ENEM (fora do SISU).",
+    url: "https://www.ceps.ufpa.br/",
+    aliases: ["ufpa", "universidade federal do para", "ps ufpa"],
+  },
+  {
+    sigla: "FATEC",
+    nome: "Faculdades de Tecnologia do Estado de SP (Centro Paula Souza)",
+    processo: "Vestibular FATEC & Provão Paulista",
+    resumo:
+      "Seleção própria pelo Centro Paula Souza (vestibular semestral com aproveitamento do ENEM conforme edital e Provão Paulista). Não participa do SISU.",
+    url: "https://vestibular.fatec.sp.gov.br/",
+    aliases: ["fatec", "fatecs", "centro paula souza"],
+  },
+];
+
+function normalizeMatchTokens(value) {
+  return foldText(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function detectarIesForaDoSisu(iesBusca) {
+  const norm = normalizeMatchTokens(iesBusca);
+  if (!norm) return [];
+  const padded = ` ${norm} `;
+  return NON_SISU_IES_GUIDE.filter((entry) =>
+    entry.aliases.some((alias) => padded.includes(` ${alias} `)),
+  );
+}
+

@@ -66,6 +66,7 @@ import {
 } from "./shared-state.js";
 import {
   avaliarEstrategiaDuasOpcoes,
+  detectarIesForaDoSisu,
   loadSisuCatalog,
   simularSisuMultiEnem,
 } from "./sisu-simulador.js";
@@ -1703,8 +1704,33 @@ class EstudanteApp {
         })
         .join("");
 
+      const nonSisuMatches = detectarIesForaDoSisu(ies);
+      const nonSisuHtml =
+        nonSisuMatches.length > 0
+          ? `<div class="alert-box alert-blue" id="sisu-non-sisu-guide">
+              <strong>Instituição com seleção própria via ENEM (fora do SISU)</strong>
+              <p style="margin:0.35rem 0 0">
+                A busca “${esc(ies)}” corresponde a instituição que não participa do SISU do MEC
+                (por isso ela não aparece no catálogo acima):
+              </p>
+              <ul style="margin:0.45rem 0 0;padding-left:1.15rem">
+                ${nonSisuMatches
+                  .map(
+                    (m) =>
+                      `<li><strong>${esc(m.sigla)} — ${esc(m.nome)}</strong> (${esc(m.processo)}): ${esc(m.resumo)} <a href="${esc(m.url)}" target="_blank" rel="noopener">Edital / página oficial ↗</a></li>`,
+                  )
+                  .join("")}
+              </ul>
+              ${
+                res.ofertas.length === 0
+                  ? `<div style="margin-top:0.6rem"><button type="button" class="btn btn-sm" id="btn-clear-sisu-ies">Limpar filtro IES e ver ofertas do SISU</button></div>`
+                  : ""
+              }
+            </div>`
+          : "";
+
       const emptyMsg =
-        res.ofertas.length === 0
+        res.ofertas.length === 0 && nonSisuMatches.length === 0
           ? `<div class="alert-box alert-amber">Nenhuma oferta exibida com os filtros atuais. Experimente ampliar o curso ou limpar a UF.</div>`
           : "";
 
@@ -1717,11 +1743,19 @@ class EstudanteApp {
           <div class="kpi-box"><div class="kpi-label">Modalidades avaliadas</div><div class="kpi-val" style="font-size:0.95rem">${esc(res.modalidades_consideradas.join(" -> "))}</div></div>
         </div>
         ${renderAlerts(res.alertas, "alert-amber")}
+        ${nonSisuHtml}
         ${strategyHtml}
         ${emptyMsg}
         <div class="offer-list">${cards}</div>
         ${renderCitations(res.citacoes_legais, res.aviso_legal)}
       `;
+
+      out.querySelector("#btn-clear-sisu-ies")?.addEventListener("click", () => {
+        const iesEl = document.getElementById("sisu-ies");
+        if (iesEl) iesEl.value = "";
+        this.saveState();
+        this.runSisu();
+      });
 
       out.querySelectorAll("[data-pin-slot]").forEach((btn) => {
         btn.addEventListener("click", () => {

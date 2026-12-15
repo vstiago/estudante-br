@@ -1,26 +1,27 @@
 # Árvore WBS (Work Breakdown Structure) — `estudante-br`
 
-> **Visão de Roadmap:** MVP **`v0.1.0`** entregue (14/12/2026) antes do resultado do ENEM 2026 (`18/01/2027`), expandido para **toda a jornada educacional brasileira** — Ensino Técnico/IFs & EJA (`v0.2.0`), Educação Básica & Direitos Escolares (`v0.3.0`), Catálogos Oficiais & Qualidade INEP/e-MEC/CNCT (`v0.4.0`), Paridade UX / Hub Inteligente / Dossiê / Link+QR / WebMCP (`v0.5.0`), **Pré-SISU 2027: Social Cards, SEO/Busca, Agentes & Estratégia SISU (`v0.6.0`)**, patch normativo **`Normativa 2027-01`** na janela do DOU/SISU e **Estudo Offline Opt-In com SM-2 & Redação INEP Zero-AI (`v0.7.0`)**.
+> **Visão de Roadmap:** MVP **`v0.1.0`** entregue (14/12/2026) antes do resultado do ENEM 2026 (`18/01/2027`), expandido para **toda a jornada educacional brasileira** — Ensino Técnico/IFs & EJA (`v0.2.0`), Educação Básica & Direitos Escolares (`v0.3.0`), Catálogos Oficiais & Qualidade INEP/e-MEC/CNCT (`v0.4.0`), Paridade UX / Hub Inteligente / Dossiê / Link+QR / WebMCP (`v0.5.0`), **Pré-SISU 2027: Social Cards, SEO/Busca, Agentes & Estratégia SISU (`v0.6.0`)**, patch normativo **`Normativa 2027-01`** na janela do DOU/SISU, **Estudo Offline Opt-In com SM-2 & Redação INEP Zero-AI (`v0.7.0` / `v0.7.1`)** e módulo planejado **ENEM fora do SISU: USP, Unicamp, Unesp & Seleções Próprias (`v0.8.0`)**.
 
 ---
 
 ## Decisões Arquiteturais Aprovadas
 
-1. **Repositório & Gestão:** Repositório público [`vstiago/estudante-br`](https://github.com/vstiago/estudante-br) sob licença **MIT**, estruturado nesta árvore WBS e rastreado via Milestones (`#1`–`#8`) + Issues no GitHub.
+1. **Repositório & Gestão:** Repositório público [`vstiago/estudante-br`](https://github.com/vstiago/estudante-br) sob licença **MIT**, estruturado nesta árvore WBS e rastreado via Milestones (`#1`–`#10`) + Issues no GitHub.
 2. **Catálogo SISU no PWA (Opção A):** Distribuição de catálogo compacto **Brasil inteiro** (~400 KB comprimido via `gzip` + *string interning*) pré-cacheado pelo Service Worker (`DecompressionStream` nativo no navegador), eliminando DuckDB-Wasm e permitindo busca nacional offline em < 10 ms.
 3. **Empacotamento no PyPI (`uvx estudante-br`):** Snapshot mais recente embutido diretamente no wheel Python (~859 KB com todos os catálogos leves) para funcionar **100% offline logo após a instalação**, com atualização opt-in via `estudante-br update-data` validada por SHA-256 nos GitHub Releases (e fallback automático via `releases.atom`).
 4. **Série Histórica Inicial:** Lançamento `v0.1.0` com cortes oficiais do **SISU 2024 + SISU 2025** combinados às vagas e pesos oficiais compilados (`6.863` ofertas / `124` IES / `26` UFs), com checagem de cortes 2026 na `v0.6.0` e atualização definitiva em **`Normativa 2027-01`** após o Decreto do Salário Mínimo 2027 e abertura da `sisu-api.sisu.mec.gov.br`.
-5. **Escopo `v0.1.0` vs. Expansão Modular (`v0.2.0`–`v0.7.0`):** `v0.1.0` entregue com 7 ferramentas MCP `read_only`, CLI `click`, PWA offline e paridade Python (`Decimal`) ↔ JS (`BigInt`). Regras determinísticas puras avançaram em `v0.2.0` e `v0.3.0`, catálogos INEP/CNCT/e-MEC em `v0.4.0`, paridade UX completa com `direitos-br`/`mei-br` em `v0.5.0`, otimizações de Social Cards/SEO/Agentes + estratégia SISU 1ª×2ª opção + hardening ETL em `v0.6.0` e estudo offline opt-in (simulados com auditoria LDA + Redação INEP Zero-AI) em `v0.7.0`.
+5. **Escopo `v0.1.0` vs. Expansão Modular (`v0.2.0`–`v0.8.0`):** `v0.1.0` entregue com 7 ferramentas MCP `read_only`, CLI `click`, PWA offline e paridade Python (`Decimal`) ↔ JS (`BigInt`). Regras determinísticas puras avançaram em `v0.2.0` e `v0.3.0`, catálogos INEP/CNCT/e-MEC em `v0.4.0`, paridade UX completa com `direitos-br`/`mei-br` em `v0.5.0`, otimizações de Social Cards/SEO/Agentes + estratégia SISU 1ª×2ª opção + hardening ETL em `v0.6.0`, estudo offline opt-in (simulados com auditoria LDA, criador de pacotes no navegador, BYO-AI e Redação INEP Zero-AI) em `v0.7.0`–`v0.7.1`, e seleções ENEM fora do SISU planejadas em `v0.8.0`.
 6. **Expansão para Toda a Jornada Educacional & Fronteira Limpa com `direitos-br`:**
 
 | Projeto | Responsabilidade na Jornada Educacional (Fronteira Limpa) |
 |---|---|
 | [`vstiago/direitos-br`](https://github.com/vstiago/direitos-br) | **Elegibilidade socioeconômica & renda:** CadÚnico, Bolsa Família, Pé-de-Meia (Regular/EJA/Licenciaturas como benefício financeiro), ID Jovem, Isenção de taxa ENEM/ENCCEJA e BPC/CLT/MEI. |
-| [`vstiago/estudante-br`](https://github.com/vstiago/estudante-br) | **Seleção/acesso, certificação, vida acadêmica, direitos escolares & catálogos oficiais:** SISU Multi-ENEM, ProUni/FIES financeiro, Cotas Lei 14.723 (Superior + Técnico Federal), Partiu IF, Vestibulinho ETEC, ENCCEJA + Certificação ENEM, Frequência multi-regra (60%/75%/80%), Corte etário (31/03), Material escolar, AEE/Inclusão, Lei 15.100, Escola Privada, PNAES/Estágio/Aprendiz/Meia-Entrada e catálogos INEP/CNCT/e-MEC. |
+| [`vstiago/estudante-br`](https://github.com/vstiago/estudante-br) | **Seleção/acesso, certificação, vida acadêmica, direitos escolares & catálogos oficiais:** SISU Multi-ENEM, ENEM fora do SISU (`v0.8.0`), ProUni/FIES financeiro, Cotas Lei 14.723 (Superior + Técnico Federal), Partiu IF, Vestibulinho ETEC, ENCCEJA + Certificação ENEM, Frequência multi-regra (60%/75%/80%), Corte etário (31/03), Material escolar, AEE/Inclusão, Lei 15.100, Escola Privada, PNAES/Estágio/Aprendiz/Meia-Entrada e catálogos INEP/CNCT/e-MEC. |
 
 7. **Navegação Hub Inteligente no PWA (`v0.5.0+`):** Evolução das abas horizontais para o modelo de **Hub inicial estilo `direitos-br`** (busca instantânea, triagem guiada por situação, cenários prontos de 1 clique, filtro por categoria, controle de tamanho da fonte `A−/A/A+`, dossiê A4 imprimível, texto formal para protocolo em 14 canais, link via `#fragmento` + QR Code ISO/IEC 18004 offline, calendário `.ics`, perfil compartilhado Zero-PII e WebMCP), preservando todas as URLs canônicas (`/sisu/`, `/cotas/`, etc.) com barra compacta `#active-calc-bar`.
 8. **Estratégia de Catálogos (`v0.4.0`):** Catálogo único nacional `.json.gz` para **SISU** e **Rede Federal / CNCT / Demanda ETEC** (poucos milhares de registros) vs. snapshots `.json.gz` **particionados por UF sob demanda** para **Escolas de Educação Básica** (Censo Escolar + IDEB INEP, ~181 mil estabelecimentos), cacheando no Service Worker e na CLI (`--uf <UF>`) apenas o estado consultado.
 9. **Social Cards, SEO Indexável, Agentes & Redação Determinística Zero-AI (`v0.6.0`–`v0.7.0`):** Cartões OG PNG `1200×630` dedicados por rota + gerador client-side Canvas 2D Zero-PII (`1080×1080` e `1200×630` com QR offline); subpáginas `/<slug>/` pré-abertas antes da hidratação JS com `JSON-LD` (`WebApplication`, `BreadcrumbList`, `FAQPage`) e verificação Google Search Console; documentação `llms-full.txt`, 6 `@server.prompt` no MCP Server, refinamento de schemas das 22 tools e sincronização WebMCP; e módulo de Redação ENEM (`v0.7.0`) estritamente sem IA e sem persistência de rascunho (grade de 5 competências INEP + auditor de Nota Zero + linter estrutural RegEx em RAM).
+10. **Seleções ENEM fora do SISU (`v0.8.0` + Ajuste Pré-`v0.8.0` no `/sisu/`):** Universidades como **USP** (ENEM-USP / FUVEST), **Unicamp** (ENEM-Unicamp / COMVEST), **Unesp** (Unesp-Enem / VUNESP), **UERJ**, **UnB** e **UFPA** não participam do SISU do MEC. O ajuste pré-`v0.8.0` no `/sisu/` orienta o estudante imediatamente na busca e exibe links oficiais, enquanto a **`v0.8.0`** compilará editais/anexos oficiais dessas instituições em catálogo `.json.gz` separado do SISU do MEC e motor próprio Python `Decimal` ↔ JS `BigInt` reutilizando as notas ENEM do perfil compartilhado Zero-PII.
 
 ---
 
@@ -86,13 +87,18 @@ estudante-br
 │   ├── 12.3 Fine-Tuning Agentes: llms-full.txt, MCP Prompts, 22 Tools & WebMCP ......... [#33 ✅]
 │   └── 12.4 Estratégia SISU (1ª×2ª), Cortes 2026, Hardening ETL 2027 & Comunidade ...... [#34 ✅]
 │
-└── 13. Estudo Offline Opt-In, SM-2 & Redação INEP [M6: v0.7.0 ✅ · M9: v0.7.1 ✅]
-    ├── 13.1 Motor Simulado, Caderno de Erros & SM-2 (ENEM, ENCCEJA, Vestibulinhos) ..... [#16 ✅]
-    ├── 13.2 Spec & Compilador `.estudante-pack.json.gz` (ENEM/ENCCEJA/Vestib. + LDA) ... [#26 ✅]
-    ├── 13.3 Checklist & Linter Determinístico Redação ENEM (INEP, Zero-AI & SISU) ...... [#35 ✅]
-    ├── 13.4 Criador de Pacotes no Navegador (Formulário, CSV & `.json.gz` Offline) ...... [#36 ✅]
-    ├── 13.5 Gerador de Prompt BYO-AI & Importação Direta de JSON Colado ................. [#37 ✅]
-    └── 13.6 Guia LDA na UI, `--fetch-hf` no Compilador ETL & Notebook Colab Zero-Install  [#38 ✅]
+├── 13. Estudo Offline Opt-In, SM-2 & Redação INEP [M6: v0.7.0 ✅ · M9: v0.7.1 ✅]
+│   ├── 13.1 Motor Simulado, Caderno de Erros & SM-2 (ENEM, ENCCEJA, Vestibulinhos) ..... [#16 ✅]
+│   ├── 13.2 Spec & Compilador `.estudante-pack.json.gz` (ENEM/ENCCEJA/Vestib. + LDA) ... [#26 ✅]
+│   ├── 13.3 Checklist & Linter Determinístico Redação ENEM (INEP, Zero-AI & SISU) ...... [#35 ✅]
+│   ├── 13.4 Criador de Pacotes no Navegador (Formulário, CSV & `.json.gz` Offline) ...... [#36 ✅]
+│   ├── 13.5 Gerador de Prompt BYO-AI & Importação Direta de JSON Colado ................. [#37 ✅]
+│   └── 13.6 Guia LDA na UI, `--fetch-hf` no Compilador ETL & Notebook Colab Zero-Install  [#38 ✅]
+│
+└── 14. ENEM fora do SISU — Estaduais Paulistas & Seleções Próprias [M10: v0.8.0 📋]
+    ├── 14.1 ETL & Catálogo Oficial (ENEM-USP/FUVEST, COMVEST, VUNESP; base UnB/UFPA/UERJ) [#39 📋]
+    ├── 14.2 Motor Determinístico ENEM fora do SISU (Pesos, Mínimos & Prazos Próprios) .... [#40 📋]
+    └── 14.3 Rota PWA `/enem-proprio/`, CLI, MCP Tools, `.ics` & Release (`v0.8.0`) ....... [#41 📋]
 ```
 
 ---
@@ -139,6 +145,9 @@ estudante-br
 | **13.4** | [#36](https://github.com/vstiago/estudante-br/issues/36) | ✅ | Criador de Pacotes no Navegador (`/estudo/`: Formulário, CSV/Planilha & Exportação `.estudante-pack.json.gz` Offline) | `v0.7.1` | Alta | [#16](https://github.com/vstiago/estudante-br/issues/16), [#26](https://github.com/vstiago/estudante-br/issues/26) |
 | **13.5** | [#37](https://github.com/vstiago/estudante-br/issues/37) | ✅ | Gerador de Prompt BYO-AI & Importação Direta de JSON Colado no `/estudo/` | `v0.7.1` | Alta | [#36](https://github.com/vstiago/estudante-br/issues/36) |
 | **13.6** | [#38](https://github.com/vstiago/estudante-br/issues/38) | ✅ | Guia "Onde Encontrar & Criar Pacotes" na UI, `--fetch-hf` no Compilador ETL & Notebook Google Colab Zero-Install | `v0.7.1` | Alta | [#26](https://github.com/vstiago/estudante-br/issues/26), [#36](https://github.com/vstiago/estudante-br/issues/36) |
+| **14.1** | [#39](https://github.com/vstiago/estudante-br/issues/39) | 📋 | ETL & Catálogo Oficial ENEM fora do SISU (ENEM-USP/FUVEST, ENEM-Unicamp/COMVEST & Unesp-Enem/VUNESP; schema extensível para UnB, UFPA & UERJ) | `v0.8.0` | Média | [#2](https://github.com/vstiago/estudante-br/issues/2), [#30](https://github.com/vstiago/estudante-br/issues/30) |
+| **14.2** | [#40](https://github.com/vstiago/estudante-br/issues/40) | 📋 | Motor Determinístico "ENEM fora do SISU" (Python `Decimal` ↔ JS `BigInt`, pesos/mínimos próprios, ENEM 2025/2026 & alertas de prazos/taxas) | `v0.8.0` | Média | [#39](https://github.com/vstiago/estudante-br/issues/39) |
+| **14.3** | [#41](https://github.com/vstiago/estudante-br/issues/41) | 📋 | Rota PWA `/enem-proprio/`, CLI, MCP Tools, Dossiê A4/QR, Calendário `.ics`, QA & Release (`v0.8.0`) | `v0.8.0` | Média | [#40](https://github.com/vstiago/estudante-br/issues/40) |
 
 ---
 
@@ -155,3 +164,5 @@ estudante-br
 | **`v0.6.0` — Pré-SISU 2027: Social Cards, SEO, Agentes & Estratégia** | Dez/2026 (entregue em 15/12/2026) | ✅ Entregue | `#31`–`#34` (`WBS 12.1`–`12.4`) | Social cards OG `1200×630` por rota + Cartão PNG Zero-PII offline, GSC + subpáginas SSR-ready + `JSON-LD`, `llms-full.txt` + 6 MCP Prompts + WebMCP, SISU 1ª×2ª opção, checagem cortes 2026, hardening ETL 2027 & `CONTRIBUTING.md` |
 | **`v0.7.0` — Estudo Offline Opt-In (SM-2 & Redação INEP)** | Entregue (15/12/2026) | ✅ Concluída | `#16`, `#26`, `#35` (`WBS 13.1`–`13.3`) | Simulado offline + Caderno de Erros zero-PII + Revisão Espaçada SM-2 + `.estudante-pack.json.gz` com auditoria LDA (ENEM, ENCCEJA, Vestibulinhos) + Checklist/Linter determinístico Zero-AI de Redação ENEM |
 | **`v0.7.1` — Criador de Pacotes, Prompt BYO-AI & Guia de Bancos Abertos** | Entregue (15/12/2026) | ✅ Concluída | `#36`–`#38` (`WBS 13.4`–`13.6`) | Criador offline no navegador (`/estudo/`: formulário + CSV + `.json.gz`), gerador de prompt BYO-AI + colagem direta de JSON, guia LDA na UI, `--fetch-hf` em `etl/packs/compile_pack.py` e notebook Google Colab zero-install |
+| **`v0.8.0` — ENEM fora do SISU (USP, Unicamp, Unesp & Seleções Próprias)** | Pós-v0.7.1 / Pré-Jan 2027 | 📋 Planejada | `#39`–`#41` (`WBS 14.1`–`14.3`) | Catálogo oficial e motor determinístico para ENEM-USP (FUVEST), ENEM-Unicamp (COMVEST) e Unesp-Enem (VUNESP) — extensível para UnB, UFPA & UERJ — com reaproveitamento das notas ENEM, Dossiê/QR, `.ics`, CLI & MCP |
+
