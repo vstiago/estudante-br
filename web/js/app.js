@@ -39,6 +39,7 @@ import {
 import {
   calcularRevisaoSm2,
   decodePackArrayBuffer,
+  deletePackFromStore,
   exportEstudoProgressJson,
   getDefaultEstudoStore,
   importEstudoProgressJson,
@@ -48,6 +49,14 @@ import {
   validarPacoteEstudante,
   wipeEstudoStore,
 } from "./estudo-sm2.js";
+import {
+  CSV_TEMPLATE_SAMPLE,
+  buildByoAiPackPrompt,
+  buildCustomEstudantePack,
+  encodePackToGzipBytes,
+  parseAndValidatePastedPackJson,
+  parseQuestionsCsv,
+} from "./pack-builder.js";
 import { buildSafeCardPayload, downloadResultCardPng } from "./share-card.js";
 import { buildShareUrl, decodeShareFragment } from "./share-state.js";
 import {
@@ -413,6 +422,17 @@ class EstudanteApp {
     this.estudoActivePackId = null;
     this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
     this.estudoReviewReveal = false;
+    this.estudoBuilderMeta = {
+      title: "Meu Simulado de Revisão",
+      examType: "enem",
+      sourceLicense: "CC0-1.0",
+      byoTema: "Eletrodinâmica e Leis de Ohm",
+      byoExame: "enem",
+      byoQtd: 10,
+      byoDraftText: "",
+    };
+    this.estudoBuilderQuestions = [];
+    this.estudoBuilderFeedback = null;
     this.lastRedacaoResult = null;
     this.lastShareSlug = "sisu";
     this.sisuPinned = { opt1: null, opt2: null };
@@ -607,7 +627,12 @@ class EstudanteApp {
       this.estudoActivePackId = null;
       this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
       this.estudoReviewReveal = false;
+      this.estudoBuilderQuestions = [];
+      this.estudoBuilderFeedback = null;
+      this.estudoBuilderMeta.byoDraftText = "";
       this.lastRedacaoResult = null;
+      const byoJsonEl = document.getElementById("estudo-byo-json");
+      if (byoJsonEl) byoJsonEl.value = "";
       this.enemEditions = [
         { ano: 2026, linguagens: "680", humanas: "690", natureza: "670", matematica: "740", redacao: "880", treineiro: false },
       ];
@@ -1412,15 +1437,11 @@ class EstudanteApp {
     document.getElementById("estudo-export-progresso")?.addEventListener("click", async () => {
       try {
         const json = await exportEstudoProgressJson(this.estudoStore);
-        const blob = new Blob([json], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "estudante-br-progresso-sm2.json";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.triggerFileDownload(
+          json,
+          "estudante-br-progresso-sm2.json",
+          "application/json",
+        );
         const badge = document.getElementById("estudo-status-badge");
         if (badge) {
           badge.textContent = "Progresso exportado ✓";
@@ -3406,7 +3427,7 @@ class EstudanteApp {
   }
 
   setEstudoMode(mode) {
-    const valid = new Set(["simulado", "sm2", "caderno", "pacotes"]);
+    const valid = new Set(["simulado", "sm2", "caderno", "criar", "pacotes"]);
     const target = valid.has(mode) ? mode : "simulado";
     this.estudoMode = target;
     document.querySelectorAll("[data-estudo-mode]").forEach((btn) => {
@@ -3532,12 +3553,21 @@ class EstudanteApp {
     const areaFilter = document.getElementById("estudo-area-filtro")?.value || "todas";
     const { due, errors, all } = await listDueAndErrorCards(this.estudoStore);
 
-    if (!pack) {
+    if (this.estudoMode === "criar") {
+      this.renderEstudoCriarStage(stage);
+    } else if (this.estudoMode === "pacotes") {
+      this.renderEstudoPacotesStage(stage);
+    } else if (!pack) {
       stage.innerHTML = `
         <div class="alert-box alert-blue">
           Biblioteca local vazia. Clique em <strong>Carregar Pacote Demo MIT (12 questões)</strong>
-          acima ou importe um arquivo local <code>.estudante-pack.json.gz</code>.
+          acima, importe um arquivo local <code>.estudante-pack.json.gz</code> ou
+          <button type="button" id="btn-empty-ir-criar" class="btn btn-sm btn-primary" style="margin-left:0.35rem">Criar Pacote / Prompt BYO-AI →</button>
         </div>`;
+      stage.querySelector("#btn-empty-ir-criar")?.addEventListener("click", () => {
+        this.setEstudoMode("criar");
+        this.renderEstudo();
+      });
     } else if (this.estudoMode === "simulado") {
       const deck = (pack.questions || []).filter((q) => areaFilter === "todas" || q.area === areaFilter);
       if (deck.length === 0) {
@@ -3699,25 +3729,7 @@ class EstudanteApp {
         });
       }
     } else {
-      const packsHtml = this.estudoPacks
-        .map(
-          (p) => `
-          <article class="offer-item">
-            <div class="offer-top">
-              <h4 class="offer-title">${esc(p.title)}</h4>
-              <span class="badge badge-green">${esc(p.source_license)} · ${p.total_questions} questões</span>
-            </div>
-            <div class="offer-meta">${esc(p.copyright_notice)}<br />SHA-256: <code>${esc(String(p.sha256_gzip || "N/A").slice(0, 16))}…</code></div>
-          </article>`,
-        )
-        .join("");
-      stage.innerHTML = `
-        <div class="alert-box alert-blue">
-          <strong>Auditoria LDA (Lei nº 9.610/1998):</strong> somente pacotes locais ou compatíveis
-          (MIT / Apache-2.0 / CC-BY-4.0 / CC0 / Domínio Público) são aceitos; <code>yunger7/enem-api</code>
-          (GPL-2.0) e <code>BLUEX v1</code> são bloqueados automaticamente na validação.
-        </div>
-        <div class="offer-list">${packsHtml}</div>`;
+      this.renderEstudoPacotesStage(stage);
     }
 
     const totalAnswered = this.estudoSession.correct + this.estudoSession.wrong;
@@ -3749,6 +3761,517 @@ class EstudanteApp {
     if (this.activeTab === "estudo") {
       this.finalizeResult("estudo");
     }
+  }
+
+  triggerFileDownload(data, filename, mimeType = "application/octet-stream") {
+    const payload = data instanceof Uint8Array || typeof data === "string" ? [data] : [String(data ?? "")];
+    const blob = new Blob(payload, { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  renderEstudoCriarStage(stage) {
+    const m = this.estudoBuilderMeta;
+    let previewPrompt = "";
+    try {
+      previewPrompt = buildByoAiPackPrompt({
+        tema: m.byoTema,
+        examType: m.byoExame,
+        quantidade: m.byoQtd,
+      });
+    } catch (err) {
+      previewPrompt = err instanceof Error ? err.message : String(err);
+    }
+
+    const feedbackHtml = this.estudoBuilderFeedback
+      ? `<div class="alert-box ${this.estudoBuilderFeedback.kind === "red" ? "alert-red" : "alert-green"}">${esc(this.estudoBuilderFeedback.text)}</div>`
+      : "";
+
+    const draftItemsHtml =
+      this.estudoBuilderQuestions.length === 0
+        ? `<p class="pack-builder-sub">Nenhuma questão no rascunho ainda. Importe um <code>.csv</code> ou adicione questões no formulário abaixo.</p>`
+        : `<div class="pack-draft-list">${this.estudoBuilderQuestions
+            .map(
+              (q, idx) => `
+              <div class="pack-draft-item">
+                <div>
+                  <strong>#${idx + 1} · ${esc(q.discipline)}</strong> (${esc(q.correct_option)})<br />
+                  <span>${esc(q.stem.slice(0, 120))}${q.stem.length > 120 ? "…" : ""}</span>
+                </div>
+                <button type="button" class="btn btn-sm" data-builder-rm="${idx}">Remover</button>
+              </div>`,
+            )
+            .join("")}</div>`;
+
+    stage.innerHTML = `
+      <div class="pack-builder-stack">
+        ${feedbackHtml}
+        <article class="pack-builder-card">
+          <h4>1. Gerar Pacote com sua IA (BYO-AI · Zero-PII) &amp; Colar JSON</h4>
+          <p class="pack-builder-sub">
+            Copie o prompt pronto com o contrato v1.0, peça questões inéditas ao Gemini, ChatGPT ou
+            Claude e cole o JSON abaixo (ou bloco <code>\`\`\`json</code>).
+          </p>
+          <div class="form-grid">
+            <div class="field full">
+              <label for="estudo-byo-tema">Tema / Assunto para estudar (sem PII)</label>
+              <input id="estudo-byo-tema" data-no-persist="true" type="text" value="${esc(m.byoTema)}" />
+            </div>
+            <div class="field">
+              <label for="estudo-byo-exame">Estilo da prova</label>
+              <select id="estudo-byo-exame" data-no-persist="true">
+                <option value="enem"${m.byoExame === "enem" ? " selected" : ""}>ENEM / Vestibular</option>
+                <option value="etec"${m.byoExame === "etec" ? " selected" : ""}>Vestibulinho ETEC</option>
+                <option value="if_tecnico"${m.byoExame === "if_tecnico" ? " selected" : ""}>Técnico IFs</option>
+                <option value="encceja_medio"${m.byoExame === "encceja_medio" ? " selected" : ""}>ENCCEJA Médio</option>
+                <option value="encceja_fund"${m.byoExame === "encceja_fund" ? " selected" : ""}>ENCCEJA Fundamental</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="estudo-byo-qtd">Questões (1–30)</label>
+              <input id="estudo-byo-qtd" data-no-persist="true" type="number" min="1" max="30" value="${esc(String(m.byoQtd))}" />
+            </div>
+          </div>
+          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin:0.55rem 0">
+            <button type="button" id="btn-estudo-copy-byo" class="btn btn-sm btn-primary">Copiar Prompt BYO-AI</button>
+            <span id="estudo-byo-copy-fb" class="badge badge-green" hidden></span>
+          </div>
+          <textarea id="estudo-byo-prompt-preview" data-no-persist="true" class="rubrica-preview" rows="4" readonly aria-label="Prompt BYO-AI para gerar pacote">${esc(previewPrompt)}</textarea>
+          <div class="field full" style="margin-top:0.65rem">
+            <label for="estudo-byo-json">Colar JSON do pacote gerado pela IA</label>
+            <textarea id="estudo-byo-json" data-no-persist="true" rows="4" placeholder='Cole aqui o objeto JSON {"schema_version":"1.0",...}'>${esc(m.byoDraftText || "")}</textarea>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem">
+            <button type="button" id="btn-estudo-import-json" class="btn btn-sm btn-primary">Validar &amp; Importar JSON</button>
+            <button type="button" id="btn-estudo-download-json-gz" class="btn btn-sm">Baixar <code>.estudante-pack.json.gz</code></button>
+          </div>
+        </article>
+
+        <article class="pack-builder-card">
+          <h4>2. Criador Manual &amp; Planilha CSV (100% Offline)</h4>
+          <p class="pack-builder-sub">
+            Crie flashcards ou simulados próprios, importe de planilhas (Excel/Sheets via CSV
+            <code>;</code> ou <code>,</code>) e compartilhe o arquivo <code>.estudante-pack.json.gz</code>.
+          </p>
+          <div class="form-grid">
+            <div class="field full">
+              <label for="estudo-criar-titulo">Título do pacote autoral</label>
+              <input id="estudo-criar-titulo" data-no-persist="true" type="text" value="${esc(m.title)}" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-exame">Exame / Nível</label>
+              <select id="estudo-criar-exame" data-no-persist="true">
+                <option value="enem"${m.examType === "enem" ? " selected" : ""}>ENEM / Vestibular</option>
+                <option value="etec"${m.examType === "etec" ? " selected" : ""}>Vestibulinho ETEC</option>
+                <option value="if_tecnico"${m.examType === "if_tecnico" ? " selected" : ""}>Técnico IFs</option>
+                <option value="encceja_medio"${m.examType === "encceja_medio" ? " selected" : ""}>ENCCEJA Médio</option>
+                <option value="encceja_fund"${m.examType === "encceja_fund" ? " selected" : ""}>ENCCEJA Fundamental</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="estudo-criar-licenca">Licença do pacote autoral</label>
+              <select id="estudo-criar-licenca" data-no-persist="true">
+                <option value="CC0-1.0"${m.sourceLicense === "CC0-1.0" ? " selected" : ""}>CC0-1.0 (Livre)</option>
+                <option value="MIT"${m.sourceLicense === "MIT" ? " selected" : ""}>MIT</option>
+                <option value="CC-BY-4.0"${m.sourceLicense === "CC-BY-4.0" ? " selected" : ""}>CC-BY-4.0 (Com atribuição)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.6rem 0">
+            <button type="button" id="btn-estudo-csv-template" class="btn btn-sm">Baixar modelo <code>.csv</code></button>
+            <label class="btn btn-sm" for="estudo-criar-csv-file" style="cursor:pointer">Importar CSV (<code>;</code> ou <code>,</code>)</label>
+            <input id="estudo-criar-csv-file" data-no-persist="true" type="file" accept=".csv,.txt" hidden />
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="estudo-criar-area">Área</label>
+              <input id="estudo-criar-area" data-no-persist="true" type="text" value="Ciências da Natureza" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-disciplina">Disciplina</label>
+              <input id="estudo-criar-disciplina" data-no-persist="true" type="text" value="Física" />
+            </div>
+            <div class="field full">
+              <label for="estudo-criar-assunto">Assunto</label>
+              <input id="estudo-criar-assunto" data-no-persist="true" type="text" value="Revisão autoral" />
+            </div>
+            <div class="field full">
+              <label for="estudo-criar-enunciado">Enunciado da questão</label>
+              <textarea id="estudo-criar-enunciado" data-no-persist="true" rows="2" placeholder="Digite o enunciado sem dados pessoais..."></textarea>
+            </div>
+            <div class="field">
+              <label for="estudo-criar-alt-a">Alternativa A</label>
+              <input id="estudo-criar-alt-a" data-no-persist="true" type="text" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-alt-b">Alternativa B</label>
+              <input id="estudo-criar-alt-b" data-no-persist="true" type="text" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-alt-c">Alternativa C</label>
+              <input id="estudo-criar-alt-c" data-no-persist="true" type="text" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-alt-d">Alternativa D</label>
+              <input id="estudo-criar-alt-d" data-no-persist="true" type="text" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-alt-e">Alternativa E (opcional)</label>
+              <input id="estudo-criar-alt-e" data-no-persist="true" type="text" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-gabarito">Gabarito</label>
+              <select id="estudo-criar-gabarito" data-no-persist="true">
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C" selected>C</option>
+                <option value="D">D</option>
+                <option value="E">E</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="estudo-criar-explicacao">Comentário / Resolução (opcional)</label>
+              <input id="estudo-criar-explicacao" data-no-persist="true" type="text" placeholder="Passo a passo da resposta correta..." />
+            </div>
+          </div>
+
+          <div style="margin-top:0.55rem">
+            <button type="button" id="btn-estudo-add-q" class="btn btn-sm">+ Adicionar questão ao rascunho</button>
+          </div>
+          <h5 style="margin:0.75rem 0 0.35rem;font-size:0.88rem">Questões no rascunho (${this.estudoBuilderQuestions.length})</h5>
+          ${draftItemsHtml}
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.65rem">
+            <button type="button" id="btn-estudo-save-local" class="btn btn-sm btn-primary"${this.estudoBuilderQuestions.length === 0 ? " disabled" : ""}>Salvar na Biblioteca Local &amp; Praticar</button>
+            <button type="button" id="btn-estudo-download-gz" class="btn btn-sm"${this.estudoBuilderQuestions.length === 0 ? " disabled" : ""}>Baixar <code>.estudante-pack.json.gz</code></button>
+          </div>
+        </article>
+      </div>`;
+
+    const refreshPrompt = () => {
+      this.estudoBuilderMeta.byoTema = stage.querySelector("#estudo-byo-tema")?.value || "";
+      this.estudoBuilderMeta.byoExame = stage.querySelector("#estudo-byo-exame")?.value || "enem";
+      this.estudoBuilderMeta.byoQtd = Number(stage.querySelector("#estudo-byo-qtd")?.value || 10);
+      const preview = stage.querySelector("#estudo-byo-prompt-preview");
+      if (preview) {
+        try {
+          preview.value = buildByoAiPackPrompt({
+            tema: this.estudoBuilderMeta.byoTema,
+            examType: this.estudoBuilderMeta.byoExame,
+            quantidade: this.estudoBuilderMeta.byoQtd,
+          });
+        } catch (err) {
+          preview.value = err instanceof Error ? err.message : String(err);
+        }
+      }
+    };
+    stage.querySelector("#estudo-byo-tema")?.addEventListener("input", refreshPrompt);
+    stage.querySelector("#estudo-byo-exame")?.addEventListener("change", refreshPrompt);
+    stage.querySelector("#estudo-byo-qtd")?.addEventListener("input", refreshPrompt);
+    stage.querySelector("#estudo-byo-json")?.addEventListener("input", (ev) => {
+      this.estudoBuilderMeta.byoDraftText = ev.target?.value || "";
+    });
+    stage.querySelector("#estudo-criar-titulo")?.addEventListener("input", (ev) => {
+      this.estudoBuilderMeta.title = ev.target?.value || "";
+    });
+    stage.querySelector("#estudo-criar-exame")?.addEventListener("change", (ev) => {
+      this.estudoBuilderMeta.examType = ev.target?.value || "enem";
+    });
+    stage.querySelector("#estudo-criar-licenca")?.addEventListener("change", (ev) => {
+      this.estudoBuilderMeta.sourceLicense = ev.target?.value || "CC0-1.0";
+    });
+
+    stage.querySelector("#btn-estudo-copy-byo")?.addEventListener("click", async () => {
+      try {
+        const promptText = buildByoAiPackPrompt({
+          tema: this.estudoBuilderMeta.byoTema,
+          examType: this.estudoBuilderMeta.byoExame,
+          quantidade: this.estudoBuilderMeta.byoQtd,
+        });
+        const ok = await this.copyText(promptText);
+        const fb = stage.querySelector("#estudo-byo-copy-fb");
+        if (fb) {
+          fb.textContent = ok ? "Prompt BYO-AI copiado ✓" : "Copie manualmente da caixa abaixo";
+          fb.hidden = false;
+          setTimeout(() => {
+            fb.hidden = true;
+          }, 2500);
+        }
+      } catch (err) {
+        this.estudoBuilderFeedback = {
+          kind: "red",
+          text: err instanceof Error ? err.message : String(err),
+        };
+        await this.renderEstudo();
+      }
+    });
+
+    const handleByoJson = async (mode) => {
+      const raw = stage.querySelector("#estudo-byo-json")?.value || "";
+      this.estudoBuilderMeta.byoDraftText = raw;
+      try {
+        const res = await parseAndValidatePastedPackJson(raw);
+        if (mode === "download") {
+          this.triggerFileDownload(res.gzBytes, res.filename, "application/gzip");
+          this.estudoBuilderFeedback = {
+            kind: "green",
+            text: `Arquivo ${res.filename} exportado (${res.size_bytes} bytes · SHA-256 ${res.sha256_gzip.slice(0, 12)}…).`,
+          };
+          await this.renderEstudo();
+          return;
+        }
+        await this.estudoStore.savePack(res.pack, res.sha256_gzip);
+        this.estudoPacks = await this.estudoStore.listPacks();
+        this.estudoActivePackId = res.pack.pack_id;
+        this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+        this.estudoBuilderMeta.byoDraftText = "";
+        this.estudoBuilderFeedback = null;
+        const badge = document.getElementById("estudo-status-badge");
+        if (badge) {
+          badge.textContent = `Importado via JSON (${res.pack.questions.length} itens · SHA-256 ✓)`;
+          badge.className = "badge badge-green";
+        }
+        this.setEstudoMode("simulado");
+        await this.renderEstudo();
+      } catch (err) {
+        this.estudoBuilderFeedback = {
+          kind: "red",
+          text: err instanceof Error ? err.message : String(err),
+        };
+        await this.renderEstudo();
+      }
+    };
+    stage.querySelector("#btn-estudo-import-json")?.addEventListener("click", () => handleByoJson("import"));
+    stage.querySelector("#btn-estudo-download-json-gz")?.addEventListener("click", () => handleByoJson("download"));
+
+    stage.querySelector("#btn-estudo-csv-template")?.addEventListener("click", () => {
+      this.triggerFileDownload(CSV_TEMPLATE_SAMPLE, "modelo-questoes-estudante-br.csv", "text/csv;charset=utf-8");
+    });
+
+    stage.querySelector("#estudo-criar-csv-file")?.addEventListener("change", async (ev) => {
+      const input = ev.target;
+      const file = input?.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = parseQuestionsCsv(text, { examType: this.estudoBuilderMeta.examType });
+        if (parsed.questions.length > 0) {
+          this.estudoBuilderQuestions.push(...parsed.questions);
+        }
+        const errHint = parsed.errors.length > 0 ? ` (${parsed.errors.slice(0, 3).join("; ")})` : "";
+        this.estudoBuilderFeedback = {
+          kind: parsed.questions.length > 0 ? "green" : "red",
+          text: `${parsed.questions.length} questão(ões) importada(s) do CSV${errHint}.`,
+        };
+        await this.renderEstudo();
+      } catch (err) {
+        this.estudoBuilderFeedback = {
+          kind: "red",
+          text: err instanceof Error ? err.message : String(err),
+        };
+        await this.renderEstudo();
+      } finally {
+        if (input) input.value = "";
+      }
+    });
+
+    stage.querySelector("#btn-estudo-add-q")?.addEventListener("click", async () => {
+      const getVal = (id) => String(stage.querySelector(id)?.value || "").trim();
+      const area = getVal("#estudo-criar-area") || "Geral";
+      const discipline = getVal("#estudo-criar-disciplina") || "Revisão";
+      const topic = getVal("#estudo-criar-assunto") || "Questão autoral";
+      const stem = getVal("#estudo-criar-enunciado");
+      const alts = {};
+      for (const [sel, letter] of [
+        ["#estudo-criar-alt-a", "A"],
+        ["#estudo-criar-alt-b", "B"],
+        ["#estudo-criar-alt-c", "C"],
+        ["#estudo-criar-alt-d", "D"],
+        ["#estudo-criar-alt-e", "E"],
+      ]) {
+        const v = getVal(sel);
+        if (v) alts[letter] = v;
+      }
+      const correct = getVal("#estudo-criar-gabarito").toUpperCase();
+      const explanation = getVal("#estudo-criar-explicacao") || "Revise os conceitos desta questão.";
+
+      const joined = [area, discipline, topic, stem, explanation, ...Object.values(alts)].join(" ");
+      const pii = detectPII(joined);
+      if (pii.length > 0) {
+        this.estudoBuilderFeedback = {
+          kind: "red",
+          text: `Questão bloqueada pela política Zero-PII (${pii.join(", ")}).`,
+        };
+        await this.renderEstudo();
+        return;
+      }
+      if (!stem || Object.keys(alts).length < 4 || !(correct in alts)) {
+        this.estudoBuilderFeedback = {
+          kind: "red",
+          text: "Preencha enunciado, alternativas A–D e selecione um gabarito válido.",
+        };
+        await this.renderEstudo();
+        return;
+      }
+
+      this.estudoBuilderQuestions.push({
+        exam_type: this.estudoBuilderMeta.examType,
+        area,
+        discipline,
+        topic,
+        stem,
+        alternatives: alts,
+        correct_option: correct,
+        explanation,
+      });
+      this.estudoBuilderFeedback = {
+        kind: "green",
+        text: `Questão adicionada ao rascunho (${this.estudoBuilderQuestions.length} no total).`,
+      };
+      await this.renderEstudo();
+    });
+
+    stage.querySelectorAll("[data-builder-rm]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const idx = Number(btn.getAttribute("data-builder-rm"));
+        if (Number.isInteger(idx) && idx >= 0 && idx < this.estudoBuilderQuestions.length) {
+          this.estudoBuilderQuestions.splice(idx, 1);
+          this.estudoBuilderFeedback = null;
+          await this.renderEstudo();
+        }
+      });
+    });
+
+    const finalizeDraftPack = async (mode) => {
+      try {
+        const pack = buildCustomEstudantePack({
+          title: this.estudoBuilderMeta.title,
+          examType: this.estudoBuilderMeta.examType,
+          sourceLicense: this.estudoBuilderMeta.sourceLicense,
+          questions: this.estudoBuilderQuestions,
+        });
+        const enc = await encodePackToGzipBytes(pack);
+        if (mode === "download") {
+          this.triggerFileDownload(enc.gzBytes, enc.filename, "application/gzip");
+          this.estudoBuilderFeedback = {
+            kind: "green",
+            text: `Pacote ${enc.filename} baixado (${enc.size_bytes} bytes · SHA-256 ${enc.sha256_gzip.slice(0, 12)}…).`,
+          };
+          await this.renderEstudo();
+          return;
+        }
+        await this.estudoStore.savePack(pack, enc.sha256_gzip);
+        this.estudoPacks = await this.estudoStore.listPacks();
+        this.estudoActivePackId = pack.pack_id;
+        this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+        this.estudoBuilderFeedback = null;
+        const badge = document.getElementById("estudo-status-badge");
+        if (badge) {
+          badge.textContent = `Criado: ${pack.pack_id} (${pack.questions.length} itens · SHA-256 ✓)`;
+          badge.className = "badge badge-green";
+        }
+        this.setEstudoMode("simulado");
+        await this.renderEstudo();
+      } catch (err) {
+        this.estudoBuilderFeedback = {
+          kind: "red",
+          text: err instanceof Error ? err.message : String(err),
+        };
+        await this.renderEstudo();
+      }
+    };
+    stage.querySelector("#btn-estudo-save-local")?.addEventListener("click", () => finalizeDraftPack("save"));
+    stage.querySelector("#btn-estudo-download-gz")?.addEventListener("click", () => finalizeDraftPack("download"));
+  }
+
+  renderEstudoPacotesStage(stage) {
+    const packsHtml =
+      this.estudoPacks.length === 0
+        ? `<div class="alert-box alert-blue">Nenhum pacote instalado localmente ainda. Carregue o <strong>Demo MIT (12 questões)</strong> acima, importe um arquivo local ou crie o seu em <strong>Criar Pacote</strong>.</div>`
+        : this.estudoPacks
+            .map(
+              (p) => `
+              <article class="offer-item">
+                <div class="offer-top">
+                  <h4 class="offer-title">${esc(p.title)}</h4>
+                  <span class="badge badge-green">${esc(p.source_license)} · ${p.total_questions} questões</span>
+                </div>
+                <div class="offer-meta">${esc(p.copyright_notice)}<br />SHA-256: <code>${esc(String(p.sha256_gzip || "N/A").slice(0, 16))}…</code></div>
+                <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.5rem">
+                  <button type="button" class="btn btn-sm" data-pack-download="${esc(p.pack_id)}">Baixar <code>.json.gz</code></button>
+                  <button type="button" class="btn btn-sm" data-pack-remove="${esc(p.pack_id)}">Remover</button>
+                </div>
+              </article>`,
+            )
+            .join("");
+
+    stage.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem">
+        <strong>Onde encontrar ou criar pacotes (.estudante-pack.json.gz)</strong>
+        <button type="button" id="btn-pacotes-ir-criar" class="btn btn-sm btn-primary">Criar pacote próprio / Prompt BYO-AI →</button>
+      </div>
+      <div class="pack-guide-grid">
+        <article class="pack-guide-card">
+          <strong>1. Criador no Navegador / CSV / BYO-AI</strong>
+          <p>Monte seu próprio simulado manualmente, importe planilha <code>.csv</code> ou peça questões inéditas à sua IA favorita com nosso schema v1.0.</p>
+        </article>
+        <article class="pack-guide-card">
+          <strong>2. Google Colab 1-Clique (Sem Instalar Python)</strong>
+          <p>Compile bancos abertos direto em <code>.estudante-pack.json.gz</code> no navegador.<br /><a href="https://colab.research.google.com/github/vstiago/estudante-br/blob/main/notebooks/gerar_pacote_estudante_br.ipynb" target="_blank" rel="noopener">Abrir Colab Zero-Install ↗</a></p>
+        </article>
+        <article class="pack-guide-card">
+          <strong>3. Bancos Abertos Auditados (Hugging Face)</strong>
+          <p>
+            <a href="https://huggingface.co/datasets/maritaca-ai/enem" target="_blank" rel="noopener">maritaca-ai/enem</a> (Apache-2.0) ·
+            <a href="https://huggingface.co/datasets/HenriqueGodoy/Alvorada-bench" target="_blank" rel="noopener">Alvorada-bench</a> (MIT) ·
+            <a href="https://huggingface.co/datasets/Tropic-AI/BLUEX-v2" target="_blank" rel="noopener">BLUEX-v2</a> (CC-BY-4.0)
+          </p>
+        </article>
+        <article class="pack-guide-card">
+          <strong>4. CLI Oficial &amp; Contrato v1.0</strong>
+          <p>Rode <code>python -m etl.packs.compile_pack --source alvorada --fetch-hf</code> ou consulte a <a href="https://github.com/vstiago/estudante-br/blob/main/docs/PACK_SPEC.md" target="_blank" rel="noopener">Especificação LDA ↗</a>.</p>
+        </article>
+      </div>
+      <div class="alert-box alert-blue">
+        <strong>Auditoria LDA (Lei nº 9.610/1998):</strong> somente pacotes locais ou compatíveis
+        (MIT / Apache-2.0 / CC-BY-4.0 / CC0 / Domínio Público) são aceitos; <code>yunger7/enem-api</code>
+        (GPL-2.0) e <code>BLUEX v1</code> são bloqueados automaticamente na validação.
+      </div>
+      <div class="offer-list">${packsHtml}</div>`;
+
+    stage.querySelector("#btn-pacotes-ir-criar")?.addEventListener("click", () => {
+      this.setEstudoMode("criar");
+      this.renderEstudo();
+    });
+    stage.querySelectorAll("[data-pack-download]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const pid = btn.getAttribute("data-pack-download");
+        const entry = this.estudoPacks.find((p) => p.pack_id === pid);
+        if (!entry?.pack) return;
+        const enc = await encodePackToGzipBytes(entry.pack);
+        this.triggerFileDownload(enc.gzBytes, enc.filename, "application/gzip");
+      });
+    });
+    stage.querySelectorAll("[data-pack-remove]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const pid = btn.getAttribute("data-pack-remove");
+        if (!pid) return;
+        await deletePackFromStore(this.estudoStore, pid);
+        this.estudoPacks = await this.estudoStore.listPacks();
+        if (this.estudoActivePackId === pid) {
+          this.estudoActivePackId = this.estudoPacks[0]?.pack_id || null;
+          this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+        }
+        await this.renderEstudo();
+      });
+    });
   }
 
   getActiveSubmode(slug) {

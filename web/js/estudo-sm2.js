@@ -304,6 +304,14 @@ function createMemoryBackedStore() {
       packs.clear();
       cards.clear();
     },
+    async deletePack(packId) {
+      packs.delete(packId);
+      for (const [k, c] of cards.entries()) {
+        if (c.pack_id === packId) {
+          cards.delete(k);
+        }
+      }
+    },
   };
 }
 
@@ -467,6 +475,28 @@ export function createEstudoStore(idbFactory = null) {
         db.close();
       }
     },
+    async deletePack(packId) {
+      await fallback.deletePack(packId);
+      const db = await this._db();
+      if (!db) return;
+      try {
+        const allCards = await new Promise((resolve, reject) => {
+          const tx = db.transaction(["cards"], "readonly");
+          idbGetAll(tx.objectStore("cards")).then(resolve, reject);
+        });
+        await idbTx(db, ["packs", "cards"], "readwrite", (tx) => {
+          tx.objectStore("packs").delete(packId);
+          const cardStore = tx.objectStore("cards");
+          for (const c of allCards) {
+            if (c.pack_id === packId) {
+              cardStore.delete(c.card_key);
+            }
+          }
+        });
+      } finally {
+        db.close();
+      }
+    },
   };
 }
 
@@ -606,6 +636,14 @@ export async function importEstudoProgressJson(store, jsonText) {
     imported += 1;
   }
   return imported;
+}
+
+export async function deletePackFromStore(store, packId) {
+  if (!packId) return;
+  const activeStore = store || getDefaultEstudoStore();
+  if (typeof activeStore.deletePack === "function") {
+    await activeStore.deletePack(String(packId));
+  }
 }
 
 export async function wipeEstudoStore(store = null) {

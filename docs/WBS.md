@@ -86,10 +86,13 @@ estudante-br
 │   ├── 12.3 Fine-Tuning Agentes: llms-full.txt, MCP Prompts, 22 Tools & WebMCP ......... [#33 ✅]
 │   └── 12.4 Estratégia SISU (1ª×2ª), Cortes 2026, Hardening ETL 2027 & Comunidade ...... [#34 ✅]
 │
-└── 13. Estudo Offline Opt-In, SM-2 & Redação INEP [M6: v0.7.0 ✅]
+└── 13. Estudo Offline Opt-In, SM-2 & Redação INEP [M6: v0.7.0 ✅ · M9: v0.7.1 ✅]
     ├── 13.1 Motor Simulado, Caderno de Erros & SM-2 (ENEM, ENCCEJA, Vestibulinhos) ..... [#16 ✅]
     ├── 13.2 Spec & Compilador `.estudante-pack.json.gz` (ENEM/ENCCEJA/Vestib. + LDA) ... [#26 ✅]
-    └── 13.3 Checklist & Linter Determinístico Redação ENEM (INEP, Zero-AI & SISU) ...... [#35 ✅]
+    ├── 13.3 Checklist & Linter Determinístico Redação ENEM (INEP, Zero-AI & SISU) ...... [#35 ✅]
+    ├── 13.4 Criador de Pacotes no Navegador (Formulário, CSV & `.json.gz` Offline) ...... [#36 ✅]
+    ├── 13.5 Gerador de Prompt BYO-AI & Importação Direta de JSON Colado ................. [#37 ✅]
+    └── 13.6 Guia LDA na UI, `--fetch-hf` no Compilador ETL & Notebook Colab Zero-Install  [#38 ✅]
 ```
 
 ---
@@ -133,6 +136,9 @@ estudante-br
 | **13.1** | [#16](https://github.com/vstiago/estudante-br/issues/16) | ✅ | Módulo Opt-In de Simulado, Caderno de Erros & Revisão Espaçada (SM-2) Offline via Pacotes Externos (ENEM, ENCCEJA & Vestibulinhos) | `v0.7.0` | Média | [#13](https://github.com/vstiago/estudante-br/issues/13) |
 | **13.2** | [#26](https://github.com/vstiago/estudante-br/issues/26) | ✅ | Especificação & Compilador de Pacotes Abertos de Questões (`.estudante-pack.json.gz`, ENEM, ENCCEJA, Vestibulinhos & Auditoria LDA) | `v0.7.0` | Média | [#16](https://github.com/vstiago/estudante-br/issues/16) |
 | **13.3** | [#35](https://github.com/vstiago/estudante-br/issues/35) | ✅ | Checklist & Autoavaliação Determinística de Redação ENEM (5 Competências INEP, Linter Estrutural Zero-AI & Impacto no SISU) | `v0.7.0` | Média | [#16](https://github.com/vstiago/estudante-br/issues/16), [#30](https://github.com/vstiago/estudante-br/issues/30) |
+| **13.4** | [#36](https://github.com/vstiago/estudante-br/issues/36) | ✅ | Criador de Pacotes no Navegador (`/estudo/`: Formulário, CSV/Planilha & Exportação `.estudante-pack.json.gz` Offline) | `v0.7.1` | Alta | [#16](https://github.com/vstiago/estudante-br/issues/16), [#26](https://github.com/vstiago/estudante-br/issues/26) |
+| **13.5** | [#37](https://github.com/vstiago/estudante-br/issues/37) | ✅ | Gerador de Prompt BYO-AI & Importação Direta de JSON Colado no `/estudo/` | `v0.7.1` | Alta | [#36](https://github.com/vstiago/estudante-br/issues/36) |
+| **13.6** | [#38](https://github.com/vstiago/estudante-br/issues/38) | ✅ | Guia "Onde Encontrar & Criar Pacotes" na UI, `--fetch-hf` no Compilador ETL & Notebook Google Colab Zero-Install | `v0.7.1` | Alta | [#26](https://github.com/vstiago/estudante-br/issues/26), [#36](https://github.com/vstiago/estudante-br/issues/36) |
 
 ---
 
@@ -148,3 +154,4 @@ estudante-br
 | **`v0.5.0` — Paridade UX, Dossiê/Protocolo, Link+QR & WebMCP** | Dez/2026 (entregue em 14/12/2026) | ✅ Entregue | `#27`–`#30` (`WBS 11.1`–`11.4`) | Hub estilo `direitos-br`, controle de fonte (`A−/A/A+`), triagem, 8 cenários, perfil compartilhado Zero-PII, Dossiê A4, Texto para Protocolo (14 canais), Link/QR offline, `.ics`, `direitos-br`/`mei-br` contextual, WebMCP e SEO/OG |
 | **`v0.6.0` — Pré-SISU 2027: Social Cards, SEO, Agentes & Estratégia** | Dez/2026 (entregue em 15/12/2026) | ✅ Entregue | `#31`–`#34` (`WBS 12.1`–`12.4`) | Social cards OG `1200×630` por rota + Cartão PNG Zero-PII offline, GSC + subpáginas SSR-ready + `JSON-LD`, `llms-full.txt` + 6 MCP Prompts + WebMCP, SISU 1ª×2ª opção, checagem cortes 2026, hardening ETL 2027 & `CONTRIBUTING.md` |
 | **`v0.7.0` — Estudo Offline Opt-In (SM-2 & Redação INEP)** | Entregue (15/12/2026) | ✅ Concluída | `#16`, `#26`, `#35` (`WBS 13.1`–`13.3`) | Simulado offline + Caderno de Erros zero-PII + Revisão Espaçada SM-2 + `.estudante-pack.json.gz` com auditoria LDA (ENEM, ENCCEJA, Vestibulinhos) + Checklist/Linter determinístico Zero-AI de Redação ENEM |
+| **`v0.7.1` — Criador de Pacotes, Prompt BYO-AI & Guia de Bancos Abertos** | Entregue (15/12/2026) | ✅ Concluída | `#36`–`#38` (`WBS 13.4`–`13.6`) | Criador offline no navegador (`/estudo/`: formulário + CSV + `.json.gz`), gerador de prompt BYO-AI + colagem direta de JSON, guia LDA na UI, `--fetch-hf` em `etl/packs/compile_pack.py` e notebook Google Colab zero-install |

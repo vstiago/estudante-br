@@ -545,8 +545,8 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         category="Estudo & Redação",
         title="Simulados Offline, Caderno de Erros e SM-2 Zero-PII — estudante-br",
         description=(
-            "Resolva simulados offline sem cadastro com pacote autoral MIT, importe pacotes "
-            ".estudante-pack.json.gz verificados por SHA-256 e revise via SM-2 local."
+            "Resolva simulados offline sem cadastro com pacote autoral MIT, crie pacotes por "
+            "formulário/CSV/BYO-AI ou importe .estudante-pack.json.gz com revisão SM-2 local."
         ),
         og_alt="Simulados Offline, Caderno de Erros e SM-2 Zero-PII — estudante-br",
         legal_summary=(
@@ -554,6 +554,13 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             ".estudante-pack.json.gz com auditoria de licenças pela Lei nº 9.610/1998 (LDA)."
         ),
         faqs=(
+            (
+                "Como criar ou encontrar novos pacotes .estudante-pack.json.gz?",
+                "Na aba Criar Pacote você pode montar questões no formulário, importar planilha "
+                "CSV ou copiar o Prompt BYO-AI para gerar questões inéditas na sua IA e colar o "
+                "JSON direto; na aba Pacotes & Backup há links para bancos abertos auditados "
+                "(maritaca-ai/enem, Alvorada-bench, BLUEX-v2) e notebook Google Colab 1-clique.",
+            ),
             (
                 "O repositório distribui questões protegidas por direitos autorais?",
                 "Não. O núcleo embute apenas um pacote de calibração de 12 questões autorais "

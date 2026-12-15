@@ -66,12 +66,29 @@ No navegador (`web/js/estudo-sm2.js`) e na CLI (`estudante-br pack-validar --sha
 # 1. Gerar/atualizar o pacote demonstrativo original (12 questões MIT)
 uv run python -m etl.packs.compile_pack --source demo-mit --output-dir dist/packs
 
-# 2. Compilar pacote externo a partir de export JSON/JSONL local (ex.: Alvorada filtrado)
+# 2. Compilar pacote externo direto da API pública Hugging Face (sem baixar JSON manual)
+uv run python -m etl.packs.compile_pack \
+  --source alvorada \
+  --fetch-hf \
+  --max-rows 200 \
+  --output-dir dist/packs
+
+# 3. Ou compilar a partir de export JSON/JSONL local
 uv run python -m etl.packs.compile_pack \
   --source alvorada \
   --input ./alvorada_export.jsonl \
   --output-dir dist/packs
 
-# 3. Validar integridade, schema, WCAG e SHA-256 pela CLI
+# 4. Validar integridade, schema, WCAG e SHA-256 pela CLI
 uv run estudante-br pack-validar dist/packs/demo-pack.estudante-pack.json.gz --exigir-core-safe
 ```
+
+---
+
+## 5. Como Estudantes e Professores Podem Criar ou Obter Pacotes
+
+1. **Criador Offline no Navegador (`/estudo/` → *Criar Pacote*):** formulário questão a questão e importador de planilha **CSV** (`;` ou `,`) com download de modelo e exportação direta em `.estudante-pack.json.gz` (compactado nativamente via `CompressionStream('gzip')`).
+2. **Gerador Prompt BYO-AI + Colagem Direta de JSON (`/estudo/` → *Criar Pacote*):** gera o prompt exato no schema v1.0 para que o estudante peça questões inéditas e livres de direitos à sua IA preferida e cole o JSON resultante (inclusive blocos ```` ```json ````) direto na biblioteca local `IndexedDB`.
+3. **Google Colab 1-Clique (sem instalar Python):** [`notebooks/gerar_pacote_estudante_br.ipynb`](../notebooks/gerar_pacote_estudante_br.ipynb) compila `alvorada`, `enem-maritaca` ou `bluex-v2` direto em `.estudante-pack.json.gz` para importação em `/estudo/`.
+4. **Pacote Demo Integrado & CLI `--fetch-hf`:** 1 clique em **"Carregar Pacote Demo MIT (12 questões)"** dentro de `/estudo/` ou compilação direta via `--fetch-hf`.
+

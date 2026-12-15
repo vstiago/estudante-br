@@ -1456,3 +1456,116 @@ console.log("V07_NODE_OK");
     llms_full = (ROOT / "web" / "llms-full.txt").read_text(encoding="utf-8")
     assert "avaliar_rubrica_redacao_enem" in llms_full
     assert "calcular_revisao_sm2" in llms_full
+
+
+def test_v071_pack_builder_csv_byo_ai_and_store_delete() -> None:
+    js_script = """
+import assert from "node:assert/strict";
+import {
+  CSV_TEMPLATE_SAMPLE,
+  buildByoAiPackPrompt,
+  buildCustomEstudantePack,
+  encodePackToGzipBytes,
+  parseAndValidatePastedPackJson,
+  parseQuestionsCsv,
+  slugifyPackId,
+} from "./web/js/pack-builder.js";
+import {
+  createEstudoStore,
+  decodePackArrayBuffer,
+  deletePackFromStore,
+  recordStudyOutcome,
+  validarPacoteEstudante,
+} from "./web/js/estudo-sm2.js";
+
+assert.equal(slugifyPackId("Física — Eletrodinâmica 2027!"), "fisica-eletrodinamica-2027");
+
+const csvRes = parseQuestionsCsv(CSV_TEMPLATE_SAMPLE);
+assert.equal(csvRes.errors.length, 0);
+assert.equal(csvRes.questions.length, 2);
+
+const commaCsv = [
+  "area,disciplina,assunto,enunciado,a,b,c,d,gabarito,explicacao",
+  'Matematica,Algebra,Funcao,"Se f(x) = 3x - 1, calcule f(4).",9,10,11,12,C,"3*4 - 1 = 11."',
+].join("\\n");
+const commaRes = parseQuestionsCsv(commaCsv);
+assert.equal(commaRes.errors.length, 0);
+assert.equal(commaRes.questions.length, 1);
+
+const piiCsv = [
+  "enunciado,a,b,c,d,gabarito",
+  "CPF 123.456.789-01 na questao,1,2,3,4,A",
+].join("\\n");
+const piiRes = parseQuestionsCsv(piiCsv);
+assert.equal(piiRes.questions.length, 0);
+assert.equal(piiRes.errors.length, 1);
+
+const customPack = buildCustomEstudantePack({
+  title: "Revisão Óptica & Eletrodinâmica",
+  examType: "enem",
+  sourceLicense: "MIT",
+  questions: csvRes.questions,
+});
+assert.equal(customPack.pack_id, "revisao-optica-eletrodinamica");
+assert.equal(customPack.questions.length, 2);
+
+const encoded = await encodePackToGzipBytes(customPack);
+const decoded = await decodePackArrayBuffer(encoded.gzBytes);
+const reval = validarPacoteEstudante(decoded.pack, {
+  expectedSha256: encoded.sha256_gzip,
+  actualSha256: decoded.sha256_gzip,
+  requireCoreSafe: true,
+});
+assert.equal(reval.valido, true, reval.erros.join("; "));
+
+const prompt = buildByoAiPackPrompt({
+  tema: "Termodinâmica e Ciclos",
+  examType: "enem",
+  quantidade: 8,
+});
+assert.ok(prompt.includes('"schema_version": "1.0"'));
+assert.ok(prompt.includes("Termodinâmica e Ciclos"));
+assert.throws(
+  () => buildByoAiPackPrompt({ tema: "Simulado CPF 123.456.789-01" }),
+  /Zero-PII/,
+);
+
+const aiPasted = "```json\\n" + JSON.stringify(customPack) + "\\n```";
+const imported = await parseAndValidatePastedPackJson(aiPasted);
+assert.equal(imported.pack.pack_id, customPack.pack_id);
+assert.equal(imported.validation.valido, true);
+
+const blockedPack = { ...customPack, source_reference: "https://enem.dev/api" };
+await assert.rejects(
+  () => parseAndValidatePastedPackJson(JSON.stringify(blockedPack)),
+  /bloqueado/i,
+);
+
+const store = createEstudoStore(null);
+await store.savePack(customPack, encoded.sha256_gzip);
+await recordStudyOutcome(store, {
+  packId: customPack.pack_id,
+  question: customPack.questions[0],
+  qualidade: 1,
+  reviewDate: "2026-12-15",
+});
+assert.equal((await store.listPacks()).length, 1);
+assert.equal((await store.listCards()).length, 1);
+await deletePackFromStore(store, customPack.pack_id);
+assert.equal((await store.listPacks()).length, 0);
+assert.equal((await store.listCards()).length, 0);
+console.log("V071_NODE_OK");
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", js_script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "V071_NODE_OK" in proc.stdout
+
+    index_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert 'data-estudo-mode="criar"' in index_html
+    sw_js = (ROOT / "web" / "sw.js").read_text(encoding="utf-8")
+    assert "./js/pack-builder.js" in sw_js

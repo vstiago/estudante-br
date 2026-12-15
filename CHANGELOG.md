@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes deste projeto seguem [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e Versionamento Semântico (`SemVer`).
 
+## [0.7.1] - 2026-12-15
+
+### Adicionado
+- **Criador Offline de Pacotes `.estudante-pack.json.gz` (`#36`, WBS 13.4):**
+  - Nova aba **Criar Pacote** dentro de `/estudo/` ([`web/js/pack-builder.js`](web/js/pack-builder.js) + [`web/js/app.js`](web/js/app.js)) com formulário manual de questões, download de modelo e importação de planilhas **CSV** (`;` ou `,`), validação instantânea Zero-PII/LDA e compactação nativa via `CompressionStream('gzip')` para download e compartilhamento offline, além de botões individuais **Baixar `.json.gz`** e **Remover** na biblioteca local (`IndexedDB`).
+- **Gerador de Prompt BYO-AI & Colagem Direta de JSON (`#37`, WBS 13.5):**
+  - Painel **Gerar Pacote com sua IA (BYO-AI · Zero-PII)** no `/estudo/` que monta o prompt completo com o contrato v1.0 livre de direitos de terceiros e valida/importa JSON puro ou blocos ```` ```json ```` colados diretamente no navegador.
+- **Guia de Bancos Abertos, `--fetch-hf` & Notebook Google Colab (`#38`, WBS 13.6):**
+  - Refatoração de **Pacotes & Backup** para exibir guia prático de fontes compatíveis (`maritaca-ai/enem`, `HenriqueGodoy/Alvorada-bench`, `Tropic-AI/BLUEX-v2`) mesmo com biblioteca vazia.
+  - Suporte a `--fetch-hf` (Hugging Face Datasets Server API sem dependências extras) em [`etl/packs/compile_pack.py`](etl/packs/compile_pack.py) e notebook zero-install [`notebooks/gerar_pacote_estudante_br.ipynb`](notebooks/gerar_pacote_estudante_br.ipynb) pronto para Google Colab.
+
 ## [0.7.0] - 2026-12-15
 
 ### Adicionado

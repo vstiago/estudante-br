@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any, Literal
 
@@ -30,6 +32,12 @@ SourceKind = Literal[
     "vestibulinho-json",
 ]
 
+HF_SOURCE_REPOS: dict[str, str] = {
+    "enem-maritaca": "maritaca-ai/enem",
+    "alvorada": "HenriqueGodoy/Alvorada-bench",
+    "bluex-v2": "Tropic-AI/BLUEX-v2",
+}
+
 _CORRUPT_TEXT_RE = re.compile(
     r"\ufffd|\[(?:imagem|figura|grafico|gráfico|img)\s*(?:ausente|quebrada|broken)?\]|"
     r"(?:imagem|figura)\s+ausente|missing\s+image|\\includegraphics",
@@ -39,6 +47,80 @@ _CORRUPT_TEXT_RE = re.compile(
 
 def _clean_text(value: Any) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()
+
+
+def _http_get_json(url: str, *, timeout: float = 30.0) -> dict[str, Any]:
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "estudante-br-pack-compiler/0.7.1"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8")
+    parsed = json.loads(raw)
+    if not isinstance(parsed, dict):
+        raise ValueError(f"Resposta JSON inesperada da Hugging Face API: {url}")
+    return parsed
+
+
+def fetch_huggingface_rows(
+    dataset_id: str,
+    *,
+    config: str | None = None,
+    split: str | None = None,
+    max_rows: int = 500,
+    timeout: float = 30.0,
+) -> list[dict[str, Any]]:
+    """Baixa linhas via Hugging Face Datasets Server API sem dependências externas."""
+    encoded_ds = urllib.parse.quote(dataset_id, safe="")
+    chosen_config = config
+    chosen_split = split
+    if not chosen_config or not chosen_split:
+        splits_url = f"https://datasets-server.huggingface.co/splits?dataset={encoded_ds}"
+        splits_payload = _http_get_json(splits_url, timeout=timeout)
+        splits = splits_payload.get("splits") or []
+        if not isinstance(splits, list) or not splits:
+            raise ValueError(f"Nenhum split encontrado para dataset HF '{dataset_id}'.")
+        preferred = [
+            s
+            for s in splits
+            if isinstance(s, dict)
+            and (not chosen_config or s.get("config") == chosen_config)
+            and (not chosen_split or s.get("split") == chosen_split)
+        ]
+        candidates = preferred or [s for s in splits if isinstance(s, dict)]
+        selected = next(
+            (s for s in candidates if s.get("split") in {"test", "validation", "train"}),
+            candidates[0],
+        )
+        chosen_config = str(selected.get("config") or "default")
+        chosen_split = str(selected.get("split") or "train")
+
+    rows: list[dict[str, Any]] = []
+    offset = 0
+    limit = max(1, min(max_rows, 5000))
+    while len(rows) < limit:
+        page_len = min(100, limit - len(rows))
+        query = urllib.parse.urlencode(
+            {
+                "dataset": dataset_id,
+                "config": chosen_config,
+                "split": chosen_split,
+                "offset": offset,
+                "length": page_len,
+            }
+        )
+        page_url = f"https://datasets-server.huggingface.co/rows?{query}"
+        payload = _http_get_json(page_url, timeout=timeout)
+        entries = payload.get("rows") or []
+        if not isinstance(entries, list) or not entries:
+            break
+        for entry in entries:
+            if isinstance(entry, dict) and isinstance(entry.get("row"), dict):
+                rows.append(dict(entry["row"]))
+        if len(entries) < page_len:
+            break
+        offset += len(entries)
+    return rows
 
 
 def _load_records(input_path: Path) -> list[dict[str, Any]]:
@@ -120,6 +202,19 @@ def _source_defaults(
 def _normalize_alternatives(raw_alts: Any) -> dict[str, str]:
     labels = ["A", "B", "C", "D", "E"]
     if isinstance(raw_alts, dict):
+        hf_text = raw_alts.get("text")
+        hf_label = raw_alts.get("label")
+        if isinstance(hf_text, list):
+            lbls = (
+                [str(lbl).strip().upper() for lbl in hf_label]
+                if isinstance(hf_label, list) and len(hf_label) == len(hf_text)
+                else labels
+            )
+            return {
+                lbls[idx]: _clean_text(val)
+                for idx, val in enumerate(hf_text[:5])
+                if _clean_text(val)
+            }
         return {
             str(k).strip().upper(): _clean_text(v) for k, v in raw_alts.items() if _clean_text(v)
         }
@@ -141,6 +236,10 @@ def compile_external_pack(
     title: str | None = None,
     exam_type: ExamType | None = None,
     created_at: str = "2026-12-15",
+    fetch_hf: bool = False,
+    hf_config: str | None = None,
+    hf_split: str | None = None,
+    max_rows: int = 500,
 ) -> dict[str, Any]:
     """Compila uma fonte suportada em `.estudante-pack.json.gz` + manifesto SHA-256."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -169,17 +268,36 @@ def compile_external_pack(
             "output_manifest": str(man_path),
         }
 
-    if input_path is None:
-        raise ValueError(f"--input é obrigatório para fonte externa '{source}'.")
+    if fetch_hf:
+        dataset_id = HF_SOURCE_REPOS.get(source)
+        if not dataset_id:
+            raise ValueError(
+                f"Fonte '{source}' não suporta --fetch-hf. Use: "
+                + ", ".join(sorted(HF_SOURCE_REPOS))
+            )
+        rows = fetch_huggingface_rows(
+            dataset_id,
+            config=hf_config,
+            split=hf_split,
+            max_rows=max_rows,
+        )
+    elif input_path is not None:
+        rows = _load_records(input_path)
+    else:
+        raise ValueError(f"Informe --input ou use --fetch-hf para a fonte externa '{source}'.")
 
-    rows = _load_records(input_path)
     def_exam, def_lic, def_notice, def_ref, def_third_party = _source_defaults(source)
     chosen_exam: ExamType = exam_type or def_exam
 
     questions: list[PackQuestion] = []
     dropped = 0
     for idx, row in enumerate(rows, start=1):
-        stem = _clean_text(row.get("stem") or row.get("question") or row.get("enunciado"))
+        stem = _clean_text(
+            row.get("stem")
+            or row.get("question")
+            or row.get("enunciado")
+            or row.get("question_text")
+        )
         alt_text = _clean_text(row.get("alt_text") or row.get("audiodescricao")) or None
         has_img = bool(row.get("has_image_dependency") or row.get("image_url") or row.get("images"))
 
@@ -195,8 +313,15 @@ def compile_external_pack(
             if source == "bluex-v2" or row.get("question_kind") == "discursiva_rubrica"
             else "objetiva"
         )
-        alts = _normalize_alternatives(row.get("alternatives") or row.get("alternativas"))
-        correct_raw = row.get("correct_option") or row.get("label") or row.get("gabarito")
+        alts = _normalize_alternatives(
+            row.get("alternatives") or row.get("alternativas") or row.get("choices")
+        )
+        correct_raw = (
+            row.get("correct_option")
+            or row.get("answerKey")
+            or row.get("label")
+            or row.get("gabarito")
+        )
         correct = _clean_text(correct_raw).upper() or None
         rubric_raw = row.get("rubric_criteria") or row.get("rubrica") or []
         rubric = [_clean_text(r) for r in rubric_raw if _clean_text(r)]
@@ -210,8 +335,10 @@ def compile_external_pack(
                 id=qid,
                 exam_type=row.get("exam_type") or chosen_exam,
                 year=int(row.get("year") or row.get("ano") or 2025),
-                area=_clean_text(row.get("area") or "Conhecimentos Gerais"),
-                discipline=_clean_text(row.get("discipline") or row.get("disciplina") or "Geral"),
+                area=_clean_text(row.get("area") or row.get("subject") or "Conhecimentos Gerais"),
+                discipline=_clean_text(
+                    row.get("discipline") or row.get("disciplina") or row.get("materia") or "Geral"
+                ),
                 topic=_clean_text(row.get("topic") or row.get("assunto") or "Questão comentada"),
                 question_kind=q_kind,
                 stem=stem,
@@ -312,7 +439,24 @@ def main(argv: list[str] | None = None) -> int:
         "--input",
         type=Path,
         default=None,
-        help="Arquivo JSON/JSONL bruto exportado da fonte (exceto demo-mit).",
+        help="Arquivo JSON/JSONL bruto exportado da fonte (exceto demo-mit/--fetch-hf).",
+    )
+    parser.add_argument(
+        "--fetch-hf",
+        action="store_true",
+        help="Busca linhas direto da Hugging Face API (maritaca/Alvorada/BLUEX-v2).",
+    )
+    parser.add_argument("--hf-config", default=None, help="Subset/config opcional no Hugging Face.")
+    parser.add_argument(
+        "--hf-split",
+        default=None,
+        help="Split opcional no Hugging Face (ex.: test).",
+    )
+    parser.add_argument(
+        "--max-rows",
+        type=int,
+        default=500,
+        help="Máximo de linhas a baixar quando --fetch-hf está ativo (1-5000).",
     )
     parser.add_argument(
         "--output-dir",
@@ -337,6 +481,10 @@ def main(argv: list[str] | None = None) -> int:
         pack_id=args.pack_id,
         title=args.title,
         exam_type=args.exam_type,
+        fetch_hf=args.fetch_hf,
+        hf_config=args.hf_config,
+        hf_split=args.hf_split,
+        max_rows=args.max_rows,
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0

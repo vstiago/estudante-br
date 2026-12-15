@@ -217,3 +217,105 @@ def test_pack_spec_demo_mit_rejeicoes_lda_e_compiladores(tmp_path: Path) -> None
     blocked_ids = {row["source_id"] for row in matrix if row["status"] == "blocked"}
     assert "yunger7/enem-api" in blocked_ids
     assert "portuguese-benchmark-datasets/bluex" in blocked_ids
+
+
+def test_compile_pack_fetch_hf_mocked_e_notebook_colab(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    import urllib.request
+
+    from estudante_br.estudo import validate_pack_file
+
+    splits_payload = {
+        "splits": [
+            {
+                "dataset": "HenriqueGodoy/Alvorada-bench",
+                "config": "default",
+                "split": "test",
+            }
+        ]
+    }
+    rows_payload = {
+        "rows": [
+            {
+                "row": {
+                    "id": "hf-broken",
+                    "question_text": "Veja [imagem ausente] no texto.",
+                    "choices": {"label": ["A", "B", "C", "D"], "text": ["1", "2", "3", "4"]},
+                    "answerKey": "A",
+                }
+            },
+            {
+                "row": {
+                    "id": "hf-clean-01",
+                    "question_text": "Se 2x + 6 = 14, qual o valor real de x?",
+                    "choices": {
+                        "label": ["A", "B", "C", "D", "E"],
+                        "text": ["2", "3", "4", "5", "6"],
+                    },
+                    "answerKey": "C",
+                    "subject": "Matemática",
+                    "disciplina": "Álgebra",
+                }
+            },
+        ]
+    }
+
+    class _FakeResp:
+        def __init__(self, data: object) -> None:
+            self._raw = json.dumps(data).encode("utf-8")
+
+        def read(self) -> bytes:
+            return self._raw
+
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    seen_urls: list[str] = []
+
+    def _fake_urlopen(req: urllib.request.Request, timeout: float = 30.0) -> _FakeResp:
+        url = req.full_url
+        seen_urls.append(url)
+        if "/splits?" in url:
+            return _FakeResp(splits_payload)
+        return _FakeResp(rows_payload)
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+
+    summary = compile_external_pack(
+        source="alvorada",
+        output_dir=tmp_path / "hf_out",
+        fetch_hf=True,
+        max_rows=5,
+    )
+    assert any("/splits?" in u for u in seen_urls)
+    assert any("/rows?" in u for u in seen_urls)
+    assert summary["total_input"] == 2
+    assert summary["total_exported"] == 1
+    assert summary["dropped_visual_or_corrupted"] == 1
+
+    val = validate_pack_file(
+        Path(summary["output_pack"]),
+        expected_sha256=summary["sha256_gzip"],
+    )
+    assert val.valido is True
+    assert val.total_questions == 1
+
+    with pytest.raises(ValueError, match="não suporta --fetch-hf"):
+        compile_external_pack(
+            source="encceja-json",
+            output_dir=tmp_path / "hf_out",
+            fetch_hf=True,
+        )
+
+    nb_path = Path(__file__).resolve().parents[1] / "notebooks" / "gerar_pacote_estudante_br.ipynb"
+    assert nb_path.exists()
+    nb_data = json.loads(nb_path.read_text(encoding="utf-8"))
+    assert nb_data["nbformat"] == 4
+    joined_src = "\n".join("".join(cell.get("source", [])) for cell in nb_data["cells"])
+    assert "compile_external_pack" in joined_src
+    assert "fetch_hf" in joined_src
