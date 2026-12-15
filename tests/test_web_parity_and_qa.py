@@ -1584,10 +1584,7 @@ def test_sisu_non_sisu_university_guidance_and_faq() -> None:
     assert 'id="btn-clear-sisu-ies"' in app_js
 
     sisu_page = next(p for p in TOOL_PAGES if p.slug == "sisu")
-    assert any(
-        "USP" in q and "Unicamp" in q and "SISU" in q
-        for q, _ in sisu_page.faqs
-    )
+    assert any("USP" in q and "Unicamp" in q and "SISU" in q for q, _ in sisu_page.faqs)
 
     js_script = """
 import assert from "node:assert/strict";
@@ -1633,4 +1630,3 @@ console.log("NON_SISU_GUIDE_NODE_OK");
         check=True,
     )
     assert "NON_SISU_GUIDE_NODE_OK" in proc.stdout
-
