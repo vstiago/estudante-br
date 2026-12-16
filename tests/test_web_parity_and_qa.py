@@ -1630,3 +1630,47 @@ console.log("NON_SISU_GUIDE_NODE_OK");
         check=True,
     )
     assert "NON_SISU_GUIDE_NODE_OK" in proc.stdout
+
+
+def test_eco_wbs_1_2_wave1_regressions() -> None:
+    styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ':root[data-theme="dark"] .btn-primary,\n@media' not in styles_css
+    assert "--civic-green-btn:" in styles_css
+    assert "--civic-green-btn-hover: #198052;" in styles_css
+    assert "#1c8c5b" not in styles_css
+    assert ".sheet-head" in styles_css
+    assert ".fieldset-title" in styles_css
+    assert ".submode-btn.is-active" in styles_css
+
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'class="calc-layout"' not in index_html
+    assert 'class="subtab-bar"' not in index_html
+    assert 'class="subtab-btn' not in index_html
+
+    report_tools = (WEB_DIR / "js" / "report-tools.js").read_text(encoding="utf-8")
+    assert "ONTT" not in report_tools
+    assert "ID Jovem, ANTT" in report_tools
+    companion_script = """
+import assert from "node:assert/strict";
+import { getCompanionLinks } from "./web/js/report-tools.js";
+for (const slug of ["tecnico", "basica", "redacao", "estudo"]) {
+  const urls = getCompanionLinks(slug).external.map((item) => item.url);
+  assert.ok(
+    urls.includes("https://vstiago.github.io/direitos-br/bolsa-familia/"),
+    `Expected bolsa-familia link for ${slug}, got ${JSON.stringify(urls)}`,
+  );
+}
+"""
+    subprocess.run(
+        ["node", "--input-type=module", "-e", companion_script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert "16 módulos" in manifest["description"]
+
+    app_js = (WEB_DIR / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'updateViaCache: "none"' in app_js

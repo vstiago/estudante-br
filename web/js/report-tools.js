@@ -668,7 +668,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/#educacao",
+        url: "https://vstiago.github.io/direitos-br/pe-de-meia-licenciaturas/",
         label: "Pé-de-Meia Licenciaturas & Isenção ENEM no direitos-br ↗",
         desc: "Simule benefícios educacionais, CadÚnico e transição renda familiar.",
       },
@@ -682,7 +682,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "CadÚnico & Bolsa Família no direitos-br ↗",
         desc: "Confira enquadramento socioeconômico e BPC da composição familiar.",
       },
@@ -696,7 +696,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/prouni-fies/",
         label: "Conferir CadÚnico (FIES Social) no direitos-br ↗",
         desc: "Verifique regras de inclusão e manutenção no CadÚnico.",
       },
@@ -710,7 +710,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "Impacto no Bolsa Família / BPC no direitos-br ↗",
         desc: "Simule a Regra de Proteção e soma de rendas no núcleo familiar.",
       },
@@ -724,7 +724,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "Pé-de-Meia EM / CadÚnico no direitos-br ↗",
         desc: "Consulte elegibilidade ao Pé-de-Meia para ensino médio integrado.",
       },
@@ -738,7 +738,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "mei-br",
-        url: "https://vstiago.github.io/mei-br/",
+        url: "https://vstiago.github.io/mei-br/cnae-mei/",
         label: "Atuação autônoma / MEI técnico no mei-br ↗",
         desc: "Consulte CNAEs permitidos e obrigações ao prestar serviços após formar.",
       },
@@ -752,7 +752,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "Pé-de-Meia EJA & CadÚnico no direitos-br ↗",
         desc: "Veja critérios etários e de renda para incentivos federais na EJA.",
       },
@@ -766,7 +766,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "Benefício Pé-de-Meia & Bolsa Família no direitos-br ↗",
         desc: "Acompanhe exigências de condicionalidade escolar nos programas sociais.",
       },
@@ -780,7 +780,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "BPC/LOAS & Auxílio-Inclusão no direitos-br ↗",
         desc: "Simule direitos socioeconômicos para estudantes PcD / TEA.",
       },
@@ -794,7 +794,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/passe-livre-pcd/",
         label: "Passe Livre & Programas Escolares no direitos-br ↗",
         desc: "Confira benefícios federais ligados à frequência escolar.",
       },
@@ -808,7 +808,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/cdc/",
         label: "Direitos do Consumidor (CDC) no direitos-br ↗",
         desc: "Ferramentas de cobrança indevida e proteção consumerista.",
       },
@@ -822,13 +822,13 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/salario-liquido/",
         label: "Simulador CLT / Salário Líquido no direitos-br ↗",
         desc: "Se há vínculo CLT disfarçado, compare férias, 13º, FGTS e INSS.",
       },
       {
         site: "mei-br",
-        url: "https://vstiago.github.io/mei-br/",
+        url: "https://vstiago.github.io/mei-br/conflitos-mei/",
         label: "Estágio × MEI (" + "pejotização" + ") no mei-br ↗",
         desc: "Entenda riscos de pejotização e tributação para serviços técnicos.",
       },
@@ -842,13 +842,13 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "Salário CLT, BPC & Bolsa Família no direitos-br ↗",
         desc: "Simule a isenção da renda de aprendiz no BPC (LOAS art. 20 § 9º).",
       },
       {
         site: "mei-br",
-        url: "https://vstiago.github.io/mei-br/",
+        url: "https://vstiago.github.io/mei-br/funcionario-mei/",
         label: "MEI com 1 funcionário (3% INSS + 8% FGTS) no mei-br ↗",
         desc: "Referência para empresas/MEIs contratando jovem aprendiz.",
       },
@@ -862,8 +862,8 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
-        label: "ID Jovem, ONTT & Prioridades no direitos-br ↗",
+        url: "https://vstiago.github.io/direitos-br/prioridades-meia-entrada/",
+        label: "ID Jovem, ANTT & Prioridades no direitos-br ↗",
         desc: "Confira gratuidade interestadual de ônibus e tarifas sociais.",
       },
     ],
@@ -876,7 +876,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "Isenção ENEM & CadÚnico no direitos-br ↗",
         desc: "Confira regras de isenção da taxa do ENEM e ENCCEJA.",
       },
@@ -890,7 +890,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "Pé-de-Meia & Programas Educacionais no direitos-br ↗",
         desc: "Consulte regras financeiras de permanência no Ensino Médio e EJA.",
       },

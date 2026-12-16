@@ -2,7 +2,7 @@
   "id": "/estudante-br/",
   "name": "estudante-br — Guia e Calculadoras Zero-PII para Estudantes",
   "short_name": "estudante-br",
-  "description": "Hub 100% offline e Zero-PII com 14 módulos para estudantes (SISU/e-MEC, Cotas, FIES, IF/ETEC/CNCT, EJA, Educação Básica/IDEB, Estágio e Meia-Entrada), Dossiê A4, Protocolo e QR.",
+  "description": "Hub 100% offline e Zero-PII com 16 módulos para estudantes (SISU/e-MEC, Cotas, FIES, IF/ETEC/CNCT, EJA, Educação Básica/IDEB, Redação ENEM, Simulados SM-2, Estágio e Meia-Entrada), Dossiê A4, Protocolo e QR.",
   "categories": ["education", "utilities"],
   "start_url": "./",
   "scope": "./",

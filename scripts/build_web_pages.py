@@ -678,7 +678,7 @@ def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
 
 
 def render_sitemap_xml(pages: tuple[ToolPageSpec, ...] = TOOL_PAGES) -> str:
-    """Gera sitemap.xml determinístico com URL raiz + 14 rotas de ferramentas."""
+    """Gera sitemap.xml determinístico com URL raiz + 16 rotas de ferramentas."""
     urls = [f"{BASE_URL}/", *(f"{BASE_URL}/{page.slug}/" for page in pages)]
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -789,89 +789,90 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
     esc_title = html_lib.escape(page.title)
     esc_desc = html_lib.escape(page.description)
     esc_alt = html_lib.escape(page.og_alt)
+    route_jsonld = "\n" + _build_route_jsonld(page, canonical)
 
     out = base_html
     out = re.sub(
         r"<title>.*?</title>",
-        f"<title>{esc_title}</title>",
+        lambda _m: f"<title>{esc_title}</title>",
         out,
         count=1,
         flags=re.DOTALL,
     )
     out = re.sub(
         r'<meta\s+name="description"\s+content="[^"]*"\s*/?>',
-        f'<meta name="description" content="{esc_desc}" />',
+        lambda _m: f'<meta name="description" content="{esc_desc}" />',
         out,
         count=1,
         flags=re.DOTALL,
     )
     out = re.sub(
         r'<meta\s+property="og:title"\s+content="[^"]*"\s*/?>',
-        f'<meta property="og:title" content="{esc_title}" />',
+        lambda _m: f'<meta property="og:title" content="{esc_title}" />',
         out,
         count=1,
         flags=re.DOTALL,
     )
     out = re.sub(
         r'<meta\s+property="og:description"\s+content="[^"]*"\s*/?>',
-        f'<meta property="og:description" content="{esc_desc}" />',
+        lambda _m: f'<meta property="og:description" content="{esc_desc}" />',
         out,
         count=1,
         flags=re.DOTALL,
     )
     out = re.sub(
         r'<meta\s+property="og:url"\s+content="[^"]*"\s*/?>',
-        f'<meta property="og:url" content="{canonical}" />',
+        lambda _m: f'<meta property="og:url" content="{canonical}" />',
         out,
         count=1,
     )
     out = re.sub(
         r'<meta\s+property="og:image"\s+content="[^"]*"\s*/?>',
-        f'<meta property="og:image" content="{og_image_url}" />',
+        lambda _m: f'<meta property="og:image" content="{og_image_url}" />',
         out,
         count=1,
     )
     out = re.sub(
         r'<meta\s+property="og:image:alt"\s+content="[^"]*"\s*/?>',
-        f'<meta property="og:image:alt" content="{esc_alt}" />',
+        lambda _m: f'<meta property="og:image:alt" content="{esc_alt}" />',
         out,
         count=1,
     )
     out = re.sub(
         r'<meta\s+name="twitter:title"\s+content="[^"]*"\s*/?>',
-        f'<meta name="twitter:title" content="{esc_title}" />',
+        lambda _m: f'<meta name="twitter:title" content="{esc_title}" />',
         out,
         count=1,
         flags=re.DOTALL,
     )
     out = re.sub(
         r'<meta\s+name="twitter:description"\s+content="[^"]*"\s*/?>',
-        f'<meta name="twitter:description" content="{esc_desc}" />',
+        lambda _m: f'<meta name="twitter:description" content="{esc_desc}" />',
         out,
         count=1,
         flags=re.DOTALL,
     )
     out = re.sub(
         r'<meta\s+name="twitter:image"\s+content="[^"]*"\s*/?>',
-        f'<meta name="twitter:image" content="{og_image_url}" />',
+        lambda _m: f'<meta name="twitter:image" content="{og_image_url}" />',
         out,
         count=1,
     )
     out = re.sub(
         r'<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*/?>',
-        f'<meta name="twitter:image:alt" content="{esc_alt}" />',
+        lambda _m: f'<meta name="twitter:image:alt" content="{esc_alt}" />',
         out,
         count=1,
     )
     out = re.sub(
         r'<link\s+rel="canonical"\s+href="[^"]*"\s*/?>',
-        f'<link rel="canonical" href="{canonical}" />',
+        lambda _m: f'<link rel="canonical" href="{canonical}" />',
         out,
         count=1,
     )
     out = re.sub(
         r'\s*<script\s+type="application/ld\+json">.*?</script>',
-        "\n" + _build_route_jsonld(page, canonical),
+        lambda _m: route_jsonld,
         out,
         count=1,
         flags=re.DOTALL,
@@ -927,7 +928,7 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
     )
     out = re.sub(
         r'<noscript\s+id="noscript-overview"[^>]*>.*?</noscript>',
-        noscript_block,
+        lambda _m: noscript_block,
         out,
         count=1,
         flags=re.DOTALL,
@@ -938,7 +939,11 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         rf'(<section\s+id="panel-{re.escape(page.slug)}"\s+[^>]*?)\s+hidden(>)(.*?)(</section>)',
         flags=re.DOTALL,
     )
-    out, replaced = panel_re.subn(rf"\1\2\3{faq_html}\4", out, count=1)
+    out, replaced = panel_re.subn(
+        lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}{faq_html}{m.group(4)}",
+        out,
+        count=1,
+    )
     if replaced != 1:
         raise ValueError(f"Painel SSR não localizado para slug {page.slug!r}")
     return out
