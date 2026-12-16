@@ -4,6 +4,13 @@
  * 100% offline e Zero-PII.
  */
 
+import {
+  buildPlainTextSummary as coreBuildPlainTextSummary,
+  collectPanelParameters as coreCollectPanelParameters,
+  extractResultLines as coreExtractResultLines,
+  renderShareQrInto as coreRenderShareQrInto,
+  triggerIcsDownload as coreTriggerIcsDownload,
+} from "../vendor/ecobr/report-core.js";
 import { createQrSvgElement } from "./qrcode.js";
 
 function cleanText(text) {
@@ -12,90 +19,12 @@ function cleanText(text) {
     .trim();
 }
 
-function isHiddenInPanel(el, panelEl) {
-  let cur = el;
-  while (cur && cur !== panelEl) {
-    if (cur.hidden || cur.getAttribute?.("aria-hidden") === "true") return true;
-    if (cur.style && cur.style.display === "none") return true;
-    cur = cur.parentElement;
-  }
-  return false;
-}
-
-function resolveFieldLabel(control, panelEl) {
-  if (!control) return "";
-  if (control.id && panelEl) {
-    const lbl = panelEl.querySelector(`label[for="${control.id}"]`);
-    if (lbl) {
-      const txt = cleanText(lbl.textContent);
-      if (txt) return txt;
-    }
-  }
-  const parentLabel = control.closest?.("label");
-  if (parentLabel) {
-    const txt = cleanText(parentLabel.textContent);
-    if (txt) return txt;
-  }
-  return cleanText(control.getAttribute?.("aria-label") || control.id || "");
-}
-
-function readControlDisplay(control) {
-  if (!control) return "";
-  if (control.type === "checkbox") {
-    return control.checked ? "Sim" : "Não";
-  }
-  if (control.tagName === "SELECT") {
-    const opt = control.selectedOptions?.[0];
-    return cleanText(opt ? opt.textContent : control.value);
-  }
-  const raw = cleanText(control.value);
-  if (!raw) return "";
-  return raw.length > 90 ? `${raw.slice(0, 87)}...` : raw;
-}
-
 export function collectPanelParameters(panelEl) {
-  if (!panelEl || typeof panelEl.querySelectorAll !== "function") return [];
-  const items = [];
-  const seenLabels = new Set();
-  for (const ctrl of panelEl.querySelectorAll("input, select, textarea")) {
-    if (ctrl.disabled || ctrl.type === "button" || ctrl.type === "submit") continue;
-    if (ctrl.getAttribute?.("data-no-persist") === "true" || ctrl.dataset?.noPersist === "true") continue;
-    if (ctrl.closest?.("[data-report-toolbar]")) continue;
-    if (isHiddenInPanel(ctrl, panelEl)) continue;
-    const label = resolveFieldLabel(ctrl, panelEl);
-    if (!label) continue;
-    const value = readControlDisplay(ctrl);
-    if (value === "") continue;
-    if (ctrl.type !== "checkbox" && value === "") continue;
-    const dedupKey = `${label}::${value}`;
-    if (seenLabels.has(dedupKey)) continue;
-    seenLabels.add(dedupKey);
-    items.push({ id: ctrl.id || "", label, value });
-  }
-  return items;
+  return coreCollectPanelParameters(panelEl);
 }
 
 export function extractResultLines(resultEl) {
-  if (!resultEl) return [];
-  const lines = [];
-  const seen = new Set();
-  const blocks = resultEl.querySelectorAll
-    ? resultEl.querySelectorAll("h3, h4, p, .metric-card, .offer-card, .alert-box, li")
-    : [];
-  for (const node of blocks) {
-    if (node.closest?.("[data-report-toolbar]")) continue;
-    if (node.closest?.("details:not([open])")) continue;
-    const txt = cleanText(node.textContent);
-    if (!txt || txt.length < 3 || seen.has(txt)) continue;
-    seen.add(txt);
-    lines.push(txt);
-    if (lines.length >= 28) break;
-  }
-  if (lines.length === 0) {
-    const fallback = cleanText(resultEl.textContent);
-    if (fallback) lines.push(fallback);
-  }
-  return lines;
+  return coreExtractResultLines(resultEl);
 }
 
 export function buildPlainTextSummary({
@@ -105,34 +34,21 @@ export function buildPlainTextSummary({
   resultLines = [],
   legalNotice = "",
 }) {
-  const parts = [];
-  parts.push(`=== ${cleanText(title) || "estudante-br"} ===`);
-  if (competencia) parts.push(`Competência normativa: ${cleanText(competencia)}`);
-  parts.push("Garantia de privacidade: nenhum CPF, NIS, matrícula ou nome pessoal incluído.");
-  parts.push("");
-
-  if (Array.isArray(paramsLines) && paramsLines.length > 0) {
-    parts.push("Parâmetros informados:");
-    for (const p of paramsLines.slice(0, 20)) {
-      if (p?.label && p?.value !== undefined) {
-        parts.push(`- ${cleanText(p.label)}: ${cleanText(p.value)}`);
-      }
-    }
-    parts.push("");
-  }
-
-  if (Array.isArray(resultLines) && resultLines.length > 0) {
-    parts.push("Resultado calculado:");
-    for (const line of resultLines.slice(0, 22)) {
-      parts.push(`• ${cleanText(line)}`);
-    }
-    parts.push("");
-  }
-
-  if (legalNotice) {
-    parts.push(`Aviso: ${cleanText(legalNotice)}`);
-  }
-  return parts.join("\n").trim();
+  const raw = coreBuildPlainTextSummary({
+    appName: "estudante-br",
+    title: cleanText(title) || "estudante-br",
+    competencia,
+    paramsLines,
+    resultLines,
+    legalNotice,
+  });
+  return raw
+    .replace("Referência normativa:", "Competência normativa:")
+    .replace(
+      "Privacidade: simulação calculada no seu aparelho, sem envio de CPF ou dados pessoais.",
+      "Garantia de privacidade: nenhum CPF, NIS, matrícula ou nome pessoal incluído.",
+    )
+    .replace("Dados informados:", "Parâmetros informados:");
 }
 
 const PROTOCOL_CHANNELS = {
@@ -524,24 +440,18 @@ export function populatePrintDossier({
 
 export function renderShareQrInto(containerEl, shareUrl, { size = 160 } = {}) {
   if (!containerEl) return { ok: false, error: "Contêiner de QR indisponível." };
-  const doc = containerEl.ownerDocument;
-  try {
-    const svg = createQrSvgElement(doc, shareUrl, {
-      size,
-      label: "QR Code sem dados pessoais do estudante-br",
-    });
-    containerEl.replaceChildren(svg);
+  const ok = coreRenderShareQrInto(containerEl, shareUrl, {
+    size,
+    label: "QR Code sem dados pessoais do estudante-br",
+  });
+  if (ok) {
     return { ok: true, error: null };
-  } catch (err) {
-    containerEl.replaceChildren();
-    return {
-      ok: false,
-      error:
-        err instanceof Error
-          ? err.message
-          : "Configuração longa demais para QR Code único; utilize a cópia do link.",
-    };
   }
+  const msg =
+    containerEl.textContent ||
+    "Configuração longa demais para QR Code único; utilize a cópia do link.";
+  containerEl.replaceChildren();
+  return { ok: false, error: msg };
 }
 
 function escapeIcsText(text) {
@@ -645,17 +555,7 @@ export function buildEstudanteCalendarIcs({ year = 2027 } = {}) {
 }
 
 export function triggerIcsDownload(filename, icsContent) {
-  if (typeof document === "undefined" || typeof URL === "undefined") return false;
-  const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-  return true;
+  return coreTriggerIcsDownload(filename, icsContent);
 }
 
 const COMPANION_MAP = {

@@ -3,6 +3,13 @@
  * read-only determinísticas do estudante-br diretamente no navegador.
  */
 
+import { containsPiiInInput as coreContainsPiiInInput } from "../vendor/ecobr/pii-guard.js";
+import {
+  DEFAULT_READONLY_ANNOTATIONS,
+  getModelContext,
+  registerWebMcpToolsBatch,
+  wrapSafeToolExecute,
+} from "../vendor/ecobr/webmcp-core.js";
 import { calcularDireitosAprendiz } from "./aprendiz.js";
 import {
   calcularCorteEtarioEVaga,
@@ -33,36 +40,14 @@ import {
   verificarPartiuIf,
 } from "./tecnico.js";
 
-const WEBMCP_PII_KEY_RE =
-  /^(cpf|nis|pis|pasep|nit|cnpj|nome|name|full_name|primeiro_nome|sobrenome|nome_aluno|nome_completo|nome_estudante|nome_mae|nome_pai|mae|pai|endereco|address|logradouro|rg|telefone|celular|phone|email|cep|data_nascimento|birth_date|codigo_familiar|numero_cadunico|numero_cie|numero_dne|inscricao_enem|numero_enem|numero_inscricao_enem|id_jovem_codigo|laudo_numero|cid|cid10|cid11|ctps|titulo_eleitor|titulo_eleitoral|matricula|numero_matricula|ra|registro_academico|chave_pix|pix|conta_bancaria|numero_conta|agencia|contrato_fies|numero_contrato|numero_tce|numero_protocolo|senha|token)$/i;
-
 export function containsPiiInInput(value, seen = new Set()) {
-  if (value === null || value === undefined) return null;
   if (typeof value === "string") {
     const hits = detectPII(value);
     if (hits.length > 0) {
       return `Possível dado pessoal (${hits.join(", ")}) detectado pela política Zero-PII.`;
     }
-    return null;
   }
-  if (typeof value !== "object") return null;
-  if (seen.has(value)) return null;
-  seen.add(value);
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const hit = containsPiiInInput(item, seen);
-      if (hit) return hit;
-    }
-    return null;
-  }
-  for (const [k, v] of Object.entries(value)) {
-    if (WEBMCP_PII_KEY_RE.test(String(k)) && v !== null && v !== undefined && String(v).trim() !== "") {
-      return `Campo identificador '${k}' não é permitido pela política Zero-PII.`;
-    }
-    const hit = containsPiiInInput(v, seen);
-    if (hit) return hit;
-  }
-  return null;
+  return coreContainsPiiInInput(value, seen);
 }
 
 function resolveParams(paramsData, competencia) {
@@ -75,37 +60,30 @@ function resolveParams(paramsData, competencia) {
   return params;
 }
 
-const READ_ONLY_ANNOTATIONS = Object.freeze({
-  readOnlyHint: true,
-  destructiveHint: false,
-  idempotentHint: true,
-  openWorldHint: false,
-});
+const READ_ONLY_ANNOTATIONS = DEFAULT_READONLY_ANNOTATIONS;
 
 function wrapToolExecute(fn) {
+  const safeExec = wrapSafeToolExecute(
+    async (input = {}) => {
+      const safeInput = input && typeof input === "object" ? input : {};
+      const payload =
+        safeInput.entrada && typeof safeInput.entrada === "object" ? safeInput.entrada : safeInput;
+      return fn(payload);
+    },
+    { returnEnvelope: true, throwOnPii: false },
+  );
   return async (input = {}, ctx = {}) => {
     if (ctx?.signal?.aborted) {
       return { ok: false, error: "Execução cancelada." };
     }
-    const safeInput = input && typeof input === "object" ? input : {};
-    const payload =
-      safeInput.entrada && typeof safeInput.entrada === "object" ? safeInput.entrada : safeInput;
-    const piiReason = containsPiiInInput(safeInput);
+    const piiReason = containsPiiInInput(input);
     if (piiReason) {
       return {
         ok: false,
         error: `Política Zero-PII: ${piiReason} Remova dados pessoais e informe apenas números/critérios anônimos.`,
       };
     }
-    try {
-      const resultado = await fn(payload);
-      return { ok: true, resultado };
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
+    return safeExec(input, ctx);
   };
 }
 
@@ -647,20 +625,15 @@ export function buildWebMcpTools(runtime) {
 }
 
 export async function registerEstudanteWebMcp(runtime, navObj = null) {
-  const nav = navObj || (typeof navigator !== "undefined" ? navigator : null);
-  const mc = nav?.modelContext;
-  if (!mc || typeof mc.registerTool !== "function") {
+  const mc = getModelContext(navObj);
+  if (!mc) {
     return { supported: false, count: 0 };
   }
   const tools = buildWebMcpTools(runtime);
-  let registered = 0;
-  for (const tool of tools) {
-    try {
-      await mc.registerTool(tool);
-      registered += 1;
-    } catch {
-      // Ignore unsupported/duplicate registration in experimental browsers.
-    }
-  }
-  return { supported: true, count: registered };
+  const res = registerWebMcpToolsBatch(tools, {
+    modelContext: mc,
+    returnEnvelope: true,
+    throwOnPii: false,
+  });
+  return { supported: res.supported, count: res.registeredCount };
 }

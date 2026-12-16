@@ -294,6 +294,11 @@ wheels = [
 ]
 
 [[package]]
+name = "ecobr-kit"
+version = "0.1.0"
+source = { git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.1.0#f1f78ea1af387c8f79dd0276594836f2d2ae31df" }
+
+[[package]]
 name = "estudante-br"
 version = "0.7.1"
 source = { editable = "." }
@@ -311,9 +316,13 @@ etl = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "ecobr-kit" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
+]
+web = [
+    { name = "ecobr-kit" },
 ]
 
 [package.metadata]
@@ -328,10 +337,12 @@ provides-extras = ["etl"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "ecobr-kit", git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.1.0" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.8" },
 ]
+web = [{ name = "ecobr-kit", git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.1.0" }]
 
 [[package]]
 name = "et-xmlfile"

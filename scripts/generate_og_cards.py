@@ -1,28 +1,26 @@
-"""Gera cartões Open Graph estáticos 1200x630 (web/og/<slug>.png) para as 14 rotas."""
+"""Gera cartões Open Graph estáticos 1200x630 (web/og/<slug>.png) para as 16 rotas."""
 
 from __future__ import annotations
 
 import argparse
-import importlib
 import sys
 from pathlib import Path
 from typing import Any
+
+from ecobr_kit.og_cards import OG_HEIGHT, OG_WIDTH
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-OG_WIDTH = 1200
-OG_HEIGHT = 630
-
-FONT_BOLD_CANDIDATES = (
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-)
-FONT_REG_CANDIDATES = (
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-)
+__all__ = [
+    "CARD_SPECS",
+    "CATEGORY_PALETTE",
+    "OG_HEIGHT",
+    "OG_WIDTH",
+    "generate_all_og_cards",
+    "render_og_card_png",
+]
 
 CATEGORY_PALETTE: dict[str, dict[str, str]] = {
     "Ensino Superior": {
@@ -205,175 +203,46 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
 }
 
 
-def _find_font(candidates: tuple[str, ...]) -> str:
-    for path in candidates:
-        if Path(path).exists():
-            return path
-    raise FileNotFoundError(f"Nenhuma fonte TrueType encontrada em: {candidates}")
+def _build_og_spec(slug: str) -> Any:
+    from ecobr_kit.og_cards import OgCardSpec
 
-
-def _wrap_text(
-    draw: Any,
-    text: str,
-    font: Any,
-    max_width: int,
-    max_lines: int = 2,
-) -> list[str]:
-    words = text.split()
-    lines: list[str] = []
-    cur = ""
-    for word in words:
-        candidate = f"{cur} {word}".strip()
-        bbox = draw.textbbox((0, 0), candidate, font=font)
-        if bbox[2] - bbox[0] <= max_width or not cur:
-            cur = candidate
-        else:
-            lines.append(cur)
-            cur = word
-            if len(lines) >= max_lines - 1:
-                break
-    consumed = sum(len(line.split()) for line in lines)
-    if cur:
-        rem = [cur, *words[consumed + len(cur.split()) :]]
-        tail = " ".join(rem).strip()
-        bbox_tail = draw.textbbox((0, 0), tail, font=font)
-        while bbox_tail[2] - bbox_tail[0] > max_width and len(tail) > 12:
-            tail = tail[:-4].rstrip() + "..."
-            bbox_tail = draw.textbbox((0, 0), tail, font=font)
-        lines.append(tail)
-    return lines[:max_lines]
+    spec = CARD_SPECS[slug]
+    palette = CATEGORY_PALETTE[spec["category"]]
+    return OgCardSpec(
+        slug=slug,
+        title=spec["headline"],
+        subtitle=spec["subtitle"],
+        category=spec["category"],
+        pills=tuple(spec["pills"]),
+        brand_name="estudante-br",
+        accent_hex=palette["accent"],
+        accent_soft_hex=palette["soft"],
+        accent_ink_hex=palette["ink"],
+        badge_text="100% offline · Privado",
+        emblem_letter="E",
+    )
 
 
 def render_og_card_png(slug: str, dest_path: Path) -> Path:
     """Renderiza e salva um cartão PNG 1200x630 determinístico para o slug informado."""
+    from ecobr_kit.og_cards import render_og_card_png as kit_render_og_card_png
+
     if slug not in CARD_SPECS:
         raise KeyError(f"Slug sem especificação de OG Card: {slug!r}")
-
-    pil_image = importlib.import_module("PIL.Image")
-    pil_draw = importlib.import_module("PIL.ImageDraw")
-    pil_font = importlib.import_module("PIL.ImageFont")
-
-    spec = CARD_SPECS[slug]
-    palette = CATEGORY_PALETTE[spec["category"]]
-    font_bold_path = _find_font(FONT_BOLD_CANDIDATES)
-    font_reg_path = _find_font(FONT_REG_CANDIDATES)
-
-    img = pil_image.new("RGB", (OG_WIDTH, OG_HEIGHT), "#FAF8F3")
-    draw = pil_draw.Draw(img)
-
-    # Outer civic sheet
-    draw.rounded_rectangle(
-        [36, 30, OG_WIDTH - 36, OG_HEIGHT - 30],
-        radius=22,
-        fill="#FFFFFF",
-        outline="#E2DACB",
-        width=2,
-    )
-    # Left category stripe inside card padding
-    draw.rounded_rectangle([62, 62, 72, OG_HEIGHT - 62], radius=5, fill=palette["accent"])
-
-    # Header emblem + brand name
-    draw.rounded_rectangle([94, 62, 136, 104], radius=10, fill="#234FA8")
-    f_emblem = pil_font.truetype(font_bold_path, 24)
-    draw.text((106, 68), "E", font=f_emblem, fill="#FFFFFF")
-
-    f_brand = pil_font.truetype(font_bold_path, 28)
-    f_brand_sub = pil_font.truetype(font_reg_path, 16)
-    draw.text((150, 62), "estudante-br", font=f_brand, fill="#234FA8")
-    draw.text((150, 94), "FERRAMENTA CÍVICA BRASILEIRA", font=f_brand_sub, fill="#556474")
-
-    # Right header badges (category + Privacidade)
-    f_badge = pil_font.truetype(font_bold_path, 17)
-    pills_top = [
-        (spec["category"].upper(), palette["soft"], palette["border"], palette["ink"]),
-        ("100% OFFLINE · PRIVADO", "#EAF0FB", "#C2D3F4", "#15336E"),
-    ]
-    right_cursor = OG_WIDTH - 72
-    for label, bg, border, fg in reversed(pills_top):
-        tb = draw.textbbox((0, 0), label, font=f_badge)
-        pw = (tb[2] - tb[0]) + 28
-        px0 = right_cursor - pw
-        draw.rounded_rectangle(
-            [px0, 66, right_cursor, 102], radius=18, fill=bg, outline=border, width=2
-        )
-        draw.text((px0 + 14, 74), label, font=f_badge, fill=fg)
-        right_cursor = px0 - 12
-
-    draw.line([(94, 130), (OG_WIDTH - 72, 130)], fill="#E2DACB", width=2)
-
-    # Headline (auto-fit between 48px and 40px)
-    max_text_w = OG_WIDTH - 166
-    headline_lines: list[str] = []
-    f_headline: Any = None
-    for size in (48, 44, 40):
-        candidate_font = pil_font.truetype(font_bold_path, size)
-        wrapped = _wrap_text(draw, spec["headline"], candidate_font, max_text_w, max_lines=2)
-        if len(wrapped) <= 2 and all(
-            draw.textbbox((0, 0), ln, font=candidate_font)[2] <= max_text_w for ln in wrapped
-        ):
-            f_headline = candidate_font
-            headline_lines = wrapped
-            break
-    if f_headline is None:
-        f_headline = pil_font.truetype(font_bold_path, 38)
-        headline_lines = _wrap_text(draw, spec["headline"], f_headline, max_text_w, max_lines=2)
-
-    y_cursor = 154
-    for ln in headline_lines:
-        draw.text((94, y_cursor), ln, font=f_headline, fill="#182430")
-        y_cursor += 58
-
-    # Subtitle
-    f_sub = pil_font.truetype(font_reg_path, 25)
-    sub_lines = _wrap_text(draw, spec["subtitle"], f_sub, max_text_w, max_lines=3)
-    y_sub = max(y_cursor + 14, 240)
-    for ln in sub_lines:
-        draw.text((94, y_sub), ln, font=f_sub, fill="#3D4C5C")
-        y_sub += 35
-
-    # 3 Feature pills
-    f_pill = pil_font.truetype(font_bold_path, 19)
-    px = 94
-    py = 446
-    for feat in spec["pills"]:
-        tb = draw.textbbox((0, 0), feat, font=f_pill)
-        pw = (tb[2] - tb[0]) + 32
-        if px + pw > OG_WIDTH - 72:
-            break
-        draw.rounded_rectangle(
-            [px, py, px + pw, py + 42],
-            radius=10,
-            fill="#F3EFE6",
-            outline="#C9BEAB",
-            width=2,
-        )
-        draw.text((px + 16, py + 10), feat, font=f_pill, fill="#182430")
-        px += pw + 14
-
-    # Footer
-    draw.line([(94, 514), (OG_WIDTH - 72, 514)], fill="#E2DACB", width=2)
-    f_url = pil_font.truetype(font_bold_path, 21)
-    f_foot = pil_font.truetype(font_reg_path, 20)
-    draw.text(
-        (94, 536), f"vstiago.github.io/estudante-br/{slug}/", font=f_url, fill=palette["accent"]
-    )
-    foot_right = "Gratuito · Sem CPF/NIS · Licença MIT"
-    fr_box = draw.textbbox((0, 0), foot_right, font=f_foot)
-    draw.text(
-        (OG_WIDTH - 72 - (fr_box[2] - fr_box[0]), 536), foot_right, font=f_foot, fill="#556474"
-    )
-
     dest_path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(dest_path, format="PNG", optimize=True)
+    dest_path.write_bytes(kit_render_og_card_png(_build_og_spec(slug), quantize_colors=64))
     return dest_path
 
 
 def generate_all_og_cards(output_dir: Path = ROOT / "web" / "og") -> list[Path]:
     """Gera todos os cartões OG PNG por rota em web/og/<slug>.png."""
-    written: list[Path] = []
-    for slug in CARD_SPECS:
-        written.append(render_og_card_png(slug, output_dir / f"{slug}.png"))
-    return written
+    from ecobr_kit.og_cards import generate_og_cards as kit_generate_og_cards
+
+    return kit_generate_og_cards(
+        output_dir,
+        [_build_og_spec(slug) for slug in CARD_SPECS],
+        quantize_colors=64,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

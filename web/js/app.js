@@ -76,15 +76,14 @@ import {
   classificarCotasTecnico,
   verificarPartiuIf,
 } from "./tecnico.js";
+import { createCommandPalette } from "../vendor/ecobr/eco-shell.js";
+import { ECO_FONT_KEY, initEcoPrefs } from "../vendor/ecobr/prefs.js";
 import { registerEstudanteWebMcp } from "./webmcp.js";
 
 const STORAGE_KEY = "estudante_br_state_v1";
 const CHECKLIST_KEY = "estudante_br_checklist_v1";
-const THEME_KEY = "ecobr:theme";
 const LEGACY_THEME_KEY = "estudante_br_theme_v1";
-const FONT_SCALE_STORAGE_KEY = "ecobr:font";
 const LEGACY_FONT_SCALE_STORAGE_KEY = "estudante_br_font_scale_v1";
-const FONT_SCALES = ["sm", "md", "lg", "xl"];
 
 const TAB_SLUGS = [
   "sisu",
@@ -452,8 +451,27 @@ class EstudanteApp {
   }
 
   async init() {
-    this.initTheme();
-    this.initFontScale();
+    this.prefs = initEcoPrefs({
+      cycle: "tri",
+      legacyThemeKey: LEGACY_THEME_KEY,
+      legacyFontKey: LEGACY_FONT_SCALE_STORAGE_KEY,
+      themeButton: document.getElementById("btn-theme-toggle"),
+      fontDecBtn: document.getElementById("btn-font-dec"),
+      fontResetBtn: document.getElementById("btn-font-reset"),
+      fontIncBtn: document.getElementById("btn-font-inc"),
+    });
+    this.commandPalette = createCommandPalette({
+      items: TAB_SLUGS.map((slug) => ({
+        id: slug,
+        title: TOOL_META[slug]?.title || slug,
+        category: TOOL_META[slug]?.category || "",
+        keywords: slug,
+      })),
+      triggerEl: document.getElementById("btn-cmd-palette"),
+      onSelect: (item) => {
+        if (item?.id) this.selectTab(item.id, true, { scrollTop: true });
+      },
+    });
     this.bindHeaderControls();
     this.bindHubControls();
     this.bindModalControls();
@@ -493,110 +511,6 @@ class EstudanteApp {
     this.registerServiceWorker();
   }
 
-  readStoredThemeMode() {
-    try {
-      const raw = window.localStorage.getItem(THEME_KEY);
-      if (raw === "light" || raw === "dark") return raw;
-    } catch {
-      // ignore
-    }
-    const legacy = loadJsonStorage(LEGACY_THEME_KEY, "auto");
-    return legacy === "light" || legacy === "dark" ? legacy : "auto";
-  }
-
-  initTheme() {
-    this.applyTheme(this.readStoredThemeMode(), false);
-    const btn = document.getElementById("btn-theme-toggle");
-    btn?.addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-theme") || "auto";
-      const next = cur === "auto" ? "dark" : cur === "dark" ? "light" : "auto";
-      this.applyTheme(next, true);
-    });
-    window.addEventListener("storage", (ev) => {
-      if (ev.key === THEME_KEY || ev.key === null) {
-        this.applyTheme(this.readStoredThemeMode(), false);
-      }
-      if (ev.key === FONT_SCALE_STORAGE_KEY || ev.key === null) {
-        this.applyFontScale(this.readStoredFontScale(), false);
-      }
-    });
-    window.addEventListener("pageshow", () => {
-      this.applyTheme(this.readStoredThemeMode(), false);
-      this.applyFontScale(this.readStoredFontScale(), false);
-    });
-  }
-
-  applyTheme(mode, persist = true) {
-    const valid = mode === "light" || mode === "dark" ? mode : "auto";
-    const btn = document.getElementById("btn-theme-toggle");
-    if (valid === "light" || valid === "dark") {
-      document.documentElement.setAttribute("data-theme", valid);
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-    }
-    if (btn) {
-      const labels = { auto: "Tema: Auto", dark: "Tema: Escuro", light: "Tema: Claro" };
-      const label = labels[valid] || "Tema: Auto";
-      btn.textContent = label;
-      btn.setAttribute("aria-label", `${label} — clique para alternar`);
-    }
-    if (persist) {
-      try {
-        if (valid === "auto") {
-          window.localStorage.removeItem(THEME_KEY);
-        } else {
-          window.localStorage.setItem(THEME_KEY, valid);
-        }
-        window.localStorage.removeItem(LEGACY_THEME_KEY);
-      } catch {
-        // ignore
-      }
-    }
-  }
-
-  readStoredFontScale() {
-    try {
-      const raw = window.localStorage.getItem(FONT_SCALE_STORAGE_KEY);
-      if (raw && FONT_SCALES.includes(raw)) return raw;
-      const legacyRaw = window.localStorage.getItem(LEGACY_FONT_SCALE_STORAGE_KEY);
-      if (legacyRaw && FONT_SCALES.includes(legacyRaw)) return legacyRaw;
-    } catch {
-      // ignore
-    }
-    return "md";
-  }
-
-  initFontScale() {
-    this.applyFontScale(this.readStoredFontScale(), false);
-  }
-
-  applyFontScale(scale, persist = true) {
-    const valid = FONT_SCALES.includes(scale) ? scale : "md";
-    document.documentElement.dataset.fontScale = valid;
-    const decBtn = document.getElementById("btn-font-dec");
-    const resetBtn = document.getElementById("btn-font-reset");
-    const incBtn = document.getElementById("btn-font-inc");
-    if (decBtn) decBtn.disabled = valid === "sm";
-    if (incBtn) incBtn.disabled = valid === "xl";
-    [
-      [decBtn, valid === "sm"],
-      [resetBtn, valid === "md"],
-      [incBtn, valid === "lg" || valid === "xl"],
-    ].forEach(([btn, active]) => {
-      if (!btn) return;
-      btn.classList.toggle("is-active", active);
-      btn.setAttribute("aria-pressed", active ? "true" : "false");
-    });
-    if (persist) {
-      try {
-        window.localStorage.setItem(FONT_SCALE_STORAGE_KEY, valid);
-        window.localStorage.removeItem(LEGACY_FONT_SCALE_STORAGE_KEY);
-      } catch {
-        // ignore
-      }
-    }
-  }
-
   populateCompetencias() {
     const sel = document.getElementById("competencia-select");
     if (!sel || !this.paramsData) return;
@@ -633,20 +547,6 @@ class EstudanteApp {
       });
     }
 
-    document.getElementById("btn-font-dec")?.addEventListener("click", () => {
-      const cur = document.documentElement.dataset.fontScale || "md";
-      const idx = FONT_SCALES.indexOf(cur);
-      this.applyFontScale(FONT_SCALES[Math.max(0, (idx === -1 ? 1 : idx) - 1)]);
-    });
-    document.getElementById("btn-font-reset")?.addEventListener("click", () => {
-      this.applyFontScale("md");
-    });
-    document.getElementById("btn-font-inc")?.addEventListener("click", () => {
-      const cur = document.documentElement.dataset.fontScale || "md";
-      const idx = FONT_SCALES.indexOf(cur);
-      this.applyFontScale(FONT_SCALES[Math.min(FONT_SCALES.length - 1, (idx === -1 ? 1 : idx) + 1)]);
-    });
-
     document.getElementById("competencia-select")?.addEventListener("change", () => {
       this.saveState();
       this.runAllNonCatalogCalculators();
@@ -658,7 +558,7 @@ class EstudanteApp {
       try {
         window.localStorage.removeItem(STORAGE_KEY);
         window.localStorage.removeItem(CHECKLIST_KEY);
-        window.localStorage.removeItem(FONT_SCALE_STORAGE_KEY);
+        window.localStorage.removeItem(ECO_FONT_KEY);
         window.localStorage.removeItem(LEGACY_FONT_SCALE_STORAGE_KEY);
       } catch {
         // ignore
@@ -667,7 +567,7 @@ class EstudanteApp {
       await wipeEstudoStore(this.estudoStore);
       const draftEl = document.getElementById("redacao-rascunho");
       if (draftEl) draftEl.value = "";
-      this.applyFontScale("md", false);
+      this.prefs?.setFontScale("md", { persist: false });
       this.checklistState = {};
       this.sisuPinned = { opt1: null, opt2: null };
       this.estudoPacks = [];
@@ -935,13 +835,27 @@ class EstudanteApp {
     });
   }
 
+  isPrunedSubpage() {
+    return (
+      this.basePath !== "./" &&
+      document.querySelectorAll('[role="tabpanel"]').length < TAB_SLUGS.length
+    );
+  }
+
   bindTabs() {
     document.getElementById("btn-brand-home")?.addEventListener("click", (ev) => {
+      if (this.isPrunedSubpage() || !document.getElementById("hub-view")) {
+        return;
+      }
       ev.preventDefault();
       this.showHub({ updateHash: true, scrollTop: true });
     });
 
     document.getElementById("btn-back-hub")?.addEventListener("click", () => {
+      if (this.isPrunedSubpage() || !document.getElementById("hub-view")) {
+        window.location.assign(this.basePath || "../");
+        return;
+      }
       this.showHub({ updateHash: true, scrollTop: true });
     });
 
@@ -1012,6 +926,11 @@ class EstudanteApp {
 
   selectTab(slug, updateHash, opts = {}) {
     if (!TAB_SLUGS.includes(slug)) return;
+    if (!document.getElementById(`panel-${slug}`)) {
+      const targetHash = updateHash ? `#${slug}` : window.location.hash || "";
+      window.location.assign(`${this.basePath}${slug}/${targetHash}`);
+      return;
+    }
     const runCatalogs = opts.runCatalogs !== false;
     this.viewMode = "tool";
     this.activeTab = slug;

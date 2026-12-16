@@ -1634,10 +1634,12 @@ console.log("NON_SISU_GUIDE_NODE_OK");
 
 def test_eco_wbs_1_2_wave1_regressions() -> None:
     styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
-    assert ':root[data-theme="dark"] .btn-primary,\n@media' not in styles_css
-    assert "--civic-green-btn:" in styles_css
-    assert "--civic-green-btn-hover: #2e65cf;" in styles_css
-    assert "#1c8c5b" not in styles_css
+    tokens_css = (WEB_DIR / "vendor" / "ecobr" / "tokens.css").read_text(encoding="utf-8")
+    combined_css = f"{tokens_css}\n{styles_css}"
+    assert ':root[data-theme="dark"] .btn-primary,\n@media' not in combined_css
+    assert "--civic-green-btn:" in combined_css
+    assert "--civic-green-btn-hover: #2e65cf;" in combined_css
+    assert "#1c8c5b" not in combined_css
     assert ".sheet-head" in styles_css
     assert ".fieldset-title" in styles_css
     assert ".submode-btn.is-active" in styles_css
@@ -1678,8 +1680,10 @@ for (const slug of ["tecnico", "basica", "redacao", "estudo"]) {
 
 def test_eco_wbs_2_4_wave2_regressions() -> None:
     styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    tokens_css = (WEB_DIR / "vendor" / "ecobr" / "tokens.css").read_text(encoding="utf-8")
+    combined_css = f"{tokens_css}\n{styles_css}"
     for token_hex in ("#234fa8", "#7db1ff", "#2556b8", "#2e65cf"):
-        assert token_hex in styles_css
+        assert token_hex in combined_css
     for css_cls in (
         ".eco-microbar",
         ".privacy-popover",
@@ -1688,14 +1692,14 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
         ".preset-row",
     ):
         assert css_cls in styles_css
-    assert ':root[data-theme="light"] {\n  color-scheme: light;' in styles_css
-    assert ':root[data-theme="dark"] {\n  color-scheme: dark;' in styles_css
-    assert ':root:not([data-theme="light"])' in styles_css.split("@media print", 1)[1]
+    assert ':root[data-theme="light"] {\n  color-scheme: light;' in tokens_css
+    assert ':root[data-theme="dark"] {\n  color-scheme: dark;' in tokens_css
+    assert ':root:not([data-theme="light"])' in tokens_css.split("@media print", 1)[1]
     assert "max-width: 340px;" in styles_css
 
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     assert 'content="#234fa8"' in index_html
-    assert 'src="./js/theme-init.js"' in index_html
+    assert 'src="./vendor/ecobr/theme-init.js"' in index_html
     assert 'class="eco-microbar no-print"' in index_html
     assert 'id="privacy-popover"' in index_html
     assert 'id="hub-presets"' not in index_html
@@ -1736,23 +1740,26 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
     assert "#234fa8" in (WEB_DIR / "icons" / "icon.svg").read_text(encoding="utf-8")
     assert "#234FA8" in (WEB_DIR / "js" / "share-card.js").read_text(encoding="utf-8")
 
-    theme_init_js = (WEB_DIR / "js" / "theme-init.js").read_text(encoding="utf-8")
+    theme_init_js = (WEB_DIR / "vendor" / "ecobr" / "theme-init.js").read_text(encoding="utf-8")
     app_js = (WEB_DIR / "js" / "app.js").read_text(encoding="utf-8")
     report_js = (WEB_DIR / "js" / "report-tools.js").read_text(encoding="utf-8")
     escolas_js = (WEB_DIR / "js" / "escolas.js").read_text(encoding="utf-8")
     sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
 
+    prefs_js = (WEB_DIR / "vendor" / "ecobr" / "prefs.js").read_text(encoding="utf-8")
     for storage_key in ("ecobr:theme", "ecobr:font"):
         assert storage_key in theme_init_js
-        assert storage_key in app_js
+        assert storage_key in prefs_js
 
-    assert "window.localStorage.removeItem(LEGACY_THEME_KEY)" in app_js
-    assert "window.localStorage.removeItem(LEGACY_FONT_SCALE_STORAGE_KEY)" in app_js
+    assert "legacyThemeKey: LEGACY_THEME_KEY" in app_js
+    assert "legacyFontKey: LEGACY_FONT_SCALE_STORAGE_KEY" in app_js
+    assert "safeRemoveStorage(w, legacyThemeKey)" in prefs_js
+    assert "safeRemoveStorage(w, legacyFontKey)" in prefs_js
     assert "Zero-PII" not in index_html
     assert "Dossiê Estudantil (Sem Cadastro)" in report_js
     assert "Garantia Zero-PII" not in report_js
     assert "Zero-AI" not in report_js
-    assert "./js/theme-init.js" in sw_js
+    assert "./vendor/ecobr/theme-init.js" in sw_js
     assert "total_com_ideb" in escolas_js
     assert "Com nota IDEB" in app_js
     assert "advanced-details" in app_js
@@ -1766,10 +1773,11 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
     assert "updateVersionBadge" not in app_js
 
     styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    tokens_css = (WEB_DIR / "vendor" / "ecobr" / "tokens.css").read_text(encoding="utf-8")
     mob_css = styles_css.split("@media (max-width: 760px)", 1)[1].split("\n}", 1)[0]
     assert ".privacy-popover" in mob_css and "position: static;" in mob_css
     assert ".presets-disclosure" not in styles_css
-    print_css = styles_css.split("@media print", 1)[1]
+    print_css = tokens_css.split("@media print", 1)[1]
     assert "--civic-green: #234fa8;" in print_css
     assert "--civic-green-soft: #eaf0fb;" in print_css
 
@@ -1778,3 +1786,186 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
     basica_spec = next(spec for spec in TOOL_PAGES if spec.slug == "basica")
     basica_html = render_subpage_html(index_html, basica_spec)
     assert "sem PII" not in basica_html and "Zero-PII" not in basica_html
+
+
+def test_eco_wbs_3_2_ecobr_kit_adoption(tmp_path: Path) -> None:
+    from ecobr_kit.audit import WebAuditConfig, audit_web_dir
+    from ecobr_kit.sync import sync_web_assets
+    from ecobr_kit.web_builder import check_balanced_tags
+
+    sync_res = sync_web_assets(WEB_DIR / "vendor" / "ecobr", profile="core", check=True)
+    assert sync_res.ok, f"Vendor assets out of sync: {sync_res}"
+
+    issues = audit_web_dir(
+        WebAuditConfig(
+            web_dir=WEB_DIR,
+            cache_prefix="estudante-br-v",
+            require_all_js_precached=False,
+        )
+    )
+    assert issues == [], f"Unexpected WebAuditConfig issues: {issues}"
+
+    page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
+    assert 'data-eco-site="estudante"' in page_404
+    assert 'name="robots" content="noindex"' in page_404
+    assert "script-src 'self'" in page_404
+    assert 'src="/estudante-br/vendor/ecobr/theme-init.js"' in page_404
+    assert 'href="/estudante-br/vendor/ecobr/tokens.css"' in page_404
+    for spec in TOOL_PAGES:
+        assert f'href="/estudante-br/{spec.slug}/"' in page_404
+
+    count, errors = build_site(output_dir=tmp_path)
+    assert errors == []
+    assert count == len(TOOL_PAGES)
+    orig_index_len = len((WEB_DIR / "index.html").read_text(encoding="utf-8"))
+    for slug in ("sisu", "cotas"):
+        sub_html = (tmp_path / slug / "index.html").read_text(encoding="utf-8")
+        assert f'id="panel-{slug}"' in sub_html
+        for other in TOOL_PAGES:
+            if other.slug != slug:
+                assert f'id="panel-{other.slug}"' not in sub_html
+        assert check_balanced_tags(sub_html) == []
+        assert len(sub_html) < orig_index_len
+
+    node_script = """
+import assert from "node:assert/strict";
+import { createCommandPalette } from "./web/vendor/ecobr/eco-shell.js";
+import { ECO_FONT_KEY, ECO_THEME_KEY, initEcoPrefs } from "./web/vendor/ecobr/prefs.js";
+
+const store = new Map([
+  ["estudante_br_theme_v1", "dark"],
+  ["estudante_br_font_scale_v1", "lg"],
+]);
+const listeners = new Map();
+const attrs = new Map();
+const rootEl = {
+  dataset: {},
+  setAttribute: (k, v) => attrs.set(k, String(v)),
+  removeAttribute: (k) => attrs.delete(k),
+};
+function makeBtn() {
+  const bAttrs = new Map();
+  const bListeners = new Map();
+  const classes = new Set();
+  return {
+    textContent: "",
+    disabled: false,
+    classList: {
+      toggle: (cls, force) => (force ? classes.add(cls) : classes.delete(cls)),
+    },
+    setAttribute: (k, v) => bAttrs.set(k, String(v)),
+    getAttribute: (k) => bAttrs.get(k) ?? null,
+    addEventListener: (ev, fn) => bListeners.set(ev, fn),
+    removeEventListener: (ev) => bListeners.delete(ev),
+  };
+}
+const fakeWin = {
+  localStorage: {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  },
+  matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+  addEventListener: (ev, fn) => listeners.set(ev, fn),
+  removeEventListener: (ev) => listeners.delete(ev),
+};
+const fakeDoc = { documentElement: rootEl };
+const themeBtn = makeBtn();
+const prefs = initEcoPrefs({
+  cycle: "tri",
+  legacyThemeKey: "estudante_br_theme_v1",
+  legacyFontKey: "estudante_br_font_scale_v1",
+  themeButton: themeBtn,
+  fontDecBtn: makeBtn(),
+  fontResetBtn: makeBtn(),
+  fontIncBtn: makeBtn(),
+  win: fakeWin,
+  doc: fakeDoc,
+});
+assert.equal(prefs.getThemeMode(), "dark");
+assert.equal(prefs.getFontScale(), "lg");
+assert.equal(rootEl.dataset.fontScale, "lg");
+prefs.cycleTheme();
+assert.equal(prefs.getThemeMode(), "light");
+assert.equal(store.get(ECO_THEME_KEY), "light");
+assert.equal(store.has("estudante_br_theme_v1"), false);
+prefs.setFontScale("xl");
+assert.equal(store.get(ECO_FONT_KEY), "xl");
+assert.equal(store.has("estudante_br_font_scale_v1"), false);
+prefs.destroy();
+
+function makeEl(tag) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    children: [],
+    listeners: new Map(),
+    attrs: new Map(),
+    className: "",
+    textContent: "",
+    value: "",
+    open: false,
+    classList: { add() {} },
+    setAttribute(k, v) { this.attrs.set(k, String(v)); },
+    removeAttribute(k) { this.attrs.delete(k); },
+    addEventListener(ev, fn) { this.listeners.set(ev, fn); },
+    removeEventListener(ev) { this.listeners.delete(ev); },
+    appendChild(c) { this.children.push(c); return c; },
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+    focus() {},
+    remove() {},
+    set innerHTML(v) { if (v === "") this.children = []; },
+  };
+  return el;
+}
+const palDocListeners = new Map();
+const palDoc = {
+  body: makeEl("body"),
+  activeElement: null,
+  createElement: (tag) => makeEl(tag),
+  addEventListener: (ev, fn) => palDocListeners.set(ev, fn),
+  removeEventListener: (ev) => palDocListeners.delete(ev),
+};
+let chosen = null;
+const triggerEl = makeEl("button");
+const palette = createCommandPalette({
+  items: [
+    {
+      id: "sisu",
+      title: "Simulador SISU Multi-ENEM",
+      category: "Superior",
+      keywords: ["sisu", "enem"],
+    },
+    {
+      id: "cotas",
+      title: "Nova Lei de Cotas",
+      category: "Superior",
+      keywords: ["cotas", "renda"],
+    },
+  ],
+  triggerEl,
+  onSelect: (item) => { chosen = item.id; },
+  doc: palDoc,
+  win: { location: { href: "" } },
+});
+palette.open();
+assert.equal(palette.getFiltered().length, 2);
+const dialogEl = palDoc.body.children[0];
+const inputEl = dialogEl.children[0].children[0];
+inputEl.value = "cotas";
+inputEl.listeners.get("input")();
+assert.equal(palette.getFiltered().length, 1);
+assert.equal(palette.getFiltered()[0].id, "cotas");
+inputEl.listeners.get("keydown")({ key: "Enter", preventDefault() {} });
+assert.equal(chosen, "cotas");
+palette.destroy();
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", node_script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True

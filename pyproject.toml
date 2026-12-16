@@ -66,7 +66,11 @@ etl = [
 ]
 
 [dependency-groups]
+web = [
+  "ecobr-kit @ git+https://github.com/vstiago/ecobr-kit.git@v0.1.0",
+]
 dev = [
+  { include-group = "web" },
   "pytest>=8.3",
   "ruff>=0.8",
   "mypy>=1.13",
