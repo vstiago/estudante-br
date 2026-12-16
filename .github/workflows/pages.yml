@@ -8,6 +8,8 @@ on:
       - "src/estudante_br/data/**"
       - "scripts/export_web_params.py"
       - "scripts/build_web_pages.py"
+      - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -34,7 +36,7 @@ jobs:
           enable-cache: true
 
       - name: Install core dependencies
-        run: uv sync --frozen --no-dev
+        run: uv sync --frozen --no-dev --group web
 
       - name: Verify web/data/ matches TOML tables and SISU catalog
         run: uv run python scripts/export_web_params.py --check
@@ -50,6 +52,7 @@ jobs:
 
       - name: Build static tool pages and verify sitemap
         run: |
+          uv run ecobr-kit sync-web --dest web/vendor/ecobr --profile core --check
           uv run python scripts/build_web_pages.py --check-sitemap
           uv run python scripts/build_web_pages.py --output-dir _site --escolas-dir /tmp/escolas_shards
 

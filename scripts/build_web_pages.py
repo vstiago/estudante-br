@@ -7,29 +7,41 @@ import html as html_lib
 import json
 import re
 import shutil
-import struct
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
+
+from ecobr_kit.audit import (
+    WebAuditConfig,
+    audit_web_dir,
+)
+from ecobr_kit.audit import (
+    extract_precache_urls as kit_extract_precache_urls,
+)
+from ecobr_kit.og_cards import OG_HEIGHT, OG_WIDTH, inspect_png_dimensions
+from ecobr_kit.web_builder import (
+    NotFoundLink,
+    NotFoundPageConfig,
+    SitemapEntry,
+    check_balanced_tags,
+    find_element_span,
+    minify_css,
+    minify_html,
+    remove_elements_by_id,
+    render_404_html,
+    rewrite_relative_asset_urls,
+    set_element_hidden,
+)
+from ecobr_kit.web_builder import (
+    render_sitemap_xml as kit_render_sitemap_xml,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 BASE_URL: Final[str] = "https://vstiago.github.io/estudante-br"
 SITEMAP_LASTMOD: Final[str] = "2026-12-15"
 OG_PNG_MAX_BYTES: Final[int] = 120_000
-
-_FORBIDDEN_DOMAINS: Final[tuple[str, ...]] = (
-    "fonts.googleapis.com",
-    "fonts.gstatic.com",
-    "cdn.jsdelivr.net",
-    "unpkg.com",
-    "cdnjs.cloudflare.com",
-    "googletagmanager.com",
-    "google-analytics.com",
-    "plausible.io",
-    "sentry.io",
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -592,28 +604,47 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
 
 def extract_precache_urls(sw_text: str) -> list[str]:
     """Extrai a lista literal PRECACHE_URLS de web/sw.js."""
-    match = re.search(r"const\s+PRECACHE_URLS\s*=\s*(\[[^\]]*\]);", sw_text, flags=re.DOTALL)
-    if match is None:
+    urls = kit_extract_precache_urls(sw_text)
+    if not urls:
         raise ValueError("PRECACHE_URLS não localizado em web/sw.js.")
-    # Permite vírgula final (trailing comma) em array JS antes de converter via json.loads
-    array_json = re.sub(r",\s*\]", "]", match.group(1))
-    parsed = json.loads(array_json)
-    if not isinstance(parsed, list) or not all(isinstance(item, str) for item in parsed):
-        raise ValueError("PRECACHE_URLS deve ser uma lista de strings.")
-    return parsed
+    return urls
+
+
+def render_not_found_html() -> str:
+    """Gera página 404 estática offline usando ecobr_kit.web_builder."""
+    links = tuple(
+        NotFoundLink(label=page.short_title, href=f"/estudante-br/{page.slug}/")
+        for page in TOOL_PAGES
+    )
+    html = render_404_html(
+        NotFoundPageConfig(
+            app_name="estudante-br",
+            home_url="/estudante-br/",
+            theme_init_src="/estudante-br/vendor/ecobr/theme-init.js",
+            tokens_css_href="/estudante-br/vendor/ecobr/tokens.css",
+            site_id="estudante",
+            links=links,
+        )
+    )
+    return html.replace(
+        '<script src="/estudante-br/vendor/ecobr/theme-init.js"></script>',
+        '<script src="/estudante-br/vendor/ecobr/theme-init.js" '
+        'data-legacy-theme-key="estudante_br_theme_v1" '
+        'data-legacy-font-key="estudante_br_font_scale_v1"></script>',
+        1,
+    )
 
 
 def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
     """Audita integridade offline, CSP estrita, manifest, SEO/OG e ausência de CDNs externos."""
+    from ecobr_kit.sync import sync_web_assets
+
     errors: list[str] = []
-    index_path = web_dir / "index.html"
-    sw_path = web_dir / "sw.js"
-    manifest_path = web_dir / "manifest.webmanifest"
     gsc_path = web_dir / "google92b539d17b95fd22.html"
     llms_path = web_dir / "llms.txt"
     llms_full_path = web_dir / "llms-full.txt"
 
-    for required in (index_path, sw_path, manifest_path, gsc_path, llms_path, llms_full_path):
+    for required in (gsc_path, llms_path, llms_full_path):
         if not required.exists():
             errors.append(f"Arquivo obrigatório ausente em web/: {required}")
     if errors:
@@ -622,83 +653,71 @@ def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
     if "google92b539d17b95fd22.html" not in gsc_path.read_text(encoding="utf-8"):
         errors.append("web/google92b539d17b95fd22.html com conteúdo inesperado.")
 
-    index_html = index_path.read_text(encoding="utf-8")
-    if 'http-equiv="Content-Security-Policy"' not in index_html:
-        errors.append("web/index.html não contém meta Content-Security-Policy.")
-    if "default-src 'self'" not in index_html or "connect-src 'self'" not in index_html:
-        errors.append(
-            "CSP em web/index.html precisa restringir default-src e connect-src a 'self'."
+    audit_issues = audit_web_dir(
+        WebAuditConfig(
+            web_dir=web_dir,
+            cache_prefix="estudante-br-",
+            require_csp=True,
+            check_manifest=True,
+            check_sw=True,
+            require_all_js_precached=True,
+            forbidden_ui_terms=("Zero-PII", "zero-PII"),
+            check_no_target_blank_siblings=True,
         )
+    )
+    errors.extend(
+        f"[{issue.path}] {issue.message}" for issue in audit_issues if issue.level == "error"
+    )
+
+    vendor_dir = web_dir / "vendor" / "ecobr"
+    if vendor_dir.exists():
+        sync_res = sync_web_assets(vendor_dir, profile="core", check=True)
+        if not sync_res.ok:
+            errors.append(
+                f"Assets ecobr-kit em {vendor_dir} desatualizados "
+                f"(missing={sync_res.missing}, drifted={sync_res.drifted})."
+            )
 
     for page in TOOL_PAGES:
         og_path = web_dir / "og" / f"{page.slug}.png"
         if not og_path.exists():
             errors.append(f"Cartão OG ausente em web/og/: {og_path}")
             continue
-        raw_png = og_path.read_bytes()
-        if len(raw_png) > OG_PNG_MAX_BYTES:
+        if og_path.stat().st_size > OG_PNG_MAX_BYTES:
             errors.append(
-                f"Cartão OG excede {OG_PNG_MAX_BYTES} bytes: {og_path} ({len(raw_png)} bytes)"
+                f"Cartão OG excede {OG_PNG_MAX_BYTES} bytes: {og_path} "
+                f"({og_path.stat().st_size} bytes)"
             )
-        if raw_png[:8] != b"\x89PNG\r\n\x1a\n" or len(raw_png) < 24:
-            errors.append(f"Cartão OG inválido (assinatura PNG): {og_path}")
-            continue
-        w, h = struct.unpack(">II", raw_png[16:24])
-        if (w, h) != (1200, 630):
-            errors.append(f"Cartão OG deve ter 1200x630 (atual {w}x{h}): {og_path}")
-
-    try:
-        precache_urls = extract_precache_urls(sw_path.read_text(encoding="utf-8"))
-        for raw_url in precache_urls:
-            rel = "index.html" if raw_url in {"./", "."} else raw_url.lstrip("./")
-            target = web_dir / rel
-            if not target.exists():
-                errors.append(f"Item de PRECACHE_URLS ausente em web/: {raw_url} ({target})")
-    except Exception as exc:
-        errors.append(f"Falha ao validar web/sw.js PRECACHE_URLS: {exc}")
-
-    try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        for icon in manifest.get("icons", []):
-            src = str(icon.get("src", "")).lstrip("./")
-            if not src or not (web_dir / src).exists():
-                errors.append(f"Ícone listado em manifest.webmanifest não existe: {src!r}")
-    except Exception as exc:
-        errors.append(f"Falha ao validar manifest.webmanifest: {exc}")
-
-    text_exts = {".html", ".css", ".js", ".webmanifest", ".txt", ".xml"}
-    for path in sorted(web_dir.rglob("*")):
-        if not path.is_file() or path.suffix not in text_exts:
-            continue
-        content_lower = path.read_text(encoding="utf-8").lower()
-        for domain in _FORBIDDEN_DOMAINS:
-            if domain in content_lower:
-                errors.append(f"Referência externa/CDN proibida ({domain}) em {path}")
+        try:
+            dims = inspect_png_dimensions(og_path)
+            if dims != (OG_WIDTH, OG_HEIGHT):
+                errors.append(
+                    f"Cartão OG deve ter {OG_WIDTH}x{OG_HEIGHT} "
+                    f"(atual {dims[0]}x{dims[1]}): {og_path}"
+                )
+        except ValueError as exc:
+            errors.append(str(exc))
 
     return errors
 
 
 def render_sitemap_xml(pages: tuple[ToolPageSpec, ...] = TOOL_PAGES) -> str:
     """Gera sitemap.xml determinístico com URL raiz + 16 rotas de ferramentas."""
-    urls = [f"{BASE_URL}/", *(f"{BASE_URL}/{page.slug}/" for page in pages)]
-    lines = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    entries = [
+        SitemapEntry(
+            loc=f"{BASE_URL}/", lastmod=SITEMAP_LASTMOD, changefreq="monthly", priority="1.0"
+        ),
+        *(
+            SitemapEntry(
+                loc=f"{BASE_URL}/{page.slug}/",
+                lastmod=SITEMAP_LASTMOD,
+                changefreq="monthly",
+                priority="0.9",
+            )
+            for page in pages
+        ),
     ]
-    for idx, loc in enumerate(urls):
-        priority = "1.0" if idx == 0 else "0.9"
-        lines.extend(
-            [
-                "  <url>",
-                f"    <loc>{loc}</loc>",
-                f"    <lastmod>{SITEMAP_LASTMOD}</lastmod>",
-                "    <changefreq>monthly</changefreq>",
-                f"    <priority>{priority}</priority>",
-                "  </url>",
-            ]
-        )
-    lines.append("</urlset>")
-    return "\n".join(lines) + "\n"
+    return kit_render_sitemap_xml(entries, default_lastmod=SITEMAP_LASTMOD)
 
 
 def _build_route_jsonld(page: ToolPageSpec, canonical: str) -> str:
@@ -880,9 +899,11 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
     )
 
     # Ajusta referências locais relativas './' e llms para '../' na subpasta /<slug>/
-    out = re.sub(r'(href|src)="\./', r'\1="../', out)
-    out = re.sub(r'href="llms\.txt"', 'href="../llms.txt"', out)
-    out = re.sub(r'href="llms-full\.txt"', 'href="../llms-full.txt"', out)
+    out = rewrite_relative_asset_urls(
+        out,
+        prefix="../",
+        exact_rel_files=("llms.txt", "llms-full.txt"),
+    )
 
     def _rewrite_body(match: re.Match[str]) -> str:
         attrs = re.sub(r'\s*data-(?:base-path|initial-tab)="[^"]*"', "", match.group(1))
@@ -891,11 +912,7 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
     out = re.sub(r"<body([^>]*)>", _rewrite_body, out, count=1)
 
     # SSR-ready DOM pré-JS: oculta hub inicial, revela barra ativa + painel da rota + noscript/FAQ
-    out = out.replace(
-        '<div id="active-calc-bar" class="active-calc-bar no-print" hidden>',
-        '<div id="active-calc-bar" class="active-calc-bar no-print">',
-        1,
-    )
+    out = set_element_hidden(out, "active-calc-bar", hidden=False, tag="div")
     out = out.replace(
         '<span id="active-calc-breadcrumb" class="active-calc-breadcrumb"></span>',
         (
@@ -909,14 +926,7 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         f'<option value="{page.slug}" selected>',
         1,
     )
-    hub_tag = (
-        '<section id="hub-view" class="hub-view no-print" aria-label="Hub de módulos estudante-br">'
-    )
-    out = out.replace(
-        hub_tag,
-        f"{hub_tag[:-1]} hidden>",
-        1,
-    )
+    out = set_element_hidden(out, "hub-view", hidden=True, tag="section")
 
     noscript_block = (
         '<noscript id="noscript-overview" class="sheet">\n'
@@ -935,19 +945,22 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         flags=re.DOTALL,
     )
 
-    faq_html = _render_route_faq_html(page)
-    panel_re = re.compile(
-        rf'(<section\s+id="panel-{re.escape(page.slug)}"\s+[^>]*?)\s+hidden(>)(.*?)(</section>)',
-        flags=re.DOTALL,
-    )
-    out, replaced = panel_re.subn(
-        lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}{faq_html}{m.group(4)}",
-        out,
-        count=1,
-    )
-    if replaced != 1:
+    panel_id = f"panel-{page.slug}"
+    out = set_element_hidden(out, panel_id, hidden=False, tag="section")
+    target_span = find_element_span(out, element_id=panel_id, tag="section")
+    if target_span is None:
         raise ValueError(f"Painel SSR não localizado para slug {page.slug!r}")
-    return out
+    faq_html = _render_route_faq_html(page)
+    out = out[: target_span.inner_end] + faq_html + out[target_span.inner_end :]
+
+    inactive_ids = [f"panel-{other.slug}" for other in TOOL_PAGES if other.slug != page.slug]
+    out = remove_elements_by_id(out, inactive_ids, tag="section")
+
+    balance_errors = check_balanced_tags(out, ("div", "section", "main"))
+    if balance_errors:
+        raise ValueError(f"HTML desbalanceado em /{page.slug}/: {'; '.join(balance_errors)}")
+
+    return minify_html(out)
 
 
 def _copy_escolas_shards(output_dir: Path, escolas_dir: Path) -> None:
@@ -1007,6 +1020,17 @@ def build_site(
     shutil.copytree(web_dir, output_dir)
 
     base_html = (web_dir / "index.html").read_text(encoding="utf-8")
+    (output_dir / "index.html").write_text(minify_html(base_html), encoding="utf-8")
+    (output_dir / "404.html").write_text(minify_html(render_not_found_html()), encoding="utf-8")
+
+    css_files = [output_dir / "styles.css", *(output_dir / "vendor" / "ecobr").glob("*.css")]
+    for css_path in css_files:
+        if css_path.is_file():
+            css_path.write_text(
+                minify_css(css_path.read_text(encoding="utf-8")),
+                encoding="utf-8",
+            )
+
     for page in TOOL_PAGES:
         sub_dir = output_dir / page.slug
         sub_dir.mkdir(parents=True, exist_ok=True)
@@ -1023,12 +1047,12 @@ def build_site(
 def main(argv: list[str] | None = None) -> int:
     """CLI de validação, sincronia de sitemap e build do pacote estático."""
     parser = argparse.ArgumentParser(
-        description="Constrói subpáginas estáticas e valida integridade Zero-PII/offline da web/."
+        description="Constrói subpáginas estáticas e valida integridade offline da web/."
     )
     parser.add_argument(
         "--sync-sitemap",
         action="store_true",
-        help="Atualiza web/sitemap.xml com a raiz e as rotas das ferramentas.",
+        help="Atualiza web/sitemap.xml e web/404.html com a raiz e as rotas das ferramentas.",
     )
     parser.add_argument(
         "--check-sitemap",
@@ -1050,11 +1074,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     expected_sitemap = render_sitemap_xml()
+    expected_404 = render_not_found_html()
     sitemap_path = WEB_DIR / "sitemap.xml"
+    not_found_path = WEB_DIR / "404.html"
 
     if args.sync_sitemap:
         sitemap_path.write_text(expected_sitemap, encoding="utf-8")
-        print(f"OK: {sitemap_path} atualizado com {len(TOOL_PAGES) + 1} URLs.")
+        not_found_path.write_text(expected_404, encoding="utf-8")
+        print(f"OK: {sitemap_path} atualizado com {len(TOOL_PAGES) + 1} URLs e web/404.html.")
 
     errors = validate_web_integrity(WEB_DIR)
     if args.check_sitemap:
@@ -1063,6 +1090,13 @@ def main(argv: list[str] | None = None) -> int:
         elif sitemap_path.read_text(encoding="utf-8") != expected_sitemap:
             errors.append(
                 f"{sitemap_path} desatualizado. Execute "
+                "`uv run python scripts/build_web_pages.py --sync-sitemap`."
+            )
+        if not not_found_path.exists():
+            errors.append(f"Página 404 ausente: {not_found_path}")
+        elif not_found_path.read_text(encoding="utf-8") != expected_404:
+            errors.append(
+                f"{not_found_path} desatualizado. Execute "
                 "`uv run python scripts/build_web_pages.py --sync-sitemap`."
             )
 

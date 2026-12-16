@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-eco-site="estudante">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -45,7 +45,13 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
     />
-    <script src="./js/theme-init.js"></script>
+    <script
+      src="./vendor/ecobr/theme-init.js"
+      data-legacy-theme-key="estudante_br_theme_v1"
+      data-legacy-font-key="estudante_br_font_scale_v1"
+    ></script>
+    <link rel="stylesheet" href="./vendor/ecobr/tokens.css" />
+    <link rel="stylesheet" href="./vendor/ecobr/components.css" />
     <link rel="stylesheet" href="./styles.css" />
     <script type="application/ld+json">
       {
@@ -141,6 +147,15 @@
           <a href="https://vstiago.github.io/atlas-risco-br/" class="eco-nav-link">Atlas Risco</a>
         </div>
         <div class="eco-utils">
+          <button
+            type="button"
+            class="btn btn-sm"
+            id="btn-cmd-palette"
+            aria-label="Buscar módulo (Ctrl+K)"
+            title="Busca rápida (Ctrl+K)"
+          >
+            Buscar (⌘K)
+          </button>
           <div class="font-controls" role="group" aria-label="Tamanho da letra">
             <span class="font-controls-label">Letra:</span>
             <button type="button" class="btn btn-sm font-btn" id="btn-font-dec" aria-label="Diminuir tamanho da letra">A−</button>

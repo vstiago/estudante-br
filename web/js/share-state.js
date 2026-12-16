@@ -1,11 +1,17 @@
 /**
- * Serialização Zero-PII de parâmetros da calculadora exclusivamente em URL fragment (`#<slug>&s=...`).
+ * Serialização Zero-PII de parâmetros da calculadora em URL fragment (`#<slug>&s=...`).
  * Nunca usa query string (`?`) para que nenhum parâmetro chegue a servidores HTTP.
  */
 
+import { containsPiiInInput } from "../vendor/ecobr/pii-guard.js";
+import {
+  MAX_SHARE_PAYLOAD_CHARS as CORE_MAX_SHARE_PAYLOAD_CHARS,
+  decodeSharePayload,
+  encodeSharePayload,
+} from "../vendor/ecobr/share-state-core.js";
 import { detectPII } from "./money.js";
 
-export const MAX_SHARE_PAYLOAD_CHARS = 4096;
+export const MAX_SHARE_PAYLOAD_CHARS = CORE_MAX_SHARE_PAYLOAD_CHARS;
 
 export const SHARE_PII_DENYLIST_RE =
   /^(cpf|nis|pis|pasep|nit|cnpj|nome|name|full_name|primeiro_nome|sobrenome|nome_aluno|nome_completo|nome_estudante|nome_mae|nome_pai|mae|pai|endereco|address|logradouro|rg|telefone|celular|phone|email|cep|data_nascimento|birth_date|codigo_familiar|numero_cadunico|numero_cie|numero_dne|inscricao_enem|numero_enem|numero_inscricao_enem|id_jovem_codigo|laudo_numero|cid|cid10|cid11|ctps|titulo_eleitor|titulo_eleitoral|matricula|numero_matricula|ra|registro_academico|chave_pix|pix|conta_bancaria|numero_conta|agencia|contrato_fies|numero_contrato|numero_tce|numero_protocolo|senha|token|redacao-rascunho|texto_rascunho|rascunho)$/i;
@@ -19,8 +25,12 @@ function assertNoPiiPayload(value, keyHint = "", seen = new Set()) {
     const hits = detectPII(value);
     if (hits.length > 0) {
       throw new Error(
-        `Possível dado pessoal (${hits.join(", ")}) bloqueado no link compartilhado.`,
+        `Possível dado pessoal (${hits.join(", ")}) bloqueado pela política Zero-PII.`,
       );
+    }
+    const coreReason = containsPiiInInput(value);
+    if (coreReason) {
+      throw new Error(`Política Zero-PII: ${coreReason}`);
     }
     return;
   }
@@ -36,28 +46,6 @@ function assertNoPiiPayload(value, keyHint = "", seen = new Set()) {
   for (const [k, v] of Object.entries(value)) {
     assertNoPiiPayload(v, k, seen);
   }
-}
-
-function bytesToBase64Url(bytes) {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) {
-    bin += String.fromCharCode(bytes[i]);
-  }
-  const b64 = btoa(bin);
-  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function base64UrlToBytes(b64Url) {
-  const clean = String(b64Url || "")
-    .replace(/-/g, "+")
-    .replace(/_/g, "/");
-  const pad = clean.length % 4 === 0 ? "" : "=".repeat(4 - (clean.length % 4));
-  const bin = atob(clean + pad);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) {
-    out[i] = bin.charCodeAt(i);
-  }
-  return out;
 }
 
 function compactFieldsObject(fields) {
@@ -105,10 +93,7 @@ export function encodeShareFragment({
   }
 
   assertNoPiiPayload(payload);
-
-  const jsonText = JSON.stringify(payload);
-  const encodedBytes = new TextEncoder().encode(jsonText);
-  const token = bytesToBase64Url(encodedBytes);
+  const token = encodeSharePayload(payload, { maxChars: MAX_SHARE_PAYLOAD_CHARS });
   if (token.length > MAX_SHARE_PAYLOAD_CHARS) {
     throw new Error(
       `Configuração longa demais (${token.length} > ${MAX_SHARE_PAYLOAD_CHARS} caracteres).`,
@@ -124,7 +109,7 @@ export function decodeShareFragment(rawHash) {
   const parts = hash.split("&");
   const headSlug = decodeURIComponent(parts[0] || "").trim();
   let encodedToken = null;
-  for (let i = 1; i < parts.length; i++) {
+  for (let i = 1; i < parts.length; i += 1) {
     const [k, ...rest] = parts[i].split("=");
     if (k === "s" && rest.length > 0) {
       encodedToken = rest.join("=");
@@ -141,10 +126,8 @@ export function decodeShareFragment(rawHash) {
   }
 
   try {
-    const bytes = base64UrlToBytes(encodedToken);
-    const jsonText = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    const payload = JSON.parse(jsonText);
-    if (!payload || typeof payload !== "object" || payload.v !== 1 || typeof payload.t !== "string") {
+    const payload = decodeSharePayload(encodedToken, { maxChars: MAX_SHARE_PAYLOAD_CHARS });
+    if (!payload || payload.v !== 1 || typeof payload.t !== "string") {
       return null;
     }
     if (!/^[a-z0-9-]+$/.test(payload.t)) return null;
@@ -167,7 +150,8 @@ export function decodeShareFragment(rawHash) {
       shared: {
         competencia: typeof payload.c === "string" ? payload.c : null,
         submode: typeof payload.m === "string" ? payload.m : null,
-        fields: payload.f && typeof payload.f === "object" && !Array.isArray(payload.f) ? payload.f : {},
+        fields:
+          payload.f && typeof payload.f === "object" && !Array.isArray(payload.f) ? payload.f : {},
         enemEditions,
       },
     };
