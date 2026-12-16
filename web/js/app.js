@@ -590,6 +590,7 @@ class EstudanteApp {
     if (persist) {
       try {
         window.localStorage.setItem(FONT_SCALE_STORAGE_KEY, valid);
+        window.localStorage.removeItem(LEGACY_FONT_SCALE_STORAGE_KEY);
       } catch {
         // ignore
       }
@@ -598,7 +599,6 @@ class EstudanteApp {
 
   populateCompetencias() {
     const sel = document.getElementById("competencia-select");
-    const badge = document.getElementById("active-version-badge");
     if (!sel || !this.paramsData) return;
 
     sel.innerHTML = "";
@@ -613,20 +613,9 @@ class EstudanteApp {
       if (comp === this.paramsData.default_competencia) opt.selected = true;
       sel.appendChild(opt);
     }
-    this.updateVersionBadge();
-    if (badge && this.paramsData.version) {
-      badge.setAttribute("title", `Versão ${this.paramsData.version}`);
+    if (this.paramsData.version) {
+      sel.setAttribute("title", `Versão ${this.paramsData.version}`);
     }
-  }
-
-  updateVersionBadge() {
-    const badge = document.getElementById("active-version-badge");
-    if (!badge || !this.paramsData) return;
-    const p = this.getActiveParams();
-    badge.textContent = p.meta.provisional
-      ? `${p.meta.competencia} (Provisório · SM ${formatBRL(p.salario_minimo.mensal)})`
-      : `${p.meta.competencia} · SM ${formatBRL(p.salario_minimo.mensal)}`;
-    badge.className = p.meta.provisional ? "badge badge-amber" : "badge badge-blue";
   }
 
   bindHeaderControls() {
@@ -659,7 +648,6 @@ class EstudanteApp {
     });
 
     document.getElementById("competencia-select")?.addEventListener("change", () => {
-      this.updateVersionBadge();
       this.saveState();
       this.runAllNonCatalogCalculators();
       if (this.catalogData) this.runSisu();
@@ -1102,7 +1090,6 @@ class EstudanteApp {
       const compSel = document.getElementById("competencia-select");
       if (compSel && this.paramsData?.parametros?.[shared.competencia]) {
         compSel.value = shared.competencia;
-        this.updateVersionBadge();
       }
     }
     if (shared.submode) {
@@ -1136,7 +1123,6 @@ class EstudanteApp {
       const compSel = document.getElementById("competencia-select");
       if (compSel && this.paramsData.parametros[saved.competencia]) {
         compSel.value = saved.competencia;
-        this.updateVersionBadge();
       }
     }
     if (Array.isArray(saved.enemEditions) && saved.enemEditions.length > 0) {
@@ -3282,7 +3268,13 @@ class EstudanteApp {
       }
 
       if (badge) {
-        badge.textContent = `${uf} pronto · ${loaded.origem}`;
+        const origemLabel =
+          loaded.origem === "cache-offline-sha256"
+            ? "salvo offline"
+            : loaded.origem === "memoria"
+              ? "em memória"
+              : "verificado";
+        badge.textContent = `${uf} pronto · ${origemLabel}`;
         badge.className = "badge badge-green";
       }
 
@@ -4449,9 +4441,9 @@ class EstudanteApp {
   exportStudentCalendar() {
     const ics = buildEstudanteCalendarIcs({ year: 2027 });
     triggerIcsDownload("estudante-br-agenda-2027.ics", ics);
-    const fb = document.getElementById("privacy-feedback");
+    const fb = document.getElementById("ics-export-feedback");
     if (fb) {
-      fb.textContent = "Calendário 2027 (.ics) gerado localmente sem PII.";
+      fb.textContent = "Calendário 2027 (.ics) gerado no seu aparelho.";
       fb.hidden = false;
       window.setTimeout(() => {
         fb.hidden = true;

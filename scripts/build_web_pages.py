@@ -322,8 +322,9 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         category="Educação Básica",
         title="Corte Etário (31/03), Vaga, Inclusão/AEE (LBI) e Lei do Celular — estudante-br",
         description=(
-            "Consulte corte etário de 31/03 sem PII, exigibilidade de vaga (STF Tema 548), "
-            "direitos de Educação Inclusiva/AEE (ADI 5357) e exceções da Lei nº 15.100/2025."
+            "Consulte corte etário de 31/03 sem dados pessoais, exigibilidade de vaga "
+            "(STF Tema 548), direitos de Educação Inclusiva/AEE (ADI 5357) e "
+            "exceções da Lei nº 15.100/2025."
         ),
         og_alt="Corte Etário 31/03, Inclusão/AEE (LBI) e Lei do Celular 15.100 — estudante-br",
         legal_summary=(

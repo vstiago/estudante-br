@@ -1691,7 +1691,7 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
     assert ':root[data-theme="light"] {\n  color-scheme: light;' in styles_css
     assert ':root[data-theme="dark"] {\n  color-scheme: dark;' in styles_css
     assert ':root:not([data-theme="light"])' in styles_css.split("@media print", 1)[1]
-    assert ".privacy-popover-card {\n    left: 0;\n    right: auto;\n  }" in styles_css
+    assert "max-width: 340px;" in styles_css
 
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     assert 'content="#234fa8"' in index_html
@@ -1747,6 +1747,7 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
         assert storage_key in app_js
 
     assert "window.localStorage.removeItem(LEGACY_THEME_KEY)" in app_js
+    assert "window.localStorage.removeItem(LEGACY_FONT_SCALE_STORAGE_KEY)" in app_js
     assert "Zero-PII" not in index_html
     assert "Dossiê Estudantil (Sem Cadastro)" in report_js
     assert "Garantia Zero-PII" not in report_js
@@ -1755,3 +1756,25 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
     assert "total_com_ideb" in escolas_js
     assert "Com nota IDEB" in app_js
     assert "advanced-details" in app_js
+    assert 'id="ics-export-feedback"' in index_html
+    assert (
+        'id="ics-export-feedback"'
+        not in index_html.split('id="privacy-popover"', 1)[1].split("</details>", 1)[0]
+    )
+    assert "sem PII" not in app_js
+    assert "${loaded.origem}" not in app_js
+    assert "updateVersionBadge" not in app_js
+
+    styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    mob_css = styles_css.split("@media (max-width: 760px)", 1)[1].split("\n}", 1)[0]
+    assert ".privacy-popover" in mob_css and "position: static;" in mob_css
+    assert ".presets-disclosure" not in styles_css
+    print_css = styles_css.split("@media print", 1)[1]
+    assert "--civic-green: #234fa8;" in print_css
+    assert "--civic-green-soft: #eaf0fb;" in print_css
+
+    from scripts.build_web_pages import TOOL_PAGES, render_subpage_html
+
+    basica_spec = next(spec for spec in TOOL_PAGES if spec.slug == "basica")
+    basica_html = render_subpage_html(index_html, basica_spec)
+    assert "sem PII" not in basica_html and "Zero-PII" not in basica_html

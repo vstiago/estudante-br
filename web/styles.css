@@ -1229,27 +1229,6 @@ details.legal-drawer summary {
   margin-top: 0.45rem;
 }
 
-.presets-disclosure {
-  margin: 0.85rem 0 1rem;
-  padding: 0.6rem 0.9rem;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-}
-
-.presets-disclosure summary {
-  cursor: pointer;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--ink-primary);
-}
-
-.preset-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: 0.65rem;
-}
 
 .advanced-details {
   margin: 0.75rem 0;
@@ -1683,9 +1662,18 @@ details.legal-drawer summary {
     flex-direction: column;
     align-items: stretch;
   }
+  .header-controls {
+    position: relative;
+    width: 100%;
+  }
+  .privacy-popover {
+    position: static;
+  }
   .privacy-popover-card {
     left: 0;
-    right: auto;
+    right: 0;
+    width: 100%;
+    max-width: 340px;
   }
 }
 
@@ -1781,6 +1769,22 @@ details.legal-drawer summary {
     --ink-muted: #556474;
     --border-hairline: #cbd5e1;
     --border-strong: #94a3b8;
+    --civic-green: #234fa8;
+    --civic-green-hover: #1a3c82;
+    --civic-green-btn: #234fa8;
+    --civic-green-btn-hover: #1a3c82;
+    --civic-green-soft: #eaf0fb;
+    --civic-green-ink: #15336e;
+    --civic-green-border: #c2d3f4;
+    --civic-amber: #965200;
+    --civic-amber-soft: #fef4e2;
+    --civic-amber-border: #f0d39d;
+    --civic-blue: #184e8c;
+    --civic-blue-soft: #eaf1fa;
+    --civic-blue-border: #bfd4ee;
+    --civic-red: #9f2626;
+    --civic-red-soft: #fcecec;
+    --civic-red-border: #e5b7b7;
   }
 
   body {
