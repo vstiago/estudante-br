@@ -2151,7 +2151,7 @@ def test_eco_wbs_4_2_modular_app_and_lazy_imports() -> None:
     app_entry = (WEB_DIR / "js" / "app.js").resolve()
     app_txt = app_entry.read_text(encoding="utf-8")
     assert len(app_txt.splitlines()) < 900
-    assert len(app_txt.encode("utf-8")) < 40_000
+    assert len(app_txt.encode("utf-8")) < 35_000
 
     static_re = re.compile(
         r"""(?:import|export)\s+[^;]*?from\s+["'](\.[^"']+)["']|import\s+["'](\.[^"']+)["']""",
@@ -2170,7 +2170,7 @@ def test_eco_wbs_4_2_modular_app_and_lazy_imports() -> None:
             stack.append((cur.parent / rel).resolve())
 
     boot_bytes = sum(p.stat().st_size for p in visited)
-    assert boot_bytes < 95_000, f"Static boot closure too large: {boot_bytes} B"
+    assert boot_bytes < 90_000, f"Static boot closure too large: {boot_bytes} B"
 
     visited_names = {p.name for p in visited}
     lazy_targets = {
@@ -2219,8 +2219,26 @@ def test_eco_wbs_4_2_modular_app_and_lazy_imports() -> None:
                 (mod_path.parent / (m.group(1) or m.group(2))).resolve().name
                 for m in static_re.finditer(mod_txt)
             }
-            leaked_ui = sorted(static_refs & lazy_targets)
-            assert not leaked_ui, f"{mod_path.name} statically imports lazy targets: {leaked_ui}"
+            forbidden_refs = lazy_targets | (ui_chunk_names - {mod_path.name})
+            leaked_ui = sorted(static_refs & forbidden_refs)
+            assert not leaked_ui, (
+                f"{mod_path.name} statically imports lazy/sibling targets: {leaked_ui}"
+            )
+
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    assert "Carregando parâmetros locais…" in index_html
+    assert "16 módulos prontos · Offline" in app_txt
+    assert "document.modelContext" in app_txt
+    show_hub_block = app_txt.split("showHub(", 1)[1].split("async runModule(", 1)[0]
+    assert "_tabSeq" in show_hub_block
+    report_actions_txt = (app_dir / "report-actions.js").read_text(encoding="utf-8")
+    assert "app._tabSeq !== seq" in report_actions_txt
+    basica_txt = (app_dir / "ui-educacao-basica.js").read_text(encoding="utf-8")
+    assert "_escolasStatusSeq" in basica_txt and "_escolasRunSeq" in basica_txt
+    tecnico_txt = (app_dir / "ui-tecnico-eja.js").read_text(encoding="utf-8")
+    assert "ensureTecnicoCatalog" in tecnico_txt and "_cattecSeq" in tecnico_txt
+    redacao_txt = (app_dir / "ui-redacao-estudo.js").read_text(encoding="utf-8")
+    assert "_estudoRenderSeq" in redacao_txt
 
     subprocess.run(
         ["node", "--check", str(app_entry), *(str(p) for p in app_modules)],
@@ -2232,7 +2250,8 @@ def test_eco_wbs_4_2_modular_app_and_lazy_imports() -> None:
 
     node_script = """
 import assert from "node:assert/strict";
-import { TAB_SLUGS } from "./web/js/app/meta.js";
+import { SHARED_CONTROL_IDS, TAB_SLUGS } from "./web/js/app/meta.js";
+import { SHARED_FIELD_LINKS } from "./web/js/shared-state.js";
 import {
   ENGINE_LOADERS,
   SLUG_TO_UI_GROUP,
@@ -2247,6 +2266,11 @@ import {
   loadUiForSlug,
   loadWebMcp,
 } from "./web/js/app/loaders.js";
+
+const expectedSharedIds = new Set(
+  Object.values(SHARED_FIELD_LINKS).flatMap((g) => g.controls),
+);
+assert.deepEqual([...SHARED_CONTROL_IDS].sort(), [...expectedSharedIds].sort());
 
 assert.equal(TAB_SLUGS.length, 16);
 for (const slug of TAB_SLUGS) {
@@ -2283,7 +2307,7 @@ const expectedUiExports = {
     "runBolsas",
   ],
   "trabalho-direitos": ["runEstagio", "runAprendiz", "runMeiaEntrada"],
-  "tecnico-eja": ["runTecnico", "runEja", "runCatalogoTecnico"],
+  "tecnico-eja": ["ensureTecnicoCatalog", "runTecnico", "runEja", "runCatalogoTecnico"],
   "educacao-basica": [
     "runFrequencia",
     "runBasica",
@@ -2333,8 +2357,23 @@ for (const name of [
 await assert.rejects(() => loadEngine("inexistente"), /desconhecido/i);
 await assert.rejects(() => loadUiChunk("inexistente"), /desconhecido/i);
 clearLoaderCacheForTests();
-const cotasReloaded = await loadEngine("cotas");
-assert.equal(typeof cotasReloaded.classificarCotasSisu, "function");
+const origCotasLoader = ENGINE_LOADERS.cotas;
+let cotasAttempts = 0;
+ENGINE_LOADERS.cotas = () => {
+  cotasAttempts += 1;
+  if (cotasAttempts === 1) {
+    return Promise.reject(new Error("Simulated transient network error"));
+  }
+  return origCotasLoader();
+};
+try {
+  await assert.rejects(() => loadEngine("cotas"), /Simulated transient/);
+  const cotasRetried = await loadEngine("cotas");
+  assert.equal(typeof cotasRetried.classificarCotasSisu, "function");
+  assert.equal(cotasAttempts, 2);
+} finally {
+  ENGINE_LOADERS.cotas = origCotasLoader;
+}
 console.log("MODULAR_APP_OK");
 """
     proc_mod = subprocess.run(

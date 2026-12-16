@@ -20,6 +20,7 @@ import {
   LEGACY_FONT_SCALE_STORAGE_KEY,
   LEGACY_THEME_KEY,
   PRESETS,
+  SHARED_CONTROL_IDS,
   STORAGE_KEY,
   TAB_SLUGS,
   TOOL_META,
@@ -142,6 +143,11 @@ class EstudanteApp {
       const resp = await fetch(`${this.basePath}data/params.json`);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       this.paramsData = await resp.json();
+      const banner = $("catalog-status-badge");
+      if (banner) {
+        banner.textContent = "16 módulos prontos · Offline";
+        banner.className = "badge badge-green";
+      }
     } catch {
       const banner = $("catalog-status-badge");
       if (banner) {
@@ -164,8 +170,12 @@ class EstudanteApp {
         hasShared = false;
       }
       if (hasShared) {
-        const { applySharedProfileToDoc } = await loadSharedState();
-        applySharedProfileToDoc(document);
+        try {
+          const { applySharedProfileToDoc } = await loadSharedState();
+          applySharedProfileToDoc(document);
+        } catch {
+          // Ignora falha transitória ao restaurar sessão compartilhada.
+        }
       }
     }
     this.bindFormEvents();
@@ -391,7 +401,7 @@ class EstudanteApp {
       this.enemEditions = preset.enemEditions.map((ed) => ({ ...ed }));
       this._enemRendered = false;
     }
-    await this._hydrateFields(preset.fields, true);
+    await this._hydrateFields(preset.fields);
     this.saveState();
     await this.selectTab(preset.slug, true, {
       autoLoadEstudoDemo: presetId === "estudo-demo-sm2",
@@ -433,8 +443,12 @@ class EstudanteApp {
       const slug = safeDecodeSlug(h.split("&")[0]);
       return /^[a-z0-9-]+$/.test(slug) ? { slug, shared: null } : null;
     }
-    const { decodeShareFragment } = await loadShareState();
-    return decodeShareFragment(rawHash);
+    try {
+      const { decodeShareFragment } = await loadShareState();
+      return decodeShareFragment(rawHash);
+    } catch {
+      return null;
+    }
   }
 
   async _handleHashChange() {
@@ -472,6 +486,7 @@ class EstudanteApp {
   }
 
   showHub({ updateHash = true, scrollTop = true } = {}) {
+    this._tabSeq += 1;
     this.viewMode = "hub";
     if ($("hub-view")) $("hub-view").hidden = false;
     if ($("active-calc-bar")) $("active-calc-bar").hidden = true;
@@ -485,8 +500,11 @@ class EstudanteApp {
 
   async runModule(slug, opts = {}) {
     if (!TAB_SLUGS.includes(slug) || !this.paramsData) return;
+    const seq = opts.seq ?? this._tabSeq;
+    const isStale = () => this._tabSeq !== seq || this.viewMode !== "tool" || this.activeTab !== slug;
     try {
       const mod = await loadUiForSlug(slug);
+      if (isStale()) return;
       if (slug === "sisu") {
         if (!this._enemRendered && $("enem-editions-list")) {
           mod.renderEnemEditions(this);
@@ -494,7 +512,10 @@ class EstudanteApp {
         }
         await mod.runSisu(this);
       } else if (slug === "escolas") {
-        mod.updateEscolasShardStatus(this);
+        if (!opts.forceDownload && opts.updateStatus) {
+          await mod.updateEscolasShardStatus(this);
+          if (isStale()) return;
+        }
         await mod.runEscolas(this, Boolean(opts.forceDownload));
       } else if (slug === "estudo") {
         if (opts.init || opts.autoLoadDemo) await mod.initEstudoView(this, Boolean(opts.autoLoadDemo));
@@ -502,10 +523,11 @@ class EstudanteApp {
       } else if (SIMPLE_RUNNERS[slug]) {
         await mod[SIMPLE_RUNNERS[slug]](this);
       }
-      if (!SELF_FINALIZING.has(slug) && this.viewMode === "tool" && this.activeTab === slug) {
-        await this.finalizeResult(slug);
+      if (!SELF_FINALIZING.has(slug) && !isStale()) {
+        await this.finalizeResult(slug, seq);
       }
     } catch (err) {
+      if (isStale()) return;
       const out = $(`${slug}-result`);
       if (out) out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
     }
@@ -553,6 +575,8 @@ class EstudanteApp {
       await this.runModule(slug, {
         init: slug === "estudo",
         autoLoadDemo: Boolean(opts.autoLoadEstudoDemo),
+        updateStatus: slug === "escolas",
+        seq,
       });
       if (this._tabSeq !== seq || this.activeTab !== slug) return;
     }
@@ -575,13 +599,17 @@ class EstudanteApp {
     else if (slug === "estudo") this.setEstudoMode(submode);
   }
 
-  async _hydrateFields(fields, syncShared = false) {
+  async _hydrateFields(fields) {
     if (!fields || typeof fields !== "object") return;
-    const syncControl = syncShared ? (await loadSharedState()).syncControlToShared : null;
+    let syncControl = null;
+    try {
+      ({ syncControlToShared: syncControl } = await loadSharedState());
+    } catch {
+      syncControl = null;
+    }
     for (const [id, val] of Object.entries(fields)) {
       const el = $(id);
       if (!el) continue;
-      if (!syncShared && (el.getAttribute("data-no-persist") === "true" || el.dataset?.noPersist === "true")) continue;
       if (el.type === "checkbox") el.checked = Boolean(val);
       else el.value = String(val);
       if (syncControl) syncControl(document, id, el.type === "checkbox" ? el.checked : el.value);
@@ -684,15 +712,22 @@ class EstudanteApp {
 
     const syncEv = async (ev) => {
       const t = ev?.target;
-      if (!t || !t.id || t.closest?.("#enem-editions-list")) return [];
-      const { syncControlToShared } = await loadSharedState();
-      return syncControlToShared(document, t.id, t.type === "checkbox" ? t.checked : t.value);
+      if (!t || !t.id || t.closest?.("#enem-editions-list") || !SHARED_CONTROL_IDS.has(t.id)) {
+        return [];
+      }
+      try {
+        const { syncControlToShared } = await loadSharedState();
+        return syncControlToShared(document, t.id, t.type === "checkbox" ? t.checked : t.value);
+      } catch {
+        return [];
+      }
     };
 
     const wireForm = (slug, extra) => {
       const form = $(`form-${slug}`);
       if (!form) return;
       const run = async (ev) => {
+        if (ev.type !== "submit" && ev.target?.closest?.("#enem-editions-list")) return;
         await syncEv(ev);
         this.saveState();
         await this.runModule(slug);
@@ -713,14 +748,16 @@ class EstudanteApp {
 
     const formEscolas = $("form-escolas");
     if (formEscolas) {
-      const runEsc = async (ev, forceDownload) => {
+      const runEsc = async (ev, forceDownload, updateStatus = false) => {
         await syncEv(ev);
         this.saveState();
-        await this.runModule("escolas", { forceDownload });
+        await this.runModule("escolas", { forceDownload, updateStatus });
       };
-      formEscolas.addEventListener("submit", (ev) => { ev.preventDefault(); void runEsc(ev, true); });
-      formEscolas.addEventListener("input", (ev) => { void runEsc(ev, false); });
-      formEscolas.addEventListener("change", (ev) => { void runEsc(ev, false); });
+      formEscolas.addEventListener("submit", (ev) => { ev.preventDefault(); void runEsc(ev, true, false); });
+      formEscolas.addEventListener("input", (ev) => { void runEsc(ev, false, false); });
+      formEscolas.addEventListener("change", (ev) => {
+        void runEsc(ev, false, ev?.target?.id === "esc-uf");
+      });
     }
     $("btn-esc-load")?.addEventListener("click", () => { void this.runModule("escolas", { forceDownload: true }); });
 
@@ -801,45 +838,40 @@ class EstudanteApp {
 
   async buildCurrentShareUrl(slug) { return (await loadReportActions()).buildCurrentShareUrl(this, slug); }
   async exportStudentCalendar() { return (await loadReportActions()).exportStudentCalendar(this); }
-  async finalizeResult(slug) { return (await loadReportActions()).finalizeResult(this, slug); }
-  async syncPrintDossier(slug) { return (await loadReportActions()).syncPrintDossier(this, slug); }
-  async renderCompanionStrip(slug) { return (await loadReportActions()).renderCompanionStrip(this, slug); }
+  async finalizeResult(slug, seq = this._tabSeq) { return (await loadReportActions()).finalizeResult(this, slug, seq); }
+  async syncPrintDossier(slug, seq = this._tabSeq) { return (await loadReportActions()).syncPrintDossier(this, slug, seq); }
+  async renderCompanionStrip(slug, seq = this._tabSeq) { return (await loadReportActions()).renderCompanionStrip(this, slug, seq); }
   async openShareModal(slug) { return (await loadReportActions()).openShareModal(this, slug); }
   async exportShareCard(format = "square") { return (await loadReportActions()).exportShareCard(this, format); }
   async openProtocolModal(slug) { return (await loadReportActions()).openProtocolModal(this, slug); }
 
   initWebMcp() {
-    if (typeof navigator === "undefined" || !navigator.modelContext) return;
+    const mc =
+      (typeof document !== "undefined" && document.modelContext) ||
+      (typeof navigator !== "undefined" && navigator.modelContext) ||
+      null;
+    if (!mc || typeof mc.registerTool !== "function") return;
     void loadWebMcp()
       .then(({ registerEstudanteWebMcp }) =>
-        registerEstudanteWebMcp({
-          get paramsData() { return appRef.paramsData; },
-          get catalogData() { return appRef.catalogData; },
-          get tecnicoCatalogData() { return appRef.tecnicoCatalog; },
-          ensureSisuCatalog: async () => {
-            if (!this.catalogData) {
-              const { loadSisuCatalog } = await loadEngine("sisu");
-              this.catalogData = await loadSisuCatalog(`${this.basePath}data/sisu-catalog.json.gz`);
-            }
-            return this.catalogData;
+        registerEstudanteWebMcp(
+          {
+            get paramsData() { return appRef.paramsData; },
+            get catalogData() { return appRef.catalogData; },
+            get tecnicoCatalogData() { return appRef.tecnicoCatalog; },
+            ensureSisuCatalog: async () => (await loadUiChunk("acesso-superior")).ensureSisuCatalog(this),
+            ensureTecnicoCatalog: async () => (await loadUiChunk("tecnico-eja")).ensureTecnicoCatalog(this),
+            ensureEscolasUf: async (uf) => {
+              const ufCode = String(uf || "").toUpperCase();
+              if (this.escolasShards?.[ufCode]) return this.escolasShards[ufCode];
+              const manifest = this.paramsData?.escolas_manifest;
+              if (!manifest?.ufs?.[ufCode]) return null;
+              const { loadEscolasUf } = await loadEngine("escolas");
+              this.escolasShards[ufCode] = await loadEscolasUf(ufCode, manifest, { baseUrl: `${this.basePath}data/escolas` });
+              return this.escolasShards[ufCode];
+            },
           },
-          ensureTecnicoCatalog: async () => {
-            if (!this.tecnicoCatalog) {
-              const { loadTecnicoCatalog } = await loadEngine("catalogo-tecnico");
-              this.tecnicoCatalog = await loadTecnicoCatalog(`${this.basePath}data/tecnico-catalog.json.gz`);
-            }
-            return this.tecnicoCatalog;
-          },
-          ensureEscolasUf: async (uf) => {
-            const ufCode = String(uf || "").toUpperCase();
-            if (this.escolasShards?.[ufCode]) return this.escolasShards[ufCode];
-            const manifest = this.paramsData?.escolas_manifest;
-            if (!manifest?.ufs?.[ufCode]) return null;
-            const { loadEscolasUf } = await loadEngine("escolas");
-            this.escolasShards[ufCode] = await loadEscolasUf(ufCode, manifest, { baseUrl: `${this.basePath}data/escolas` });
-            return this.escolasShards[ufCode];
-          },
-        }),
+          { modelContext: mc },
+        ),
       )
       .catch(() => {});
   }

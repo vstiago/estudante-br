@@ -9,7 +9,7 @@ function memoize(key, loaderFn) {
     const promise = Promise.resolve()
       .then(loaderFn)
       .catch((err) => {
-        cache.delete(key);
+        if (cache.get(key) === promise) cache.delete(key);
         throw err;
       });
     cache.set(key, promise);

@@ -426,9 +426,13 @@ export async function updateEscolasShardStatus(app) {
   const entry = manifest?.ufs?.[uf];
   if (!entry) return;
 
+  const statusSeq = (app._escolasStatusSeq = (app._escolasStatusSeq || 0) + 1);
   const { isEscolasUfCached } = await loadEngine("escolas");
   const kb = Math.max(1, Math.round(Number(entry.size_bytes || 0) / 1024));
   const cached = Boolean(app.escolasShards?.[uf]) || (await isEscolasUfCached(uf, manifest));
+  const curUf = (document.getElementById("esc-uf")?.value || "DF").toUpperCase();
+  if (app._escolasStatusSeq !== statusSeq || curUf !== uf) return;
+
   if (infoBar) {
     const span = infoBar.querySelector("span");
     if (span) {
@@ -446,14 +450,27 @@ export async function updateEscolasShardStatus(app) {
 export async function runEscolas(app, forceDownload = false) {
   const out = document.getElementById("escolas-result");
   const badge = document.getElementById("esc-download-status");
+  const infoBar = document.getElementById("esc-shard-info");
   if (!out || !app.paramsData) return;
 
+  const tabSeq = app._tabSeq;
+  const runSeq = (app._escolasRunSeq = (app._escolasRunSeq || 0) + 1);
   const val = (id) => document.getElementById(id)?.value ?? "";
   const chk = (id) => Boolean(document.getElementById(id)?.checked);
 
   const uf = (val("esc-uf") || "DF").toUpperCase();
   const municipio = val("esc-municipio") || null;
   const termo = val("esc-termo") || null;
+  const isStale = () => {
+    const curUf = (document.getElementById("esc-uf")?.value || "DF").toUpperCase();
+    return (
+      app._escolasRunSeq !== runSeq ||
+      app._tabSeq !== tabSeq ||
+      app.viewMode !== "tool" ||
+      app.activeTab !== "escolas" ||
+      curUf !== uf
+    );
+  };
 
   const piiErr = checkTextFieldPII([
     ["Município", municipio || ""],
@@ -472,13 +489,27 @@ export async function runEscolas(app, forceDownload = false) {
   }
 
   const { buscarEscolasBasica, isEscolasUfCached, loadEscolasUf } = await loadEngine("escolas");
+  if (isStale()) return;
+
   const kb = Math.max(1, Math.round(Number(entry.size_bytes || 0) / 1024));
   app.escolasShards = app.escolasShards || {};
   const alreadyReady =
     Boolean(app.escolasShards[uf]) || (await isEscolasUfCached(uf, manifest));
+  if (isStale()) return;
 
   if (!alreadyReady && !forceDownload) {
-    await updateEscolasShardStatus(app);
+    if (infoBar) {
+      const span = infoBar.querySelector("span");
+      if (span) {
+        span.textContent =
+          `${uf}: ${Number(entry.total_escolas).toLocaleString("pt-BR")} escolas ` +
+          `(${Number(entry.escolas_com_ideb).toLocaleString("pt-BR")} com IDEB) · ${kb} KB`;
+      }
+    }
+    if (badge) {
+      badge.textContent = `${uf} sob demanda (${kb} KB)`;
+      badge.className = "badge badge-blue";
+    }
     out.innerHTML = `
       <div class="alert-box alert-blue">
         Os dados estaduais de <strong>${esc(uf)}</strong> (${Number(entry.total_escolas).toLocaleString("pt-BR")} escolas,
@@ -501,6 +532,7 @@ export async function runEscolas(app, forceDownload = false) {
       });
       app.escolasShards[uf] = loaded;
     }
+    if (isStale()) return;
 
     if (badge) {
       const origemLabel =
@@ -620,10 +652,11 @@ export async function runEscolas(app, forceDownload = false) {
       <div class="offer-list">${cards}</div>
       ${renderCitations(escCitacoes, res.aviso_legal)}
     `;
-    if (app.viewMode === "tool" && app.activeTab === "escolas") {
-      await app.finalizeResult("escolas");
+    if (!isStale()) {
+      await app.finalizeResult("escolas", tabSeq);
     }
   } catch (err) {
+    if (isStale()) return;
     const msg = err instanceof Error ? err.message : String(err);
     if (badge) {
       badge.textContent = `Erro ao carregar ${uf}`;

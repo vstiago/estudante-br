@@ -408,16 +408,28 @@ export async function renderEstudo(app) {
   const out = document.getElementById("estudo-result");
   if (!stage || !out) return;
 
+  const tabSeq = app._tabSeq;
+  const renderSeq = (app._estudoRenderSeq = (app._estudoRenderSeq || 0) + 1);
+  const isStale = () =>
+    app._estudoRenderSeq !== renderSeq ||
+    app._tabSeq !== tabSeq ||
+    app.viewMode !== "tool" ||
+    app.activeTab !== "estudo";
+
   const { listDueAndErrorCards, recordStudyOutcome } = await loadEngine("estudo");
+  if (isStale()) return;
   const store = await ensureEstudoStore(app);
+  if (isStale()) return;
 
   const activeEntry = syncEstudoPackSelectors(app);
   const pack = activeEntry?.pack || null;
   const areaFilter = document.getElementById("estudo-area-filtro")?.value || "todas";
   const { due, errors, all } = await listDueAndErrorCards(store);
+  if (isStale()) return;
 
   if (app.estudoMode === "criar") {
-    await renderEstudoCriarStage(app, stage);
+    await renderEstudoCriarStage(app, stage, renderSeq, tabSeq);
+    if (isStale()) return;
   } else if (app.estudoMode === "pacotes") {
     renderEstudoPacotesStage(app, stage);
   } else if (!pack) {
@@ -620,12 +632,17 @@ export async function renderEstudo(app) {
         "Módulo 100% offline e sem cadastro. Utilize apenas questões autorais ou com licença aberta.",
       )}
     `;
-  if (app.activeTab === "estudo") {
-    await app.finalizeResult("estudo");
+  if (!isStale()) {
+    await app.finalizeResult("estudo", tabSeq);
   }
 }
 
-export async function renderEstudoCriarStage(app, stage) {
+export async function renderEstudoCriarStage(
+  app,
+  stage,
+  renderSeq = app._estudoRenderSeq,
+  tabSeq = app._tabSeq,
+) {
   ensureEstudoState(app);
   const {
     CSV_TEMPLATE_SAMPLE,
@@ -635,7 +652,15 @@ export async function renderEstudoCriarStage(app, stage) {
     parseAndValidatePastedPackJson,
     parseQuestionsCsv,
   } = await loadEngine("pack-builder");
+  const isStale = () =>
+    (renderSeq !== undefined && app._estudoRenderSeq !== renderSeq) ||
+    (tabSeq !== undefined && app._tabSeq !== tabSeq) ||
+    app.viewMode !== "tool" ||
+    app.activeTab !== "estudo" ||
+    app.estudoMode !== "criar";
+  if (isStale()) return;
   const store = await ensureEstudoStore(app);
+  if (isStale()) return;
 
   const m = app.estudoBuilderMeta;
   let previewPrompt = "";
@@ -1115,27 +1140,41 @@ export function renderEstudoPacotesStage(app, stage) {
   });
   stage.querySelectorAll("[data-pack-download]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const pid = btn.getAttribute("data-pack-download");
-      const entry = app.estudoPacks.find((p) => p.pack_id === pid);
-      if (!entry?.pack) return;
-      const { encodePackToGzipBytes } = await loadEngine("pack-builder");
-      const enc = await encodePackToGzipBytes(entry.pack);
-      triggerFileDownload(enc.gzBytes, enc.filename, "application/gzip");
+      try {
+        const pid = btn.getAttribute("data-pack-download");
+        const entry = app.estudoPacks.find((p) => p.pack_id === pid);
+        if (!entry?.pack) return;
+        const { encodePackToGzipBytes } = await loadEngine("pack-builder");
+        const enc = await encodePackToGzipBytes(entry.pack);
+        triggerFileDownload(enc.gzBytes, enc.filename, "application/gzip");
+      } catch (err) {
+        const out = document.getElementById("estudo-result");
+        if (out) {
+          out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : "Erro ao exportar pacote.")}</div>`;
+        }
+      }
     });
   });
   stage.querySelectorAll("[data-pack-remove]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const pid = btn.getAttribute("data-pack-remove");
-      if (!pid) return;
-      const { deletePackFromStore } = await loadEngine("estudo");
-      const store = await ensureEstudoStore(app);
-      await deletePackFromStore(store, pid);
-      app.estudoPacks = await store.listPacks();
-      if (app.estudoActivePackId === pid) {
-        app.estudoActivePackId = app.estudoPacks[0]?.pack_id || null;
-        app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+      try {
+        const pid = btn.getAttribute("data-pack-remove");
+        if (!pid) return;
+        const { deletePackFromStore } = await loadEngine("estudo");
+        const store = await ensureEstudoStore(app);
+        await deletePackFromStore(store, pid);
+        app.estudoPacks = await store.listPacks();
+        if (app.estudoActivePackId === pid) {
+          app.estudoActivePackId = app.estudoPacks[0]?.pack_id || null;
+          app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+        }
+        await renderEstudo(app);
+      } catch (err) {
+        const out = document.getElementById("estudo-result");
+        if (out) {
+          out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : "Erro ao remover pacote.")}</div>`;
+        }
       }
-      await renderEstudo(app);
     });
   });
 }

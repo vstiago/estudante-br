@@ -361,43 +361,85 @@ export async function runEja(app) {
   `;
 }
 
+export async function ensureTecnicoCatalog(app) {
+  if (app.tecnicoCatalog) return app.tecnicoCatalog;
+  if (app._tecnicoCatalogPromise) return app._tecnicoCatalogPromise;
+
+  const statusBadge = document.getElementById("cattec-status-badge");
+  if (statusBadge) {
+    statusBadge.textContent = "Carregando catálogo…";
+    statusBadge.className = "badge badge-amber";
+  }
+  const promise = (async () => {
+    const { loadTecnicoCatalog } = await loadEngine("catalogo-tecnico");
+    const data = await loadTecnicoCatalog(`${app.basePath}data/tecnico-catalog.json.gz`);
+    app.tecnicoCatalog = data;
+    if (statusBadge) {
+      const total = (data.ofertas || []).length.toLocaleString("pt-BR");
+      statusBadge.textContent = `${total} ofertas públicas · Offline pronto`;
+      statusBadge.className = "badge badge-green";
+    }
+    return data;
+  })().catch((err) => {
+    if (app._tecnicoCatalogPromise === promise) app._tecnicoCatalogPromise = null;
+    if (statusBadge) {
+      statusBadge.textContent = "Falha no catálogo Técnico";
+      statusBadge.className = "badge badge-red";
+    }
+    throw err;
+  });
+
+  app._tecnicoCatalogPromise = promise;
+  return promise;
+}
+
 export async function runCatalogoTecnico(app) {
   const out = document.getElementById("catalogo-tecnico-result");
-  const statusBadge = document.getElementById("cattec-status-badge");
   if (!out) return;
 
+  const tabSeq = app._tabSeq;
+  const runSeq = (app._cattecSeq = (app._cattecSeq || 0) + 1);
   const val = (id) => document.getElementById(id)?.value ?? "";
-  const uf = val("cattec-uf") || null;
-  const municipio = val("cattec-municipio") || null;
-  const escola = val("cattec-instituicao") || null;
-  const curso = val("cattec-curso") || null;
-  const eixo = val("cattec-eixo") || null;
+  const isStale = () =>
+    app._cattecSeq !== runSeq ||
+    app._tabSeq !== tabSeq ||
+    app.viewMode !== "tool" ||
+    app.activeTab !== "catalogo-tecnico";
 
-  const piiErr = checkTextFieldPII([
-    ["Município", municipio || ""],
-    ["Instituição", escola || ""],
-    ["Curso", curso || ""],
-    ["Eixo CNCT", eixo || ""],
+  const prePiiErr = checkTextFieldPII([
+    ["Município", val("cattec-municipio")],
+    ["Instituição", val("cattec-instituicao")],
+    ["Curso", val("cattec-curso")],
+    ["Eixo CNCT", val("cattec-eixo")],
   ]);
-  if (piiErr) {
-    out.innerHTML = `<div class="alert-box alert-red">${esc(piiErr)}</div>`;
+  if (prePiiErr) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(prePiiErr)}</div>`;
     return;
   }
 
   try {
-    const { consultarCatalogoTecnico, loadTecnicoCatalog } = await loadEngine("catalogo-tecnico");
+    const { consultarCatalogoTecnico } = await loadEngine("catalogo-tecnico");
     if (!app.tecnicoCatalog) {
-      if (statusBadge) {
-        statusBadge.textContent = "Carregando catálogo…";
-        statusBadge.className = "badge badge-amber";
-      }
       out.innerHTML = `<div class="alert-box alert-blue">Carregando catálogo Técnico/CNCT offline…</div>`;
-      app.tecnicoCatalog = await loadTecnicoCatalog(`${app.basePath}data/tecnico-catalog.json.gz`);
     }
-    if (statusBadge) {
-      const total = (app.tecnicoCatalog.ofertas || []).length.toLocaleString("pt-BR");
-      statusBadge.textContent = `${total} ofertas públicas · Offline pronto`;
-      statusBadge.className = "badge badge-green";
+    await ensureTecnicoCatalog(app);
+    if (isStale()) return;
+
+    const uf = val("cattec-uf") || null;
+    const municipio = val("cattec-municipio") || null;
+    const escola = val("cattec-instituicao") || null;
+    const curso = val("cattec-curso") || null;
+    const eixo = val("cattec-eixo") || null;
+
+    const piiErr = checkTextFieldPII([
+      ["Município", municipio || ""],
+      ["Instituição", escola || ""],
+      ["Curso", curso || ""],
+      ["Eixo CNCT", eixo || ""],
+    ]);
+    if (piiErr) {
+      out.innerHTML = `<div class="alert-box alert-red">${esc(piiErr)}</div>`;
+      return;
     }
 
     const res = consultarCatalogoTecnico(
@@ -480,15 +522,12 @@ export async function runCatalogoTecnico(app) {
       <div class="offer-list">${cards}</div>
       ${renderCitations(cnctCitacoes, res.aviso_legal)}
     `;
-    if (app.viewMode === "tool" && app.activeTab === "catalogo-tecnico") {
-      await app.finalizeResult("catalogo-tecnico");
+    if (!isStale()) {
+      await app.finalizeResult("catalogo-tecnico", tabSeq);
     }
   } catch (err) {
+    if (isStale()) return;
     const msg = err instanceof Error ? err.message : String(err);
-    if (statusBadge) {
-      statusBadge.textContent = "Falha no catálogo Técnico";
-      statusBadge.className = "badge badge-red";
-    }
     out.innerHTML = `<div class="alert-box alert-red">${esc(msg)}</div>`;
   }
 }

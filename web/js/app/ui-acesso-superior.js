@@ -114,6 +114,10 @@ export async function ensureSisuCatalog(app) {
   if (app._catalogPromise) return app._catalogPromise;
 
   const badge = document.getElementById("catalog-status-badge");
+  if (badge) {
+    badge.textContent = "Carregando catálogo SISU…";
+    badge.className = "badge badge-amber";
+  }
   app._catalogPromise = (async () => {
     const { loadSisuCatalog } = await loadEngine("sisu");
     const data = await loadSisuCatalog(`${app.basePath}data/sisu-catalog.json.gz`);
@@ -125,7 +129,7 @@ export async function ensureSisuCatalog(app) {
     }
     return data;
   })().catch((err) => {
-    app._catalogPromise = null;
+    if (app._catalogPromise) app._catalogPromise = null;
     app.catalogError = err instanceof Error ? err.message : String(err);
     if (badge) {
       badge.textContent = "Falha no catálogo SISU";

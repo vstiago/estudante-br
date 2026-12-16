@@ -89,29 +89,42 @@ export async function buildCurrentShareUrl(app, slug) {
 }
 
 export async function exportStudentCalendar(_app) {
-  const { buildEstudanteCalendarIcs, triggerIcsDownload } = await loadReportTools();
-  const ics = buildEstudanteCalendarIcs({ year: 2027 });
-  triggerIcsDownload("estudante-br-agenda-2027.ics", ics);
   const fb = document.getElementById("ics-export-feedback");
-  if (fb) {
-    fb.textContent = "Calendário 2027 (.ics) gerado no seu aparelho.";
-    fb.hidden = false;
-    window.setTimeout(() => {
-      fb.hidden = true;
-    }, 3500);
+  try {
+    const { buildEstudanteCalendarIcs, triggerIcsDownload } = await loadReportTools();
+    const ics = buildEstudanteCalendarIcs({ year: 2027 });
+    triggerIcsDownload("estudante-br-agenda-2027.ics", ics);
+    if (fb) {
+      fb.textContent = "Calendário 2027 (.ics) gerado no seu aparelho.";
+      fb.hidden = false;
+      window.setTimeout(() => {
+        fb.hidden = true;
+      }, 3500);
+    }
+  } catch {
+    if (fb) {
+      fb.textContent = "Não foi possível exportar o calendário agora.";
+      fb.hidden = false;
+      window.setTimeout(() => {
+        fb.hidden = true;
+      }, 3500);
+    }
   }
 }
 
-export async function syncPrintDossier(app, slug) {
+export async function syncPrintDossier(app, slug, seq = app._tabSeq) {
   const headerEl = document.getElementById("print-dossier-header");
   const footerEl = document.getElementById("print-dossier-footer");
-  if (!headerEl || !footerEl) return;
+  const isStale = () => app._tabSeq !== seq || app.viewMode !== "tool" || app.activeTab !== slug;
+  if (!headerEl || !footerEl || isStale()) return;
   const { collectPanelParameters, populatePrintDossier } = await loadReportTools();
+  if (isStale()) return;
   const panel = document.getElementById(`panel-${slug}`);
   const meta = TOOL_META[slug] || { title: slug, category: "estudante-br" };
   const comp = document.getElementById("competencia-select")?.value || "";
   const paramsLines = collectPanelParameters(panel);
   const shareUrl = await buildCurrentShareUrl(app, slug);
+  if (isStale()) return;
   const nowLabel = new Date().toLocaleString("pt-BR");
 
   populatePrintDossier({
@@ -127,11 +140,12 @@ export async function syncPrintDossier(app, slug) {
   });
 }
 
-export async function renderCompanionStrip(app, slug) {
+export async function renderCompanionStrip(app, slug, seq = app._tabSeq) {
   const slot = document.getElementById("companion-links-slot");
-  if (!slot) return;
+  const isStale = () => app._tabSeq !== seq || app.viewMode !== "tool" || app.activeTab !== slug;
+  if (!slot || isStale()) return;
   const { getCompanionLinks } = await loadReportTools();
-  if (app.viewMode !== "tool" || slug !== app.activeTab) return;
+  if (isStale()) return;
 
   const comp = getCompanionLinks(slug);
   const internalHtml = (comp.internal || [])
@@ -285,14 +299,15 @@ export async function openProtocolModal(app, slug) {
   toggleDialog(modal, true);
 }
 
-export async function finalizeResult(app, slug) {
-  if (!slug || app.viewMode !== "tool" || slug !== app.activeTab) return;
+export async function finalizeResult(app, slug, seq = app._tabSeq) {
+  const isStale = () => !slug || app._tabSeq !== seq || app.viewMode !== "tool" || slug !== app.activeTab;
+  if (isStale()) return;
   const resultEl = document.getElementById(`${slug}-result`);
   if (!resultEl || !resultEl.innerHTML.trim()) return;
 
   const { buildPlainTextSummary, collectPanelParameters, extractResultLines, mountReportToolbar } =
     await loadReportTools();
-  if (app.viewMode !== "tool" || slug !== app.activeTab) return;
+  if (isStale()) return;
 
   document.querySelectorAll("[data-report-toolbar]").forEach((tb) => {
     if (tb.parentElement !== resultEl) tb.remove();
@@ -303,7 +318,7 @@ export async function finalizeResult(app, slug) {
     includeQrOnPrint: app.includeQrOnPrint,
     showIcs: Boolean(meta.showIcs),
     onPrint: async () => {
-      await syncPrintDossier(app, slug);
+      await syncPrintDossier(app, slug, app._tabSeq);
       window.print?.();
     },
     onCopySummary: async () => {
@@ -332,10 +347,11 @@ export async function finalizeResult(app, slug) {
     },
     onTogglePrintQr: (checked) => {
       app.includeQrOnPrint = Boolean(checked);
-      void syncPrintDossier(app, slug);
+      void syncPrintDossier(app, slug, app._tabSeq);
     },
   });
 
-  await renderCompanionStrip(app, slug);
-  await syncPrintDossier(app, slug);
+  await renderCompanionStrip(app, slug, seq);
+  if (isStale()) return;
+  await syncPrintDossier(app, slug, seq);
 }
