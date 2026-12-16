@@ -29,7 +29,7 @@ export function buildSafeCardPayload({
     detectPII(title).length > 0 ||
     detectPII(category).length > 0 ||
     detectPII(legalBasis).length > 0 ||
-    detectPII(shareUrl).length > 0
+    detectPII(String(shareUrl || "").replace(/([#&]s=)[A-Za-z0-9_-]+/g, "$1")).length > 0
   ) {
     return {
       ok: false,
@@ -69,5 +69,8 @@ export async function downloadResultCardPng(payload, { format = "square", filena
     filename: filename || `estudante-br-${payload.slug}-${format}.png`,
     palette: ESTUDANTE_PALETTE,
   });
+  if (!resolved?.ok) {
+    throw new Error(resolved?.error || "Canvas indisponível para exportar PNG.");
+  }
   return resolved.filename;
 }

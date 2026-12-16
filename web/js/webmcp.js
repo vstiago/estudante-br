@@ -634,8 +634,6 @@ export async function registerEstudanteWebMcp(runtime, navObj = null) {
   const res = await registerWebMcpToolsBatchAsync(tools, {
     modelContext: mc,
     wrapExecute: false,
-    returnEnvelope: true,
-    throwOnPii: false,
   });
   return { supported: res.supported, count: res.registeredCount };
 }

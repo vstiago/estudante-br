@@ -2059,3 +2059,37 @@ console.log(JSON.stringify({ ok: true }));
         check=True,
     )
     assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_wave3_r2_regressions() -> None:
+    root = Path(__file__).resolve().parents[1]
+    script = r"""
+import assert from "node:assert/strict";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const webDir = process.argv[2];
+const scMod = await import(pathToFileURL(path.join(webDir, "js", "share-card.js")).href);
+
+const payloadRes = scMod.buildSafeCardPayload({
+  slug: "prouni",
+  title: "ProUni 2026",
+  category: "Acesso ao Ensino Superior",
+  legalBasis: "Lei 11.096/2005",
+  shareUrl: "https://vstiago.github.io/estudante-br/#s=9991234567890123",
+  highlights: ["Bolsa integral estimada"],
+});
+assert.equal(payloadRes.ok, true, `Share payload bloqueado indevidamente: ${payloadRes.error}`);
+
+await assert.rejects(
+  () => scMod.downloadResultCardPng(payloadRes.payload, { format: "square" }),
+  /Canvas|Documento|PNG/i,
+);
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-", str(root / "web")],
+        input=script,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
