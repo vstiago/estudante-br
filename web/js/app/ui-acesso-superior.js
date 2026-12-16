@@ -118,7 +118,7 @@ export async function ensureSisuCatalog(app) {
     badge.textContent = "Carregando catálogo SISU…";
     badge.className = "badge badge-amber";
   }
-  app._catalogPromise = (async () => {
+  const promise = (async () => {
     const { loadSisuCatalog } = await loadEngine("sisu");
     const data = await loadSisuCatalog(`${app.basePath}data/sisu-catalog.json.gz`);
     app.catalogData = data;
@@ -129,7 +129,7 @@ export async function ensureSisuCatalog(app) {
     }
     return data;
   })().catch((err) => {
-    if (app._catalogPromise) app._catalogPromise = null;
+    if (app._catalogPromise === promise) app._catalogPromise = null;
     app.catalogError = err instanceof Error ? err.message : String(err);
     if (badge) {
       badge.textContent = "Falha no catálogo SISU";
@@ -138,7 +138,8 @@ export async function ensureSisuCatalog(app) {
     throw err;
   });
 
-  return app._catalogPromise;
+  app._catalogPromise = promise;
+  return promise;
 }
 
 export function readCotasInput() {
@@ -232,17 +233,29 @@ export async function runSisu(app) {
   const out = document.getElementById("sisu-result");
   if (!out || !app.paramsData) return;
 
+  const tabSeq = app._tabSeq;
+  const runSeq = (app._sisuSeq = (app._sisuSeq || 0) + 1);
+  const isStale = () =>
+    app._sisuSeq !== runSeq ||
+    app._tabSeq !== tabSeq ||
+    app.viewMode !== "tool" ||
+    app.activeTab !== "sisu";
+
   const { avaliarEstrategiaDuasOpcoes, detectarIesForaDoSisu, simularSisuMultiEnem } =
     await loadEngine("sisu");
+  if (isStale()) return;
 
   if (!app.catalogData) {
     out.innerHTML = `<div class="alert-box alert-blue">Carregando catálogo nacional SISU…</div>`;
     try {
       await ensureSisuCatalog(app);
     } catch (err) {
-      out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+      if (!isStale()) {
+        out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+      }
       return;
     }
+    if (isStale()) return;
   }
 
   const curso = document.getElementById("sisu-curso")?.value || "";
@@ -523,11 +536,13 @@ export async function runSisu(app) {
       void runSisu(app);
     });
 
-    if (app.viewMode === "tool" && app.activeTab === "sisu") {
-      await app.finalizeResult("sisu");
+    if (!isStale()) {
+      await app.finalizeResult("sisu", tabSeq);
     }
   } catch (err) {
-    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+    if (!isStale()) {
+      out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+    }
   }
 }
 

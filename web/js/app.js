@@ -291,7 +291,12 @@ class EstudanteApp {
         badge.className = "badge badge-blue";
       }
       if (window.location.hash.includes("&s=")) history.replaceState(null, "", window.location.pathname);
-      if (this.viewMode === "tool" && this.paramsData) await this.runActiveTool({ init: this.activeTab === "estudo" });
+      if (this.viewMode === "tool" && this.paramsData) {
+        await this.runActiveTool({
+          init: this.activeTab === "estudo",
+          updateStatus: this.activeTab === "escolas",
+        });
+      }
       this._flashEl($("privacy-feedback"), "Dados locais e perfil de sessão apagados deste navegador.", 4000);
     });
   }
