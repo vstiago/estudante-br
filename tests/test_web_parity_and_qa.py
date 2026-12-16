@@ -638,6 +638,7 @@ console.log(JSON.stringify(out));
 
     # Buscador Escolas Básicas DF paridade (#25)
     assert js["escolas"]["total_escolas_filtradas"] == py_escolas.total_escolas_filtradas
+    assert js["escolas"]["total_com_ideb"] == py_escolas.total_com_ideb
     assert [
         (e["co_entidade"], e["escola"], e["ideb_melhor_2025"]) for e in js["escolas"]["escolas"]
     ] == [(e.co_entidade, e.escola, e.ideb_melhor_2025) for e in py_escolas.escolas]
@@ -914,7 +915,6 @@ def test_v05_ux_hub_og_jsonld_and_shared_controls() -> None:
         "hub-view",
         "hub-search",
         "hub-triage",
-        "hub-presets",
         "active-calc-bar",
         "btn-back-hub",
         "quick-calc-select",
@@ -1636,7 +1636,7 @@ def test_eco_wbs_1_2_wave1_regressions() -> None:
     styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     assert ':root[data-theme="dark"] .btn-primary,\n@media' not in styles_css
     assert "--civic-green-btn:" in styles_css
-    assert "--civic-green-btn-hover: #198052;" in styles_css
+    assert "--civic-green-btn-hover: #2e65cf;" in styles_css
     assert "#1c8c5b" not in styles_css
     assert ".sheet-head" in styles_css
     assert ".fieldset-title" in styles_css
@@ -1674,3 +1674,107 @@ for (const slug of ["tecnico", "basica", "redacao", "estudo"]) {
 
     app_js = (WEB_DIR / "js" / "app.js").read_text(encoding="utf-8")
     assert 'updateViaCache: "none"' in app_js
+
+
+def test_eco_wbs_2_4_wave2_regressions() -> None:
+    styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    for token_hex in ("#234fa8", "#7db1ff", "#2556b8", "#2e65cf"):
+        assert token_hex in styles_css
+    for css_cls in (
+        ".eco-microbar",
+        ".privacy-popover",
+        ".triage-disclosure",
+        ".advanced-details",
+        ".preset-row",
+    ):
+        assert css_cls in styles_css
+    assert ':root[data-theme="light"] {\n  color-scheme: light;' in styles_css
+    assert ':root[data-theme="dark"] {\n  color-scheme: dark;' in styles_css
+    assert ':root:not([data-theme="light"])' in styles_css.split("@media print", 1)[1]
+    assert "max-width: 340px;" in styles_css
+
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'content="#234fa8"' in index_html
+    assert 'src="./js/theme-init.js"' in index_html
+    assert 'class="eco-microbar no-print"' in index_html
+    assert 'id="privacy-popover"' in index_html
+    assert 'id="hub-presets"' not in index_html
+    assert 'id="active-version-badge"' not in index_html
+    assert '<div class="privacy-popover-card">' in index_html
+    assert (
+        '<span id="privacy-feedback" class="badge badge-green" '
+        'role="status" aria-live="polite" hidden></span>' in index_html
+    )
+    assert '<details id="hub-triage" class="triage-disclosure"' in index_html
+    assert 'class="privacy-banner' not in index_html
+    expected_presets = (
+        ("form-sisu", "sisu-eng-multi"),
+        ("form-cotas", "cotas-lb-ppi"),
+        ("form-fies", "fies-social-med"),
+        ("form-estagio", "estagio-clt"),
+        ("form-tecnico", "etec-pontuacao"),
+        ("form-eja", "eja-enem-2026"),
+        ("form-frequencia", "freq-pedemeia"),
+        ("form-material-escolar", "material-abusivo"),
+        ("form-redacao", "redacao-c5-sisu"),
+        ("form-estudo", "estudo-demo-sm2"),
+    )
+    for form_id, preset_id in expected_presets:
+        form_slice = index_html.split(f'id="{form_id}"', 1)[1].split("</form>", 1)[0]
+        assert f'data-preset="{preset_id}"' in form_slice
+
+    sibling_links = re.findall(
+        r'<a[^>]*href="https://vstiago\.github\.io/[^"]*"[^>]*>',
+        index_html,
+    )
+    assert len(sibling_links) >= 9
+    for link in sibling_links:
+        assert 'target="_blank"' not in link
+
+    manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["theme_color"] == "#234fa8"
+    assert "#234fa8" in (WEB_DIR / "icons" / "icon.svg").read_text(encoding="utf-8")
+    assert "#234FA8" in (WEB_DIR / "js" / "share-card.js").read_text(encoding="utf-8")
+
+    theme_init_js = (WEB_DIR / "js" / "theme-init.js").read_text(encoding="utf-8")
+    app_js = (WEB_DIR / "js" / "app.js").read_text(encoding="utf-8")
+    report_js = (WEB_DIR / "js" / "report-tools.js").read_text(encoding="utf-8")
+    escolas_js = (WEB_DIR / "js" / "escolas.js").read_text(encoding="utf-8")
+    sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+
+    for storage_key in ("ecobr:theme", "ecobr:font"):
+        assert storage_key in theme_init_js
+        assert storage_key in app_js
+
+    assert "window.localStorage.removeItem(LEGACY_THEME_KEY)" in app_js
+    assert "window.localStorage.removeItem(LEGACY_FONT_SCALE_STORAGE_KEY)" in app_js
+    assert "Zero-PII" not in index_html
+    assert "Dossiê Estudantil (Sem Cadastro)" in report_js
+    assert "Garantia Zero-PII" not in report_js
+    assert "Zero-AI" not in report_js
+    assert "./js/theme-init.js" in sw_js
+    assert "total_com_ideb" in escolas_js
+    assert "Com nota IDEB" in app_js
+    assert "advanced-details" in app_js
+    assert 'id="ics-export-feedback"' in index_html
+    assert (
+        'id="ics-export-feedback"'
+        not in index_html.split('id="privacy-popover"', 1)[1].split("</details>", 1)[0]
+    )
+    assert "sem PII" not in app_js
+    assert "${loaded.origem}" not in app_js
+    assert "updateVersionBadge" not in app_js
+
+    styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    mob_css = styles_css.split("@media (max-width: 760px)", 1)[1].split("\n}", 1)[0]
+    assert ".privacy-popover" in mob_css and "position: static;" in mob_css
+    assert ".presets-disclosure" not in styles_css
+    print_css = styles_css.split("@media print", 1)[1]
+    assert "--civic-green: #234fa8;" in print_css
+    assert "--civic-green-soft: #eaf0fb;" in print_css
+
+    from scripts.build_web_pages import TOOL_PAGES, render_subpage_html
+
+    basica_spec = next(spec for spec in TOOL_PAGES if spec.slug == "basica")
+    basica_html = render_subpage_html(index_html, basica_spec)
+    assert "sem PII" not in basica_html and "Zero-PII" not in basica_html

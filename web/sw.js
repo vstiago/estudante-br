@@ -3,6 +3,7 @@ const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./styles.css",
+  "./js/theme-init.js",
   "./js/app.js",
   "./js/money.js",
   "./js/sisu-simulador.js",

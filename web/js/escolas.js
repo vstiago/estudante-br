@@ -391,6 +391,8 @@ export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {
     };
   });
 
+  const totalComIdeb = matched.filter((item) => item.ideb !== null && item.ideb !== undefined).length;
+
   const alertas = [];
   if (escolas.length === 0) {
     alertas.push(`Nenhuma escola encontrada em ${shardUf} para os filtros informados.`);
@@ -404,6 +406,7 @@ export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {
     ano_ideb: Number(shardData.ano_ideb || 2025),
     total_escolas_uf: rows.length,
     total_escolas_filtradas: matched.length,
+    total_com_ideb: totalComIdeb,
     escolas,
     alertas,
     aviso_legal: AVISO_LEGAL_CATALOGOS,

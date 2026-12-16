@@ -3,18 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>estudante-br — Simuladores 100% Offline e Zero-PII para Estudantes</title>
+    <title>estudante-br — Simuladores Gratuitos e Offline para Estudantes</title>
     <meta
       name="description"
-      content="Plataforma gratuita, offline no navegador e Zero-PII (LGPD-by-design): SISU Multi-ENEM, Lei de Cotas, FIES, Técnico/IF/ETEC, EJA/ENCCEJA, Educação Básica (Frequência 60/75/80%, Corte 31/03, AEE/LBI, Lei 15.100, Material Escolar), PNAES, Estágio, Jovem Aprendiz e Meia-Entrada."
+      content="Plataforma gratuita, offline no navegador e sem cadastro: SISU (2024–2026), Lei de Cotas, FIES, Técnico/IF/ETEC, EJA/ENCCEJA, Educação Básica (Frequência 60/75/80%, Corte 31/03, Inclusão/AEE, Material Escolar), Bolsas PNAES, Estágio, Jovem Aprendiz e Meia-Entrada."
     />
     <meta
       property="og:title"
-      content="estudante-br — Plataforma Offline e Zero-PII para Estudantes Brasileiros"
+      content="estudante-br — Simuladores Gratuitos e Offline para Estudantes Brasileiros"
     />
     <meta
       property="og:description"
-      content="Simule SISU, Cotas 14.723, FIES, ETEC/IFs, EJA/ENCCEJA, Frequência Escolar (Pé-de-Meia), Corte 31/03, AEE, Lei 15.100, Material Escolar, Estágio e Meia-Entrada sem cadastro e Zero-PII."
+      content="Simule SISU, Cotas 14.723, FIES, ETEC/IFs, EJA/ENCCEJA, Frequência Escolar (Pé-de-Meia), Corte 31/03, AEE, Material Escolar, Estágio e Meia-Entrada direto no seu navegador, sem cadastro."
     />
     <meta name="robots" content="index,follow,max-image-preview:large" />
     <meta property="og:type" content="website" />
@@ -22,18 +22,18 @@
     <meta property="og:site_name" content="estudante-br" />
     <meta property="og:url" content="https://vstiago.github.io/estudante-br/" />
     <meta property="og:image" content="https://vstiago.github.io/estudante-br/og-image.png" />
-    <meta property="og:image:alt" content="estudante-br — Plataforma 100% Offline e Zero-PII para Estudantes Brasileiros" />
+    <meta property="og:image:alt" content="estudante-br — Plataforma Gratuita e Offline para Estudantes Brasileiros" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="estudante-br — Plataforma Offline e Zero-PII para Estudantes Brasileiros" />
+    <meta name="twitter:title" content="estudante-br — Simuladores Gratuitos e Offline para Estudantes Brasileiros" />
     <meta
       name="twitter:description"
       content="Simule SISU, Cotas 14.723, FIES, IF/ETEC/CNCT, EJA/ENCCEJA, Frequência Escolar, Corte 31/03, AEE, Material Escolar, Escolas IDEB, Estágio e Meia-Entrada."
     />
     <meta name="twitter:image" content="https://vstiago.github.io/estudante-br/og-image.png" />
-    <meta name="twitter:image:alt" content="estudante-br — Plataforma 100% Offline e Zero-PII para Estudantes Brasileiros" />
-    <meta name="theme-color" content="#146341" />
+    <meta name="twitter:image:alt" content="estudante-br — Plataforma Gratuita e Offline para Estudantes Brasileiros" />
+    <meta name="theme-color" content="#234fa8" />
     <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href="https://vstiago.github.io/estudante-br/" />
     <link rel="alternate" type="text/plain" href="llms.txt" title="LLMs Guide" />
@@ -45,6 +45,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
     />
+    <script src="./js/theme-init.js"></script>
     <link rel="stylesheet" href="./styles.css" />
     <script type="application/ld+json">
       {
@@ -52,7 +53,7 @@
         "@graph": [
           {
             "@type": "WebApplication",
-            "name": "estudante-br — Hub Zero-PII para Estudantes Brasileiros",
+            "name": "estudante-br — Portal Gratuito para Estudantes Brasileiros",
             "url": "https://vstiago.github.io/estudante-br/",
             "applicationCategory": "EducationalApplication",
             "operatingSystem": "Any",
@@ -74,8 +75,8 @@
               "Certificação EJA, ENCCEJA e ENEM (Portaria INEP nº 7/2026)",
               "Educação Básica: Frequência 60/75/80%, Corte 31/03, AEE/LBI, Lei 15.100, Material 12.886 e Escolas IDEB",
               "Lei do Estágio (11.788), Jovem Aprendiz (CLT 428) e Meia-Entrada / ID Jovem",
-              "Redação ENEM Zero-AI (5 Competências INEP, Nota Zero, linter RAM e impacto no SISU)",
-              "Simulado Offline, Caderno de Erros & SM-2 (.estudante-pack.json.gz + auditoria LDA)"
+              "Redação ENEM (5 Competências INEP, Nota Zero, conferência de estrutura e impacto no SISU)",
+              "Simulados offline, Caderno de Erros e revisão inteligente"
             ]
           },
           {
@@ -94,7 +95,7 @@
                 "name": "O estudante-br coleta CPF, NIS ou número de inscrição do ENEM?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Não. Todos os cálculos e buscas rodam 100% localmente no navegador em modo Zero-PII (LGPD-by-design), sem cadastro, cookies de rastreio ou envio de dados pessoais para servidores."
+                  "text": "Não. Todos os cálculos e buscas rodam 100% localmente no navegador sem cadastro, sem cookies de rastreio e sem envio de dados pessoais para servidores."
                 }
               },
               {
@@ -130,50 +131,67 @@
   <body data-base-path="./">
     <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
 
+    <nav class="eco-microbar no-print" aria-label="Portais do Ecossistema BR">
+      <div class="wrap eco-microbar-inner">
+        <div class="eco-nav-links">
+          <a href="https://vstiago.github.io/" class="eco-nav-link">Início</a>
+          <a href="https://vstiago.github.io/direitos-br/" class="eco-nav-link">Direitos</a>
+          <a href="https://vstiago.github.io/mei-br/" class="eco-nav-link">MEI &amp; ME</a>
+          <a href="https://vstiago.github.io/estudante-br/" class="eco-nav-link" aria-current="page">Estudante</a>
+          <a href="https://vstiago.github.io/atlas-risco-br/" class="eco-nav-link">Atlas Risco</a>
+        </div>
+        <div class="eco-utils">
+          <div class="font-controls" role="group" aria-label="Tamanho da letra">
+            <span class="font-controls-label">Letra:</span>
+            <button type="button" class="btn btn-sm font-btn" id="btn-font-dec" aria-label="Diminuir tamanho da letra">A−</button>
+            <button type="button" class="btn btn-sm font-btn is-active" id="btn-font-reset" aria-label="Tamanho padrão da letra" aria-pressed="true">A</button>
+            <button type="button" class="btn btn-sm font-btn" id="btn-font-inc" aria-label="Aumentar tamanho da letra">A+</button>
+          </div>
+          <button type="button" class="btn btn-sm" id="btn-theme-toggle" title="Alternar tema claro ou escuro">Tema: Auto</button>
+        </div>
+      </div>
+    </nav>
+
     <header class="site-header no-print">
       <div class="wrap">
         <div class="header-row">
           <div class="brand-block">
             <div>
               <a href="./" id="btn-brand-home" class="brand-home-link" aria-label="Voltar ao Hub do estudante-br">
-                <img class="brand-mark" src="./icons/icon.svg" alt="" width="44" height="44" />
+                <img class="brand-mark" src="./icons/icon.svg" alt="" width="42" height="42" />
                 <div>
                   <h1 class="brand-title">estudante-br</h1>
                   <p class="brand-sub">
-                    Calculadoras determinísticas, <strong>100% offline no navegador</strong> e
-                    <strong>Zero-PII</strong> (sem CPF, NIS ou inscrição do ENEM) para acesso e
-                    permanência estudantil.
+                    Simuladores gratuitos que rodam no seu aparelho, sem cadastro e sem pedir CPF,
+                    NIS ou inscrição do ENEM.
                   </p>
                 </div>
               </a>
               <div class="badges-row">
-                <span class="badge badge-green">Zero-PII (LGPD-by-design)</span>
-                <span class="badge badge-blue" id="active-version-badge">Carregando competência…</span>
                 <span class="badge" id="catalog-status-badge">Carregando catálogo SISU…</span>
               </div>
             </div>
           </div>
 
           <div class="header-controls">
-            <div class="header-utility-row">
-              <div class="font-controls" role="group" aria-label="Tamanho da letra">
-                <span class="font-controls-label">Letra:</span>
-                <button type="button" class="btn btn-sm font-btn" id="btn-font-dec" aria-label="Diminuir tamanho da letra">A−</button>
-                <button type="button" class="btn btn-sm font-btn is-active" id="btn-font-reset" aria-label="Tamanho padrão da letra" aria-pressed="true">A</button>
-                <button type="button" class="btn btn-sm font-btn" id="btn-font-inc" aria-label="Aumentar tamanho da letra">A+</button>
-              </div>
-              <a href="https://vstiago.github.io/direitos-br/" class="topbar-link" target="_blank" rel="noopener noreferrer">direitos-br ↗</a>
-              <a href="https://vstiago.github.io/mei-br/" class="topbar-link" target="_blank" rel="noopener noreferrer">mei-br ↗</a>
-              <a href="https://github.com/vstiago/estudante-br" class="topbar-link" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-            </div>
             <div class="control-group">
-              <label for="competencia-select">Tabela normativa (TOML)</label>
+              <label for="competencia-select">Ano das regras</label>
               <select id="competencia-select"></select>
             </div>
-            <button type="button" class="btn" id="btn-theme-toggle">Tema: Auto</button>
-            <button type="button" class="btn btn-danger-ghost" id="btn-clear-local">
-              Apagar meus dados locais
-            </button>
+            <details class="privacy-popover" id="privacy-popover">
+              <summary class="btn btn-sm">Privacidade</summary>
+              <div class="privacy-popover-card">
+                <strong>Seus dados ficam só neste aparelho</strong>
+                <span>
+                  Nenhum valor digitado é enviado pela internet e não há cadastro nem cookies de rastreio.
+                </span>
+                <button type="button" class="btn btn-sm btn-danger-ghost" id="btn-clear-local">
+                  Apagar meus dados locais
+                </button>
+                <span id="privacy-feedback" class="badge badge-green" role="status" aria-live="polite" hidden></span>
+              </div>
+            </details>
+            <span id="ics-export-feedback" class="badge badge-green" role="status" aria-live="polite" hidden></span>
           </div>
         </div>
       </div>
@@ -217,8 +235,8 @@
                 <option value="meia-entrada">Meia-Entrada (CIE/DNE), ID Jovem &amp; Passe Livre</option>
               </optgroup>
               <optgroup label="Estudo &amp; Redação (2)">
-                <option value="redacao">Redação ENEM Zero-AI (Grade INEP &amp; SISU)</option>
-                <option value="estudo">Simulados Offline, Caderno de Erros &amp; SM-2</option>
+                <option value="redacao">Redação ENEM (Grade INEP &amp; SISU)</option>
+                <option value="estudo">Simulados Offline, Caderno de Erros &amp; Revisão</option>
               </optgroup>
             </select>
           </label>
@@ -227,25 +245,16 @@
     </div>
 
     <main id="main-content" class="wrap">
-      <div class="privacy-banner no-print" role="status" aria-live="polite">
-        <span>
-          <strong>Modo 100% local e anônimo:</strong> nenhum dado digitado sai do seu aparelho, sem
-          cookies de rastreio e sem campos pessoais (CPF/ENEM). Parâmetros comuns são compartilhados
-          automaticamente na sessão sem sair do navegador.
-        </span>
-        <span id="privacy-feedback" class="badge badge-green" hidden></span>
-      </div>
-
       <noscript id="noscript-overview" class="sheet">
-        <h2>estudante-br — Simuladores 100% Offline e Zero-PII</h2>
-        <p>Ative o JavaScript no navegador para rodar os 16 simuladores localmente em modo offline, ou execute a mesma lógica no terminal/IA com <code>uvx estudante-br --help</code>.</p>
+        <h2>estudante-br — Simuladores 100% Offline e Gratuitos</h2>
+        <p>Ative o JavaScript no navegador para rodar os 16 simuladores localmente em modo offline, ou execute a mesma lógica no terminal com <code>uvx estudante-br --help</code>.</p>
       </noscript>
 
       <section id="hub-view" class="hub-view no-print" aria-label="Hub de módulos estudante-br">
         <div class="hub-header">
           <h2>Escolha a calculadora ou catálogo para o seu momento</h2>
           <p class="hub-subtitle">
-            16 ferramentas cívicas offline com geração de <strong>Dossiê A4</strong>,
+            16 ferramentas gratuitas e offline com <strong>Dossiê A4</strong>,
             <strong>Texto para Protocolo</strong> e <strong>Link/QR Code</strong> sem nenhum dado pessoal.
           </p>
         </div>
@@ -256,7 +265,7 @@
             id="hub-search"
             type="search"
             autocomplete="off"
-            placeholder="Buscar por SISU, ENEM, redação, SM-2, simulado, cotas, FIES, ETEC, AEE, material, frequência…"
+            placeholder="Buscar por SISU, ENEM, redação, simulado, revisão, cotas, FIES, ETEC, AEE, material, frequência…"
           />
           <span id="hub-search-count" class="hub-search-count">16 módulos disponíveis</span>
         </div>
@@ -266,11 +275,8 @@
           <button type="button" id="btn-hub-clear-search" class="btn btn-sm">Mostrar todos os 16 módulos</button>
         </div>
 
-        <div id="hub-triage" class="hub-triage" aria-label="Triagem guiada por situação">
-          <div class="triage-head">
-            <strong>Triagem rápida: qual é a sua situação agora?</strong>
-            <span>Escolha um cartão para ir direto aos módulos certos sem procurar tudo.</span>
-          </div>
+        <details id="hub-triage" class="triage-disclosure">
+          <summary>Precisa de ajuda para escolher? Ver guia por situação</summary>
           <div class="triage-grid">
             <button type="button" class="triage-btn" data-triage="universidade" aria-expanded="false">
               <span class="triage-title">Vou entrar ou permaneço na universidade</span>
@@ -293,27 +299,11 @@
               <span class="triage-sub">Recesso e fraude CLT, Jovem Aprendiz, CIE e Passe Livre</span>
             </button>
             <button type="button" class="triage-btn" data-triage="estudo" aria-expanded="false">
-              <span class="triage-title">Treinar Redação ENEM e Simulados SM-2</span>
-              <span class="triage-sub">Grade INEP Zero-AI (C1–C5), simulado e Caderno de Erros</span>
+              <span class="triage-title">Treinar Redação ENEM e Simulados</span>
+              <span class="triage-sub">Critérios do INEP (C1–C5), simulado e Caderno de Erros</span>
             </button>
           </div>
           <div id="hub-triage-panel" class="triage-panel" hidden></div>
-        </div>
-
-        <details id="hub-presets" class="presets-disclosure">
-          <summary>Cenários prontos (1 clique para testar sem digitar do zero)</summary>
-          <div class="preset-grid">
-            <button type="button" class="btn btn-sm" data-preset="sisu-eng-multi">SISU Multi-ENEM Engenharia (SP)</button>
-            <button type="button" class="btn btn-sm" data-preset="cotas-lb-ppi">Cotas Lei 14.723 (LB_PPI · 1 SM)</button>
-            <button type="button" class="btn btn-sm" data-preset="fies-social-med">FIES Social Medicina (CadÚnico)</button>
-            <button type="button" class="btn btn-sm" data-preset="etec-pontuacao">Vestibulinho ETEC (+13% acrescida)</button>
-            <button type="button" class="btn btn-sm" data-preset="eja-enem-2026">Certificação ENEM Médio (Port. 7/2026)</button>
-            <button type="button" class="btn btn-sm" data-preset="freq-pedemeia">Frequência 60/75/80% (Pé-de-Meia)</button>
-            <button type="button" class="btn btn-sm" data-preset="material-abusivo">Lista Material Escolar c/ Itens Proibidos</button>
-            <button type="button" class="btn btn-sm" data-preset="estagio-clt">Estágio 6h + Alerta Fraude CLT</button>
-            <button type="button" class="btn btn-sm" data-preset="redacao-c5-sisu">Redação ENEM (C5 + Peso SISU 3)</button>
-            <button type="button" class="btn btn-sm" data-preset="estudo-demo-sm2">Simulado MIT (12 questões + SM-2)</button>
-          </div>
         </details>
 
         <div id="hub-filters" class="hub-category-filters" role="group" aria-label="Filtrar módulos por categoria">
@@ -400,13 +390,13 @@
             <button type="button" id="tab-basica" class="hub-card" data-tool="basica" data-group="basica" data-keywords="corte etario 31 marco vaga obrigatoria aee inclusao lbi tea autismo celular lei 15100">
               <span class="hub-card-kicker">09 · INCLUSÃO &amp; VAGA</span>
               <span class="hub-card-title">Corte 31/03, AEE &amp; Lei 15.100</span>
-              <span class="hub-card-desc">Define etapa escolar sem PII, audita inclusão/profissional de apoio sem taxa (ADI 5357) e exceções da Lei do Celular.</span>
+              <span class="hub-card-desc">Define a etapa escolar pela data de nascimento, audita inclusão/apoio sem taxa (ADI 5357) e exceções da Lei do Celular.</span>
               <span class="hub-card-cta">Consultar direitos →</span>
             </button>
             <button type="button" id="tab-escolas" class="hub-card" data-tool="escolas" data-group="basica" data-keywords="escolas censo escolar ideb 2025 aee acessibilidade biblioteca psicologo uf municipios">
               <span class="hub-card-kicker">10 · CENSO + IDEB</span>
               <span class="hub-card-title">Escolas Básicas por UF</span>
-              <span class="hub-card-desc">Busca 181.065 escolas por UF (shard local verificado via SHA-256) com IDEB 2025, sala AEE, acessibilidade e apoio.</span>
+              <span class="hub-card-desc">Busca 181.065 escolas por estado (baixadas sob demanda no navegador) com IDEB 2025, sala AEE, acessibilidade e apoio.</span>
               <span class="hub-card-cta">Buscar escolas →</span>
             </button>
             <button type="button" id="tab-material-escolar" class="hub-card" data-tool="material-escolar" data-group="basica" data-keywords="material escolar lista itens proibidos lei 12886 escola privada reajuste 9870 desistencia">
@@ -447,20 +437,20 @@
 
         <div class="hub-group" data-group-section="estudo">
           <div class="hub-group-head">
-            <h3>Estudo Offline Opt-In, SM-2 &amp; Redação ENEM Zero-AI</h3>
-            <p>Autoavaliação na Grade INEP sem IA, simulados offline verificados por SHA-256 e Caderno de Erros.</p>
+            <h3>Estudo Offline, Revisão &amp; Redação ENEM</h3>
+            <p>Autoavaliação na Grade do INEP, simulados offline sem cadastro e Caderno de Erros.</p>
           </div>
           <div class="hub-grid">
             <button type="button" id="tab-redacao" class="hub-card" data-tool="redacao" data-group="estudo" data-keywords="redacao enem inep competencia c5 proposta intervencao nota zero linter sisu">
-              <span class="hub-card-kicker">15 · REDAÇÃO ENEM ZERO-AI</span>
+              <span class="hub-card-kicker">15 · REDAÇÃO ENEM (INEP)</span>
               <span class="hub-card-title">Redação ENEM (Grade INEP &amp; SISU)</span>
-              <span class="hub-card-desc">Audita gatilhos de Nota Zero, pontua C1–C5 (5 elementos INEP), roda linter em RAM e mede o ganho no SISU.</span>
+              <span class="hub-card-desc">Confere causas de Nota Zero, pontua C1–C5 (5 elementos do INEP), checa estrutura do rascunho na hora e mede o ganho no SISU.</span>
               <span class="hub-card-cta">Avaliar redação →</span>
             </button>
-            <button type="button" id="tab-estudo" class="hub-card" data-tool="estudo" data-group="estudo" data-keywords="simulado estudo sm2 caderno de erros flashcards enem encceja etec pack indexeddb">
-              <span class="hub-card-kicker">16 · SIMULADO &amp; SM-2</span>
-              <span class="hub-card-title">Simulado Offline, Caderno de Erros &amp; SM-2</span>
-              <span class="hub-card-desc">Pratique offline com pacote MIT (12 itens), importe `.estudante-pack.json.gz` (SHA-256) e agende revisões SM-2.</span>
+            <button type="button" id="tab-estudo" class="hub-card" data-tool="estudo" data-group="estudo" data-keywords="simulado estudo sm2 revisao inteligente caderno de erros flashcards enem encceja etec pack">
+              <span class="hub-card-kicker">16 · SIMULADO &amp; REVISÃO</span>
+              <span class="hub-card-title">Simulado Offline, Caderno de Erros &amp; Revisão</span>
+              <span class="hub-card-desc">Pratique offline com o simulado de exemplo (12 itens), importe pacotes de questões e agende revisões inteligentes.</span>
               <span class="hub-card-cta">Abrir módulo de estudo →</span>
             </button>
           </div>
@@ -470,13 +460,13 @@
           <div>
             <strong>Agenda Estudantil 2027 (.ics) &amp; Ecossistema Irmão</strong>
             <div style="font-size:0.82rem;color:var(--ink-muted)">
-              Exporte marcos do ENEM/SISU/ENCCEJA/31-03 sem PII ou acesse simuladores complementares:
+              Exporte marcos do ENEM/SISU/ENCCEJA/31-03 sem dados pessoais ou acesse portais complementares:
             </div>
           </div>
           <div class="hub-utilities-links">
             <button type="button" id="btn-export-ics" class="btn btn-sm btn-primary">Exportar Calendário 2027 (.ics)</button>
-            <a href="https://vstiago.github.io/direitos-br/#educacao" class="btn btn-sm" target="_blank" rel="noopener noreferrer">direitos-br · Pé-de-Meia/CadÚnico ↗</a>
-            <a href="https://vstiago.github.io/mei-br/" class="btn btn-sm" target="_blank" rel="noopener noreferrer">mei-br · MEI &amp; Autônomos ↗</a>
+            <a href="https://vstiago.github.io/direitos-br/#educacao" class="btn btn-sm">direitos-br · Pé-de-Meia/CadÚnico →</a>
+            <a href="https://vstiago.github.io/mei-br/" class="btn btn-sm">mei-br · MEI &amp; Autônomos →</a>
           </div>
         </div>
 
@@ -493,9 +483,8 @@
           <details class="details-box">
             <summary>O estudante-br coleta CPF, NIS ou número de inscrição do ENEM?</summary>
             <p>
-              Não. Todos os cálculos e buscas rodam 100% localmente no navegador em modo Zero-PII
-              (LGPD-by-design), sem cadastro, cookies de rastreio ou envio de dados pessoais para
-              servidores.
+              Não. Todos os cálculos e buscas rodam 100% localmente no navegador, sem cadastro,
+              sem cookies de rastreio e sem envio de dados pessoais para servidores.
             </p>
           </details>
           <details class="details-box">
@@ -536,6 +525,9 @@
               Informe suas notas das últimas edições do ENEM. O motor escolhe automaticamente a
               melhor média ponderada elegível por opção de curso e compara com os cortes oficiais.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="sisu-eng-multi">SISU Multi-ENEM Engenharia (SP)</button>
+            </div>
             <div id="enem-editions-list"></div>
             <div style="margin-bottom:0.9rem">
               <button type="button" id="btn-add-enem" class="btn btn-sm">+ Adicionar edição ENEM</button>
@@ -661,6 +653,9 @@
               Classifique suas modalidades em cascata (sempre concorrendo primeiro em AC), verifique
               o teto de 1 salário mínimo per capita e gere seu checklist de matrícula.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="cotas-lb-ppi">Cotas Lei 14.723 (LB_PPI · 1 SM)</button>
+            </div>
             <div class="form-grid">
               <div class="field">
                 <label for="cotas-renda">Renda familiar bruta mensal (R$)</label>
@@ -708,6 +703,9 @@
               Simule elegibilidade no FIES Social (&lt;= 0,5 SM + CadÚnico) e FIES Regular (&lt;= 3 SM),
               teto semestral do Compromisso FIES e teto de amortização em 13% da renda.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="fies-social-med">FIES Social Medicina (CadÚnico)</button>
+            </div>
             <div class="form-grid">
               <div class="field"><label for="fies-mensalidade">Mensalidade integral (R$)</label><input id="fies-mensalidade" class="num-input" type="number" min="0" step="0.01" value="2400" /></div>
               <div class="field"><label for="fies-semestres">Semestres do curso</label><input id="fies-semestres" class="num-input" type="number" min="1" max="20" value="8" /></div>
@@ -787,6 +785,9 @@
               Confira limites de jornada, redução de 50% em dias de prova, recesso remunerado
               proporcional (sem adicional de 1/3) e 8 sinais objetivos de fraude trabalhista.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="estagio-clt">Estágio 6h + Alerta Fraude CLT</button>
+            </div>
             <div class="form-grid">
               <div class="field">
                 <label for="estagio-modalidade">Modalidade do estágio</label>
@@ -927,6 +928,9 @@
               14.723/2023 nos Institutos Federais (ensino integrado/subsequente) e verifique
               elegibilidade ao Programa Partiu IF (9º ano, ajuda de R$ 200/mês).
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="etec-pontuacao">Vestibulinho ETEC (+13% acrescida)</button>
+            </div>
             <div class="submode-bar" role="group" aria-label="Modo técnico">
               <button
                 type="button"
@@ -1119,6 +1123,9 @@
               Certificação pelo ENEM (Portarias INEP nº 7 e nº 15/2026), além de rotas EJA,
               PROEJA e Pé-de-Meia EJA.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="eja-enem-2026">Certificação ENEM Médio (Port. 7/2026)</button>
+            </div>
             <div class="submode-bar" role="group" aria-label="Modo EJA e Certificação">
               <button
                 type="button"
@@ -1261,6 +1268,9 @@
               Pé-de-Meia (80% mensal), confira afastamentos amparados por lei e valide cargas da Lei
               nº 14.945/2024.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="freq-pedemeia">Frequência 60/75/80% (Pé-de-Meia)</button>
+            </div>
             <div class="submode-bar" role="group" aria-label="Modo frequência e ensino médio">
               <button
                 type="button"
@@ -1415,7 +1425,7 @@
           <form id="form-basica" class="sheet calc-form">
             <h2>Corte Etário (31/03), Inclusão/AEE &amp; Lei do Celular</h2>
             <p class="sheet-lead">
-              Verifique a etapa exata pelo corte de 31/03 (Zero-PII: sem dia de nascimento nem nome),
+              Verifique a etapa exata pelo corte de 31/03 (sem nome nem dia de nascimento),
               direitos de Inclusão/AEE sem taxa extra (LBI/ADI 5357) e exceções da Lei nº 15.100/2025.
             </p>
             <div class="submode-bar" role="group" aria-label="Modo educação básica">
@@ -1543,6 +1553,9 @@
               (Lei nº 12.886/2013), marca/venda casada e excessos (CDC), ou consulte direitos em
               escolas privadas (Lei nº 9.870/1999).
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="material-abusivo">Lista Material Escolar c/ Itens Proibidos</button>
+            </div>
             <div class="submode-bar" role="group" aria-label="Modo material e escola privada">
               <button
                 type="button"
@@ -1712,14 +1725,14 @@
           <form id="form-escolas" class="sheet calc-form">
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem">
               <h2 style="margin:0">Buscador de Escolas Básicas</h2>
-              <span id="esc-download-status" class="badge badge-blue">Shard por UF sob demanda</span>
+              <span id="esc-download-status" class="badge badge-blue">Dados por estado sob demanda</span>
             </div>
             <p class="sheet-lead">
-              Consulte escolas do Censo Escolar + IDEB oficial baixando apenas o pacote do seu estado
-              (verificado via SHA-256 no navegador). Zero rastreamento, zero PII.
+              Consulte escolas do Censo Escolar + IDEB oficial baixando apenas os dados do seu
+              estado direto no navegador. Sem rastreamento e sem cadastro.
             </p>
             <div id="esc-shard-info" class="shard-status-bar">
-              <span>Selecione a UF para carregar o pacote estadual sob demanda.</span>
+              <span>Selecione o estado para carregar a lista de escolas sob demanda.</span>
               <button type="button" id="btn-esc-load" class="btn btn-sm">Carregar UF</button>
             </div>
             <div class="form-grid" style="margin-top:0.85rem">
@@ -1816,14 +1829,17 @@
         <div class="panel-grid">
           <form id="form-redacao" class="sheet calc-form">
             <div class="sheet-head">
-              <h2>Redação ENEM Zero-AI (Grade INEP &amp; SISU)</h2>
-              <span class="badge badge-green">Sem IA · RAM apenas</span>
+              <h2>Redação ENEM (Grade INEP &amp; SISU)</h2>
+              <span class="badge badge-green">100% local · Não salva texto</span>
             </div>
             <p class="sheet-lead">
               Audite causas de Nota Zero da Cartilha do Participante, pontue as 5 competências do
               INEP (C5 por contagem exata dos 5 elementos), simule o ganho na média ponderada do
-              SISU e rode opcionalmente o linter estrutural sem gravar nem enviar seu texto.
+              SISU e rode opcionalmente o verificador de estrutura sem gravar nem enviar seu texto.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="redacao-c5-sisu">Redação ENEM (C5 + Peso SISU 3)</button>
+            </div>
 
             <h3 class="fieldset-title">1. Verificação de Nota Zero (INEP)</h3>
             <div class="form-grid">
@@ -1899,7 +1915,7 @@
               <label class="check-row"><input id="redacao-c5-detalhamento" type="checkbox" /><span>Detalhamento ou exemplificação de um dos elementos acima (+40 pts)</span></label>
             </div>
 
-            <h3 class="fieldset-title">4. Pesos do Curso Alvo no SISU &amp; Linter Estrutural em RAM</h3>
+            <h3 class="fieldset-title">4. Pesos do Curso no SISU &amp; Conferência de Estrutura</h3>
             <div class="form-grid">
               <div class="field">
                 <label for="redacao-peso-l">Peso Linguagens</label>
@@ -1926,7 +1942,7 @@
                 <input id="redacao-meta" class="num-input" type="number" step="20" min="0" max="1000" value="920" />
               </div>
               <div class="field full">
-                <label for="redacao-rascunho">Rascunho opcional (linter RegEx apenas em memória RAM — nunca salvo nem enviado)</label>
+                <label for="redacao-rascunho">Rascunho opcional (analisado apenas na hora — nunca salvo nem enviado)</label>
                 <textarea
                   id="redacao-rascunho"
                   data-no-persist="true"
@@ -1934,7 +1950,7 @@
                   placeholder="Cole um rascunho sem nomes/CPF para checar linhas, parágrafos, conectivos C4, coloquialidades e repetições próximas…"
                 ></textarea>
                 <div style="margin-top:0.45rem;display:flex;gap:0.5rem;flex-wrap:wrap">
-                  <button type="button" id="btn-redacao-limpar-rascunho" class="btn btn-sm">Limpar rascunho da RAM</button>
+                  <button type="button" id="btn-redacao-limpar-rascunho" class="btn btn-sm">Limpar rascunho</button>
                 </div>
               </div>
             </div>
@@ -1951,18 +1967,20 @@
         <div class="panel-grid">
           <form id="form-estudo" class="sheet calc-form">
             <div class="sheet-head">
-              <h2>Simulado Offline, Caderno de Erros &amp; Revisão SM-2</h2>
-              <span id="estudo-status-badge" class="badge badge-blue">IndexedDB Zero-PII</span>
+              <h2>Simulado Offline, Caderno de Erros &amp; Revisão Inteligente</h2>
+              <span id="estudo-status-badge" class="badge badge-blue">Salvo só neste aparelho</span>
             </div>
             <p class="sheet-lead">
-              Pratique 100% offline com o pacote demonstrativo MIT (12 questões), importe um
-              arquivo <code>.estudante-pack.json.gz</code> ou <strong>crie seu próprio pacote</strong>
-              (formulário, CSV ou prompt BYO-AI + JSON) validado pela Lei nº 9.610/1998 e SHA-256.
+              Pratique 100% offline com o simulado de exemplo (12 questões), importe um pacote salvo
+              ou <strong>crie suas próprias questões</strong> (formulário, planilha CSV ou IA).
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="estudo-demo-sm2">Simulado de exemplo (12 questões + revisão)</button>
+            </div>
 
             <div class="submode-bar" role="group" aria-label="Modo de estudo">
               <button type="button" class="submode-btn is-active" aria-pressed="true" data-estudo-mode="simulado">Simulado</button>
-              <button type="button" class="submode-btn" aria-pressed="false" data-estudo-mode="sm2">Revisão SM-2</button>
+              <button type="button" class="submode-btn" aria-pressed="false" data-estudo-mode="sm2">Revisão Inteligente</button>
               <button type="button" class="submode-btn" aria-pressed="false" data-estudo-mode="caderno">Caderno de Erros</button>
               <button type="button" class="submode-btn" aria-pressed="false" data-estudo-mode="criar">Criar Pacote</button>
               <button type="button" class="submode-btn" aria-pressed="false" data-estudo-mode="pacotes">Pacotes &amp; Backup</button>
@@ -1971,10 +1989,10 @@
             <div class="estudo-pack-bar">
               <div class="estudo-pack-actions">
                 <button type="button" id="btn-estudo-demo" class="btn btn-primary btn-sm">
-                  Carregar Pacote Demo MIT (12 questões)
+                  Carregar Simulado de Exemplo (12 questões)
                 </button>
                 <label class="btn btn-sm" for="estudo-import-pack" style="cursor:pointer">
-                  Importar `.estudante-pack.json.gz`
+                  Importar pacote de questões (.json.gz)
                 </label>
                 <input id="estudo-import-pack" data-no-persist="true" type="file" accept=".gz,.json" hidden />
               </div>
@@ -1996,7 +2014,7 @@
 
             <div style="margin-top:0.85rem;display:flex;gap:0.5rem;flex-wrap:wrap">
               <button type="button" id="estudo-export-progresso" class="btn btn-sm">
-                Exportar Progresso Anônimo (.json)
+                Exportar Progresso (.json)
               </button>
               <label class="btn btn-sm" for="estudo-import-progresso" style="cursor:pointer">
                 Restaurar Progresso (.json)
@@ -2014,25 +2032,26 @@
 
     <footer class="site-footer no-print">
       <div class="wrap">
-        <strong>Ecossistema Aberto BR (Código MIT · Zero-PII)</strong>
+        <strong>Ecossistema Aberto BR (Gratuito e Código Aberto)</strong>
         <div class="ecosystem-grid">
-          <a class="ecosystem-link" href="https://vstiago.github.io/direitos-br/" target="_blank" rel="noopener">
-            <strong>direitos-br ↗</strong>
+          <a class="ecosystem-link" href="https://vstiago.github.io/direitos-br/">
+            <strong>direitos-br →</strong>
             <span>Benefícios sociais, CadÚnico, BPC, CLT/IRPF, Isenção ENEM e Pé-de-Meia EM.</span>
           </a>
-          <a class="ecosystem-link" href="https://vstiago.github.io/mei-br/" target="_blank" rel="noopener">
-            <strong>mei-br ↗</strong>
-            <span>Calculadoras offline Zero-PII para MEI, Anexo XI, LC 238/2026 e NFS-e.</span>
+          <a class="ecosystem-link" href="https://vstiago.github.io/mei-br/">
+            <strong>mei-br →</strong>
+            <span>Calculadoras gratuitas para MEI, faturamento, impostos, Livro-Caixa e notas fiscais.</span>
           </a>
-          <a class="ecosystem-link" href="https://github.com/vstiago/estudante-br" target="_blank" rel="noopener">
-            <strong>GitHub · PyPI · MCP v2 / WebMCP ↗</strong>
-            <span><code>uvx estudante-br</code> · servidor MCP <code>io.github.vstiago/estudante-br</code></span>
+          <a class="ecosystem-link" href="https://vstiago.github.io/atlas-risco-br/">
+            <strong>atlas-risco-br →</strong>
+            <span>Mapa de chuvas, áreas de alagamento, deslizamento, barragens e alertas INMET/CEMADEN.</span>
           </a>
         </div>
         <p style="margin:0;font-size:0.8rem;color:var(--ink-muted)">
           Plataforma cívica informativa sem fins lucrativos (16 módulos, Dossiê A4, Protocolo e Link/QR).
           Dados locais ficam exclusivamente no armazenamento deste navegador. Confirme editais específicos
           no Portal Acesso Único e na instituição de ensino.
+          <a href="https://vstiago.github.io/dev/">Código aberto e área técnica →</a>
         </p>
       </div>
     </footer>
@@ -2040,7 +2059,7 @@
     <dialog id="share-modal" class="share-modal no-print" aria-labelledby="share-modal-title">
       <div class="share-modal-card">
         <div class="share-modal-head">
-          <h3 id="share-modal-title">Compartilhar configuração (100% offline · Zero-PII)</h3>
+          <h3 id="share-modal-title">Compartilhar simulação (100% offline e privada)</h3>
           <button
             type="button"
             id="btn-close-share-modal"
@@ -2051,8 +2070,8 @@
           </button>
         </div>
         <p class="share-modal-note">
-          Seus parâmetros vão apenas no <code>#fragmento</code> deste endereço (nunca enviados a
-          servidores HTTP) e nenhum dado pessoal entra no link ou no QR Code.
+          Seus parâmetros vão apenas no endereço da página (nunca enviados para servidores) e
+          nenhum dado pessoal entra no link ou no QR Code.
         </p>
         <div id="share-qr-container" class="qr-preview-box"></div>
         <p id="share-qr-note" class="share-qr-note"></p>
@@ -2069,7 +2088,7 @@
         </div>
         <div class="share-card-section">
           <div class="share-card-head">
-            <strong>Cartão Visual PNG (Zero-PII · 100% offline)</strong>
+            <strong>Cartão Visual PNG (privado · 100% offline)</strong>
             <span>Gera imagem anônima no navegador com métricas principais, base legal e QR Code.</span>
           </div>
           <div class="share-card-actions">

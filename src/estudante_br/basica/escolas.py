@@ -208,6 +208,7 @@ class EscolasBuscaResult(BaseModel):
     ano_ideb: int
     total_escolas_uf: int
     total_escolas_filtradas: int
+    total_com_ideb: int = 0
     escolas: list[EscolaBasicaItem]
     alertas: list[str]
     citacoes_legais: list[LegalCitation]
@@ -409,6 +410,8 @@ def buscar_escolas_com_catalogo(
     if not items:
         alertas.append(f"Nenhuma escola encontrada em {shard_uf} para os filtros informados.")
 
+    total_com_ideb = sum(1 for row, *_ in matched if row[9] is not None)
+
     return EscolasBuscaResult(
         uf=shard_uf,
         origem_catalogo=origem_catalogo,
@@ -417,6 +420,7 @@ def buscar_escolas_com_catalogo(
         ano_ideb=int(shard_data.get("ano_ideb", 2025)),
         total_escolas_uf=len(rows),
         total_escolas_filtradas=len(matched),
+        total_com_ideb=total_com_ideb,
         escolas=items,
         alertas=alertas,
         citacoes_legais=_citacoes_escolas(),

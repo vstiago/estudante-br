@@ -26,10 +26,10 @@ FONT_REG_CANDIDATES = (
 
 CATEGORY_PALETTE: dict[str, dict[str, str]] = {
     "Ensino Superior": {
-        "accent": "#146341",
-        "soft": "#EAF5EF",
-        "ink": "#103E29",
-        "border": "#C6E2D2",
+        "accent": "#234FA8",
+        "soft": "#EAF0FB",
+        "ink": "#15336E",
+        "border": "#C2D3F4",
     },
     "Técnico & EJA": {
         "accent": "#184E8C",
@@ -134,7 +134,7 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
         "category": "Educação Básica",
         "headline": "Corte Etário 31/03, Vaga, AEE & Lei do Celular",
         "subtitle": (
-            "Regra de corte etário sem PII, exigibilidade de vaga (STF Tema 548), "
+            "Regra de corte etário sem dados pessoais, exigibilidade de vaga (STF Tema 548), "
             "Inclusão/AEE sem laudo prévio nem taxa extra (LBI) e Lei nº 15.100/2025."
         ),
         "pills": ["Corte Etário 31/03", "AEE & LBI (ADI 5357)", "Lei 15.100/2025"],
@@ -143,10 +143,10 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
         "category": "Educação Básica",
         "headline": "Buscador de Escolas Básicas (Censo + IDEB)",
         "subtitle": (
-            "Consulte escolas públicas e privadas por UF com shards verificados via "
-            "SHA-256, notas do IDEB, oferta de AEE, acessibilidade e equipe psicossocial."
+            "Consulte escolas públicas e privadas por estado com verificação de integridade, "
+            "notas do IDEB, oferta de AEE, acessibilidade e equipe psicossocial."
         ),
-        "pills": ["27 Shards por UF", "IDEB + Censo INEP", "Filtros AEE & Lei 13.935"],
+        "pills": ["27 UFs Offline", "IDEB + Censo INEP", "Filtros AEE & Lei 13.935"],
     },
     "material-escolar": {
         "category": "Educação Básica",
@@ -188,19 +188,19 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
         "category": "Estudo & Redação",
         "headline": "Redação ENEM: Grade INEP, Nota Zero & SISU",
         "subtitle": (
-            "Autoavaliação determinística Zero-AI nas 5 competências (C5 por 5 elementos), "
-            "linter estrutural em RAM e impacto exato na média ponderada do SISU."
+            "Autoavaliação oficial nas 5 competências (C5 por 5 elementos), "
+            "revisor estrutural no aparelho e impacto exato na média ponderada do SISU."
         ),
-        "pills": ["Zero-AI & Zero-PII", "C5 5 Elementos INEP", "Impacto Peso SISU"],
+        "pills": ["100% Privado", "C5 5 Elementos INEP", "Impacto Peso SISU"],
     },
     "estudo": {
         "category": "Estudo & Redação",
         "headline": "Simulado Offline, Caderno de Erros & SM-2",
         "subtitle": (
             "Pratique offline sem rastreamento com pacote demonstrativo MIT, importação "
-            ".estudante-pack.json.gz (SHA-256 + LDA) e algoritmo espaçado SuperMemo SM-2."
+            "de simulados compatíveis e algoritmo de revisão espaçada SuperMemo SM-2."
         ),
-        "pills": ["Algoritmo SM-2", "Auditoria LDA & SHA-256", "IndexedDB Zero-PII"],
+        "pills": ["Algoritmo SM-2", "Caderno de Erros", "Salvo no Aparelho"],
     },
 }
 
@@ -273,20 +273,20 @@ def render_og_card_png(slug: str, dest_path: Path) -> Path:
     draw.rounded_rectangle([62, 62, 72, OG_HEIGHT - 62], radius=5, fill=palette["accent"])
 
     # Header emblem + brand name
-    draw.rounded_rectangle([94, 62, 136, 104], radius=10, fill="#146341")
+    draw.rounded_rectangle([94, 62, 136, 104], radius=10, fill="#234FA8")
     f_emblem = pil_font.truetype(font_bold_path, 24)
     draw.text((106, 68), "E", font=f_emblem, fill="#FFFFFF")
 
     f_brand = pil_font.truetype(font_bold_path, 28)
     f_brand_sub = pil_font.truetype(font_reg_path, 16)
-    draw.text((150, 62), "estudante-br", font=f_brand, fill="#146341")
+    draw.text((150, 62), "estudante-br", font=f_brand, fill="#234FA8")
     draw.text((150, 94), "FERRAMENTA CÍVICA BRASILEIRA", font=f_brand_sub, fill="#556474")
 
-    # Right header badges (category + Zero-PII)
+    # Right header badges (category + Privacidade)
     f_badge = pil_font.truetype(font_bold_path, 17)
     pills_top = [
         (spec["category"].upper(), palette["soft"], palette["border"], palette["ink"]),
-        ("100% OFFLINE · ZERO-PII", "#EAF5EF", "#C6E2D2", "#103E29"),
+        ("100% OFFLINE · PRIVADO", "#EAF0FB", "#C2D3F4", "#15336E"),
     ]
     right_cursor = OG_WIDTH - 72
     for label, bg, border, fg in reversed(pills_top):

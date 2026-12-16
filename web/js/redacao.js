@@ -6,16 +6,15 @@
 import { detectPII, parseBigScaled } from "./money.js";
 
 export const AVISO_LEGAL_REDACAO =
-  "Autoavaliação determinística Zero-AI e Zero-PII baseada na Grade Específica da Redação " +
-  "do ENEM (INEP) e no Edital MEC/SESu nº 86/2026 (peso da redação no SISU). O linter " +
-  "estrutural opcional analisa apenas métricas mecânicas em memória RAM (nunca persistidas) " +
-  "e não substitui correção humana oficial nem avalia argumentação ou pertinência ao tema.";
+  "Autoavaliação baseada na Grade Específica da Redação do ENEM (INEP) e nas regras do SISU " +
+  "(Edital MEC/SESu nº 86/2026). A verificação de estrutura opcional analisa o rascunho " +
+  "apenas na tela do seu aparelho (sem salvar nem enviar seu texto) e não substitui " +
+  "correção humana oficial nem avalia argumentação ou pertinência ao tema.";
 
 export const AVISO_LIMITE_LINTER =
-  "Aviso de transparência Zero-AI: regras estáticas por RegEx medem apenas linhas, " +
-  "parágrafos, conectivos de abertura, marcas informais e repetição lexical próxima. " +
-  "Não avaliam profundidade argumentativa, repertório sociocultural produtivo, coerência " +
-  "semântica, fuga ao tema nem desvios sutis de norma culta.";
+  "O que esta conferência mede: apenas linhas estimadas, parágrafos, conectivos de abertura, " +
+  "expressões informais e palavras repetidas de perto. Ela não avalia argumentação, " +
+  "repertório sociocultural, fuga ao tema nem desvios sutis de gramática.";
 
 const OPERADORES_C4 = [
   "alem disso",
@@ -257,14 +256,14 @@ export function gerarRubricaByoAi(diag) {
       ? diag.c5_elementos_faltantes.join(", ")
       : "nenhum";
   return [
-    "=== Rubrica Oficial INEP — Autoavaliação Zero-PII (estudante-br) ===",
+    "=== Rubrica Oficial INEP — Autoavaliação Sem Dados Pessoais (estudante-br) ===",
     `Situação Nota Zero: ${zeroTxt}`,
     `Pontuação Atual Simulada: ${diag.nota_total}/1000 (Meta: ${diag.nota_redacao_meta}/1000)`,
     compVals,
     `C5 (5 elementos INEP): ${diag.c5_elementos_presentes}/5 | Faltantes: ${faltTxt}`,
     `Peso da Redação no SISU alvo: ${diag.peso_redacao_percentual.toFixed(2)}% (+${diag.impacto_por_elemento_c5_pontos.toFixed(2)} pts SISU por +40 pts)`,
     "",
-    "Instrução neutra para revisão externa (BYO-AI, sem enviar dados pessoais):",
+    "Instrução neutra para revisão externa (em IA de sua preferência, sem enviar dados pessoais):",
     "Avalie exclusivamente C1, C2, C3, C4 e C5 (0/40/80/120/160/200 por competência) " +
       "conforme a Grade Específica do INEP, listando desvios concretos e sugestões por " +
       "competência sem pedir nome, escola ou identificação.",

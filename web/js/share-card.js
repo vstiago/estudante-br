@@ -129,7 +129,7 @@ export function buildSafeCardPayload({
       competencia: safeComp,
       highlights: cleanHighlights,
       legalBasis:
-        safeLegal || "Base normativa oficial versionada em TOML · Consulte sempre os editais vigentes.",
+        safeLegal || "Base normativa oficial atualizada · Consulte sempre os editais vigentes.",
       qrUrl: safeUrl,
       routeLabel: `vstiago.github.io/estudante-br/${safeSlug}/`,
     },
@@ -150,8 +150,8 @@ function drawQrOnCanvas(ctx, url, boxX, boxY, boxSize) {
   const offsetX = boxX + Math.floor((boxSize - actual) / 2);
   const offsetY = boxY + Math.floor((boxSize - actual) / 2);
 
-  roundRect(ctx, boxX, boxY, boxSize, boxSize, 12, "#FFFFFF", "#C6E2D2", 2);
-  ctx.fillStyle = "#103E29";
+  roundRect(ctx, boxX, boxY, boxSize, boxSize, 12, "#FFFFFF", "#C2D3F4", 2);
+  ctx.fillStyle = "#15336E";
   for (let r = 0; r < matrix.size; r += 1) {
     for (let c = 0; c < matrix.size; c += 1) {
       if (matrix.modules[r][c]) {
@@ -183,7 +183,7 @@ export function renderResultCardToCanvas(canvas, payload, { format = "square" } 
 
   const pad = isLandscape ? 32 : 44;
   roundRect(ctx, pad, pad, width - pad * 2, height - pad * 2, 22, "#FFFFFF", "#E2DACB", 2);
-  roundRect(ctx, pad + 24, pad + 26, 8, height - (pad + 26) * 2, 4, "#146341", null);
+  roundRect(ctx, pad + 24, pad + 26, 8, height - (pad + 26) * 2, 4, "#234FA8", null);
 
   const x0 = pad + 52;
   const innerRight = width - pad - 36;
@@ -192,17 +192,17 @@ export function renderResultCardToCanvas(canvas, payload, { format = "square" } 
   // Brand header
   ctx.textBaseline = "top";
   ctx.font = `700 ${isLandscape ? 26 : 30}px ${serif}`;
-  ctx.fillStyle = "#146341";
+  ctx.fillStyle = "#234FA8";
   ctx.fillText("estudante-br", x0, pad + 28);
 
   // Badges on right
   const badgeText = payload.competencia
-    ? `ZERO-PII · ${payload.competencia.toUpperCase()}`
-    : "100% OFFLINE · ZERO-PII";
+    ? `SEM CADASTRO · ${payload.competencia.toUpperCase()}`
+    : "100% OFFLINE · PRIVADO";
   ctx.font = `700 ${isLandscape ? 16 : 18}px ${sans}`;
   const bw = ctx.measureText(badgeText).width + 28;
-  roundRect(ctx, innerRight - bw, pad + 26, bw, 36, 18, "#EAF5EF", "#C6E2D2", 2);
-  ctx.fillStyle = "#103E29";
+  roundRect(ctx, innerRight - bw, pad + 26, bw, 36, 18, "#EAF0FB", "#C2D3F4", 2);
+  ctx.fillStyle = "#15336E";
   ctx.fillText(badgeText, innerRight - bw + 14, pad + 35);
 
   ctx.font = `600 ${isLandscape ? 18 : 20}px ${sans}`;
@@ -249,7 +249,7 @@ export function renderResultCardToCanvas(canvas, payload, { format = "square" } 
     drawQrOnCanvas(ctx, payload.qrUrl, qrX, qrY, qrSize);
     ctx.font = `600 14px ${sans}`;
     ctx.fillStyle = "#556474";
-    ctx.fillText("Abrir simulação (#fragmento)", qrX, qrY + qrSize + 10);
+    ctx.fillText("Abrir simulação no navegador", qrX, qrY + qrSize + 10);
 
     const fy = height - pad - 56;
     ctx.strokeStyle = "#E2DACB";
@@ -260,7 +260,7 @@ export function renderResultCardToCanvas(canvas, payload, { format = "square" } 
     ctx.stroke();
 
     ctx.font = `600 17px ${sans}`;
-    ctx.fillStyle = "#146341";
+    ctx.fillStyle = "#234FA8";
     ctx.fillText(payload.routeLabel, x0, fy);
     ctx.font = `400 16px ${sans}`;
     ctx.fillStyle = "#556474";
@@ -279,7 +279,7 @@ export function renderResultCardToCanvas(canvas, payload, { format = "square" } 
 
     const textW = contentW - qrSize - 24;
     ctx.font = `600 22px ${sans}`;
-    ctx.fillStyle = "#103E29";
+    ctx.fillStyle = "#15336E";
     ctx.fillText("Base normativa & privacidade", x0, footerTop + 6);
 
     ctx.font = `400 20px ${sans}`;
@@ -292,11 +292,11 @@ export function renderResultCardToCanvas(canvas, payload, { format = "square" } 
     }
 
     ctx.font = `700 20px ${sans}`;
-    ctx.fillStyle = "#146341";
+    ctx.fillStyle = "#234FA8";
     ctx.fillText(payload.routeLabel, x0, footerTop + qrSize - 46);
     ctx.font = `400 18px ${sans}`;
     ctx.fillStyle = "#556474";
-    ctx.fillText("Zero-PII · Sem cadastro · Licença MIT", x0, footerTop + qrSize - 20);
+    ctx.fillText("Privado · Sem cadastro · Código aberto", x0, footerTop + qrSize - 20);
   }
 
   return canvas;
