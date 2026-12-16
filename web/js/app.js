@@ -393,7 +393,7 @@ function checkTextFieldPII(fields) {
     if (!value) continue;
     const hits = detectPII(value);
     if (hits.length > 0) {
-      return `Possível dado pessoal (${hits.join(", ")}) detectado em "${label}" e bloqueado pela política Zero-PII.`;
+      return `Possível dado pessoal (${hits.join(", ")}) detectado em "${label}". Remova dados pessoais para continuar.`;
     }
   }
   return null;
@@ -547,6 +547,7 @@ class EstudanteApp {
         } else {
           window.localStorage.setItem(THEME_KEY, valid);
         }
+        window.localStorage.removeItem(LEGACY_THEME_KEY);
       } catch {
         // ignore
       }
@@ -3181,7 +3182,7 @@ class EstudanteApp {
           <div class="kpi-box"><div class="kpi-label">Ofertas filtradas</div><div class="kpi-val">${esc(res.total_ofertas_filtradas.toLocaleString("pt-BR"))}</div></div>
           <div class="kpi-box"><div class="kpi-label">Exibidas</div><div class="kpi-val">${esc(String(res.ofertas.length))}</div></div>
           <div class="kpi-box"><div class="kpi-label">Censo INEP</div><div class="kpi-val">${esc(String(res.ano_censo))}</div></div>
-          <div class="kpi-box"><div class="kpi-label">Privacidade</div><div class="kpi-val">Zero-PII</div></div>
+          <div class="kpi-box"><div class="kpi-label">Privacidade</div><div class="kpi-val">Sem cadastro</div></div>
         </div>
         ${renderAlerts(res.alertas, "alert-amber")}
         <div class="offer-list">${cards}</div>
@@ -4202,7 +4203,7 @@ class EstudanteApp {
       if (pii.length > 0) {
         this.estudoBuilderFeedback = {
           kind: "red",
-          text: `Questão bloqueada pela política Zero-PII (${pii.join(", ")}).`,
+          text: `Questão bloqueada por conter possível dado pessoal (${pii.join(", ")}).`,
         };
         await this.renderEstudo();
         return;
@@ -4257,7 +4258,7 @@ class EstudanteApp {
           this.triggerFileDownload(enc.gzBytes, enc.filename, "application/gzip");
           this.estudoBuilderFeedback = {
             kind: "green",
-            text: `Pacote ${enc.filename} baixado (${enc.size_bytes} bytes · SHA-256 ${enc.sha256_gzip.slice(0, 12)}…).`,
+            text: `Pacote ${enc.filename} baixado (${enc.size_bytes} bytes · integridade verificada).`,
           };
           await this.renderEstudo();
           return;
@@ -4269,7 +4270,7 @@ class EstudanteApp {
         this.estudoBuilderFeedback = null;
         const badge = document.getElementById("estudo-status-badge");
         if (badge) {
-          badge.textContent = `Criado: ${pack.pack_id} (${pack.questions.length} itens · SHA-256 ✓)`;
+          badge.textContent = `Criado: ${pack.pack_id} (${pack.questions.length} itens · verificado ✓)`;
           badge.className = "badge badge-green";
         }
         this.setEstudoMode("simulado");
@@ -4486,7 +4487,7 @@ class EstudanteApp {
           paramsLines,
           resultLines,
           legalNotice:
-            "Simulação informativa Zero-PII (https://vstiago.github.io/estudante-br/). Confirme editais oficiais.",
+            "Simulação informativa sem dados pessoais (https://vstiago.github.io/estudante-br/). Confirme editais oficiais.",
         });
         return this.copyText(txt);
       },
@@ -4586,14 +4587,14 @@ class EstudanteApp {
       qrContainer.replaceChildren();
       if (qrNote) {
         qrNote.textContent =
-          "Link bloqueado pela política Zero-PII ou configuração longa demais. Limpe dados pessoais antes de compartilhar.";
+          "Link bloqueado por conter dados pessoais ou configuração longa demais. Limpe nomes/CPF antes de compartilhar.";
       }
     } else {
       urlInput.value = shareUrl;
       const res = renderShareQrInto(qrContainer, shareUrl, { size: 172 });
       if (qrNote) {
         qrNote.textContent = res.ok
-          ? "QR Code offline gerado no navegador (ISO/IEC 18004) usando apenas #fragmento sem envio a servidores."
+          ? "QR Code offline gerado no navegador usando apenas o link local sem envio a servidores."
           : res.error || "";
       }
     }

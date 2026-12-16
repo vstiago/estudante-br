@@ -256,14 +256,14 @@ export function gerarRubricaByoAi(diag) {
       ? diag.c5_elementos_faltantes.join(", ")
       : "nenhum";
   return [
-    "=== Rubrica Oficial INEP — Autoavaliação Zero-PII (estudante-br) ===",
+    "=== Rubrica Oficial INEP — Autoavaliação Sem Dados Pessoais (estudante-br) ===",
     `Situação Nota Zero: ${zeroTxt}`,
     `Pontuação Atual Simulada: ${diag.nota_total}/1000 (Meta: ${diag.nota_redacao_meta}/1000)`,
     compVals,
     `C5 (5 elementos INEP): ${diag.c5_elementos_presentes}/5 | Faltantes: ${faltTxt}`,
     `Peso da Redação no SISU alvo: ${diag.peso_redacao_percentual.toFixed(2)}% (+${diag.impacto_por_elemento_c5_pontos.toFixed(2)} pts SISU por +40 pts)`,
     "",
-    "Instrução neutra para revisão externa (BYO-AI, sem enviar dados pessoais):",
+    "Instrução neutra para revisão externa (em IA de sua preferência, sem enviar dados pessoais):",
     "Avalie exclusivamente C1, C2, C3, C4 e C5 (0/40/80/120/160/200 por competência) " +
       "conforme a Grade Específica do INEP, listando desvios concretos e sugestões por " +
       "competência sem pedir nome, escola ou identificação.",

@@ -168,7 +168,6 @@
                 </div>
               </a>
               <div class="badges-row">
-                <span class="badge badge-blue" id="active-version-badge">Carregando ano…</span>
                 <span class="badge" id="catalog-status-badge">Carregando catálogo SISU…</span>
               </div>
             </div>
@@ -181,7 +180,7 @@
             </div>
             <details class="privacy-popover" id="privacy-popover">
               <summary class="btn btn-sm">Privacidade</summary>
-              <div class="privacy-popover-card" role="status" aria-live="polite">
+              <div class="privacy-popover-card">
                 <strong>Seus dados ficam só neste aparelho</strong>
                 <span>
                   Nenhum valor digitado é enviado pela internet e não há cadastro nem cookies de rastreio.
@@ -189,7 +188,7 @@
                 <button type="button" class="btn btn-sm btn-danger-ghost" id="btn-clear-local">
                   Apagar meus dados locais
                 </button>
-                <span id="privacy-feedback" class="badge badge-green" hidden></span>
+                <span id="privacy-feedback" class="badge badge-green" role="status" aria-live="polite" hidden></span>
               </div>
             </details>
           </div>
@@ -456,22 +455,6 @@
           </div>
         </div>
 
-        <details id="hub-presets" class="presets-disclosure">
-          <summary>Cenários prontos (1 clique para testar sem digitar do zero)</summary>
-          <div class="preset-grid">
-            <button type="button" class="btn btn-sm" data-preset="sisu-eng-multi">SISU Multi-ENEM Engenharia (SP)</button>
-            <button type="button" class="btn btn-sm" data-preset="cotas-lb-ppi">Cotas Lei 14.723 (LB_PPI · 1 SM)</button>
-            <button type="button" class="btn btn-sm" data-preset="fies-social-med">FIES Social Medicina (CadÚnico)</button>
-            <button type="button" class="btn btn-sm" data-preset="etec-pontuacao">Vestibulinho ETEC (+13% acrescida)</button>
-            <button type="button" class="btn btn-sm" data-preset="eja-enem-2026">Certificação ENEM Médio (Port. 7/2026)</button>
-            <button type="button" class="btn btn-sm" data-preset="freq-pedemeia">Frequência 60/75/80% (Pé-de-Meia)</button>
-            <button type="button" class="btn btn-sm" data-preset="material-abusivo">Lista Material Escolar c/ Itens Proibidos</button>
-            <button type="button" class="btn btn-sm" data-preset="estagio-clt">Estágio 6h + Alerta Fraude CLT</button>
-            <button type="button" class="btn btn-sm" data-preset="redacao-c5-sisu">Redação ENEM (C5 + Peso SISU 3)</button>
-            <button type="button" class="btn btn-sm" data-preset="estudo-demo-sm2">Simulado de exemplo (12 questões + revisão)</button>
-          </div>
-        </details>
-
         <div class="hub-utilities">
           <div>
             <strong>Agenda Estudantil 2027 (.ics) &amp; Ecossistema Irmão</strong>
@@ -541,6 +524,9 @@
               Informe suas notas das últimas edições do ENEM. O motor escolhe automaticamente a
               melhor média ponderada elegível por opção de curso e compara com os cortes oficiais.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="sisu-eng-multi">SISU Multi-ENEM Engenharia (SP)</button>
+            </div>
             <div id="enem-editions-list"></div>
             <div style="margin-bottom:0.9rem">
               <button type="button" id="btn-add-enem" class="btn btn-sm">+ Adicionar edição ENEM</button>
@@ -666,6 +652,9 @@
               Classifique suas modalidades em cascata (sempre concorrendo primeiro em AC), verifique
               o teto de 1 salário mínimo per capita e gere seu checklist de matrícula.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="cotas-lb-ppi">Cotas Lei 14.723 (LB_PPI · 1 SM)</button>
+            </div>
             <div class="form-grid">
               <div class="field">
                 <label for="cotas-renda">Renda familiar bruta mensal (R$)</label>
@@ -713,6 +702,9 @@
               Simule elegibilidade no FIES Social (&lt;= 0,5 SM + CadÚnico) e FIES Regular (&lt;= 3 SM),
               teto semestral do Compromisso FIES e teto de amortização em 13% da renda.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="fies-social-med">FIES Social Medicina (CadÚnico)</button>
+            </div>
             <div class="form-grid">
               <div class="field"><label for="fies-mensalidade">Mensalidade integral (R$)</label><input id="fies-mensalidade" class="num-input" type="number" min="0" step="0.01" value="2400" /></div>
               <div class="field"><label for="fies-semestres">Semestres do curso</label><input id="fies-semestres" class="num-input" type="number" min="1" max="20" value="8" /></div>
@@ -792,6 +784,9 @@
               Confira limites de jornada, redução de 50% em dias de prova, recesso remunerado
               proporcional (sem adicional de 1/3) e 8 sinais objetivos de fraude trabalhista.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="estagio-clt">Estágio 6h + Alerta Fraude CLT</button>
+            </div>
             <div class="form-grid">
               <div class="field">
                 <label for="estagio-modalidade">Modalidade do estágio</label>
@@ -932,6 +927,9 @@
               14.723/2023 nos Institutos Federais (ensino integrado/subsequente) e verifique
               elegibilidade ao Programa Partiu IF (9º ano, ajuda de R$ 200/mês).
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="etec-pontuacao">Vestibulinho ETEC (+13% acrescida)</button>
+            </div>
             <div class="submode-bar" role="group" aria-label="Modo técnico">
               <button
                 type="button"
@@ -1124,6 +1122,9 @@
               Certificação pelo ENEM (Portarias INEP nº 7 e nº 15/2026), além de rotas EJA,
               PROEJA e Pé-de-Meia EJA.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="eja-enem-2026">Certificação ENEM Médio (Port. 7/2026)</button>
+            </div>
             <div class="submode-bar" role="group" aria-label="Modo EJA e Certificação">
               <button
                 type="button"
@@ -1266,6 +1267,9 @@
               Pé-de-Meia (80% mensal), confira afastamentos amparados por lei e valide cargas da Lei
               nº 14.945/2024.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="freq-pedemeia">Frequência 60/75/80% (Pé-de-Meia)</button>
+            </div>
             <div class="submode-bar" role="group" aria-label="Modo frequência e ensino médio">
               <button
                 type="button"
@@ -1420,7 +1424,7 @@
           <form id="form-basica" class="sheet calc-form">
             <h2>Corte Etário (31/03), Inclusão/AEE &amp; Lei do Celular</h2>
             <p class="sheet-lead">
-              Verifique a etapa exata pelo corte de 31/03 (Zero-PII: sem dia de nascimento nem nome),
+              Verifique a etapa exata pelo corte de 31/03 (sem nome nem dia de nascimento),
               direitos de Inclusão/AEE sem taxa extra (LBI/ADI 5357) e exceções da Lei nº 15.100/2025.
             </p>
             <div class="submode-bar" role="group" aria-label="Modo educação básica">
@@ -1548,6 +1552,9 @@
               (Lei nº 12.886/2013), marca/venda casada e excessos (CDC), ou consulte direitos em
               escolas privadas (Lei nº 9.870/1999).
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="material-abusivo">Lista Material Escolar c/ Itens Proibidos</button>
+            </div>
             <div class="submode-bar" role="group" aria-label="Modo material e escola privada">
               <button
                 type="button"
@@ -1829,6 +1836,9 @@
               INEP (C5 por contagem exata dos 5 elementos), simule o ganho na média ponderada do
               SISU e rode opcionalmente o verificador de estrutura sem gravar nem enviar seu texto.
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="redacao-c5-sisu">Redação ENEM (C5 + Peso SISU 3)</button>
+            </div>
 
             <h3 class="fieldset-title">1. Verificação de Nota Zero (INEP)</h3>
             <div class="form-grid">
@@ -1963,6 +1973,9 @@
               Pratique 100% offline com o simulado de exemplo (12 questões), importe um pacote salvo
               ou <strong>crie suas próprias questões</strong> (formulário, planilha CSV ou IA).
             </p>
+            <div class="preset-row" aria-label="Exemplo pronto">
+              <button type="button" class="btn btn-sm" data-preset="estudo-demo-sm2">Simulado de exemplo (12 questões + revisão)</button>
+            </div>
 
             <div class="submode-bar" role="group" aria-label="Modo de estudo">
               <button type="button" class="submode-btn is-active" aria-pressed="true" data-estudo-mode="simulado">Simulado</button>

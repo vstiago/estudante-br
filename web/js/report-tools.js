@@ -108,7 +108,7 @@ export function buildPlainTextSummary({
   const parts = [];
   parts.push(`=== ${cleanText(title) || "estudante-br"} ===`);
   if (competencia) parts.push(`Competência normativa: ${cleanText(competencia)}`);
-  parts.push("Garantia Zero-PII: nenhum CPF, NIS, matrícula ou nome pessoal incluído.");
+  parts.push("Garantia de privacidade: nenhum CPF, NIS, matrícula ou nome pessoal incluído.");
   parts.push("");
 
   if (Array.isArray(paramsLines) && paramsLines.length > 0) {
@@ -248,13 +248,13 @@ const PROTOCOL_CHANNELS = {
   },
   redacao: {
     destinatario: "Ao Participante / Coordenação Pedagógica / Estudo Autônomo ENEM",
-    assunto: "Autoavaliação Zero-AI da Redação ENEM (Grade INEP C1-C5) e Impacto na Média Ponderada SISU",
+    assunto: "Autoavaliação Offline da Redação ENEM (Grade INEP C1-C5) e Impacto na Média Ponderada SISU",
     canal: "Checklist de Revisão Pessoal / Edital MEC-INEP & Portal Acesso Único SISU",
   },
   estudo: {
-    destinatario: "Ao Caderno de Erros Pessoal Zero-PII / Plano Semanal de Revisão Espaçada",
-    assunto: "Relatório Anônimo de Simulado Offline, Lacunas por Disciplina e Agenda SM-2",
-    canal: "Biblioteca Local IndexedDB / Backup JSON Sem Dados Pessoais",
+    destinatario: "Ao Caderno de Erros Pessoal / Plano Semanal de Revisão Espaçada",
+    assunto: "Relatório Anônimo de Simulado Offline, Lacunas por Disciplina e Agenda de Revisão",
+    canal: "Armazenamento Local do Navegador / Backup Sem Dados Pessoais",
   },
 };
 
@@ -432,7 +432,7 @@ export function populatePrintDossier({
     brandRow.className = "print-brand-row";
 
     const brandTitle = doc.createElement("strong");
-    brandTitle.textContent = "estudante-br · Dossiê Estudantil (Zero-PII)";
+    brandTitle.textContent = "estudante-br · Dossiê Estudantil (Sem Cadastro)";
     const brandCategory = doc.createElement("span");
     brandCategory.textContent = cleanText(category) || "Simulador Cívico Offline";
     brandRow.append(brandTitle, brandCategory);
@@ -446,7 +446,7 @@ export function populatePrintDossier({
     const metaParts = [];
     if (competencia) metaParts.push(`Tabela normativa: ${cleanText(competencia)}`);
     if (generatedAtLabel) metaParts.push(`Emitido localmente em ${cleanText(generatedAtLabel)}`);
-    metaParts.push("Zero-PII: sem CPF, NIS, matrícula ou envio a servidores");
+    metaParts.push("100% no seu aparelho: sem CPF, NIS, matrícula ou envio a servidores");
     meta.textContent = metaParts.join(" · ");
 
     const nodes = [brandRow, h2, meta];
@@ -487,7 +487,7 @@ export function populatePrintDossier({
       "Ferramenta cívica informativa sem fins lucrativos. Não substitui edital oficial, comissão de matrícula ou orientação jurídica.";
     const privacyP = doc.createElement("p");
     privacyP.textContent =
-      "Garantia Zero-PII: nenhum CPF, NIS, matrícula ou dado pessoal é incluído neste dossiê ou no QR Code.";
+      "Garantia de privacidade: nenhum CPF, NIS, matrícula ou dado pessoal é incluído neste dossiê ou no QR Code.";
     noteWrap.append(legalP, privacyP);
     nodes.push(noteWrap);
 
@@ -497,7 +497,7 @@ export function populatePrintDossier({
       try {
         const svg = createQrSvgElement(doc, shareUrl, {
           size: 110,
-          label: "QR Code offline com configuração sem PII no estudante-br",
+          label: "QR Code offline com configuração sem dados pessoais no estudante-br",
         });
         const caption = doc.createElement("div");
         caption.className = "print-qr-caption";
@@ -505,7 +505,7 @@ export function populatePrintDossier({
         capTitle.textContent = "Reabrir esta configuração";
         const capDesc = doc.createElement("span");
         capDesc.textContent =
-          "Escaneie para carregar os mesmos filtros offline (via #fragmento sem envio a servidores).";
+          "Escaneie para carregar os mesmos filtros offline (salvos no próprio link, sem envio a servidores).";
         caption.append(capTitle, capDesc);
         qrBox.append(svg, caption);
       } catch {
@@ -528,7 +528,7 @@ export function renderShareQrInto(containerEl, shareUrl, { size = 160 } = {}) {
   try {
     const svg = createQrSvgElement(doc, shareUrl, {
       size,
-      label: "QR Code com configuração Zero-PII do estudante-br",
+      label: "QR Code sem dados pessoais do estudante-br",
     });
     containerEl.replaceChildren(svg);
     return { ok: true, error: null };
@@ -616,10 +616,10 @@ export function buildEstudanteCalendarIcs({ year = 2027 } = {}) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//estudante-br//Agenda Estudantil Zero-PII//PT",
+    "PRODID:-//estudante-br//Agenda Estudantil Sem Dados Pessoais//PT",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    `X-WR-CALNAME:estudante-br Agenda Estudantil ${y} (Zero-PII)`,
+    `X-WR-CALNAME:estudante-br Agenda Estudantil ${y}`,
   ];
 
   for (const ev of events) {
@@ -871,7 +871,7 @@ const COMPANION_MAP = {
   redacao: {
     internal: [
       { slug: "sisu", label: "Testar impacto no Simulador SISU", desc: "Aplique sua meta de redação nos pesos reais de cada IES e curso." },
-      { slug: "estudo", label: "Revisar Linguagens & C5 no SM-2", desc: "Pratique coesão e proposta de intervenção no modo offline." },
+      { slug: "estudo", label: "Revisar Linguagens & C5 no Estudo Offline", desc: "Pratique coesão e proposta de intervenção no modo offline." },
     ],
     external: [
       {

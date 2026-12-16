@@ -334,8 +334,8 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             (
                 "Preciso informar a data de nascimento completa da criança para ver o "
                 "corte etário?",
-                "Não. Por proteção Zero-PII, basta informar mês, ano ou se faz 4 ou 6 anos até "
-                "31 de março do ano letivo (Resolução CNE/CEB nº 2/2018).",
+                "Não. Por privacidade (sem dados pessoais), basta informar mês, ano ou se faz 4 ou "
+                "6 anos até 31 de março do ano letivo (Resolução CNE/CEB nº 2/2018).",
             ),
             (
                 "A escola privada pode cobrar taxa extra por profissional de apoio ou "
@@ -368,8 +368,8 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         faqs=(
             (
                 "Por que o buscador de escolas baixa apenas o estado (UF) selecionado?",
-                "O Brasil possui mais de 180 mil escolas; particionar em 27 shards por UF evita "
-                "sobrecarregar seu celular e valida cada download via SHA-256.",
+                "O Brasil possui mais de 180 mil escolas; baixar por estado evita sobrecarregar "
+                "seu celular e verifica automaticamente a integridade dos dados.",
             ),
             (
                 "Quais filtros de inclusão e infraestrutura existem na busca escolar?",
@@ -410,8 +410,8 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             ),
             (
                 "O texto da lista colada no auditor sai do meu navegador?",
-                "Não. A verificação usa regras locais em JavaScript com filtro Zero-PII que "
-                "bloqueia telefones, e-mails, CPFs e nomes antes de gerar minutas ao PROCON.",
+                "Não. A verificação roda no próprio navegador e remove ou bloqueia "
+                "telefones, e-mails, CPFs e nomes antes de gerar minutas ao PROCON.",
             ),
         ),
     ),
@@ -515,14 +515,14 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ),
     ToolPageSpec(
         slug="redacao",
-        short_title="Redação ENEM Zero-AI (5 Competências INEP & SISU)",
+        short_title="Redação ENEM Offline (5 Competências INEP & SISU)",
         category="Estudo & Redação",
         title="Redação ENEM: Grade INEP, Nota Zero e Impacto no SISU — estudante-br",
         description=(
             "Audite gatilhos de Nota Zero (<= 7 linhas), calcule C1 a C5 (5 elementos INEP), "
-            "meça o impacto na média do SISU e rode linter estrutural em RAM sem IA."
+            "meça o impacto na média do SISU e cheque a estrutura do texto sem usar IA."
         ),
-        og_alt="Redação ENEM Zero-AI: Grade INEP C1-C5, Nota Zero e SISU — estudante-br",
+        og_alt="Redação ENEM Offline: Grade INEP C1-C5, Nota Zero e SISU — estudante-br",
         legal_summary=(
             "Grade Específica de Correção da Redação do ENEM (INEP / Cartilha do Participante) "
             "e Edital MEC/SESu nº 86/2026 (eliminação de edição com redação zero no SISU)."
@@ -530,9 +530,9 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         faqs=(
             (
                 "O auditor de Redação ENEM envia meu rascunho para alguma IA externa?",
-                "Não. Toda a autoavaliação funciona 100% offline e sem IA; o linter estrutural "
-                "opcional analisa o texto apenas na RAM do navegador e nunca o grava ou "
-                "exporta.",
+                "Não. Toda a autoavaliação funciona 100% offline e sem IA; a conferência "
+                "estrutural opcional analisa o texto apenas na memória temporária e nunca o "
+                "grava ou exporta.",
             ),
             (
                 "Como funciona a pontuação da Competência 5 (Proposta de Intervenção)?",
@@ -549,24 +549,24 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ),
     ToolPageSpec(
         slug="estudo",
-        short_title="Simulados Offline, Caderno de Erros & Revisão SM-2",
+        short_title="Simulados Offline, Caderno de Erros & Revisão Inteligente",
         category="Estudo & Redação",
-        title="Simulados Offline, Caderno de Erros e SM-2 Zero-PII — estudante-br",
+        title="Simulados Offline, Caderno de Erros e Revisão — estudante-br",
         description=(
             "Resolva simulados offline sem cadastro com pacote autoral MIT, crie pacotes por "
-            "formulário/CSV/BYO-AI ou importe .estudante-pack.json.gz com revisão SM-2 local."
+            "formulário, planilha ou IA ou importe .estudante-pack.json.gz no navegador."
         ),
-        og_alt="Simulados Offline, Caderno de Erros e SM-2 Zero-PII — estudante-br",
+        og_alt="Simulados Offline, Caderno de Erros e Revisão — estudante-br",
         legal_summary=(
-            "Algoritmo SuperMemo SM-2 local em IndexedDB Zero-PII e especificação "
+            "Algoritmo local de revisão espaçada no navegador e especificação "
             ".estudante-pack.json.gz com auditoria de licenças pela Lei nº 9.610/1998 (LDA)."
         ),
         faqs=(
             (
                 "Como criar ou encontrar novos pacotes .estudante-pack.json.gz?",
                 "Na aba Criar Pacote você pode montar questões no formulário, importar planilha "
-                "CSV ou copiar o Prompt BYO-AI para gerar questões inéditas na sua IA e colar o "
-                "JSON direto; na aba Pacotes & Backup há links para bancos abertos auditados "
+                "CSV ou copiar o roteiro para gerar questões inéditas na sua IA e colar o "
+                "arquivo gerado; em Pacotes & Backup há links para bancos abertos auditados "
                 "(maritaca-ai/enem, Alvorada-bench, BLUEX-v2) e notebook Google Colab 1-clique.",
             ),
             (
@@ -575,13 +575,13 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
                 "sob licença MIT; provas externas seguem o formato opt-in .estudante-pack.json.gz.",
             ),
             (
-                "Como o algoritmo SM-2 organiza meu Caderno de Erros offline?",
-                "Itens avaliados com qualidade abaixo de 3 retornam ao Caderno de Erros com "
-                "revisão em 1 dia; acertos expandem o intervalo conforme o Ease Factor >= 1,30.",
+                "Como a revisão inteligente organiza meu Caderno de Erros offline?",
+                "Questões em que você tiver dificuldade retornam ao Caderno de Erros para "
+                "revisão no dia seguinte; acertos ampliam o intervalo de retorno progressivamente.",
             ),
             (
                 "Como exportar ou apagar todo o meu histórico de estudo do navegador?",
-                "Você pode exportar ou restaurar um JSON anônimo a qualquer momento ou limpar "
+                "Você pode exportar ou restaurar um backup anônimo a qualquer momento ou limpar "
                 "tudo com o botão 'Apagar meus dados locais' no topo da página.",
             ),
         ),
