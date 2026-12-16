@@ -724,7 +724,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/pe-de-meia-licenciaturas/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "Pé-de-Meia EM / CadÚnico no direitos-br ↗",
         desc: "Consulte elegibilidade ao Pé-de-Meia para ensino médio integrado.",
       },
@@ -780,7 +780,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/passe-livre-pcd/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "BPC/LOAS & Auxílio-Inclusão no direitos-br ↗",
         desc: "Simule direitos socioeconômicos para estudantes PcD / TEA.",
       },
@@ -876,7 +876,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/prouni-fies/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "Isenção ENEM & CadÚnico no direitos-br ↗",
         desc: "Confira regras de isenção da taxa do ENEM e ENCCEJA.",
       },
@@ -890,7 +890,7 @@ const COMPANION_MAP = {
     external: [
       {
         site: "direitos-br",
-        url: "https://vstiago.github.io/direitos-br/pe-de-meia-licenciaturas/",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "Pé-de-Meia & Programas Educacionais no direitos-br ↗",
         desc: "Consulte regras financeiras de permanência no Ensino Médio e EJA.",
       },

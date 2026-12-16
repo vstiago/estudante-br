@@ -56,7 +56,7 @@
     --civic-green: #56d6a0;
     --civic-green-hover: #7be3b5;
     --civic-green-btn: #16734a;
-    --civic-green-btn-hover: #1c8c5b;
+    --civic-green-btn-hover: #198052;
     --civic-green-soft: #122e24;
     --civic-green-ink: #c9f5e0;
     --civic-green-border: #255743;
@@ -91,7 +91,7 @@
   --civic-green: #56d6a0;
   --civic-green-hover: #7be3b5;
   --civic-green-btn: #16734a;
-  --civic-green-btn-hover: #1c8c5b;
+  --civic-green-btn-hover: #198052;
   --civic-green-soft: #122e24;
   --civic-green-ink: #c9f5e0;
   --civic-green-border: #255743;
@@ -170,7 +170,7 @@ select:focus-visible {
   display: inline-block;
   margin: 0.5rem;
   padding: 0.5rem 0.75rem;
-  background: var(--civic-green);
+  background: var(--civic-green-btn);
   color: #ffffff;
   border-radius: var(--radius-sm);
 }
@@ -910,8 +910,8 @@ details.legal-drawer summary {
 
 .profile-pill.active,
 .profile-pill[aria-pressed="true"] {
-  background: var(--civic-green);
-  border-color: var(--civic-green);
+  background: var(--civic-green-btn);
+  border-color: var(--civic-green-btn);
   color: #ffffff;
 }
 
@@ -1041,8 +1041,8 @@ details.legal-drawer summary {
 
 .font-btn.is-active,
 .font-btn[aria-pressed="true"] {
-  background: var(--civic-green);
-  border-color: var(--civic-green);
+  background: var(--civic-green-btn);
+  border-color: var(--civic-green-btn);
   color: #ffffff;
 }
 
@@ -1239,8 +1239,8 @@ details.legal-drawer summary {
 
 .hub-filter-chip.is-active,
 .hub-filter-chip[aria-pressed="true"] {
-  background: var(--civic-green);
-  border-color: var(--civic-green);
+  background: var(--civic-green-btn);
+  border-color: var(--civic-green-btn);
   color: #ffffff;
 }
 
