@@ -80,8 +80,10 @@ import { registerEstudanteWebMcp } from "./webmcp.js";
 
 const STORAGE_KEY = "estudante_br_state_v1";
 const CHECKLIST_KEY = "estudante_br_checklist_v1";
-const THEME_KEY = "estudante_br_theme_v1";
-const FONT_SCALE_STORAGE_KEY = "estudante_br_font_scale_v1";
+const THEME_KEY = "ecobr:theme";
+const LEGACY_THEME_KEY = "estudante_br_theme_v1";
+const FONT_SCALE_STORAGE_KEY = "ecobr:font";
+const LEGACY_FONT_SCALE_STORAGE_KEY = "estudante_br_font_scale_v1";
 const FONT_SCALES = ["sm", "md", "lg", "xl"];
 
 const TAB_SLUGS = [
@@ -118,8 +120,8 @@ const TOOL_META = {
   estagio: { title: "Lei do Estágio (11.788/2008): Jornada, Recesso & Fraude CLT", category: "Estágio & Direitos", showIcs: false },
   aprendiz: { title: "Jovem Aprendiz (CLT 428–433): Piso, FGTS 2% & BPC/PBF", category: "Estágio & Direitos", showIcs: false },
   "meia-entrada": { title: "Meia-Entrada (CIE/DNE), ID Jovem & Passe Livre por UF", category: "Estágio & Direitos", showIcs: false },
-  redacao: { title: "Redação ENEM Zero-AI (5 Competências INEP, Nota Zero & SISU)", category: "Estudo & Redação", showIcs: true },
-  estudo: { title: "Simulado Offline, Caderno de Erros & Revisão SM-2", category: "Estudo & Redação", showIcs: true },
+  redacao: { title: "Redação ENEM (Grade INEP & SISU)", category: "Estudo & Redação", showIcs: true },
+  estudo: { title: "Simulado Offline, Caderno de Erros & Revisão Inteligente", category: "Estudo & Redação", showIcs: true },
 };
 
 const TRIAGE_GUIDES = {
@@ -169,7 +171,7 @@ const TRIAGE_GUIDES = {
     summary: "Para treino offline rumo ao ENEM, ENCCEJA ou Vestibulinho sem enviar dados:",
     tools: [
       { slug: "redacao", label: "1. Avaliar Redação ENEM (INEP + SISU)" },
-      { slug: "estudo", label: "2. Fazer Simulado MIT & Revisão SM-2" },
+      { slug: "estudo", label: "2. Fazer Simulado e Revisão Inteligente" },
       { slug: "sisu", label: "3. Projetar Nota no Simulador SISU" },
     ],
   },
@@ -491,40 +493,80 @@ class EstudanteApp {
     this.registerServiceWorker();
   }
 
+  readStoredThemeMode() {
+    try {
+      const raw = window.localStorage.getItem(THEME_KEY);
+      if (raw === "light" || raw === "dark") return raw;
+    } catch {
+      // ignore
+    }
+    const legacy = loadJsonStorage(LEGACY_THEME_KEY, "auto");
+    return legacy === "light" || legacy === "dark" ? legacy : "auto";
+  }
+
   initTheme() {
-    const saved = loadJsonStorage(THEME_KEY, "auto");
-    this.applyTheme(saved);
+    this.applyTheme(this.readStoredThemeMode(), false);
     const btn = document.getElementById("btn-theme-toggle");
     btn?.addEventListener("click", () => {
       const cur = document.documentElement.getAttribute("data-theme") || "auto";
       const next = cur === "auto" ? "dark" : cur === "dark" ? "light" : "auto";
-      this.applyTheme(next);
-      saveJsonStorage(THEME_KEY, next);
+      this.applyTheme(next, true);
+    });
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === THEME_KEY || ev.key === null) {
+        this.applyTheme(this.readStoredThemeMode(), false);
+      }
+      if (ev.key === FONT_SCALE_STORAGE_KEY || ev.key === null) {
+        this.applyFontScale(this.readStoredFontScale(), false);
+      }
+    });
+    window.addEventListener("pageshow", () => {
+      this.applyTheme(this.readStoredThemeMode(), false);
+      this.applyFontScale(this.readStoredFontScale(), false);
     });
   }
 
-  applyTheme(mode) {
+  applyTheme(mode, persist = true) {
+    const valid = mode === "light" || mode === "dark" ? mode : "auto";
     const btn = document.getElementById("btn-theme-toggle");
-    if (mode === "light" || mode === "dark") {
-      document.documentElement.setAttribute("data-theme", mode);
+    if (valid === "light" || valid === "dark") {
+      document.documentElement.setAttribute("data-theme", valid);
     } else {
       document.documentElement.removeAttribute("data-theme");
     }
     if (btn) {
       const labels = { auto: "Tema: Auto", dark: "Tema: Escuro", light: "Tema: Claro" };
-      btn.textContent = labels[mode] || "Tema: Auto";
+      const label = labels[valid] || "Tema: Auto";
+      btn.textContent = label;
+      btn.setAttribute("aria-label", `${label} — clique para alternar`);
+    }
+    if (persist) {
+      try {
+        if (valid === "auto") {
+          window.localStorage.removeItem(THEME_KEY);
+        } else {
+          window.localStorage.setItem(THEME_KEY, valid);
+        }
+      } catch {
+        // ignore
+      }
     }
   }
 
-  initFontScale() {
-    let saved = "md";
+  readStoredFontScale() {
     try {
       const raw = window.localStorage.getItem(FONT_SCALE_STORAGE_KEY);
-      if (raw && FONT_SCALES.includes(raw)) saved = raw;
+      if (raw && FONT_SCALES.includes(raw)) return raw;
+      const legacyRaw = window.localStorage.getItem(LEGACY_FONT_SCALE_STORAGE_KEY);
+      if (legacyRaw && FONT_SCALES.includes(legacyRaw)) return legacyRaw;
     } catch {
       // ignore
     }
-    this.applyFontScale(saved, false);
+    return "md";
+  }
+
+  initFontScale() {
+    this.applyFontScale(this.readStoredFontScale(), false);
   }
 
   applyFontScale(scale, persist = true) {
@@ -587,6 +629,20 @@ class EstudanteApp {
   }
 
   bindHeaderControls() {
+    const privacyPopover = document.getElementById("privacy-popover");
+    if (privacyPopover) {
+      document.addEventListener("click", (ev) => {
+        if (privacyPopover.open && !privacyPopover.contains(ev.target)) {
+          privacyPopover.open = false;
+        }
+      });
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && privacyPopover.open) {
+          privacyPopover.open = false;
+        }
+      });
+    }
+
     document.getElementById("btn-font-dec")?.addEventListener("click", () => {
       const cur = document.documentElement.dataset.fontScale || "md";
       const idx = FONT_SCALES.indexOf(cur);
@@ -614,6 +670,7 @@ class EstudanteApp {
         window.localStorage.removeItem(STORAGE_KEY);
         window.localStorage.removeItem(CHECKLIST_KEY);
         window.localStorage.removeItem(FONT_SCALE_STORAGE_KEY);
+        window.localStorage.removeItem(LEGACY_FONT_SCALE_STORAGE_KEY);
       } catch {
         // ignore
       }
@@ -3156,12 +3213,11 @@ class EstudanteApp {
       if (span) {
         span.textContent =
           `${uf}: ${Number(entry.total_escolas).toLocaleString("pt-BR")} escolas ` +
-          `(${Number(entry.escolas_com_ideb).toLocaleString("pt-BR")} com IDEB) · ` +
-          `${kb} KB gzip · SHA-256 ${String(entry.sha256).slice(0, 10)}…`;
+          `(${Number(entry.escolas_com_ideb).toLocaleString("pt-BR")} com IDEB) · ${kb} KB`;
       }
     }
     if (badge) {
-      badge.textContent = cached ? `${uf} em cache offline` : `${uf} sob demanda (${kb} KB)`;
+      badge.textContent = cached ? `${uf} salvo offline` : `${uf} sob demanda (${kb} KB)`;
       badge.className = cached ? "badge badge-green" : "badge badge-blue";
     }
   }
@@ -3190,7 +3246,7 @@ class EstudanteApp {
     const manifest = this.paramsData.escolas_manifest;
     const entry = manifest?.ufs?.[uf];
     if (!manifest || !entry) {
-      out.innerHTML = `<div class="alert-box alert-red">Manifesto nacional de escolas indisponível.</div>`;
+      out.innerHTML = `<div class="alert-box alert-red">Lista nacional de escolas indisponível.</div>`;
       return;
     }
 
@@ -3203,8 +3259,8 @@ class EstudanteApp {
       await this.updateEscolasShardStatus();
       out.innerHTML = `
         <div class="alert-box alert-blue">
-          O pacote estadual de <strong>${esc(uf)}</strong> (${Number(entry.total_escolas).toLocaleString("pt-BR")} escolas,
-          <strong>${kb} KB</strong> comprimido) é baixado apenas sob demanda e verificado via SHA-256.
+          Os dados estaduais de <strong>${esc(uf)}</strong> (${Number(entry.total_escolas).toLocaleString("pt-BR")} escolas,
+          <strong>${kb} KB</strong>) são carregados apenas quando você pedir.
           Clique em <strong>Carregar UF</strong> ou <strong>Buscar Escolas na UF</strong> para consultar.
         </div>`;
       return;
@@ -3214,10 +3270,10 @@ class EstudanteApp {
       let loaded = this.escolasShards[uf];
       if (!loaded) {
         if (badge) {
-          badge.textContent = `Baixando ${uf} (${kb} KB)…`;
+          badge.textContent = `Carregando ${uf} (${kb} KB)…`;
           badge.className = "badge badge-amber";
         }
-        out.innerHTML = `<div class="alert-box alert-blue">Baixando e verificando SHA-256 do shard ${esc(uf)}…</div>`;
+        out.innerHTML = `<div class="alert-box alert-blue">Carregando lista de escolas de ${esc(uf)}…</div>`;
         loaded = await loadEscolasUf(uf, manifest, {
           baseUrl: `${this.basePath}data/escolas`,
         });
@@ -3225,7 +3281,7 @@ class EstudanteApp {
       }
 
       if (badge) {
-        badge.textContent = `${uf} verificado · ${loaded.origem}`;
+        badge.textContent = `${uf} pronto · ${loaded.origem}`;
         badge.className = "badge badge-green";
       }
 
@@ -3321,12 +3377,16 @@ class EstudanteApp {
         },
       ];
 
+      const totalComIdeb = Number(
+        res.total_com_ideb ?? res.escolas.filter((e) => e.possui_ideb).length,
+      );
+
       out.innerHTML = `
         <div class="kpi-strip">
           <div class="kpi-box"><div class="kpi-label">Encontradas</div><div class="kpi-val">${esc(res.total_escolas_filtradas.toLocaleString("pt-BR"))}</div></div>
           <div class="kpi-box"><div class="kpi-label">Total em ${esc(res.uf)}</div><div class="kpi-val">${esc(res.total_escolas_uf.toLocaleString("pt-BR"))}</div></div>
           <div class="kpi-box"><div class="kpi-label">Censo / IDEB</div><div class="kpi-val">${esc(String(res.ano_censo))} / ${esc(String(res.ano_ideb))}</div></div>
-          <div class="kpi-box"><div class="kpi-label">SHA-256</div><div class="kpi-val" style="font-size:0.86rem">${esc(res.sha256_shard.slice(0, 10))}…</div></div>
+          <div class="kpi-box"><div class="kpi-label">Com nota IDEB</div><div class="kpi-val">${esc(totalComIdeb.toLocaleString("pt-BR"))}</div></div>
         </div>
         ${renderAlerts(res.alertas, "alert-amber")}
         <div class="offer-list">${cards}</div>
@@ -3336,7 +3396,7 @@ class EstudanteApp {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (badge) {
-        badge.textContent = `Falha no shard ${uf}`;
+        badge.textContent = `Erro ao carregar ${uf}`;
         badge.className = "badge badge-red";
       }
       out.innerHTML = `<div class="alert-box alert-red">${esc(msg)}</div>`;
@@ -3399,7 +3459,7 @@ class EstudanteApp {
         linterHtml = `
           <div class="sheet" style="margin:0.85rem 0;padding:0.85rem;border:1px solid var(--border-hairline)">
             <div class="offer-top">
-              <h4 class="offer-title">Linter Estrutural (apenas RAM · Zero-AI)</h4>
+              <h4 class="offer-title">Verificação Estrutural (apenas na tela, sem salvar)</h4>
               <span class="badge ${lt.alertas_estruturais.length === 0 ? "badge-green" : "badge-amber"}">${lt.linhas_estimadas} linhas est. · ${lt.total_paragrafos} parágrafos</span>
             </div>
             <div class="offer-meta" style="margin-top:0.35rem">
@@ -3436,10 +3496,10 @@ class EstudanteApp {
         <ul class="bullet-list">${prioHtml}</ul>
         <div style="margin:0.85rem 0">
           <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.45rem">
-            <button type="button" id="btn-copy-rubrica-byoai" class="btn btn-sm btn-primary">Copiar Rubrica INEP (BYO-AI)</button>
+            <button type="button" id="btn-copy-rubrica-byoai" class="btn btn-sm btn-primary">Copiar critérios do INEP para revisar com IA</button>
             <span id="redacao-byo-feedback" class="badge badge-green" hidden></span>
           </div>
-          <textarea class="rubrica-preview" rows="5" readonly aria-label="Rubrica INEP anônima para BYO-AI">${esc(res.rubrica_byo_ai_texto)}</textarea>
+          <textarea class="rubrica-preview" rows="5" readonly aria-label="Critérios do INEP anônimos para revisão com IA">${esc(res.rubrica_byo_ai_texto)}</textarea>
         </div>
         ${renderCitations(res.citacoes_legais, res.aviso_legal)}
       `;
@@ -3493,7 +3553,7 @@ class EstudanteApp {
   async loadEstudoDemoPack() {
     const badge = document.getElementById("estudo-status-badge");
     if (badge) {
-      badge.textContent = "Carregando Demo MIT…";
+      badge.textContent = "Carregando simulado de exemplo…";
       badge.className = "badge badge-blue";
     }
     const loaded = await loadSameOriginPack(
@@ -3505,7 +3565,7 @@ class EstudanteApp {
     this.estudoActivePackId = loaded.pack.pack_id;
     this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
     if (badge) {
-      badge.textContent = `Demo MIT pronto (${loaded.pack.questions.length} itens · SHA-256 ✓)`;
+      badge.textContent = `Exemplo pronto (${loaded.pack.questions.length} questões)`;
       badge.className = "badge badge-green";
     }
     await this.renderEstudo();
@@ -3528,7 +3588,7 @@ class EstudanteApp {
       this.estudoActivePackId = decoded.pack.pack_id;
       this.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
       if (badge) {
-        badge.textContent = `Importado: ${decoded.pack.pack_id} (${decoded.pack.questions.length} itens)`;
+        badge.textContent = `Importado: ${decoded.pack.pack_id} (${decoded.pack.questions.length} questões)`;
         badge.className = "badge badge-green";
       }
       await this.renderEstudo();
@@ -3594,9 +3654,9 @@ class EstudanteApp {
     } else if (!pack) {
       stage.innerHTML = `
         <div class="alert-box alert-blue">
-          Biblioteca local vazia. Clique em <strong>Carregar Pacote Demo MIT (12 questões)</strong>
-          acima, importe um arquivo local <code>.estudante-pack.json.gz</code> ou
-          <button type="button" id="btn-empty-ir-criar" class="btn btn-sm btn-primary" style="margin-left:0.35rem">Criar Pacote / Prompt BYO-AI →</button>
+          Nenhum simulado carregado ainda. Clique em <strong>Carregar Simulado de Exemplo (12 questões)</strong>
+          acima, importe um pacote salvo ou
+          <button type="button" id="btn-empty-ir-criar" class="btn btn-sm btn-primary" style="margin-left:0.35rem">Criar suas próprias questões →</button>
         </div>`;
       stage.querySelector("#btn-empty-ir-criar")?.addEventListener("click", () => {
         this.setEstudoMode("criar");
@@ -3681,7 +3741,7 @@ class EstudanteApp {
       const packMap = new Map(this.estudoPacks.map((p) => [p.pack_id, p.pack]));
       const queue = due.length > 0 ? due : errors;
       if (queue.length === 0) {
-        stage.innerHTML = `<div class="alert-box alert-green">Nenhum item pendente na fila SM-2 hoje. Resolva questões no Simulado para alimentar a fila!</div>`;
+        stage.innerHTML = `<div class="alert-box alert-green">Nenhum item pendente para revisão hoje. Resolva questões no Simulado para agendar revisões!</div>`;
       } else {
         const card = queue[0];
         const cardPack = packMap.get(card.pack_id) || pack;
@@ -3689,8 +3749,8 @@ class EstudanteApp {
         stage.innerHTML = `
           <article class="offer-item" data-sm2-card="${esc(card.card_key)}">
             <div class="offer-top">
-              <h4 class="offer-title">Revisão SM-2 · ${esc(card.discipline || card.area)}</h4>
-              <span class="badge ${card.caderno_erros ? "badge-red" : "badge-blue"}">${card.caderno_erros ? "Caderno de Erros" : `Rep: ${card.repeticoes}`} · EF ${Number(card.fator_facilidade).toFixed(2)}</span>
+              <h4 class="offer-title">Revisão Inteligente · ${esc(card.discipline || card.area)}</h4>
+              <span class="badge ${card.caderno_erros ? "badge-red" : "badge-blue"}">${card.caderno_erros ? "Caderno de Erros" : `Rep: ${card.repeticoes}`} · Facilidade ${Number(card.fator_facilidade).toFixed(2)}</span>
             </div>
             <p style="margin:0.5rem 0">${esc(q ? q.stem : `Questão ${card.question_id}`)}</p>
             ${
@@ -3698,15 +3758,15 @@ class EstudanteApp {
                 ? `<div class="alert-box alert-green">
                     <strong>Gabarito: ${esc(q.correct_option || "Rubrica")}</strong> — ${esc(q.explanation)}
                   </div>
-                  <div style="font-size:0.84rem;font-weight:600;margin-top:0.5rem">Avalie sua lembrança (SM-2):</div>
+                  <div style="font-size:0.84rem;font-weight:600;margin-top:0.5rem">Avalie o quanto você lembrou:</div>
                   <div class="sm2-rating-row">
                     <button type="button" class="btn btn-sm" data-sm2-rate="0">0 · Errei</button>
-                    <button type="button" class="btn btn-sm" data-sm2-rate="2">2 · Familiar (Caderno)</button>
+                    <button type="button" class="btn btn-sm" data-sm2-rate="2">2 · Revisar logo</button>
                     <button type="button" class="btn btn-sm" data-sm2-rate="3">3 · Difícil</button>
                     <button type="button" class="btn btn-sm btn-primary" data-sm2-rate="4">4 · Bom</button>
                     <button type="button" class="btn btn-sm btn-primary" data-sm2-rate="5">5 · Fácil</button>
                   </div>`
-                : `<button type="button" id="btn-sm2-reveal" class="btn btn-primary btn-sm">Revelar gabarito &amp; avaliar SM-2</button>`
+                : `<button type="button" id="btn-sm2-reveal" class="btn btn-primary btn-sm">Revelar gabarito e avaliar</button>`
             }
           </article>`;
 
@@ -3725,7 +3785,7 @@ class EstudanteApp {
               });
               const badge = document.getElementById("estudo-status-badge");
               if (badge) {
-                badge.textContent = `SM-2 q=${qual}: próx. em ${outcome.sm2.intervalo_novo_dias}d (${outcome.sm2.proxima_revisao_data})`;
+                badge.textContent = `Próx. revisão em ${outcome.sm2.intervalo_novo_dias}d (${outcome.sm2.proxima_revisao_data})`;
                 badge.className = outcome.sm2.entra_caderno_erros ? "badge badge-amber" : "badge badge-green";
               }
             }
@@ -3736,7 +3796,7 @@ class EstudanteApp {
       }
     } else if (this.estudoMode === "caderno") {
       if (errors.length === 0) {
-        stage.innerHTML = `<div class="alert-box alert-green">Caderno de Erros vazio! Questões erradas (qualidade &lt; 3) aparecem aqui automaticamente.</div>`;
+        stage.innerHTML = `<div class="alert-box alert-green">Caderno de Erros vazio! Questões que você errar no simulado aparecem aqui automaticamente.</div>`;
       } else {
         const rows = errors
           .map(
@@ -3746,14 +3806,14 @@ class EstudanteApp {
                 <h4 class="offer-title">${esc(c.discipline || c.area)} · ${esc(c.topic || c.question_id)}</h4>
                 <span class="badge badge-red">Revisão: ${esc(c.proxima_revisao_data)}</span>
               </div>
-              <div class="offer-meta">ID: ${esc(c.question_id)} · Revisões: ${c.total_revisoes} · EF: ${Number(c.fator_facilidade).toFixed(2)}</div>
+              <div class="offer-meta">ID: ${esc(c.question_id)} · Revisões: ${c.total_revisoes} · Facilidade: ${Number(c.fator_facilidade).toFixed(2)}</div>
             </article>`,
           )
           .join("");
         stage.innerHTML = `
           <div style="margin-bottom:0.65rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
             <strong>${errors.length} item(ns) no Caderno de Erros</strong>
-            <button type="button" id="btn-caderno-ir-sm2" class="btn btn-primary btn-sm">Revisar fila SM-2 agora</button>
+            <button type="button" id="btn-caderno-ir-sm2" class="btn btn-primary btn-sm">Revisar agora</button>
           </div>
           <div class="offer-list">${rows}</div>`;
         stage.querySelector("#btn-caderno-ir-sm2")?.addEventListener("click", () => {
@@ -3768,28 +3828,27 @@ class EstudanteApp {
 
     const totalAnswered = this.estudoSession.correct + this.estudoSession.wrong;
     const pctAcerto = totalAnswered > 0 ? Math.round((this.estudoSession.correct * 100) / totalAnswered) : 0;
-    const shaPreview = activeEntry?.sha256_gzip ? `${String(activeEntry.sha256_gzip).slice(0, 10)}…` : "N/A";
 
     out.innerHTML = `
       <div class="kpi-strip">
         <div class="kpi-box"><div class="kpi-label">Pacotes locais</div><div class="kpi-val">${this.estudoPacks.length}</div></div>
         <div class="kpi-box"><div class="kpi-label">Sessão (Acertos)</div><div class="kpi-val">${this.estudoSession.correct}/${totalAnswered} (${pctAcerto}%)</div></div>
         <div class="kpi-box"><div class="kpi-label">Caderno de Erros</div><div class="kpi-val">${errors.length}</div></div>
-        <div class="kpi-box"><div class="kpi-label">Cartões / Vencidos</div><div class="kpi-val">${all.length} / ${due.length}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Cartões / Pendentes</div><div class="kpi-val">${all.length} / ${due.length}</div></div>
       </div>
       <div class="alert-box alert-blue">
-        <strong>Armazenamento Local Zero-PII:</strong> histórico SM-2 salvo exclusivamente no <code>IndexedDB</code> deste navegador (${esc(this.estudoStore.backend)} · pacote SHA-256 <code>${esc(shaPreview)}</code>).
+        <strong>Armazenamento local e privado:</strong> seu histórico de revisão fica salvo apenas neste navegador, sem cadastro e removível a qualquer momento.
       </div>
       ${renderCitations(
         [
           {
-            norma: "Algoritmo SuperMemo SM-2 & Lei nº 9.610/1998 (LDA)",
-            dispositivo: "Revisão Espaçada Local Zero-PII & Contrato `.estudante-pack.json.gz` v1.0",
+            norma: "Revisão Espaçada & Lei nº 9.610/1998 (Direitos Autorais)",
+            dispositivo: "Histórico local privado e pacotes compatíveis",
             url_oficial: "https://github.com/vstiago/estudante-br/blob/main/docs/PACK_SPEC.md",
             resumo: "Sem envio a servidores externos; dados e pacotes removíveis em 1 clique.",
           },
         ],
-        "Módulo estático 100% local e Zero-PII. Utilize apenas pacotes cuja licença respeite a Lei de Direitos Autorais.",
+        "Módulo 100% offline e sem cadastro. Utilize apenas questões autorais ou com licença aberta.",
       )}
     `;
     if (this.activeTab === "estudo") {
@@ -3847,51 +3906,10 @@ class EstudanteApp {
       <div class="pack-builder-stack">
         ${feedbackHtml}
         <article class="pack-builder-card">
-          <h4>1. Gerar Pacote com sua IA (BYO-AI · Zero-PII) &amp; Colar JSON</h4>
-          <p class="pack-builder-sub">
-            Copie o prompt pronto com o contrato v1.0, peça questões inéditas ao Gemini, ChatGPT ou
-            Claude e cole o JSON abaixo (ou bloco <code>\`\`\`json</code>).
-          </p>
-          <div class="form-grid">
-            <div class="field full">
-              <label for="estudo-byo-tema">Tema / Assunto para estudar (sem PII)</label>
-              <input id="estudo-byo-tema" data-no-persist="true" type="text" value="${esc(m.byoTema)}" />
-            </div>
-            <div class="field">
-              <label for="estudo-byo-exame">Estilo da prova</label>
-              <select id="estudo-byo-exame" data-no-persist="true">
-                <option value="enem"${m.byoExame === "enem" ? " selected" : ""}>ENEM / Vestibular</option>
-                <option value="etec"${m.byoExame === "etec" ? " selected" : ""}>Vestibulinho ETEC</option>
-                <option value="if_tecnico"${m.byoExame === "if_tecnico" ? " selected" : ""}>Técnico IFs</option>
-                <option value="encceja_medio"${m.byoExame === "encceja_medio" ? " selected" : ""}>ENCCEJA Médio</option>
-                <option value="encceja_fund"${m.byoExame === "encceja_fund" ? " selected" : ""}>ENCCEJA Fundamental</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="estudo-byo-qtd">Questões (1–30)</label>
-              <input id="estudo-byo-qtd" data-no-persist="true" type="number" min="1" max="30" value="${esc(String(m.byoQtd))}" />
-            </div>
-          </div>
-          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin:0.55rem 0">
-            <button type="button" id="btn-estudo-copy-byo" class="btn btn-sm btn-primary">Copiar Prompt BYO-AI</button>
-            <span id="estudo-byo-copy-fb" class="badge badge-green" hidden></span>
-          </div>
-          <textarea id="estudo-byo-prompt-preview" data-no-persist="true" class="rubrica-preview" rows="4" readonly aria-label="Prompt BYO-AI para gerar pacote">${esc(previewPrompt)}</textarea>
-          <div class="field full" style="margin-top:0.65rem">
-            <label for="estudo-byo-json">Colar JSON do pacote gerado pela IA</label>
-            <textarea id="estudo-byo-json" data-no-persist="true" rows="4" placeholder='Cole aqui o objeto JSON {"schema_version":"1.0",...}'>${esc(m.byoDraftText || "")}</textarea>
-          </div>
-          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem">
-            <button type="button" id="btn-estudo-import-json" class="btn btn-sm btn-primary">Validar &amp; Importar JSON</button>
-            <button type="button" id="btn-estudo-download-json-gz" class="btn btn-sm">Baixar <code>.estudante-pack.json.gz</code></button>
-          </div>
-        </article>
-
-        <article class="pack-builder-card">
-          <h4>2. Criador Manual &amp; Planilha CSV (100% Offline)</h4>
+          <h4>1. Criador Manual &amp; Planilha CSV (100% Offline)</h4>
           <p class="pack-builder-sub">
             Crie flashcards ou simulados próprios, importe de planilhas (Excel/Sheets via CSV
-            <code>;</code> ou <code>,</code>) e compartilhe o arquivo <code>.estudante-pack.json.gz</code>.
+            <code>;</code> ou <code>,</code>) e salve para praticar ou baixar como arquivo.
           </p>
           <div class="form-grid">
             <div class="field full">
@@ -3984,9 +4002,52 @@ class EstudanteApp {
           ${draftItemsHtml}
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.65rem">
             <button type="button" id="btn-estudo-save-local" class="btn btn-sm btn-primary"${this.estudoBuilderQuestions.length === 0 ? " disabled" : ""}>Salvar na Biblioteca Local &amp; Praticar</button>
-            <button type="button" id="btn-estudo-download-gz" class="btn btn-sm"${this.estudoBuilderQuestions.length === 0 ? " disabled" : ""}>Baixar <code>.estudante-pack.json.gz</code></button>
+            <button type="button" id="btn-estudo-download-gz" class="btn btn-sm"${this.estudoBuilderQuestions.length === 0 ? " disabled" : ""}>Baixar pacote (.json.gz)</button>
           </div>
         </article>
+
+        <details class="advanced-details">
+          <summary>Opções avançadas: gerar questões com sua IA externa e colar JSON</summary>
+          <article class="pack-builder-card" style="margin-top:0.65rem">
+            <h4>2. Gerar questões com sua IA favorita &amp; Colar JSON</h4>
+            <p class="pack-builder-sub">
+              Copie o comando pronto, peça questões inéditas ao Gemini, ChatGPT ou Claude e cole o JSON abaixo.
+            </p>
+            <div class="form-grid">
+              <div class="field full">
+                <label for="estudo-byo-tema">Tema / Assunto para estudar (sem dados pessoais)</label>
+                <input id="estudo-byo-tema" data-no-persist="true" type="text" value="${esc(m.byoTema)}" />
+              </div>
+              <div class="field">
+                <label for="estudo-byo-exame">Estilo da prova</label>
+                <select id="estudo-byo-exame" data-no-persist="true">
+                  <option value="enem"${m.byoExame === "enem" ? " selected" : ""}>ENEM / Vestibular</option>
+                  <option value="etec"${m.byoExame === "etec" ? " selected" : ""}>Vestibulinho ETEC</option>
+                  <option value="if_tecnico"${m.byoExame === "if_tecnico" ? " selected" : ""}>Técnico IFs</option>
+                  <option value="encceja_medio"${m.byoExame === "encceja_medio" ? " selected" : ""}>ENCCEJA Médio</option>
+                  <option value="encceja_fund"${m.byoExame === "encceja_fund" ? " selected" : ""}>ENCCEJA Fundamental</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="estudo-byo-qtd">Questões (1–30)</label>
+                <input id="estudo-byo-qtd" data-no-persist="true" type="number" min="1" max="30" value="${esc(String(m.byoQtd))}" />
+              </div>
+            </div>
+            <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin:0.55rem 0">
+              <button type="button" id="btn-estudo-copy-byo" class="btn btn-sm btn-primary">Copiar comando para sua IA</button>
+              <span id="estudo-byo-copy-fb" class="badge badge-green" hidden></span>
+            </div>
+            <textarea id="estudo-byo-prompt-preview" data-no-persist="true" class="rubrica-preview" rows="4" readonly aria-label="Comando para gerar pacote com IA">${esc(previewPrompt)}</textarea>
+            <div class="field full" style="margin-top:0.65rem">
+              <label for="estudo-byo-json">Colar JSON gerado pela IA</label>
+              <textarea id="estudo-byo-json" data-no-persist="true" rows="4" placeholder='Cole aqui o JSON gerado pela IA'>${esc(m.byoDraftText || "")}</textarea>
+            </div>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem">
+              <button type="button" id="btn-estudo-import-json" class="btn btn-sm btn-primary">Validar &amp; Importar JSON</button>
+              <button type="button" id="btn-estudo-download-json-gz" class="btn btn-sm">Baixar pacote (.json.gz)</button>
+            </div>
+          </article>
+        </details>
       </div>`;
 
     const refreshPrompt = () => {
@@ -4032,7 +4093,7 @@ class EstudanteApp {
         const ok = await this.copyText(promptText);
         const fb = stage.querySelector("#estudo-byo-copy-fb");
         if (fb) {
-          fb.textContent = ok ? "Prompt BYO-AI copiado ✓" : "Copie manualmente da caixa abaixo";
+          fb.textContent = ok ? "Comando copiado ✓" : "Copie manualmente da caixa abaixo";
           fb.hidden = false;
           setTimeout(() => {
             fb.hidden = true;
@@ -4056,7 +4117,7 @@ class EstudanteApp {
           this.triggerFileDownload(res.gzBytes, res.filename, "application/gzip");
           this.estudoBuilderFeedback = {
             kind: "green",
-            text: `Arquivo ${res.filename} exportado (${res.size_bytes} bytes · SHA-256 ${res.sha256_gzip.slice(0, 12)}…).`,
+            text: `Arquivo ${res.filename} exportado com sucesso.`,
           };
           await this.renderEstudo();
           return;
@@ -4069,7 +4130,7 @@ class EstudanteApp {
         this.estudoBuilderFeedback = null;
         const badge = document.getElementById("estudo-status-badge");
         if (badge) {
-          badge.textContent = `Importado via JSON (${res.pack.questions.length} itens · SHA-256 ✓)`;
+          badge.textContent = `Importado (${res.pack.questions.length} questões)`;
           badge.className = "badge badge-green";
         }
         this.setEstudoMode("simulado");
@@ -4228,7 +4289,7 @@ class EstudanteApp {
   renderEstudoPacotesStage(stage) {
     const packsHtml =
       this.estudoPacks.length === 0
-        ? `<div class="alert-box alert-blue">Nenhum pacote instalado localmente ainda. Carregue o <strong>Demo MIT (12 questões)</strong> acima, importe um arquivo local ou crie o seu em <strong>Criar Pacote</strong>.</div>`
+        ? `<div class="alert-box alert-blue">Nenhum simulado salvo ainda. Carregue o <strong>Simulado de Exemplo (12 questões)</strong> acima, importe um pacote salvo ou crie o seu em <strong>Criar Pacote</strong>.</div>`
         : this.estudoPacks
             .map(
               (p) => `
@@ -4237,7 +4298,7 @@ class EstudanteApp {
                   <h4 class="offer-title">${esc(p.title)}</h4>
                   <span class="badge badge-green">${esc(p.source_license)} · ${p.total_questions} questões</span>
                 </div>
-                <div class="offer-meta">${esc(p.copyright_notice)}<br />SHA-256: <code>${esc(String(p.sha256_gzip || "N/A").slice(0, 16))}…</code></div>
+                <div class="offer-meta">${esc(p.copyright_notice)}</div>
                 <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.5rem">
                   <button type="button" class="btn btn-sm" data-pack-download="${esc(p.pack_id)}">Baixar <code>.json.gz</code></button>
                   <button type="button" class="btn btn-sm" data-pack-remove="${esc(p.pack_id)}">Remover</button>
@@ -4248,37 +4309,38 @@ class EstudanteApp {
 
     stage.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem">
-        <strong>Onde encontrar ou criar pacotes (.estudante-pack.json.gz)</strong>
-        <button type="button" id="btn-pacotes-ir-criar" class="btn btn-sm btn-primary">Criar pacote próprio / Prompt BYO-AI →</button>
+        <strong>Seus simulados salvos no aparelho</strong>
+        <button type="button" id="btn-pacotes-ir-criar" class="btn btn-sm btn-primary">Criar suas próprias questões →</button>
       </div>
-      <div class="pack-guide-grid">
-        <article class="pack-guide-card">
-          <strong>1. Criador no Navegador / CSV / BYO-AI</strong>
-          <p>Monte seu próprio simulado manualmente, importe planilha <code>.csv</code> ou peça questões inéditas à sua IA favorita com nosso schema v1.0.</p>
-        </article>
-        <article class="pack-guide-card">
-          <strong>2. Google Colab 1-Clique (Sem Instalar Python)</strong>
-          <p>Compile bancos abertos direto em <code>.estudante-pack.json.gz</code> no navegador.<br /><a href="https://colab.research.google.com/github/vstiago/estudante-br/blob/main/notebooks/gerar_pacote_estudante_br.ipynb" target="_blank" rel="noopener">Abrir Colab Zero-Install ↗</a></p>
-        </article>
-        <article class="pack-guide-card">
-          <strong>3. Bancos Abertos Auditados (Hugging Face)</strong>
-          <p>
-            <a href="https://huggingface.co/datasets/maritaca-ai/enem" target="_blank" rel="noopener">maritaca-ai/enem</a> (Apache-2.0) ·
-            <a href="https://huggingface.co/datasets/HenriqueGodoy/Alvorada-bench" target="_blank" rel="noopener">Alvorada-bench</a> (MIT) ·
-            <a href="https://huggingface.co/datasets/Tropic-AI/BLUEX-v2" target="_blank" rel="noopener">BLUEX-v2</a> (CC-BY-4.0)
-          </p>
-        </article>
-        <article class="pack-guide-card">
-          <strong>4. CLI Oficial &amp; Contrato v1.0</strong>
-          <p>Rode <code>python -m etl.packs.compile_pack --source alvorada --fetch-hf</code> ou consulte a <a href="https://github.com/vstiago/estudante-br/blob/main/docs/PACK_SPEC.md" target="_blank" rel="noopener">Especificação LDA ↗</a>.</p>
-        </article>
-      </div>
-      <div class="alert-box alert-blue">
-        <strong>Auditoria LDA (Lei nº 9.610/1998):</strong> somente pacotes locais ou compatíveis
-        (MIT / Apache-2.0 / CC-BY-4.0 / CC0 / Domínio Público) são aceitos; <code>yunger7/enem-api</code>
-        (GPL-2.0) e <code>BLUEX v1</code> são bloqueados automaticamente na validação.
-      </div>
-      <div class="offer-list">${packsHtml}</div>`;
+      <div class="offer-list">${packsHtml}</div>
+      <details class="advanced-details">
+        <summary>Opções avançadas: onde gerar mais pacotes (Colab, bancos abertos e CLI)</summary>
+        <div class="pack-guide-grid">
+          <article class="pack-guide-card">
+            <strong>1. Criador no Navegador / Planilha CSV</strong>
+            <p>Monte seu próprio simulado manualmente, importe planilha <code>.csv</code> ou gere questões inéditas com sua IA favorita.</p>
+          </article>
+          <article class="pack-guide-card">
+            <strong>2. Google Colab (Sem Instalar Python)</strong>
+            <p>Compile bancos abertos direto em <code>.estudante-pack.json.gz</code> no navegador.<br /><a href="https://colab.research.google.com/github/vstiago/estudante-br/blob/main/notebooks/gerar_pacote_estudante_br.ipynb" target="_blank" rel="noopener">Abrir notebook no Colab ↗</a></p>
+          </article>
+          <article class="pack-guide-card">
+            <strong>3. Bancos Abertos (Hugging Face)</strong>
+            <p>
+              <a href="https://huggingface.co/datasets/maritaca-ai/enem" target="_blank" rel="noopener">maritaca-ai/enem</a> (Apache-2.0) ·
+              <a href="https://huggingface.co/datasets/HenriqueGodoy/Alvorada-bench" target="_blank" rel="noopener">Alvorada-bench</a> (MIT) ·
+              <a href="https://huggingface.co/datasets/Tropic-AI/BLUEX-v2" target="_blank" rel="noopener">BLUEX-v2</a> (CC-BY-4.0)
+            </p>
+          </article>
+          <article class="pack-guide-card">
+            <strong>4. Linha de Comando (CLI) &amp; Especificação</strong>
+            <p>Rode <code>python -m etl.packs.compile_pack --source alvorada --fetch-hf</code> ou consulte a <a href="https://github.com/vstiago/estudante-br/blob/main/docs/PACK_SPEC.md" target="_blank" rel="noopener">Especificação LDA ↗</a>.</p>
+          </article>
+        </div>
+        <div class="alert-box alert-blue">
+          <strong>Direitos autorais (Lei nº 9.610/1998):</strong> somente pacotes locais ou com licença aberta compatível (MIT / Apache-2.0 / CC-BY-4.0 / CC0 / Domínio Público) são aceitos.
+        </div>
+      </details>`;
 
     stage.querySelector("#btn-pacotes-ir-criar")?.addEventListener("click", () => {
       this.setEstudoMode("criar");
@@ -4479,13 +4541,16 @@ class EstudanteApp {
       )
       .join("");
     const externalHtml = (comp.external || [])
-      .map(
-        (item) => `
-          <a class="companion-card" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">
-            <strong>${esc(item.label)}</strong>
+      .map((item) => {
+        const isSibling = String(item.url || "").startsWith("https://vstiago.github.io/");
+        const attrs = isSibling ? "" : ' target="_blank" rel="noopener noreferrer"';
+        const labelText = isSibling ? String(item.label || "").replace(/\s*↗$/, " →") : item.label;
+        return `
+          <a class="companion-card" href="${esc(item.url)}"${attrs}>
+            <strong>${esc(labelText)}</strong>
             <span>${esc(item.desc)}</span>
-          </a>`,
-      )
+          </a>`;
+      })
       .join("");
 
     slot.innerHTML = `

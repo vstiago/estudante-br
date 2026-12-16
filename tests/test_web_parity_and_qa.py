@@ -1636,7 +1636,7 @@ def test_eco_wbs_1_2_wave1_regressions() -> None:
     styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     assert ':root[data-theme="dark"] .btn-primary,\n@media' not in styles_css
     assert "--civic-green-btn:" in styles_css
-    assert "--civic-green-btn-hover: #198052;" in styles_css
+    assert "--civic-green-btn-hover: #2e65cf;" in styles_css
     assert "#1c8c5b" not in styles_css
     assert ".sheet-head" in styles_css
     assert ".fieldset-title" in styles_css
@@ -1674,3 +1674,47 @@ for (const slug of ["tecnico", "basica", "redacao", "estudo"]) {
 
     app_js = (WEB_DIR / "js" / "app.js").read_text(encoding="utf-8")
     assert 'updateViaCache: "none"' in app_js
+
+
+def test_eco_wbs_2_4_wave2_regressions() -> None:
+    styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    for token_hex in ("#234fa8", "#7db1ff", "#2556b8", "#2e65cf"):
+        assert token_hex in styles_css
+    for css_cls in (".eco-microbar", ".privacy-popover", ".triage-disclosure", ".advanced-details"):
+        assert css_cls in styles_css
+
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'content="#234fa8"' in index_html
+    assert 'src="./js/theme-init.js"' in index_html
+    assert 'class="eco-microbar no-print"' in index_html
+    assert 'id="privacy-popover"' in index_html
+    assert '<details id="hub-triage" class="triage-disclosure"' in index_html
+    assert 'class="privacy-banner' not in index_html
+    assert index_html.index('data-group-section="estudo"') < index_html.index('id="hub-presets"')
+
+    sibling_links = re.findall(
+        r'<a[^>]*href="https://vstiago\.github\.io/[^"]*"[^>]*>',
+        index_html,
+    )
+    assert len(sibling_links) >= 9
+    for link in sibling_links:
+        assert 'target="_blank"' not in link
+
+    manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["theme_color"] == "#234fa8"
+    assert "#234fa8" in (WEB_DIR / "icons" / "icon.svg").read_text(encoding="utf-8")
+    assert "#234FA8" in (WEB_DIR / "js" / "share-card.js").read_text(encoding="utf-8")
+
+    theme_init_js = (WEB_DIR / "js" / "theme-init.js").read_text(encoding="utf-8")
+    app_js = (WEB_DIR / "js" / "app.js").read_text(encoding="utf-8")
+    escolas_js = (WEB_DIR / "js" / "escolas.js").read_text(encoding="utf-8")
+    sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+
+    for storage_key in ("ecobr:theme", "ecobr:font"):
+        assert storage_key in theme_init_js
+        assert storage_key in app_js
+
+    assert "./js/theme-init.js" in sw_js
+    assert "total_com_ideb" in escolas_js
+    assert "Com nota IDEB" in app_js
+    assert "advanced-details" in app_js

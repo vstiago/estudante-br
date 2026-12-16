@@ -6,16 +6,15 @@
 import { detectPII, parseBigScaled } from "./money.js";
 
 export const AVISO_LEGAL_REDACAO =
-  "Autoavaliação determinística Zero-AI e Zero-PII baseada na Grade Específica da Redação " +
-  "do ENEM (INEP) e no Edital MEC/SESu nº 86/2026 (peso da redação no SISU). O linter " +
-  "estrutural opcional analisa apenas métricas mecânicas em memória RAM (nunca persistidas) " +
-  "e não substitui correção humana oficial nem avalia argumentação ou pertinência ao tema.";
+  "Autoavaliação baseada na Grade Específica da Redação do ENEM (INEP) e nas regras do SISU " +
+  "(Edital MEC/SESu nº 86/2026). A verificação de estrutura opcional analisa o rascunho " +
+  "apenas na tela do seu aparelho (sem salvar nem enviar seu texto) e não substitui " +
+  "correção humana oficial nem avalia argumentação ou pertinência ao tema.";
 
 export const AVISO_LIMITE_LINTER =
-  "Aviso de transparência Zero-AI: regras estáticas por RegEx medem apenas linhas, " +
-  "parágrafos, conectivos de abertura, marcas informais e repetição lexical próxima. " +
-  "Não avaliam profundidade argumentativa, repertório sociocultural produtivo, coerência " +
-  "semântica, fuga ao tema nem desvios sutis de norma culta.";
+  "O que esta conferência mede: apenas linhas estimadas, parágrafos, conectivos de abertura, " +
+  "expressões informais e palavras repetidas de perto. Ela não avalia argumentação, " +
+  "repertório sociocultural, fuga ao tema nem desvios sutis de gramática.";
 
 const OPERADORES_C4 = [
   "alem disso",
