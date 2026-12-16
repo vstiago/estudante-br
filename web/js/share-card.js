@@ -7,6 +7,7 @@ import {
   buildSafeCardPayload as coreBuildSafeCardPayload,
   downloadResultCardPng as coreDownloadResultCardPng,
   renderResultCardToCanvas as coreRenderResultCardToCanvas,
+  stripOpaqueShareFragmentToken,
 } from "../vendor/ecobr/share-card.js";
 import { detectPII } from "./money.js";
 
@@ -29,7 +30,7 @@ export function buildSafeCardPayload({
     detectPII(title).length > 0 ||
     detectPII(category).length > 0 ||
     detectPII(legalBasis).length > 0 ||
-    detectPII(String(shareUrl || "").replace(/([#&]s=)[A-Za-z0-9_-]+/g, "$1")).length > 0
+    detectPII(stripOpaqueShareFragmentToken(shareUrl)).length > 0
   ) {
     return {
       ok: false,
@@ -63,11 +64,15 @@ export function renderResultCardToCanvas(canvas, payload, { format = "square" } 
   });
 }
 
-export async function downloadResultCardPng(payload, { format = "square", filename = "" } = {}) {
+export async function downloadResultCardPng(
+  payload,
+  { format = "square", filename = "", doc = null } = {},
+) {
   const resolved = coreDownloadResultCardPng(payload, {
     format,
     filename: filename || `estudante-br-${payload.slug}-${format}.png`,
     palette: ESTUDANTE_PALETTE,
+    doc,
   });
   if (!resolved?.ok) {
     throw new Error(resolved?.error || "Canvas indisponível para exportar PNG.");

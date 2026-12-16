@@ -2071,19 +2071,65 @@ import { pathToFileURL } from "node:url";
 const webDir = process.argv[2];
 const scMod = await import(pathToFileURL(path.join(webDir, "js", "share-card.js")).href);
 
-const payloadRes = scMod.buildSafeCardPayload({
-  slug: "prouni",
-  title: "ProUni 2026",
+const base = {
+  slug: "sisu",
+  title: "SISU 2026",
   category: "Acesso ao Ensino Superior",
-  legalBasis: "Lei 11.096/2005",
-  shareUrl: "https://vstiago.github.io/estudante-br/#s=9991234567890123",
-  highlights: ["Bolsa integral estimada"],
+  legalBasis: "Edital MEC 2026",
+  highlights: ["Nota de corte simulada"],
+};
+const payloadRes = scMod.buildSafeCardPayload({
+  ...base,
+  shareUrl: "https://vstiago.github.io/estudante-br/#sisu&s=eyJ2IjoxfQ-12345678901-ab",
 });
 assert.equal(payloadRes.ok, true, `Share payload bloqueado indevidamente: ${payloadRes.error}`);
 
+for (const badUrl of [
+  "https://vstiago.github.io/estudante-br/?cpf=12345678900#sisu&s=eyJ2IjoxfQ",
+  "https://vstiago.github.io/estudante-br/#sisu&s=eyJ2IjoxfQ&cpf=123.456.789-00",
+  "https://vstiago.github.io/estudante-br/?a=1&s=12345678900",
+  "https://vstiago.github.io/estudante-br/?a=1&s=joao@email.com",
+  "https://vstiago.github.io/estudante-br/#sisu&s=123.456.789-00",
+  "https://vstiago.github.io/estudante-br/#sisu&s=joao@email.com",
+  "https://vstiago.github.io/estudante-br/#sisu&s=12.345.678/0001-99",
+  "https://vstiago.github.io/estudante-br/#s=12345678900",
+]) {
+  const blocked = scMod.buildSafeCardPayload({ ...base, shareUrl: badUrl });
+  assert.equal(blocked.ok, false, `Bypass de PII detectado em: ${badUrl}`);
+}
+
+const ctxProxy = new Proxy(
+  {
+    measureText: (txt) => ({ width: String(txt || "").length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+  },
+  {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      return () => {};
+    },
+    set(target, prop, value) {
+      target[prop] = value;
+      return true;
+    },
+  },
+);
+const badDoc = {
+  createElement(tag) {
+    assert.equal(tag, "canvas");
+    return {
+      width: 0,
+      height: 0,
+      getContext: (kind) => (kind === "2d" ? ctxProxy : null),
+      toDataURL: () => "",
+    };
+  },
+  body: { appendChild() {}, removeChild() {} },
+};
+
 await assert.rejects(
-  () => scMod.downloadResultCardPng(payloadRes.payload, { format: "square" }),
-  /Canvas|Documento|PNG/i,
+  () => scMod.downloadResultCardPng(payloadRes.payload, { format: "square", doc: badDoc }),
+  /Canvas indisponível/i,
 );
 """
     proc = subprocess.run(
