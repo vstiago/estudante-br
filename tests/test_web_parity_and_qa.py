@@ -1578,10 +1578,10 @@ def test_sisu_non_sisu_university_guidance_and_faq() -> None:
     assert 'id="sisu-fora-details"' in index_html
     assert "https://www.fuvest.br/enem-usp/" in index_html
 
-    app_js = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
-    assert "detectarIesForaDoSisu" in app_js
-    assert 'id="sisu-non-sisu-guide"' in app_js
-    assert 'id="btn-clear-sisu-ies"' in app_js
+    sisu_ui_js = (ROOT / "web" / "js" / "app" / "ui-acesso-superior.js").read_text(encoding="utf-8")
+    assert "detectarIesForaDoSisu" in sisu_ui_js
+    assert 'id="sisu-non-sisu-guide"' in sisu_ui_js
+    assert 'id="btn-clear-sisu-ies"' in sisu_ui_js
 
     sisu_page = next(p for p in TOOL_PAGES if p.slug == "sisu")
     assert any("USP" in q and "Unicamp" in q and "SISU" in q for q, _ in sisu_page.faqs)
@@ -1742,6 +1742,12 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
 
     theme_init_js = (WEB_DIR / "vendor" / "ecobr" / "theme-init.js").read_text(encoding="utf-8")
     app_js = (WEB_DIR / "js" / "app.js").read_text(encoding="utf-8")
+    all_app_js = "\n".join(
+        [
+            app_js,
+            *(p.read_text(encoding="utf-8") for p in sorted((WEB_DIR / "js" / "app").glob("*.js"))),
+        ]
+    )
     report_js = (WEB_DIR / "js" / "report-tools.js").read_text(encoding="utf-8")
     escolas_js = (WEB_DIR / "js" / "escolas.js").read_text(encoding="utf-8")
     sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
@@ -1761,16 +1767,16 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
     assert "Zero-AI" not in report_js
     assert "./vendor/ecobr/theme-init.js" in sw_js
     assert "total_com_ideb" in escolas_js
-    assert "Com nota IDEB" in app_js
-    assert "advanced-details" in app_js
+    assert "Com nota IDEB" in all_app_js
+    assert "advanced-details" in all_app_js
     assert 'id="ics-export-feedback"' in index_html
     assert (
         'id="ics-export-feedback"'
         not in index_html.split('id="privacy-popover"', 1)[1].split("</details>", 1)[0]
     )
-    assert "sem PII" not in app_js
-    assert "${loaded.origem}" not in app_js
-    assert "updateVersionBadge" not in app_js
+    assert "sem PII" not in all_app_js
+    assert "${loaded.origem}" not in all_app_js
+    assert "updateVersionBadge" not in all_app_js
 
     styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     tokens_css = (WEB_DIR / "vendor" / "ecobr" / "tokens.css").read_text(encoding="utf-8")
@@ -2139,3 +2145,242 @@ await assert.rejects(
         text=True,
     )
     assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
+
+
+def test_eco_wbs_4_2_modular_app_and_lazy_imports() -> None:
+    app_entry = (WEB_DIR / "js" / "app.js").resolve()
+    app_txt = app_entry.read_text(encoding="utf-8")
+    assert len(app_txt.splitlines()) < 900
+    assert len(app_txt.encode("utf-8")) < 35_000
+
+    static_re = re.compile(
+        r"""(?:import|export)\s+[^;]*?from\s+["'](\.[^"']+)["']|import\s+["'](\.[^"']+)["']""",
+        re.S,
+    )
+    visited: set[Path] = set()
+    stack: list[Path] = [app_entry]
+    while stack:
+        cur = stack.pop()
+        if cur in visited or not cur.is_file():
+            continue
+        visited.add(cur)
+        txt = cur.read_text(encoding="utf-8")
+        for match in static_re.finditer(txt):
+            rel = match.group(1) or match.group(2)
+            stack.append((cur.parent / rel).resolve())
+
+    boot_bytes = sum(p.stat().st_size for p in visited)
+    assert boot_bytes < 90_000, f"Static boot closure too large: {boot_bytes} B"
+
+    visited_names = {p.name for p in visited}
+    lazy_targets = {
+        "sisu-simulador.js",
+        "cotas.js",
+        "fies.js",
+        "bolsas.js",
+        "tecnico.js",
+        "tecnico-catalogo.js",
+        "eja.js",
+        "frequencia.js",
+        "basica.js",
+        "escolas.js",
+        "material-escolar.js",
+        "estagio.js",
+        "aprendiz.js",
+        "meia-entrada.js",
+        "redacao.js",
+        "estudo-sm2.js",
+        "pack-builder.js",
+        "report-tools.js",
+        "share-card.js",
+        "share-state.js",
+        "shared-state.js",
+        "webmcp.js",
+    }
+    ui_chunk_names = {
+        "report-actions.js",
+        "ui-acesso-superior.js",
+        "ui-trabalho-direitos.js",
+        "ui-tecnico-eja.js",
+        "ui-educacao-basica.js",
+        "ui-redacao-estudo.js",
+    }
+    leaked_boot = sorted(visited_names & (lazy_targets | ui_chunk_names))
+    assert not leaked_boot, f"Boot static closure leaked lazy modules: {leaked_boot}"
+
+    app_dir = (WEB_DIR / "js" / "app").resolve()
+    app_modules = sorted(app_dir.glob("*.js"))
+    sw_urls = extract_precache_urls((WEB_DIR / "sw.js").read_text(encoding="utf-8"))
+    for mod_path in app_modules:
+        assert f"./js/app/{mod_path.name}" in sw_urls, f"Missing SW precache for {mod_path.name}"
+        if mod_path.name in ui_chunk_names:
+            mod_txt = mod_path.read_text(encoding="utf-8")
+            static_refs = {
+                (mod_path.parent / (m.group(1) or m.group(2))).resolve().name
+                for m in static_re.finditer(mod_txt)
+            }
+            forbidden_refs = lazy_targets | (ui_chunk_names - {mod_path.name})
+            leaked_ui = sorted(static_refs & forbidden_refs)
+            assert not leaked_ui, (
+                f"{mod_path.name} statically imports lazy/sibling targets: {leaked_ui}"
+            )
+
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    assert "Carregando parâmetros locais…" in index_html
+    assert "16 módulos prontos · Offline" in app_txt
+    assert "document.modelContext" in app_txt
+    show_hub_block = app_txt.split("showHub(", 1)[1].split("async runModule(", 1)[0]
+    assert "_tabSeq" in show_hub_block
+    report_actions_txt = (app_dir / "report-actions.js").read_text(encoding="utf-8")
+    assert "app._tabSeq !== seq" in report_actions_txt
+    basica_txt = (app_dir / "ui-educacao-basica.js").read_text(encoding="utf-8")
+    assert "_escolasStatusSeq" in basica_txt and "_escolasRunSeq" in basica_txt
+    tecnico_txt = (app_dir / "ui-tecnico-eja.js").read_text(encoding="utf-8")
+    assert "ensureTecnicoCatalog" in tecnico_txt and "_cattecSeq" in tecnico_txt
+    redacao_txt = (app_dir / "ui-redacao-estudo.js").read_text(encoding="utf-8")
+    assert "_estudoRenderSeq" in redacao_txt
+
+    subprocess.run(
+        ["node", "--check", str(app_entry), *(str(p) for p in app_modules)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    node_script = """
+import assert from "node:assert/strict";
+import { SHARED_CONTROL_IDS, TAB_SLUGS } from "./web/js/app/meta.js";
+import { SHARED_FIELD_LINKS } from "./web/js/shared-state.js";
+import {
+  ENGINE_LOADERS,
+  SLUG_TO_UI_GROUP,
+  clearLoaderCacheForTests,
+  loadEngine,
+  loadReportActions,
+  loadReportTools,
+  loadShareCard,
+  loadShareState,
+  loadSharedState,
+  loadUiChunk,
+  loadUiForSlug,
+  loadWebMcp,
+} from "./web/js/app/loaders.js";
+
+const expectedSharedIds = new Set(
+  Object.values(SHARED_FIELD_LINKS).flatMap((g) => g.controls),
+);
+assert.deepEqual([...SHARED_CONTROL_IDS].sort(), [...expectedSharedIds].sort());
+
+assert.equal(TAB_SLUGS.length, 16);
+for (const slug of TAB_SLUGS) {
+  assert.ok(slug in ENGINE_LOADERS, `Missing ENGINE_LOADERS[${slug}]`);
+  assert.ok(slug in SLUG_TO_UI_GROUP, `Missing SLUG_TO_UI_GROUP[${slug}]`);
+  const modA = await loadEngine(slug);
+  const modB = await loadEngine(slug);
+  assert.equal(modA, modB, `loadEngine(${slug}) not memoized`);
+  assert.ok(Object.keys(modA).length > 0, `Empty exports for ${slug}`);
+}
+
+for (const [label, fn] of [
+  ["pack-builder", () => loadEngine("pack-builder")],
+  ["report-tools", loadReportTools],
+  ["share-card", loadShareCard],
+  ["share-state", loadShareState],
+  ["shared-state", loadSharedState],
+  ["report-actions", loadReportActions],
+  ["webmcp", loadWebMcp],
+]) {
+  const a = await fn();
+  const b = await fn();
+  assert.equal(a, b, `${label} not memoized`);
+  assert.ok(Object.keys(a).length > 0, `${label} exported nothing`);
+}
+
+const expectedUiExports = {
+  "acesso-superior": [
+    "renderEnemEditions",
+    "ensureSisuCatalog",
+    "runSisu",
+    "runCotas",
+    "runFies",
+    "runBolsas",
+  ],
+  "trabalho-direitos": ["runEstagio", "runAprendiz", "runMeiaEntrada"],
+  "tecnico-eja": ["ensureTecnicoCatalog", "runTecnico", "runEja", "runCatalogoTecnico"],
+  "educacao-basica": [
+    "runFrequencia",
+    "runBasica",
+    "runMaterialEscolar",
+    "updateEscolasShardStatus",
+    "runEscolas",
+  ],
+  "redacao-estudo": [
+    "bindEstudoPanelEvents",
+    "ensureEstudoState",
+    "resetEstudoState",
+    "ensureEstudoStore",
+    "wipeEstudoLocalData",
+    "exportEstudoProgress",
+    "importEstudoProgress",
+    "runRedacao",
+    "initEstudoView",
+    "renderEstudo",
+  ],
+};
+
+for (const [group, names] of Object.entries(expectedUiExports)) {
+  const chunkA = await loadUiChunk(group);
+  const chunkB = await loadUiChunk(group);
+  assert.equal(chunkA, chunkB, `loadUiChunk(${group}) not memoized`);
+  for (const name of names) {
+    assert.equal(typeof chunkA[name], "function", `Missing ${name} in ${group}`);
+  }
+}
+
+assert.equal(await loadUiForSlug("sisu"), await loadUiChunk("acesso-superior"));
+const actions = await loadReportActions();
+for (const name of [
+  "bindModalControls",
+  "buildCurrentShareUrl",
+  "exportStudentCalendar",
+  "finalizeResult",
+  "syncPrintDossier",
+  "renderCompanionStrip",
+  "openShareModal",
+  "exportShareCard",
+  "openProtocolModal",
+]) {
+  assert.equal(typeof actions[name], "function", `Missing ${name} in report-actions`);
+}
+
+await assert.rejects(() => loadEngine("inexistente"), /desconhecido/i);
+await assert.rejects(() => loadUiChunk("inexistente"), /desconhecido/i);
+clearLoaderCacheForTests();
+const origCotasLoader = ENGINE_LOADERS.cotas;
+let cotasAttempts = 0;
+ENGINE_LOADERS.cotas = () => {
+  cotasAttempts += 1;
+  if (cotasAttempts === 1) {
+    return Promise.reject(new Error("Simulated transient network error"));
+  }
+  return origCotasLoader();
+};
+try {
+  await assert.rejects(() => loadEngine("cotas"), /Simulated transient/);
+  const cotasRetried = await loadEngine("cotas");
+  assert.equal(typeof cotasRetried.classificarCotasSisu, "function");
+  assert.equal(cotasAttempts, 2);
+} finally {
+  ENGINE_LOADERS.cotas = origCotasLoader;
+}
+console.log("MODULAR_APP_OK");
+"""
+    proc_mod = subprocess.run(
+        ["node", "--input-type=module", "-e", node_script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "MODULAR_APP_OK" in proc_mod.stdout
