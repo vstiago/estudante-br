@@ -134,11 +134,22 @@ export function syncControlToShared(doc, controlId, rawValue, storage = null) {
 
 export function applySharedProfileToDoc(doc, profile = null, storage = null) {
   if (!doc) return [];
-  const store = resolveStore(storage);
   if (profile) {
-    store.save(profile);
+    let raw = null;
+    const tempStorage = {
+      getItem: () => raw,
+      setItem: (_k, v) => {
+        raw = String(v);
+      },
+      removeItem: () => {
+        raw = null;
+      },
+    };
+    const tempStore = resolveStore(tempStorage);
+    tempStore.save(profile);
+    return tempStore.applyToDocument(doc);
   }
-  return store.applyToDocument(doc);
+  return resolveStore(storage).applyToDocument(doc);
 }
 
 export function findSharedKeyForControl(controlId) {

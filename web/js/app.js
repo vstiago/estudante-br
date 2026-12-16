@@ -105,22 +105,22 @@ const TAB_SLUGS = [
 ];
 
 const TOOL_META = {
-  sisu: { title: "Simulador SISU Multi-ENEM (2024–2026) & e-MEC", category: "Ensino Superior", showIcs: true },
-  cotas: { title: "Nova Lei de Cotas (Lei nº 14.723/2023) & Checklist", category: "Ensino Superior", showIcs: true },
-  fies: { title: "Simulador Financeiro FIES / FIES Social & ProUni 50%", category: "Ensino Superior", showIcs: true },
-  bolsas: { title: "PNAES (Lei nº 14.914/2024) & Acúmulo de Bolsas", category: "Ensino Superior", showIcs: false },
-  tecnico: { title: "Ensino Técnico: IFs, Cotas, Partiu IF & ETEC", category: "Técnico & EJA", showIcs: true },
-  "catalogo-tecnico": { title: "Catálogo Técnico Público (Rede Federal, ETEC & CNCT)", category: "Técnico & EJA", showIcs: false },
-  eja: { title: "EJA, ENCCEJA & Certificação ENEM (Portarias INEP 7 e 15/2026)", category: "Técnico & EJA", showIcs: true },
-  frequencia: { title: "Frequência Escolar (60%/75%/80%), Afastamentos & Novo EM", category: "Educação Básica", showIcs: true },
-  basica: { title: "Corte Etário (31/03), Vaga, AEE/Inclusão & Lei 15.100", category: "Educação Básica", showIcs: false },
-  escolas: { title: "Buscador de Escolas Básicas por UF (Censo Escolar + IDEB)", category: "Educação Básica", showIcs: false },
-  "material-escolar": { title: "Auditor de Material Escolar (12.886) & Escola Privada (9.870)", category: "Educação Básica", showIcs: false },
-  estagio: { title: "Lei do Estágio (11.788/2008): Jornada, Recesso & Fraude CLT", category: "Estágio & Direitos", showIcs: false },
-  aprendiz: { title: "Jovem Aprendiz (CLT 428–433): Piso, FGTS 2% & BPC/PBF", category: "Estágio & Direitos", showIcs: false },
-  "meia-entrada": { title: "Meia-Entrada (CIE/DNE), ID Jovem & Passe Livre por UF", category: "Estágio & Direitos", showIcs: false },
-  redacao: { title: "Redação ENEM (Grade INEP & SISU)", category: "Estudo & Redação", showIcs: true },
-  estudo: { title: "Simulado Offline, Caderno de Erros & Revisão Inteligente", category: "Estudo & Redação", showIcs: true },
+  sisu: { title: "Simulador SISU Multi-ENEM (2024–2026) & e-MEC", category: "Ensino Superior", showIcs: true, keywords: ["enem", "nota corte", "emec", "universidade", "faculdade"] },
+  cotas: { title: "Nova Lei de Cotas (Lei nº 14.723/2023) & Checklist", category: "Ensino Superior", showIcs: true, keywords: ["ppi", "renda", "cadunico", "pcd", "escola publica"] },
+  fies: { title: "Simulador Financeiro FIES / FIES Social & ProUni 50%", category: "Ensino Superior", showIcs: true, keywords: ["bolsa", "financiamento", "mensalidade", "prouni", "medicina"] },
+  bolsas: { title: "PNAES (Lei nº 14.914/2024) & Acúmulo de Bolsas", category: "Ensino Superior", showIcs: false, keywords: ["pibic", "pibid", "permanencia", "moradia", "auxilio"] },
+  tecnico: { title: "Ensino Técnico: IFs, Cotas, Partiu IF & ETEC", category: "Técnico & EJA", showIcs: true, keywords: ["instituto federal", "cefet", "etec", "vestibulinho", "partiu if"] },
+  "catalogo-tecnico": { title: "Catálogo Técnico Público (Rede Federal, ETEC & CNCT)", category: "Técnico & EJA", showIcs: false, keywords: ["cursos", "cnct", "if", "etec", "catalogo"] },
+  eja: { title: "EJA, ENCCEJA & Certificação ENEM (Portarias INEP 7 e 15/2026)", category: "Técnico & EJA", showIcs: true, keywords: ["encceja", "proeja", "diploma", "supletivo", "inep"] },
+  frequencia: { title: "Frequência Escolar (60%/75%/80%), Afastamentos & Novo EM", category: "Educação Básica", showIcs: true, keywords: ["faltas", "pe de meia", "atestado", "gestante", "novo ensino medio"] },
+  basica: { title: "Corte Etário (31/03), Vaga, AEE/Inclusão & Lei 15.100", category: "Educação Básica", showIcs: false, keywords: ["creche", "pre escola", "aee", "celular", "idade"] },
+  escolas: { title: "Buscador de Escolas Básicas por UF (Censo Escolar + IDEB)", category: "Educação Básica", showIcs: false, keywords: ["ideb", "censo escolar", "aee", "municipio", "inep"] },
+  "material-escolar": { title: "Auditor de Material Escolar (12.886) & Escola Privada (9.870)", category: "Educação Básica", showIcs: false, keywords: ["lista material", "mensalidade", "reajuste", "procon"] },
+  estagio: { title: "Lei do Estágio (11.788/2008): Jornada, Recesso & Fraude CLT", category: "Estágio & Direitos", showIcs: false, keywords: ["bolsa auxilio", "recesso", "clt", "carga horaria", "tce"] },
+  aprendiz: { title: "Jovem Aprendiz (CLT 428–433): Piso, FGTS 2% & BPC/PBF", category: "Estágio & Direitos", showIcs: false, keywords: ["fgts", "bpc", "bolsa familia", "salario minimo", "clt"] },
+  "meia-entrada": { title: "Meia-Entrada (CIE/DNE), ID Jovem & Passe Livre por UF", category: "Estágio & Direitos", showIcs: false, keywords: ["cie", "dne", "id jovem", "transporte", "carteirinha"] },
+  redacao: { title: "Redação ENEM (Grade INEP & SISU)", category: "Estudo & Redação", showIcs: true, keywords: ["competencias", "c5", "nota zero", "nota mil", "enem"] },
+  estudo: { title: "Simulado Offline, Caderno de Erros & Revisão Inteligente", category: "Estudo & Redação", showIcs: true, keywords: ["questoes", "sm2", "flashcards", "pack", "simulado"] },
 };
 
 const TRIAGE_GUIDES = {
@@ -465,7 +465,7 @@ class EstudanteApp {
         id: slug,
         title: TOOL_META[slug]?.title || slug,
         category: TOOL_META[slug]?.category || "",
-        keywords: slug,
+        keywords: [slug, ...(TOOL_META[slug]?.keywords || [])],
       })),
       triggerEl: document.getElementById("btn-cmd-palette"),
       onSelect: (item) => {
@@ -928,7 +928,11 @@ class EstudanteApp {
     if (!TAB_SLUGS.includes(slug)) return;
     if (!document.getElementById(`panel-${slug}`)) {
       const targetHash = updateHash ? `#${slug}` : window.location.hash || "";
-      window.location.assign(`${this.basePath}${slug}/${targetHash}`);
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        window.location.assign(`${this.basePath}${targetHash || `#${slug}`}`);
+      } else {
+        window.location.assign(`${this.basePath}${slug}/${targetHash}`);
+      }
       return;
     }
     const runCatalogs = opts.runCatalogs !== false;
@@ -1074,7 +1078,11 @@ class EstudanteApp {
   }
 
   saveState() {
-    const fields = {};
+    const prev = loadJsonStorage(STORAGE_KEY, null);
+    const fields =
+      prev?.fields && typeof prev.fields === "object" && !Array.isArray(prev.fields)
+        ? { ...prev.fields }
+        : {};
     const textValues = [];
     for (const el of document.querySelectorAll(
       "form.calc-form input[id], form.calc-form select[id], form.calc-form textarea[id]",

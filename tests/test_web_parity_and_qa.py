@@ -1969,3 +1969,93 @@ console.log(JSON.stringify({ ok: true }));
         check=True,
     )
     assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_wave3_r1_regressions() -> None:
+    from scripts.build_web_pages import render_not_found_html
+
+    nf_html = render_not_found_html()
+    assert 'data-legacy-theme-key="estudante_br_theme_v1"' in nf_html
+    assert 'data-legacy-font-key="estudante_br_font_scale_v1"' in nf_html
+    assert (WEB_DIR / "404.html").read_text(encoding="utf-8") == nf_html
+
+    node_script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { applySharedProfileToDoc } from "./web/js/shared-state.js";
+import { registerEstudanteWebMcp, buildWebMcpTools } from "./web/js/webmcp.js";
+
+// 1. applySharedProfileToDoc(doc, profile) does not mutate sessionStorage
+let setCalls = 0;
+const spyStorage = {
+  getItem: () => null,
+  setItem: () => { setCalls += 1; },
+  removeItem: () => {},
+};
+const idadeEl = {
+  id: "cotas-idade", type: "number", min: "0", max: "120", value: "", tagName: "INPUT",
+};
+const applied = applySharedProfileToDoc(
+  { getElementById: (id) => (id === "cotas-idade" ? idadeEl : null) },
+  { idade: 19 },
+  spyStorage,
+);
+assert.equal(setCalls, 0);
+assert.ok(applied.includes("cotas-idade"));
+assert.equal(idadeEl.value, "19");
+
+// 2. registerEstudanteWebMcp awaits async registerTool and allows clean texto_rascunho
+const regNames = [];
+const regRes = await registerEstudanteWebMcp(
+  { paramsData: { default_competencia: "2026-12", parametros: { "2026-12": {} } } },
+  {
+    modelContext: {
+      async registerTool(t) {
+        await Promise.resolve();
+        regNames.push(t.name);
+      },
+    },
+  },
+);
+assert.equal(regRes.supported, true);
+assert.ok(regRes.count >= 20);
+assert.ok(regNames.includes("avaliar_rubrica_redacao_enem"));
+
+const tools = buildWebMcpTools({});
+const redacaoTool = tools.find((t) => t.name === "avaliar_rubrica_redacao_enem");
+const cleanRes = await redacaoTool.execute({
+  linhas_escritas: 25,
+  c1_norma_culta: 160,
+  c2_compreensao_repertorio: 160,
+  c3_projeto_argumentacao: 160,
+  c4_coesao_operadores: 160,
+  c5_agente: true,
+  c5_acao: true,
+  c5_meio_modo: true,
+  c5_efeito_finalidade: true,
+  c5_detalhamento: false,
+  texto_rascunho: "A democratização da educação básica exige investimento contínuo.",
+});
+assert.equal(cleanRes.ok, true);
+const piiRes = await redacaoTool.execute({
+  linhas_escritas: 25,
+  texto_rascunho: "Meu CPF é 123.456.789-00.",
+});
+assert.equal(piiRes.ok, false);
+
+// 3. Static contracts for sw.js and app.js
+const swText = fs.readFileSync("./web/sw.js", "utf8");
+assert.match(swText, /offlineRedirectSingleSlug:\s*true/);
+const appText = fs.readFileSync("./web/js/app.js", "utf8");
+assert.match(appText, /navigator\.onLine\s*===\s*false/);
+assert.match(appText, /const prev = loadJsonStorage\(STORAGE_KEY, null\);/);
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", node_script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True

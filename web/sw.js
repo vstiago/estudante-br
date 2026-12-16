@@ -1,6 +1,6 @@
 importScripts("./vendor/ecobr/sw-runtime.js");
 
-const CACHE_NAME = "estudante-br-v0.7.1";
+const CACHE_NAME = "estudante-br-v0.7.1-eco3r2";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -69,6 +69,7 @@ self.EcoBrSw.registerServiceWorker(self, {
   cacheName: CACHE_NAME,
   precacheUrls: PRECACHE_URLS,
   bypassPathPrefixes: ["/data/escolas/"],
+  offlineRedirectSingleSlug: true,
   networkFirstMatcher: (url) => {
     const p = url.pathname;
     return (

@@ -7,7 +7,7 @@ import { containsPiiInInput as coreContainsPiiInInput } from "../vendor/ecobr/pi
 import {
   DEFAULT_READONLY_ANNOTATIONS,
   getModelContext,
-  registerWebMcpToolsBatch,
+  registerWebMcpToolsBatchAsync,
   wrapSafeToolExecute,
 } from "../vendor/ecobr/webmcp-core.js";
 import { calcularDireitosAprendiz } from "./aprendiz.js";
@@ -40,14 +40,14 @@ import {
   verificarPartiuIf,
 } from "./tecnico.js";
 
-export function containsPiiInInput(value, seen = new Set()) {
+export function containsPiiInInput(value, seen = new Set(), opts = {}) {
   if (typeof value === "string") {
     const hits = detectPII(value);
     if (hits.length > 0) {
       return `Possível dado pessoal (${hits.join(", ")}) detectado pela política Zero-PII.`;
     }
   }
-  return coreContainsPiiInInput(value, seen);
+  return coreContainsPiiInInput(value, seen, opts);
 }
 
 function resolveParams(paramsData, competencia) {
@@ -62,7 +62,7 @@ function resolveParams(paramsData, competencia) {
 
 const READ_ONLY_ANNOTATIONS = DEFAULT_READONLY_ANNOTATIONS;
 
-function wrapToolExecute(fn) {
+function wrapToolExecute(fn, { piiOptions = {} } = {}) {
   const safeExec = wrapSafeToolExecute(
     async (input = {}) => {
       const safeInput = input && typeof input === "object" ? input : {};
@@ -70,13 +70,13 @@ function wrapToolExecute(fn) {
         safeInput.entrada && typeof safeInput.entrada === "object" ? safeInput.entrada : safeInput;
       return fn(payload);
     },
-    { returnEnvelope: true, throwOnPii: false },
+    { returnEnvelope: true, piiOptions, throwOnPii: false },
   );
   return async (input = {}, ctx = {}) => {
     if (ctx?.signal?.aborted) {
       return { ok: false, error: "Execução cancelada." };
     }
-    const piiReason = containsPiiInInput(input);
+    const piiReason = containsPiiInInput(input, new Set(), piiOptions);
     if (piiReason) {
       return {
         ok: false,
@@ -595,6 +595,7 @@ export function buildWebMcpTools(runtime) {
         },
       },
       run: (inp) => avaliarRubricaRedacaoEnem(inp),
+      piiOptions: { allowedKeys: ["texto_rascunho"] },
     },
     {
       name: "calcular_revisao_sm2",
@@ -620,7 +621,7 @@ export function buildWebMcpTools(runtime) {
     description: spec.description,
     inputSchema: spec.inputSchema,
     annotations: READ_ONLY_ANNOTATIONS,
-    execute: wrapToolExecute(spec.run),
+    execute: wrapToolExecute(spec.run, { piiOptions: spec.piiOptions }),
   }));
 }
 
@@ -630,8 +631,9 @@ export async function registerEstudanteWebMcp(runtime, navObj = null) {
     return { supported: false, count: 0 };
   }
   const tools = buildWebMcpTools(runtime);
-  const res = registerWebMcpToolsBatch(tools, {
+  const res = await registerWebMcpToolsBatchAsync(tools, {
     modelContext: mc,
+    wrapExecute: false,
     returnEnvelope: true,
     throwOnPii: false,
   });

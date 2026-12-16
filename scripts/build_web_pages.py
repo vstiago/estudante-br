@@ -616,7 +616,7 @@ def render_not_found_html() -> str:
         NotFoundLink(label=page.short_title, href=f"/estudante-br/{page.slug}/")
         for page in TOOL_PAGES
     )
-    return render_404_html(
+    html = render_404_html(
         NotFoundPageConfig(
             app_name="estudante-br",
             home_url="/estudante-br/",
@@ -625,6 +625,13 @@ def render_not_found_html() -> str:
             site_id="estudante",
             links=links,
         )
+    )
+    return html.replace(
+        '<script src="/estudante-br/vendor/ecobr/theme-init.js"></script>',
+        '<script src="/estudante-br/vendor/ecobr/theme-init.js" '
+        'data-legacy-theme-key="estudante_br_theme_v1" '
+        'data-legacy-font-key="estudante_br_font_scale_v1"></script>',
+        1,
     )
 
 
@@ -653,6 +660,7 @@ def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
             require_csp=True,
             check_manifest=True,
             check_sw=True,
+            require_all_js_precached=True,
             forbidden_ui_terms=("Zero-PII", "zero-PII"),
             check_no_target_blank_siblings=True,
         )
@@ -1066,11 +1074,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     expected_sitemap = render_sitemap_xml()
+    expected_404 = render_not_found_html()
     sitemap_path = WEB_DIR / "sitemap.xml"
+    not_found_path = WEB_DIR / "404.html"
 
     if args.sync_sitemap:
         sitemap_path.write_text(expected_sitemap, encoding="utf-8")
-        (WEB_DIR / "404.html").write_text(render_not_found_html(), encoding="utf-8")
+        not_found_path.write_text(expected_404, encoding="utf-8")
         print(f"OK: {sitemap_path} atualizado com {len(TOOL_PAGES) + 1} URLs e web/404.html.")
 
     errors = validate_web_integrity(WEB_DIR)
@@ -1080,6 +1090,13 @@ def main(argv: list[str] | None = None) -> int:
         elif sitemap_path.read_text(encoding="utf-8") != expected_sitemap:
             errors.append(
                 f"{sitemap_path} desatualizado. Execute "
+                "`uv run python scripts/build_web_pages.py --sync-sitemap`."
+            )
+        if not not_found_path.exists():
+            errors.append(f"Página 404 ausente: {not_found_path}")
+        elif not_found_path.read_text(encoding="utf-8") != expected_404:
+            errors.append(
+                f"{not_found_path} desatualizado. Execute "
                 "`uv run python scripts/build_web_pages.py --sync-sitemap`."
             )
 
