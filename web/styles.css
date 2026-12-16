@@ -28,9 +28,9 @@ select:focus-visible {
 }
 
 .wrap {
-  max-width: 1180px;
+  max-width: var(--eco-container-max, 1120px);
   margin: 0 auto;
-  padding: 0 1rem;
+  padding: 0 var(--eco-container-pad, 1.25rem);
 }
 
 .skip-link {
@@ -1515,7 +1515,7 @@ details.legal-drawer summary {
   margin: 0.35rem 0 0.75rem;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 720px) {
   .hub-grid {
     grid-template-columns: minmax(0, 1fr);
   }

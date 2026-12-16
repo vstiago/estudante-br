@@ -1119,7 +1119,7 @@ def test_v06_og_cards_seo_ssr_subpages_and_llms_full(tmp_path: Path) -> None:
         )
         assert (
             'id="hub-view" class="hub-view no-print" '
-            'aria-label="Hub de módulos estudante-br" hidden' in sub_html
+            'aria-label="Catálogo de ferramentas estudante-br" hidden' in sub_html
         )
         assert 'id="route-faq"' in sub_html
 
@@ -1780,7 +1780,7 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
 
     styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     tokens_css = (WEB_DIR / "vendor" / "ecobr" / "tokens.css").read_text(encoding="utf-8")
-    mob_css = styles_css.split("@media (max-width: 760px)", 1)[1].split("\n}", 1)[0]
+    mob_css = styles_css.split("@media (max-width: 720px)", 1)[1].split("\n}", 1)[0]
     assert ".privacy-popover" in mob_css and "position: static;" in mob_css
     assert ".presets-disclosure" not in styles_css
     print_css = tokens_css.split("@media print", 1)[1]
