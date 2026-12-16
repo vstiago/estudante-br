@@ -1,0 +1,1141 @@
+/**
+ * Controladores de interface para Redação ENEM (Rubrica INEP) e Simulado/SM-2 + Criador de Pacotes.
+ */
+
+import { detectPII } from "../money.js";
+import { loadEngine } from "./loaders.js";
+import { esc, renderAlerts, renderCitations } from "./meta.js";
+
+export function createDefaultBuilderMeta() {
+  return {
+    title: "Meu Simulado de Revisão",
+    examType: "enem",
+    sourceLicense: "CC0-1.0",
+    byoTema: "Eletrodinâmica e Leis de Ohm",
+    byoExame: "enem",
+    byoQtd: 10,
+    byoDraftText: "",
+  };
+}
+
+export function ensureEstudoState(app) {
+  if (!Array.isArray(app.estudoPacks)) app.estudoPacks = [];
+  if (app.estudoActivePackId === undefined) app.estudoActivePackId = null;
+  if (!app.estudoSession || typeof app.estudoSession !== "object") {
+    app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+  }
+  if (app.estudoReviewReveal === undefined) app.estudoReviewReveal = false;
+  if (!app.estudoBuilderMeta || typeof app.estudoBuilderMeta !== "object") {
+    app.estudoBuilderMeta = createDefaultBuilderMeta();
+  }
+  if (!Array.isArray(app.estudoBuilderQuestions)) app.estudoBuilderQuestions = [];
+  if (app.estudoBuilderFeedback === undefined) app.estudoBuilderFeedback = null;
+}
+
+export function resetEstudoState(app) {
+  app.estudoPacks = [];
+  app.estudoActivePackId = null;
+  app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+  app.estudoReviewReveal = false;
+  app.estudoBuilderQuestions = [];
+  app.estudoBuilderFeedback = null;
+  app.estudoBuilderMeta = createDefaultBuilderMeta();
+}
+
+export async function ensureEstudoStore(app) {
+  ensureEstudoState(app);
+  if (!app.estudoStore) {
+    const { getDefaultEstudoStore } = await loadEngine("estudo");
+    app.estudoStore = getDefaultEstudoStore();
+  }
+  return app.estudoStore;
+}
+
+export async function wipeEstudoLocalData(app) {
+  const { wipeEstudoStore } = await loadEngine("estudo");
+  const store = await ensureEstudoStore(app);
+  await wipeEstudoStore(store);
+  resetEstudoState(app);
+}
+
+export async function exportEstudoProgress(app) {
+  const { exportEstudoProgressJson } = await loadEngine("estudo");
+  const store = await ensureEstudoStore(app);
+  return exportEstudoProgressJson(store);
+}
+
+export async function importEstudoProgress(app, text) {
+  const { importEstudoProgressJson } = await loadEngine("estudo");
+  const store = await ensureEstudoStore(app);
+  return importEstudoProgressJson(store, text);
+}
+
+export function triggerFileDownload(data, filename, mimeType = "application/octet-stream") {
+  const payload = data instanceof Uint8Array || typeof data === "string" ? [data] : [String(data ?? "")];
+  const blob = new Blob(payload, { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function readRedacaoInput() {
+  const val = (id, fallback) => document.getElementById(id)?.value ?? fallback;
+  const chk = (id) => Boolean(document.getElementById(id)?.checked);
+  return {
+    folha_em_branco: chk("redacao-folha-branco"),
+    linhas_escritas: Number(val("redacao-linhas", "28")),
+    fuga_total_tema: chk("redacao-fuga-tema"),
+    tipo_nao_dissertativo: chk("redacao-nao-dissertativo"),
+    copia_integral_motivadores: chk("redacao-copia-motivadores"),
+    identificacao_ou_sinal_proibido: chk("redacao-identificacao"),
+    desrespeito_ou_improperios_folha: chk("redacao-desrespeito"),
+    c1_norma_culta: Number(val("redacao-c1", "160")),
+    c2_compreensao_repertorio: Number(val("redacao-c2", "160")),
+    c3_projeto_argumentacao: Number(val("redacao-c3", "160")),
+    c4_coesao_operadores: Number(val("redacao-c4", "160")),
+    c5_agente: chk("redacao-c5-agente"),
+    c5_acao: chk("redacao-c5-acao"),
+    c5_meio_modo: chk("redacao-c5-meio"),
+    c5_efeito_finalidade: chk("redacao-c5-efeito"),
+    c5_detalhamento: chk("redacao-c5-detalhamento"),
+    peso_linguagens: val("redacao-peso-l", "1"),
+    peso_humanas: val("redacao-peso-h", "1"),
+    peso_natureza: val("redacao-peso-n", "1"),
+    peso_matematica: val("redacao-peso-m", "1"),
+    peso_redacao: val("redacao-peso-r", "2"),
+    nota_redacao_meta: Number(val("redacao-meta", "920")),
+    texto_rascunho: document.getElementById("redacao-rascunho")?.value || null,
+  };
+}
+
+export async function runRedacao(app) {
+  const out = document.getElementById("redacao-result");
+  if (!out) return;
+  try {
+    const { avaliarRubricaRedacaoEnem } = await loadEngine("redacao");
+    const res = avaliarRubricaRedacaoEnem(readRedacaoInput());
+    app.lastRedacaoResult = res;
+
+    const compCards = res.competencias
+      .map(
+        (c) => `
+          <div class="offer-item">
+            <div class="offer-top">
+              <h4 class="offer-title">${esc(c.codigo)} · ${esc(c.nome_competencia)}</h4>
+              <span class="badge ${c.pontuacao >= 160 ? "badge-green" : c.pontuacao >= 120 ? "badge-amber" : "badge-red"}">${c.pontuacao}/200</span>
+            </div>
+            <div class="offer-meta">${esc(c.nivel_label)} · ${esc(c.diagnostico)}</div>
+          </div>`,
+      )
+      .join("");
+
+    let linterHtml = "";
+    if (res.linter_estrutural) {
+      const lt = res.linter_estrutural;
+      linterHtml = `
+          <div class="sheet" style="margin:0.85rem 0;padding:0.85rem;border:1px solid var(--border-hairline)">
+            <div class="offer-top">
+              <h4 class="offer-title">Verificação Estrutural (apenas na tela, sem salvar)</h4>
+              <span class="badge ${lt.alertas_estruturais.length === 0 ? "badge-green" : "badge-amber"}">${lt.linhas_estimadas} linhas est. · ${lt.total_paragrafos} parágrafos</span>
+            </div>
+            <div class="offer-meta" style="margin-top:0.35rem">
+              ${lt.total_palavras} palavras · ${lt.total_caracteres} caracteres · Conectivos C4 interparágrafos: <strong>${lt.paragrafos_com_operador_c4}</strong>${lt.operadores_c4_encontrados.length ? ` (${esc(lt.operadores_c4_encontrados.join(", "))})` : ""}
+            </div>
+            ${renderAlerts(lt.alertas_estruturais, "alert-amber")}
+            <p class="disclaimer" style="margin-top:0.45rem">${esc(lt.aviso_limite_linter)}</p>
+          </div>`;
+    }
+
+    const prioHtml = res.prioridades_estudo
+      .map((p) => `<li>${esc(p)}</li>`)
+      .join("");
+
+    out.innerHTML = `
+        <div class="badges-row" style="margin-bottom:0.75rem">
+          <span class="badge ${res.nota_zero_ativada ? "badge-red" : res.nota_total >= 800 ? "badge-green" : "badge-amber"}">
+            ${res.nota_zero_ativada ? "NOTA ZERO ATIVADA" : `Nota INEP: ${res.nota_total}/1000`}
+          </span>
+          <span class="badge badge-blue">C5: ${res.c5_elementos_presentes}/5 (${res.c5_pontuacao} pts)</span>
+          <span class="badge badge-blue">Peso SISU: ${res.peso_redacao_percentual.toFixed(2)}%</span>
+        </div>
+        ${res.nota_zero_ativada ? `<div class="alert-box alert-red"><strong>Motivos Nota Zero INEP:</strong> ${esc(res.motivos_nota_zero.join(" | "))}</div>` : ""}
+        <div class="kpi-strip">
+          <div class="kpi-box"><div class="kpi-label">Nota Simulada</div><div class="kpi-val">${res.nota_total}/1000</div></div>
+          <div class="kpi-box"><div class="kpi-label">C5 (5 elementos)</div><div class="kpi-val">${res.c5_elementos_presentes}/5 (${res.c5_pontuacao})</div></div>
+          <div class="kpi-box"><div class="kpi-label">Ganho até Meta</div><div class="kpi-val">+${res.impacto_sisu_meta_pontos.toFixed(2)} pts SISU</div></div>
+          <div class="kpi-box"><div class="kpi-label">+1 nível / +40 pts</div><div class="kpi-val">+${res.impacto_por_elemento_c5_pontos.toFixed(2)} pts SISU</div></div>
+        </div>
+        ${linterHtml}
+        <h3 style="margin:0.85rem 0 0.45rem;font-size:1rem">Detalhamento das 5 Competências INEP</h3>
+        <div class="offer-list">${compCards}</div>
+        <h3 style="margin:0.85rem 0 0.45rem;font-size:1rem">Plano de Ação Prioritário</h3>
+        <ul class="bullet-list">${prioHtml}</ul>
+        <div style="margin:0.85rem 0">
+          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.45rem">
+            <button type="button" id="btn-copy-rubrica-byoai" class="btn btn-sm btn-primary">Copiar critérios do INEP para revisar com IA</button>
+            <span id="redacao-byo-feedback" class="badge badge-green" hidden></span>
+          </div>
+          <textarea class="rubrica-preview" rows="5" readonly aria-label="Critérios do INEP anônimos para revisão com IA">${esc(res.rubrica_byo_ai_texto)}</textarea>
+        </div>
+        ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+      `;
+
+    out.querySelector("#btn-copy-rubrica-byoai")?.addEventListener("click", async () => {
+      const ok = await app.copyText(res.rubrica_byo_ai_texto);
+      const fb = out.querySelector("#redacao-byo-feedback");
+      if (ok && fb) {
+        fb.textContent = "Rubrica INEP copiada ✓";
+        fb.hidden = false;
+        setTimeout(() => {
+          fb.hidden = true;
+        }, 2500);
+      }
+    });
+  } catch (err) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
+}
+
+export function bindEstudoPanelEvents(app) {
+  if (app._estudoEventsBound) return;
+  app._estudoEventsBound = true;
+
+  document.getElementById("form-estudo")?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    void renderEstudo(app);
+  });
+  document.querySelectorAll("[data-estudo-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.getAttribute("data-estudo-mode") || "simulado";
+      app.setEstudoMode(mode);
+      app.estudoReviewReveal = false;
+      app.saveState();
+      void renderEstudo(app);
+    });
+  });
+  document.getElementById("btn-estudo-demo")?.addEventListener("click", () => {
+    loadEstudoDemoPack(app).catch((err) => {
+      const badge = document.getElementById("estudo-status-badge");
+      if (badge) {
+        badge.textContent = "Falha ao carregar Demo";
+        badge.className = "badge badge-red";
+      }
+      const out = document.getElementById("estudo-result");
+      if (out) {
+        out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+      }
+    });
+  });
+  document.getElementById("estudo-import-pack")?.addEventListener("change", async (ev) => {
+    const input = ev.target;
+    const file = input?.files?.[0];
+    if (file) await importEstudoPackFile(app, file);
+    if (input) input.value = "";
+  });
+  document.getElementById("estudo-pack-select")?.addEventListener("change", (ev) => {
+    app.estudoActivePackId = ev.target?.value || null;
+    app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+    void renderEstudo(app);
+  });
+  document.getElementById("estudo-area-filtro")?.addEventListener("change", () => {
+    app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+    void renderEstudo(app);
+  });
+  document.getElementById("estudo-export-progresso")?.addEventListener("click", async () => {
+    try {
+      const json = await exportEstudoProgress(app);
+      triggerFileDownload(json, "estudante-br-progresso-sm2.json", "application/json");
+      const badge = document.getElementById("estudo-status-badge");
+      if (badge) {
+        badge.textContent = "Progresso exportado ✓";
+        badge.className = "badge badge-green";
+      }
+    } catch (err) {
+      const out = document.getElementById("estudo-result");
+      if (out) {
+        out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+      }
+    }
+  });
+  document.getElementById("estudo-import-progresso")?.addEventListener("change", async (ev) => {
+    const input = ev.target;
+    const file = input?.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const imported = await importEstudoProgress(app, text);
+      const badge = document.getElementById("estudo-status-badge");
+      if (badge) {
+        badge.textContent = `Progresso restaurado (${imported} cartões)`;
+        badge.className = "badge badge-green";
+      }
+      await renderEstudo(app);
+    } catch (err) {
+      const out = document.getElementById("estudo-result");
+      if (out) {
+        out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+      }
+    } finally {
+      if (input) input.value = "";
+    }
+  });
+}
+
+export async function initEstudoView(app, autoLoadDemoIfRequested = false) {
+  ensureEstudoState(app);
+  bindEstudoPanelEvents(app);
+  try {
+    const store = await ensureEstudoStore(app);
+    app.estudoPacks = await store.listPacks();
+    if (app.estudoPacks.length > 0 && !app.estudoActivePackId) {
+      app.estudoActivePackId = app.estudoPacks[0].pack_id;
+    }
+    if (autoLoadDemoIfRequested && app.estudoPacks.length === 0) {
+      await loadEstudoDemoPack(app);
+      return;
+    }
+    await renderEstudo(app);
+  } catch (err) {
+    const out = document.getElementById("estudo-result");
+    if (out) {
+      out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+    }
+  }
+}
+
+export async function loadEstudoDemoPack(app) {
+  ensureEstudoState(app);
+  const badge = document.getElementById("estudo-status-badge");
+  if (badge) {
+    badge.textContent = "Carregando simulado de exemplo…";
+    badge.className = "badge badge-blue";
+  }
+  const { loadSameOriginPack } = await loadEngine("estudo");
+  const store = await ensureEstudoStore(app);
+  const loaded = await loadSameOriginPack(
+    `${app.basePath}data/demo-pack.estudante-pack.json.gz`,
+    `${app.basePath}data/demo-pack-manifest.json`,
+  );
+  await store.savePack(loaded.pack, loaded.sha256_gzip);
+  app.estudoPacks = await store.listPacks();
+  app.estudoActivePackId = loaded.pack.pack_id;
+  app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+  if (badge) {
+    badge.textContent = `Exemplo pronto (${loaded.pack.questions.length} questões)`;
+    badge.className = "badge badge-green";
+  }
+  await renderEstudo(app);
+}
+
+export async function importEstudoPackFile(app, file) {
+  if (!file) return;
+  ensureEstudoState(app);
+  const badge = document.getElementById("estudo-status-badge");
+  try {
+    const { decodePackArrayBuffer, validarPacoteEstudante } = await loadEngine("estudo");
+    const store = await ensureEstudoStore(app);
+    const ab = await file.arrayBuffer();
+    const decoded = await decodePackArrayBuffer(ab);
+    const val = validarPacoteEstudante(decoded.pack, {
+      actualSha256: decoded.sha256_gzip,
+    });
+    if (!val.valido) {
+      throw new Error(val.erros.join(" | "));
+    }
+    await store.savePack(decoded.pack, decoded.sha256_gzip);
+    app.estudoPacks = await store.listPacks();
+    app.estudoActivePackId = decoded.pack.pack_id;
+    app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+    if (badge) {
+      badge.textContent = `Importado: ${decoded.pack.pack_id} (${decoded.pack.questions.length} questões)`;
+      badge.className = "badge badge-green";
+    }
+    await renderEstudo(app);
+  } catch (err) {
+    if (badge) {
+      badge.textContent = "Pacote rejeitado";
+      badge.className = "badge badge-red";
+    }
+    const out = document.getElementById("estudo-result");
+    if (out) {
+      out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+    }
+  }
+}
+
+export function syncEstudoPackSelectors(app) {
+  const packSel = document.getElementById("estudo-pack-select");
+  const areaSel = document.getElementById("estudo-area-filtro");
+  if (packSel) {
+    if (app.estudoPacks.length === 0) {
+      packSel.innerHTML = `<option value="">Nenhum pacote carregado ainda</option>`;
+    } else {
+      packSel.innerHTML = app.estudoPacks
+        .map(
+          (p) =>
+            `<option value="${esc(p.pack_id)}"${p.pack_id === app.estudoActivePackId ? " selected" : ""}>${esc(p.title)} (${p.total_questions})</option>`,
+        )
+        .join("");
+    }
+  }
+  const activeEntry = app.estudoPacks.find((p) => p.pack_id === app.estudoActivePackId) || app.estudoPacks[0] || null;
+  if (activeEntry) {
+    app.estudoActivePackId = activeEntry.pack_id;
+  }
+  if (areaSel) {
+    const prevArea = areaSel.value || "todas";
+    const areas = activeEntry?.pack?.questions
+      ? Array.from(new Set(activeEntry.pack.questions.map((q) => q.area).filter(Boolean))).sort()
+      : [];
+    areaSel.innerHTML =
+      `<option value="todas">Todas as áreas</option>` +
+      areas.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
+    if (areas.includes(prevArea)) areaSel.value = prevArea;
+    else areaSel.value = "todas";
+  }
+  return activeEntry;
+}
+
+export async function renderEstudo(app) {
+  ensureEstudoState(app);
+  bindEstudoPanelEvents(app);
+  const stage = document.getElementById("estudo-view-stage");
+  const out = document.getElementById("estudo-result");
+  if (!stage || !out) return;
+
+  const { listDueAndErrorCards, recordStudyOutcome } = await loadEngine("estudo");
+  const store = await ensureEstudoStore(app);
+
+  const activeEntry = syncEstudoPackSelectors(app);
+  const pack = activeEntry?.pack || null;
+  const areaFilter = document.getElementById("estudo-area-filtro")?.value || "todas";
+  const { due, errors, all } = await listDueAndErrorCards(store);
+
+  if (app.estudoMode === "criar") {
+    await renderEstudoCriarStage(app, stage);
+  } else if (app.estudoMode === "pacotes") {
+    renderEstudoPacotesStage(app, stage);
+  } else if (!pack) {
+    stage.innerHTML = `
+        <div class="alert-box alert-blue">
+          Nenhum simulado carregado ainda. Clique em <strong>Carregar Simulado de Exemplo (12 questões)</strong>
+          acima, importe um pacote salvo ou
+          <button type="button" id="btn-empty-ir-criar" class="btn btn-sm btn-primary" style="margin-left:0.35rem">Criar suas próprias questões →</button>
+        </div>`;
+    stage.querySelector("#btn-empty-ir-criar")?.addEventListener("click", () => {
+      app.setEstudoMode("criar");
+      void renderEstudo(app);
+    });
+  } else if (app.estudoMode === "simulado") {
+    const deck = (pack.questions || []).filter((q) => areaFilter === "todas" || q.area === areaFilter);
+    if (deck.length === 0) {
+      stage.innerHTML = `<div class="alert-box alert-amber">Nenhuma questão encontrada para a área selecionada.</div>`;
+    } else {
+      const idx = Math.min(app.estudoSession.index, deck.length - 1);
+      app.estudoSession.index = idx;
+      const q = deck[idx];
+      const prevAnswer = app.estudoSession.answered[q.id] || null;
+      const altHtml = q.question_kind === "discursiva_rubrica"
+        ? `<ul class="bullet-list">${(q.rubric_criteria || []).map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`
+        : `<div class="estudo-option-list">${Object.entries(q.alternatives || {})
+            .map(([k, text]) => {
+              let cls = "estudo-option-btn";
+              if (prevAnswer) {
+                if (k === q.correct_option) cls += " is-correct";
+                else if (k === prevAnswer.selected) cls += " is-wrong";
+              }
+              return `<button type="button" class="${cls}" data-estudo-opt="${esc(k)}"${prevAnswer ? " disabled" : ""}><strong>${esc(k)})</strong> ${esc(text)}</button>`;
+            })
+            .join("")}</div>`;
+
+      stage.innerHTML = `
+          <article class="offer-item" data-estudo-qid="${esc(q.id)}">
+            <div class="offer-top">
+              <h4 class="offer-title">Questão ${idx + 1} de ${deck.length} · ${esc(q.area)}</h4>
+              <span class="badge badge-blue">${esc(q.discipline)} · ${esc(String(q.year))}</span>
+            </div>
+            <p style="margin:0.55rem 0;line-height:1.5">${esc(q.stem)}</p>
+            ${q.has_image_dependency && q.alt_text ? `<div class="alert-box alert-blue"><strong>Audiodescrição WCAG:</strong> ${esc(q.alt_text)}</div>` : ""}
+            ${altHtml}
+            ${
+              prevAnswer
+                ? `<div class="alert-box ${prevAnswer.correct ? "alert-green" : "alert-red"}">
+                    <strong>${prevAnswer.correct ? "Resposta correta!" : `Incorreta (Gabarito: ${esc(q.correct_option)}). Enviada ao Caderno de Erros para amanhã.`}</strong><br />
+                    ${esc(q.explanation)}
+                    <div class="offer-meta" style="margin-top:0.35rem">${esc(q.copyright_notice)}</div>
+                  </div>`
+                : ""
+            }
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.65rem">
+              ${idx > 0 ? `<button type="button" id="btn-estudo-prev" class="btn btn-sm">← Anterior</button>` : ""}
+              ${idx < deck.length - 1 ? `<button type="button" id="btn-estudo-next" class="btn btn-sm btn-primary">Próxima questão →</button>` : ""}
+              <button type="button" id="btn-estudo-restart" class="btn btn-sm">Reiniciar simulado</button>
+            </div>
+          </article>`;
+
+      stage.querySelectorAll("[data-estudo-opt]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const chosen = btn.getAttribute("data-estudo-opt");
+          const isCorrect = chosen === q.correct_option;
+          app.estudoSession.answered[q.id] = { selected: chosen, correct: isCorrect };
+          if (isCorrect) app.estudoSession.correct += 1;
+          else app.estudoSession.wrong += 1;
+          await recordStudyOutcome(store, {
+            packId: pack.pack_id,
+            question: q,
+            qualidade: isCorrect ? 4 : 1,
+          });
+          await renderEstudo(app);
+        });
+      });
+      stage.querySelector("#btn-estudo-prev")?.addEventListener("click", () => {
+        app.estudoSession.index = Math.max(0, app.estudoSession.index - 1);
+        void renderEstudo(app);
+      });
+      stage.querySelector("#btn-estudo-next")?.addEventListener("click", () => {
+        app.estudoSession.index = Math.min(deck.length - 1, app.estudoSession.index + 1);
+        void renderEstudo(app);
+      });
+      stage.querySelector("#btn-estudo-restart")?.addEventListener("click", () => {
+        app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+        void renderEstudo(app);
+      });
+    }
+  } else if (app.estudoMode === "sm2") {
+    const packMap = new Map(app.estudoPacks.map((p) => [p.pack_id, p.pack]));
+    const queue = due.length > 0 ? due : errors;
+    if (queue.length === 0) {
+      stage.innerHTML = `<div class="alert-box alert-green">Nenhum item pendente para revisão hoje. Resolva questões no Simulado para agendar revisões!</div>`;
+    } else {
+      const card = queue[0];
+      const cardPack = packMap.get(card.pack_id) || pack;
+      const q = (cardPack?.questions || []).find((item) => item.id === card.question_id);
+      stage.innerHTML = `
+          <article class="offer-item" data-sm2-card="${esc(card.card_key)}">
+            <div class="offer-top">
+              <h4 class="offer-title">Revisão Inteligente · ${esc(card.discipline || card.area)}</h4>
+              <span class="badge ${card.caderno_erros ? "badge-red" : "badge-blue"}">${card.caderno_erros ? "Caderno de Erros" : `Rep: ${card.repeticoes}`} · Facilidade ${Number(card.fator_facilidade).toFixed(2)}</span>
+            </div>
+            <p style="margin:0.5rem 0">${esc(q ? q.stem : `Questão ${card.question_id}`)}</p>
+            ${
+              app.estudoReviewReveal && q
+                ? `<div class="alert-box alert-green">
+                    <strong>Gabarito: ${esc(q.correct_option || "Rubrica")}</strong> — ${esc(q.explanation)}
+                  </div>
+                  <div style="font-size:0.84rem;font-weight:600;margin-top:0.5rem">Avalie o quanto você lembrou:</div>
+                  <div class="sm2-rating-row">
+                    <button type="button" class="btn btn-sm" data-sm2-rate="0">0 · Errei</button>
+                    <button type="button" class="btn btn-sm" data-sm2-rate="2">2 · Revisar logo</button>
+                    <button type="button" class="btn btn-sm" data-sm2-rate="3">3 · Difícil</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-sm2-rate="4">4 · Bom</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-sm2-rate="5">5 · Fácil</button>
+                  </div>`
+                : `<button type="button" id="btn-sm2-reveal" class="btn btn-primary btn-sm">Revelar gabarito e avaliar</button>`
+            }
+          </article>`;
+
+      stage.querySelector("#btn-sm2-reveal")?.addEventListener("click", () => {
+        app.estudoReviewReveal = true;
+        void renderEstudo(app);
+      });
+      stage.querySelectorAll("[data-sm2-rate]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const qual = Number(btn.getAttribute("data-sm2-rate"));
+          if (q) {
+            const outcome = await recordStudyOutcome(store, {
+              packId: card.pack_id,
+              question: q,
+              qualidade: qual,
+            });
+            const badge = document.getElementById("estudo-status-badge");
+            if (badge) {
+              badge.textContent = `Próx. revisão em ${outcome.sm2.intervalo_novo_dias}d (${outcome.sm2.proxima_revisao_data})`;
+              badge.className = outcome.sm2.entra_caderno_erros ? "badge badge-amber" : "badge badge-green";
+            }
+          }
+          app.estudoReviewReveal = false;
+          await renderEstudo(app);
+        });
+      });
+    }
+  } else if (app.estudoMode === "caderno") {
+    if (errors.length === 0) {
+      stage.innerHTML = `<div class="alert-box alert-green">Caderno de Erros vazio! Questões que você errar no simulado aparecem aqui automaticamente.</div>`;
+    } else {
+      const rows = errors
+        .map(
+          (c) => `
+            <article class="offer-item">
+              <div class="offer-top">
+                <h4 class="offer-title">${esc(c.discipline || c.area)} · ${esc(c.topic || c.question_id)}</h4>
+                <span class="badge badge-red">Revisão: ${esc(c.proxima_revisao_data)}</span>
+              </div>
+              <div class="offer-meta">ID: ${esc(c.question_id)} · Revisões: ${c.total_revisoes} · Facilidade: ${Number(c.fator_facilidade).toFixed(2)}</div>
+            </article>`,
+        )
+        .join("");
+      stage.innerHTML = `
+          <div style="margin-bottom:0.65rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+            <strong>${errors.length} item(ns) no Caderno de Erros</strong>
+            <button type="button" id="btn-caderno-ir-sm2" class="btn btn-primary btn-sm">Revisar agora</button>
+          </div>
+          <div class="offer-list">${rows}</div>`;
+      stage.querySelector("#btn-caderno-ir-sm2")?.addEventListener("click", () => {
+        app.setEstudoMode("sm2");
+        app.estudoReviewReveal = false;
+        void renderEstudo(app);
+      });
+    }
+  } else {
+    renderEstudoPacotesStage(app, stage);
+  }
+
+  const totalAnswered = app.estudoSession.correct + app.estudoSession.wrong;
+  const pctAcerto = totalAnswered > 0 ? Math.round((app.estudoSession.correct * 100) / totalAnswered) : 0;
+
+  out.innerHTML = `
+      <div class="kpi-strip">
+        <div class="kpi-box"><div class="kpi-label">Pacotes locais</div><div class="kpi-val">${app.estudoPacks.length}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Sessão (Acertos)</div><div class="kpi-val">${app.estudoSession.correct}/${totalAnswered} (${pctAcerto}%)</div></div>
+        <div class="kpi-box"><div class="kpi-label">Caderno de Erros</div><div class="kpi-val">${errors.length}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Cartões / Pendentes</div><div class="kpi-val">${all.length} / ${due.length}</div></div>
+      </div>
+      <div class="alert-box alert-blue">
+        <strong>Armazenamento local e privado:</strong> seu histórico de revisão fica salvo apenas neste navegador, sem cadastro e removível a qualquer momento.
+      </div>
+      ${renderCitations(
+        [
+          {
+            norma: "Revisão Espaçada & Lei nº 9.610/1998 (Direitos Autorais)",
+            dispositivo: "Histórico local privado e pacotes compatíveis",
+            url_oficial: "https://github.com/vstiago/estudante-br/blob/main/docs/PACK_SPEC.md",
+            resumo: "Sem envio a servidores externos; dados e pacotes removíveis em 1 clique.",
+          },
+        ],
+        "Módulo 100% offline e sem cadastro. Utilize apenas questões autorais ou com licença aberta.",
+      )}
+    `;
+  if (app.activeTab === "estudo") {
+    await app.finalizeResult("estudo");
+  }
+}
+
+export async function renderEstudoCriarStage(app, stage) {
+  ensureEstudoState(app);
+  const {
+    CSV_TEMPLATE_SAMPLE,
+    buildByoAiPackPrompt,
+    buildCustomEstudantePack,
+    encodePackToGzipBytes,
+    parseAndValidatePastedPackJson,
+    parseQuestionsCsv,
+  } = await loadEngine("pack-builder");
+  const store = await ensureEstudoStore(app);
+
+  const m = app.estudoBuilderMeta;
+  let previewPrompt = "";
+  try {
+    previewPrompt = buildByoAiPackPrompt({
+      tema: m.byoTema,
+      examType: m.byoExame,
+      quantidade: m.byoQtd,
+    });
+  } catch (err) {
+    previewPrompt = err instanceof Error ? err.message : String(err);
+  }
+
+  const feedbackHtml = app.estudoBuilderFeedback
+    ? `<div class="alert-box ${app.estudoBuilderFeedback.kind === "red" ? "alert-red" : "alert-green"}">${esc(app.estudoBuilderFeedback.text)}</div>`
+    : "";
+
+  const draftItemsHtml =
+    app.estudoBuilderQuestions.length === 0
+      ? `<p class="pack-builder-sub">Nenhuma questão no rascunho ainda. Importe um <code>.csv</code> ou adicione questões no formulário abaixo.</p>`
+      : `<div class="pack-draft-list">${app.estudoBuilderQuestions
+          .map(
+            (q, idx) => `
+              <div class="pack-draft-item">
+                <div>
+                  <strong>#${idx + 1} · ${esc(q.discipline)}</strong> (${esc(q.correct_option)})<br />
+                  <span>${esc(q.stem.slice(0, 120))}${q.stem.length > 120 ? "…" : ""}</span>
+                </div>
+                <button type="button" class="btn btn-sm" data-builder-rm="${idx}">Remover</button>
+              </div>`,
+          )
+          .join("")}</div>`;
+
+  stage.innerHTML = `
+      <div class="pack-builder-stack">
+        ${feedbackHtml}
+        <article class="pack-builder-card">
+          <h4>1. Criador Manual &amp; Planilha CSV (100% Offline)</h4>
+          <p class="pack-builder-sub">
+            Crie flashcards ou simulados próprios, importe de planilhas (Excel/Sheets via CSV
+            <code>;</code> ou <code>,</code>) e salve para praticar ou baixar como arquivo.
+          </p>
+          <div class="form-grid">
+            <div class="field full">
+              <label for="estudo-criar-titulo">Título do pacote autoral</label>
+              <input id="estudo-criar-titulo" data-no-persist="true" type="text" value="${esc(m.title)}" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-exame">Exame / Nível</label>
+              <select id="estudo-criar-exame" data-no-persist="true">
+                <option value="enem"${m.examType === "enem" ? " selected" : ""}>ENEM / Vestibular</option>
+                <option value="etec"${m.examType === "etec" ? " selected" : ""}>Vestibulinho ETEC</option>
+                <option value="if_tecnico"${m.examType === "if_tecnico" ? " selected" : ""}>Técnico IFs</option>
+                <option value="encceja_medio"${m.examType === "encceja_medio" ? " selected" : ""}>ENCCEJA Médio</option>
+                <option value="encceja_fund"${m.examType === "encceja_fund" ? " selected" : ""}>ENCCEJA Fundamental</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="estudo-criar-licenca">Licença do pacote autoral</label>
+              <select id="estudo-criar-licenca" data-no-persist="true">
+                <option value="CC0-1.0"${m.sourceLicense === "CC0-1.0" ? " selected" : ""}>CC0-1.0 (Livre)</option>
+                <option value="MIT"${m.sourceLicense === "MIT" ? " selected" : ""}>MIT</option>
+                <option value="CC-BY-4.0"${m.sourceLicense === "CC-BY-4.0" ? " selected" : ""}>CC-BY-4.0 (Com atribuição)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.6rem 0">
+            <button type="button" id="btn-estudo-csv-template" class="btn btn-sm">Baixar modelo <code>.csv</code></button>
+            <label class="btn btn-sm" for="estudo-criar-csv-file" style="cursor:pointer">Importar CSV (<code>;</code> ou <code>,</code>)</label>
+            <input id="estudo-criar-csv-file" data-no-persist="true" type="file" accept=".csv,.txt" hidden />
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="estudo-criar-area">Área</label>
+              <input id="estudo-criar-area" data-no-persist="true" type="text" value="Ciências da Natureza" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-disciplina">Disciplina</label>
+              <input id="estudo-criar-disciplina" data-no-persist="true" type="text" value="Física" />
+            </div>
+            <div class="field full">
+              <label for="estudo-criar-assunto">Assunto</label>
+              <input id="estudo-criar-assunto" data-no-persist="true" type="text" value="Revisão autoral" />
+            </div>
+            <div class="field full">
+              <label for="estudo-criar-enunciado">Enunciado da questão</label>
+              <textarea id="estudo-criar-enunciado" data-no-persist="true" rows="2" placeholder="Digite o enunciado sem dados pessoais..."></textarea>
+            </div>
+            <div class="field">
+              <label for="estudo-criar-alt-a">Alternativa A</label>
+              <input id="estudo-criar-alt-a" data-no-persist="true" type="text" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-alt-b">Alternativa B</label>
+              <input id="estudo-criar-alt-b" data-no-persist="true" type="text" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-alt-c">Alternativa C</label>
+              <input id="estudo-criar-alt-c" data-no-persist="true" type="text" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-alt-d">Alternativa D</label>
+              <input id="estudo-criar-alt-d" data-no-persist="true" type="text" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-alt-e">Alternativa E (opcional)</label>
+              <input id="estudo-criar-alt-e" data-no-persist="true" type="text" />
+            </div>
+            <div class="field">
+              <label for="estudo-criar-gabarito">Gabarito</label>
+              <select id="estudo-criar-gabarito" data-no-persist="true">
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C" selected>C</option>
+                <option value="D">D</option>
+                <option value="E">E</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="estudo-criar-explicacao">Comentário / Resolução (opcional)</label>
+              <input id="estudo-criar-explicacao" data-no-persist="true" type="text" placeholder="Passo a passo da resposta correta..." />
+            </div>
+          </div>
+
+          <div style="margin-top:0.55rem">
+            <button type="button" id="btn-estudo-add-q" class="btn btn-sm">+ Adicionar questão ao rascunho</button>
+          </div>
+          <h5 style="margin:0.75rem 0 0.35rem;font-size:0.88rem">Questões no rascunho (${app.estudoBuilderQuestions.length})</h5>
+          ${draftItemsHtml}
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.65rem">
+            <button type="button" id="btn-estudo-save-local" class="btn btn-sm btn-primary"${app.estudoBuilderQuestions.length === 0 ? " disabled" : ""}>Salvar na Biblioteca Local &amp; Praticar</button>
+            <button type="button" id="btn-estudo-download-gz" class="btn btn-sm"${app.estudoBuilderQuestions.length === 0 ? " disabled" : ""}>Baixar pacote (.json.gz)</button>
+          </div>
+        </article>
+
+        <details class="advanced-details">
+          <summary>Opções avançadas: gerar questões com sua IA externa e colar JSON</summary>
+          <article class="pack-builder-card" style="margin-top:0.65rem">
+            <h4>2. Gerar questões com sua IA favorita &amp; Colar JSON</h4>
+            <p class="pack-builder-sub">
+              Copie o comando pronto, peça questões inéditas ao Gemini, ChatGPT ou Claude e cole o JSON abaixo.
+            </p>
+            <div class="form-grid">
+              <div class="field full">
+                <label for="estudo-byo-tema">Tema / Assunto para estudar (sem dados pessoais)</label>
+                <input id="estudo-byo-tema" data-no-persist="true" type="text" value="${esc(m.byoTema)}" />
+              </div>
+              <div class="field">
+                <label for="estudo-byo-exame">Estilo da prova</label>
+                <select id="estudo-byo-exame" data-no-persist="true">
+                  <option value="enem"${m.byoExame === "enem" ? " selected" : ""}>ENEM / Vestibular</option>
+                  <option value="etec"${m.byoExame === "etec" ? " selected" : ""}>Vestibulinho ETEC</option>
+                  <option value="if_tecnico"${m.byoExame === "if_tecnico" ? " selected" : ""}>Técnico IFs</option>
+                  <option value="encceja_medio"${m.byoExame === "encceja_medio" ? " selected" : ""}>ENCCEJA Médio</option>
+                  <option value="encceja_fund"${m.byoExame === "encceja_fund" ? " selected" : ""}>ENCCEJA Fundamental</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="estudo-byo-qtd">Questões (1–30)</label>
+                <input id="estudo-byo-qtd" data-no-persist="true" type="number" min="1" max="30" value="${esc(String(m.byoQtd))}" />
+              </div>
+            </div>
+            <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin:0.55rem 0">
+              <button type="button" id="btn-estudo-copy-byo" class="btn btn-sm btn-primary">Copiar comando para sua IA</button>
+              <span id="estudo-byo-copy-fb" class="badge badge-green" hidden></span>
+            </div>
+            <textarea id="estudo-byo-prompt-preview" data-no-persist="true" class="rubrica-preview" rows="4" readonly aria-label="Comando para gerar pacote com IA">${esc(previewPrompt)}</textarea>
+            <div class="field full" style="margin-top:0.65rem">
+              <label for="estudo-byo-json">Colar JSON gerado pela IA</label>
+              <textarea id="estudo-byo-json" data-no-persist="true" rows="4" placeholder='Cole aqui o JSON gerado pela IA'>${esc(m.byoDraftText || "")}</textarea>
+            </div>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem">
+              <button type="button" id="btn-estudo-import-json" class="btn btn-sm btn-primary">Validar &amp; Importar JSON</button>
+              <button type="button" id="btn-estudo-download-json-gz" class="btn btn-sm">Baixar pacote (.json.gz)</button>
+            </div>
+          </article>
+        </details>
+      </div>`;
+
+  const refreshPrompt = () => {
+    app.estudoBuilderMeta.byoTema = stage.querySelector("#estudo-byo-tema")?.value || "";
+    app.estudoBuilderMeta.byoExame = stage.querySelector("#estudo-byo-exame")?.value || "enem";
+    app.estudoBuilderMeta.byoQtd = Number(stage.querySelector("#estudo-byo-qtd")?.value || 10);
+    const preview = stage.querySelector("#estudo-byo-prompt-preview");
+    if (preview) {
+      try {
+        preview.value = buildByoAiPackPrompt({
+          tema: app.estudoBuilderMeta.byoTema,
+          examType: app.estudoBuilderMeta.byoExame,
+          quantidade: app.estudoBuilderMeta.byoQtd,
+        });
+      } catch (err) {
+        preview.value = err instanceof Error ? err.message : String(err);
+      }
+    }
+  };
+  stage.querySelector("#estudo-byo-tema")?.addEventListener("input", refreshPrompt);
+  stage.querySelector("#estudo-byo-exame")?.addEventListener("change", refreshPrompt);
+  stage.querySelector("#estudo-byo-qtd")?.addEventListener("input", refreshPrompt);
+  stage.querySelector("#estudo-byo-json")?.addEventListener("input", (ev) => {
+    app.estudoBuilderMeta.byoDraftText = ev.target?.value || "";
+  });
+  stage.querySelector("#estudo-criar-titulo")?.addEventListener("input", (ev) => {
+    app.estudoBuilderMeta.title = ev.target?.value || "";
+  });
+  stage.querySelector("#estudo-criar-exame")?.addEventListener("change", (ev) => {
+    app.estudoBuilderMeta.examType = ev.target?.value || "enem";
+  });
+  stage.querySelector("#estudo-criar-licenca")?.addEventListener("change", (ev) => {
+    app.estudoBuilderMeta.sourceLicense = ev.target?.value || "CC0-1.0";
+  });
+
+  stage.querySelector("#btn-estudo-copy-byo")?.addEventListener("click", async () => {
+    try {
+      const promptText = buildByoAiPackPrompt({
+        tema: app.estudoBuilderMeta.byoTema,
+        examType: app.estudoBuilderMeta.byoExame,
+        quantidade: app.estudoBuilderMeta.byoQtd,
+      });
+      const ok = await app.copyText(promptText);
+      const fb = stage.querySelector("#estudo-byo-copy-fb");
+      if (fb) {
+        fb.textContent = ok ? "Comando copiado ✓" : "Copie manualmente da caixa abaixo";
+        fb.hidden = false;
+        setTimeout(() => {
+          fb.hidden = true;
+        }, 2500);
+      }
+    } catch (err) {
+      app.estudoBuilderFeedback = {
+        kind: "red",
+        text: err instanceof Error ? err.message : String(err),
+      };
+      await renderEstudo(app);
+    }
+  });
+
+  const handleByoJson = async (mode) => {
+    const raw = stage.querySelector("#estudo-byo-json")?.value || "";
+    app.estudoBuilderMeta.byoDraftText = raw;
+    try {
+      const res = await parseAndValidatePastedPackJson(raw);
+      if (mode === "download") {
+        triggerFileDownload(res.gzBytes, res.filename, "application/gzip");
+        app.estudoBuilderFeedback = {
+          kind: "green",
+          text: `Arquivo ${res.filename} exportado com sucesso.`,
+        };
+        await renderEstudo(app);
+        return;
+      }
+      await store.savePack(res.pack, res.sha256_gzip);
+      app.estudoPacks = await store.listPacks();
+      app.estudoActivePackId = res.pack.pack_id;
+      app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+      app.estudoBuilderMeta.byoDraftText = "";
+      app.estudoBuilderFeedback = null;
+      const badge = document.getElementById("estudo-status-badge");
+      if (badge) {
+        badge.textContent = `Importado (${res.pack.questions.length} questões)`;
+        badge.className = "badge badge-green";
+      }
+      app.setEstudoMode("simulado");
+      await renderEstudo(app);
+    } catch (err) {
+      app.estudoBuilderFeedback = {
+        kind: "red",
+        text: err instanceof Error ? err.message : String(err),
+      };
+      await renderEstudo(app);
+    }
+  };
+  stage.querySelector("#btn-estudo-import-json")?.addEventListener("click", () => handleByoJson("import"));
+  stage.querySelector("#btn-estudo-download-json-gz")?.addEventListener("click", () => handleByoJson("download"));
+
+  stage.querySelector("#btn-estudo-csv-template")?.addEventListener("click", () => {
+    triggerFileDownload(CSV_TEMPLATE_SAMPLE, "modelo-questoes-estudante-br.csv", "text/csv;charset=utf-8");
+  });
+
+  stage.querySelector("#estudo-criar-csv-file")?.addEventListener("change", async (ev) => {
+    const input = ev.target;
+    const file = input?.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseQuestionsCsv(text, { examType: app.estudoBuilderMeta.examType });
+      if (parsed.questions.length > 0) {
+        app.estudoBuilderQuestions.push(...parsed.questions);
+      }
+      const errHint = parsed.errors.length > 0 ? ` (${parsed.errors.slice(0, 3).join("; ")})` : "";
+      app.estudoBuilderFeedback = {
+        kind: parsed.questions.length > 0 ? "green" : "red",
+        text: `${parsed.questions.length} questão(ões) importada(s) do CSV${errHint}.`,
+      };
+      await renderEstudo(app);
+    } catch (err) {
+      app.estudoBuilderFeedback = {
+        kind: "red",
+        text: err instanceof Error ? err.message : String(err),
+      };
+      await renderEstudo(app);
+    } finally {
+      if (input) input.value = "";
+    }
+  });
+
+  stage.querySelector("#btn-estudo-add-q")?.addEventListener("click", async () => {
+    const getVal = (id) => String(stage.querySelector(id)?.value || "").trim();
+    const area = getVal("#estudo-criar-area") || "Geral";
+    const discipline = getVal("#estudo-criar-disciplina") || "Revisão";
+    const topic = getVal("#estudo-criar-assunto") || "Questão autoral";
+    const stem = getVal("#estudo-criar-enunciado");
+    const alts = {};
+    for (const [sel, letter] of [
+      ["#estudo-criar-alt-a", "A"],
+      ["#estudo-criar-alt-b", "B"],
+      ["#estudo-criar-alt-c", "C"],
+      ["#estudo-criar-alt-d", "D"],
+      ["#estudo-criar-alt-e", "E"],
+    ]) {
+      const v = getVal(sel);
+      if (v) alts[letter] = v;
+    }
+    const correct = getVal("#estudo-criar-gabarito").toUpperCase();
+    const explanation = getVal("#estudo-criar-explicacao") || "Revise os conceitos desta questão.";
+
+    const joined = [area, discipline, topic, stem, explanation, ...Object.values(alts)].join(" ");
+    const pii = detectPII(joined);
+    if (pii.length > 0) {
+      app.estudoBuilderFeedback = {
+        kind: "red",
+        text: `Questão bloqueada por conter possível dado pessoal (${pii.join(", ")}).`,
+      };
+      await renderEstudo(app);
+      return;
+    }
+    if (!stem || Object.keys(alts).length < 4 || !(correct in alts)) {
+      app.estudoBuilderFeedback = {
+        kind: "red",
+        text: "Preencha enunciado, alternativas A–D e selecione um gabarito válido.",
+      };
+      await renderEstudo(app);
+      return;
+    }
+
+    app.estudoBuilderQuestions.push({
+      exam_type: app.estudoBuilderMeta.examType,
+      area,
+      discipline,
+      topic,
+      stem,
+      alternatives: alts,
+      correct_option: correct,
+      explanation,
+    });
+    app.estudoBuilderFeedback = {
+      kind: "green",
+      text: `Questão adicionada ao rascunho (${app.estudoBuilderQuestions.length} no total).`,
+    };
+    await renderEstudo(app);
+  });
+
+  stage.querySelectorAll("[data-builder-rm]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const idx = Number(btn.getAttribute("data-builder-rm"));
+      if (Number.isInteger(idx) && idx >= 0 && idx < app.estudoBuilderQuestions.length) {
+        app.estudoBuilderQuestions.splice(idx, 1);
+        app.estudoBuilderFeedback = null;
+        await renderEstudo(app);
+      }
+    });
+  });
+
+  const finalizeDraftPack = async (mode) => {
+    try {
+      const pack = buildCustomEstudantePack({
+        title: app.estudoBuilderMeta.title,
+        examType: app.estudoBuilderMeta.examType,
+        sourceLicense: app.estudoBuilderMeta.sourceLicense,
+        questions: app.estudoBuilderQuestions,
+      });
+      const enc = await encodePackToGzipBytes(pack);
+      if (mode === "download") {
+        triggerFileDownload(enc.gzBytes, enc.filename, "application/gzip");
+        app.estudoBuilderFeedback = {
+          kind: "green",
+          text: `Pacote ${enc.filename} baixado (${enc.size_bytes} bytes · integridade verificada).`,
+        };
+        await renderEstudo(app);
+        return;
+      }
+      await store.savePack(pack, enc.sha256_gzip);
+      app.estudoPacks = await store.listPacks();
+      app.estudoActivePackId = pack.pack_id;
+      app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+      app.estudoBuilderFeedback = null;
+      const badge = document.getElementById("estudo-status-badge");
+      if (badge) {
+        badge.textContent = `Criado: ${pack.pack_id} (${pack.questions.length} itens · verificado ✓)`;
+        badge.className = "badge badge-green";
+      }
+      app.setEstudoMode("simulado");
+      await renderEstudo(app);
+    } catch (err) {
+      app.estudoBuilderFeedback = {
+        kind: "red",
+        text: err instanceof Error ? err.message : String(err),
+      };
+      await renderEstudo(app);
+    }
+  };
+  stage.querySelector("#btn-estudo-save-local")?.addEventListener("click", () => finalizeDraftPack("save"));
+  stage.querySelector("#btn-estudo-download-gz")?.addEventListener("click", () => finalizeDraftPack("download"));
+}
+
+export function renderEstudoPacotesStage(app, stage) {
+  const packsHtml =
+    app.estudoPacks.length === 0
+      ? `<div class="alert-box alert-blue">Nenhum simulado salvo ainda. Carregue o <strong>Simulado de Exemplo (12 questões)</strong> acima, importe um pacote salvo ou crie o seu em <strong>Criar Pacote</strong>.</div>`
+      : app.estudoPacks
+          .map(
+            (p) => `
+              <article class="offer-item">
+                <div class="offer-top">
+                  <h4 class="offer-title">${esc(p.title)}</h4>
+                  <span class="badge badge-green">${esc(p.source_license)} · ${p.total_questions} questões</span>
+                </div>
+                <div class="offer-meta">${esc(p.copyright_notice)}</div>
+                <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.5rem">
+                  <button type="button" class="btn btn-sm" data-pack-download="${esc(p.pack_id)}">Baixar <code>.json.gz</code></button>
+                  <button type="button" class="btn btn-sm" data-pack-remove="${esc(p.pack_id)}">Remover</button>
+                </div>
+              </article>`,
+          )
+          .join("");
+
+  stage.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem">
+        <strong>Seus simulados salvos no aparelho</strong>
+        <button type="button" id="btn-pacotes-ir-criar" class="btn btn-sm btn-primary">Criar suas próprias questões →</button>
+      </div>
+      <div class="offer-list">${packsHtml}</div>
+      <details class="advanced-details">
+        <summary>Opções avançadas: onde gerar mais pacotes (Colab, bancos abertos e CLI)</summary>
+        <div class="pack-guide-grid">
+          <article class="pack-guide-card">
+            <strong>1. Criador no Navegador / Planilha CSV</strong>
+            <p>Monte seu próprio simulado manualmente, importe planilha <code>.csv</code> ou gere questões inéditas com sua IA favorita.</p>
+          </article>
+          <article class="pack-guide-card">
+            <strong>2. Google Colab (Sem Instalar Python)</strong>
+            <p>Compile bancos abertos direto em <code>.estudante-pack.json.gz</code> no navegador.<br /><a href="https://colab.research.google.com/github/vstiago/estudante-br/blob/main/notebooks/gerar_pacote_estudante_br.ipynb" target="_blank" rel="noopener">Abrir notebook no Colab ↗</a></p>
+          </article>
+          <article class="pack-guide-card">
+            <strong>3. Bancos Abertos (Hugging Face)</strong>
+            <p>
+              <a href="https://huggingface.co/datasets/maritaca-ai/enem" target="_blank" rel="noopener">maritaca-ai/enem</a> (Apache-2.0) ·
+              <a href="https://huggingface.co/datasets/HenriqueGodoy/Alvorada-bench" target="_blank" rel="noopener">Alvorada-bench</a> (MIT) ·
+              <a href="https://huggingface.co/datasets/Tropic-AI/BLUEX-v2" target="_blank" rel="noopener">BLUEX-v2</a> (CC-BY-4.0)
+            </p>
+          </article>
+          <article class="pack-guide-card">
+            <strong>4. Linha de Comando (CLI) &amp; Especificação</strong>
+            <p>Rode <code>python -m etl.packs.compile_pack --source alvorada --fetch-hf</code> ou consulte a <a href="https://github.com/vstiago/estudante-br/blob/main/docs/PACK_SPEC.md" target="_blank" rel="noopener">Especificação LDA ↗</a>.</p>
+          </article>
+        </div>
+        <div class="alert-box alert-blue">
+          <strong>Direitos autorais (Lei nº 9.610/1998):</strong> somente pacotes locais ou com licença aberta compatível (MIT / Apache-2.0 / CC-BY-4.0 / CC0 / Domínio Público) são aceitos.
+        </div>
+      </details>`;
+
+  stage.querySelector("#btn-pacotes-ir-criar")?.addEventListener("click", () => {
+    app.setEstudoMode("criar");
+    void renderEstudo(app);
+  });
+  stage.querySelectorAll("[data-pack-download]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const pid = btn.getAttribute("data-pack-download");
+      const entry = app.estudoPacks.find((p) => p.pack_id === pid);
+      if (!entry?.pack) return;
+      const { encodePackToGzipBytes } = await loadEngine("pack-builder");
+      const enc = await encodePackToGzipBytes(entry.pack);
+      triggerFileDownload(enc.gzBytes, enc.filename, "application/gzip");
+    });
+  });
+  stage.querySelectorAll("[data-pack-remove]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const pid = btn.getAttribute("data-pack-remove");
+      if (!pid) return;
+      const { deletePackFromStore } = await loadEngine("estudo");
+      const store = await ensureEstudoStore(app);
+      await deletePackFromStore(store, pid);
+      app.estudoPacks = await store.listPacks();
+      if (app.estudoActivePackId === pid) {
+        app.estudoActivePackId = app.estudoPacks[0]?.pack_id || null;
+        app.estudoSession = { index: 0, answered: {}, correct: 0, wrong: 0 };
+      }
+      await renderEstudo(app);
+    });
+  });
+}

@@ -1,0 +1,702 @@
+/**
+ * Controladores de interface para Ensino Superior (SISU, Cotas, FIES/ProUni e PNAES/Bolsas).
+ */
+
+import { formatBRL } from "../money.js";
+import { loadEngine } from "./loaders.js";
+import {
+  ACUMULO_LABELS,
+  BOLSAS_LABELS,
+  CHECKLIST_KEY,
+  PAE_LABELS,
+  SITUACAO_LABELS,
+  checkTextFieldPII,
+  esc,
+  renderAlerts,
+  renderCitations,
+  saveJsonStorage,
+} from "./meta.js";
+
+export function renderEnemEditions(app) {
+  const container = document.getElementById("enem-editions-list");
+  const addBtn = document.getElementById("btn-add-enem");
+  if (!container) return;
+
+  const usedYears = new Set(app.enemEditions.map((e) => Number(e.ano)));
+  const availableYears = [2026, 2025, 2024].filter((y) => !usedYears.has(y));
+  if (addBtn) addBtn.disabled = app.enemEditions.length >= 3 || availableYears.length === 0;
+
+  container.innerHTML = app.enemEditions
+    .map((ed, idx) => {
+      const yearOpts = [2026, 2025, 2024]
+        .filter((y) => y === Number(ed.ano) || !usedYears.has(y))
+        .map((y) => `<option value="${y}"${y === Number(ed.ano) ? " selected" : ""}>ENEM ${y}</option>`)
+        .join("");
+      const removeBtn =
+        app.enemEditions.length > 1
+          ? `<button type="button" class="btn btn-danger-ghost btn-sm" data-remove-enem="${idx}">Remover</button>`
+          : "";
+      return `
+        <div class="edition-card" data-enem-index="${idx}">
+          <div class="edition-head">
+            <div class="field" style="min-width:140px">
+              <label for="enem-ano-${idx}">Edição ENEM</label>
+              <select id="enem-ano-${idx}" data-enem-field="ano" data-idx="${idx}">${yearOpts}</select>
+            </div>
+            <label class="check-row" style="margin-top:1.1rem">
+              <input type="checkbox" data-enem-field="treineiro" data-idx="${idx}"${ed.treineiro ? " checked" : ""} />
+              <span>Treineiro (descartado)</span>
+            </label>
+            ${removeBtn}
+          </div>
+          <div class="form-grid-3">
+            <div class="field">
+              <label for="enem-lc-${idx}">Linguagens (LC)</label>
+              <input id="enem-lc-${idx}" class="num-input" type="number" min="0" max="1000" step="0.01" data-enem-field="linguagens" data-idx="${idx}" value="${esc(ed.linguagens)}" required />
+            </div>
+            <div class="field">
+              <label for="enem-ch-${idx}">Humanas (CH)</label>
+              <input id="enem-ch-${idx}" class="num-input" type="number" min="0" max="1000" step="0.01" data-enem-field="humanas" data-idx="${idx}" value="${esc(ed.humanas)}" required />
+            </div>
+            <div class="field">
+              <label for="enem-cn-${idx}">Natureza (CN)</label>
+              <input id="enem-cn-${idx}" class="num-input" type="number" min="0" max="1000" step="0.01" data-enem-field="natureza" data-idx="${idx}" value="${esc(ed.natureza)}" required />
+            </div>
+            <div class="field">
+              <label for="enem-mt-${idx}">Matemática (MT)</label>
+              <input id="enem-mt-${idx}" class="num-input" type="number" min="0" max="1000" step="0.01" data-enem-field="matematica" data-idx="${idx}" value="${esc(ed.matematica)}" required />
+            </div>
+            <div class="field">
+              <label for="enem-red-${idx}">Redação</label>
+              <input id="enem-red-${idx}" class="num-input" type="number" min="0" max="1000" step="0.01" data-enem-field="redacao" data-idx="${idx}" value="${esc(ed.redacao)}" required />
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  container.querySelectorAll("[data-remove-enem]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.getAttribute("data-remove-enem"));
+      if (app.enemEditions.length > 1) {
+        app.enemEditions.splice(i, 1);
+        renderEnemEditions(app);
+        app.saveState();
+        if (app.catalogData) void runSisu(app);
+      }
+    });
+  });
+
+  container.querySelectorAll("[data-enem-field]").forEach((el) => {
+    const handler = () => {
+      const i = Number(el.getAttribute("data-idx"));
+      const field = el.getAttribute("data-enem-field");
+      if (!app.enemEditions[i] || !field) return;
+      if (field === "treineiro") {
+        app.enemEditions[i].treineiro = el.checked;
+      } else if (field === "ano") {
+        app.enemEditions[i].ano = Number(el.value);
+        renderEnemEditions(app);
+      } else {
+        app.enemEditions[i][field] = el.value;
+      }
+      app.saveState();
+      if (app.catalogData) void runSisu(app);
+    };
+    el.addEventListener("input", handler);
+    el.addEventListener("change", handler);
+  });
+}
+
+export async function ensureSisuCatalog(app) {
+  if (app.catalogData) return app.catalogData;
+  if (app._catalogPromise) return app._catalogPromise;
+
+  const badge = document.getElementById("catalog-status-badge");
+  app._catalogPromise = (async () => {
+    const { loadSisuCatalog } = await loadEngine("sisu");
+    const data = await loadSisuCatalog(`${app.basePath}data/sisu-catalog.json.gz`);
+    app.catalogData = data;
+    app.catalogError = null;
+    if (badge) {
+      badge.textContent = `Catálogo SISU: ${data.ofertas.length.toLocaleString("pt-BR")} ofertas · Offline pronto`;
+      badge.className = "badge badge-green";
+    }
+    return data;
+  })().catch((err) => {
+    app._catalogPromise = null;
+    app.catalogError = err instanceof Error ? err.message : String(err);
+    if (badge) {
+      badge.textContent = "Falha no catálogo SISU";
+      badge.className = "badge badge-red";
+    }
+    throw err;
+  });
+
+  return app._catalogPromise;
+}
+
+export function readCotasInput() {
+  return {
+    escola_publica_integral: document.getElementById("cotas-escola-publica")?.checked ?? true,
+    escola_comunitaria_campo_conveniada: document.getElementById("cotas-campo")?.checked ?? false,
+    certificacao_encceja_enem: document.getElementById("cotas-encceja")?.checked ?? false,
+    idade: document.getElementById("cotas-idade")?.value || null,
+    cursou_escola_privada: document.getElementById("cotas-privada")?.checked ?? false,
+    renda_familiar_bruta_mensal: document.getElementById("cotas-renda")?.value || "0",
+    pessoas_familia: document.getElementById("cotas-pessoas")?.value || "1",
+    autodeclarado_ppi: document.getElementById("cotas-ppi")?.value || "nenhum",
+    quilombola: document.getElementById("cotas-quilombola")?.checked ?? false,
+    pcd: document.getElementById("cotas-pcd")?.checked ?? false,
+    mora_em_republica_ou_pensao: document.getElementById("cotas-republica")?.checked ?? false,
+    possui_cadunico_atualizado: document.getElementById("cotas-cadunico")?.checked ?? false,
+  };
+}
+
+export function renderSisuStrategyBox(app, avaliarEstrategiaDuasOpcoes) {
+  const opt1 = app.sisuPinned?.opt1 || null;
+  const opt2 = app.sisuPinned?.opt2 || null;
+  if (!opt1 && !opt2) {
+    return `
+      <div id="sisu-strategy-box" class="alert-box alert-blue">
+        <strong>Estratégia 1ª × 2ª Opção + Lista de Espera:</strong> use os botões
+        <em>Fixar 1ª Opção</em> e <em>Fixar 2ª Opção</em> nos cartões abaixo para simular a regra do MEC.
+      </div>
+    `;
+  }
+
+  const analysis = avaliarEstrategiaDuasOpcoes(opt1, opt2);
+  const renderSlot = (slotNum, data) => {
+    if (!data) {
+      return `
+        <div class="sisu-slot-card">
+          <div class="sisu-slot-kicker">${slotNum}ª Opção SISU</div>
+          <div class="sisu-slot-title">Nenhuma oferta fixada</div>
+          <div class="sisu-slot-meta">Clique em "Fixar ${slotNum}ª Opção" em qualquer curso abaixo.</div>
+        </div>
+      `;
+    }
+    const mStr =
+      data.melhor_margem_corte !== null && data.melhor_margem_corte !== undefined
+        ? `${data.melhor_margem_corte >= 0 ? "+" : ""}${Number(data.melhor_margem_corte).toFixed(2)} pts vs. corte`
+        : "Sem corte comparável";
+    const corteStr =
+      data.ultimo_corte_nota !== null && data.ultimo_corte_nota !== undefined
+        ? `Corte ${data.ultimo_corte_ano}: ${Number(data.ultimo_corte_nota).toFixed(2)}`
+        : "";
+    return `
+      <div class="sisu-slot-card">
+        <div class="sisu-slot-kicker">${slotNum}ª Opção SISU</div>
+        <div class="sisu-slot-title">${esc(data.ies_sigla)} (${esc(data.uf)}) · ${esc(data.curso)}</div>
+        <div class="sisu-slot-meta">
+          ${esc(data.campus)} · ${esc(data.turno)}<br />
+          ENEM ${data.melhor_edicao_ano}: <strong>${Number(data.nota_ponderada_sem_bonus).toFixed(2)}</strong> · ${esc(mStr)}${corteStr ? ` · ${esc(corteStr)}` : ""}
+        </div>
+      </div>
+    `;
+  };
+
+  const alertCls =
+    analysis.risco_lista_espera || analysis.alerta_ordem || analysis.perfil_estrategia === "duplicada"
+      ? "alert-amber"
+      : "alert-green";
+  const recsHtml = analysis.recomendacoes.map((r) => `<li>${esc(r)}</li>`).join("");
+
+  return `
+    <div id="sisu-strategy-box" class="sisu-strategy-box">
+      <div class="sisu-strategy-head">
+        <h3>Comparador 1ª × 2ª Opção &amp; Lista de Espera</h3>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap" class="no-print">
+          <button type="button" id="btn-swap-sisu-opts" class="btn btn-sm">Inverter 1ª ↔ 2ª</button>
+          <button type="button" id="btn-clear-sisu-opts" class="btn btn-sm">Limpar</button>
+        </div>
+      </div>
+      <div class="sisu-strategy-grid">
+        ${renderSlot(1, opt1)}
+        ${renderSlot(2, opt2)}
+      </div>
+      <div class="alert-box ${alertCls}" style="margin-top:0.65rem;margin-bottom:0">
+        <strong>${esc(analysis.resumo)}</strong>
+        ${recsHtml ? `<ul style="margin:0.35rem 0 0;padding-left:1.15rem">${recsHtml}</ul>` : ""}
+      </div>
+    </div>
+  `;
+}
+
+export async function runSisu(app) {
+  const out = document.getElementById("sisu-result");
+  if (!out || !app.paramsData) return;
+
+  const { avaliarEstrategiaDuasOpcoes, detectarIesForaDoSisu, simularSisuMultiEnem } =
+    await loadEngine("sisu");
+
+  if (!app.catalogData) {
+    out.innerHTML = `<div class="alert-box alert-blue">Carregando catálogo nacional SISU…</div>`;
+    try {
+      await ensureSisuCatalog(app);
+    } catch (err) {
+      out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+      return;
+    }
+  }
+
+  const curso = document.getElementById("sisu-curso")?.value || "";
+  const uf = document.getElementById("sisu-uf")?.value || "";
+  const municipio = document.getElementById("sisu-municipio")?.value || "";
+  const ies = document.getElementById("sisu-ies")?.value || "";
+
+  const piiErr = checkTextFieldPII([
+    ["Curso", curso],
+    ["Município", municipio],
+    ["IES", ies],
+  ]);
+  if (piiErr) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(piiErr)}</div>`;
+    return;
+  }
+
+  const useCotasAba = document.getElementById("sisu-usar-cotas-aba")?.checked ?? false;
+  const modCode = document.getElementById("sisu-modalidade")?.value || "";
+  const entrada = {
+    edicoes_enem: app.enemEditions.map((e) => ({
+      ano: Number(e.ano),
+      linguagens: Number(e.linguagens || 0),
+      humanas: Number(e.humanas || 0),
+      natureza: Number(e.natureza || 0),
+      matematica: Number(e.matematica || 0),
+      redacao: Number(e.redacao || 0),
+      treineiro: Boolean(e.treineiro),
+    })),
+    curso_busca: curso || null,
+    uf: uf || null,
+    municipio_busca: municipio || null,
+    ies_busca: ies || null,
+    grau: document.getElementById("sisu-grau")?.value || null,
+    turno: document.getElementById("sisu-turno")?.value || null,
+    perfil_cotas: useCotasAba ? readCotasInput() : null,
+    modalidade_codigo: useCotasAba ? null : modCode || null,
+    aplicar_bonus_regional: document.getElementById("sisu-bonus")?.checked ?? false,
+    somente_elegiveis: document.getElementById("sisu-somente-elegiveis")?.checked ?? false,
+    ocultar_alerta_regularidade: document.getElementById("sisu-ocultar-alerta")?.checked ?? false,
+    limite: Number(document.getElementById("sisu-limite")?.value || 15),
+  };
+
+  try {
+    const res = simularSisuMultiEnem(
+      entrada,
+      app.catalogData,
+      app.getActiveParams(),
+      app.paramsData.cotas_checklists,
+    );
+
+    const cards = res.ofertas
+      .map((item) => {
+        const compStr = Object.entries(item.comparativo_por_edicao)
+          .sort(([a], [b]) => Number(a) - Number(b))
+          .map(([ano, val]) => `${ano}: ${val.toFixed(2)}`)
+          .join(" · ");
+
+        const pmHtml =
+          item.pe_de_meia_licenciaturas?.elegivel_por_nota_e_grau
+            ? `<span class="badge badge-green">Pé-de-Meia Licenciaturas (R$ 1.050/mês)</span>`
+            : item.pe_de_meia_licenciaturas
+              ? `<span class="badge badge-amber">Licenciatura (média ${item.media_simples_edicao.toFixed(2)} &lt; 650 p/ Pé-de-Meia)</span>`
+              : "";
+
+        const q = item.qualidade_emec;
+        let emecBadgeHtml = "";
+        if (q) {
+          const clsMap = {
+            excelencia: "badge-green",
+            satisfatorio: "badge-blue",
+            alerta_regularidade: "badge-red",
+            sem_conceito: "badge-neutral",
+            nao_avaliado_ciclo: "badge-neutral",
+          };
+          const qCls = clsMap[q.status_qualidade] || "badge-neutral";
+          const parts = [];
+          if (q.igc_faixa !== null && q.igc_faixa !== undefined) parts.push(`IGC ${q.igc_faixa}`);
+          if (q.enade_faixa !== null && q.enade_faixa !== undefined) {
+            parts.push(`${q.enamed ? "Enamed" : "ENADE"} ${q.enade_faixa}`);
+          }
+          if (q.cpc_faixa !== null && q.cpc_faixa !== undefined) parts.push(`CPC ${q.cpc_faixa}`);
+          const qText =
+            parts.length > 0
+              ? `e-MEC: ${parts.join(" · ")}${q.alerta_regularidade ? " (Alerta regularidade)" : ""}`
+              : "e-MEC: Sem conceito / novo";
+          emecBadgeHtml = `<span class="badge ${qCls}" title="${esc(q.observacao || "")}">${esc(qText)}</span>`;
+        }
+
+        const minAlert = !item.elegivel_minimos
+          ? `<div class="alert-box alert-red" style="margin-top:0.5rem">${item.motivos_inelegibilidade.map(esc).join("<br />")}</div>`
+          : "";
+
+        const bonusHtml = item.alerta_bonus_regional
+          ? `<div class="alert-box alert-amber" style="margin-top:0.5rem">${esc(item.alerta_bonus_regional)}</div>`
+          : "";
+
+        const docItems = Array.isArray(item.documentacao_ies)
+          ? item.documentacao_ies.filter((d) => typeof d === "string" && d.trim().length > 0)
+          : [];
+        const docsHtml =
+          docItems.length > 0 || item.url_documentacao_ies
+            ? `<details class="details-box"><summary>Documentação de matrícula exigida pela IES</summary>${
+                docItems.length > 0
+                  ? `<ul style="margin:0.45rem 0 0;padding-left:1.15rem">${docItems.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>`
+                  : ""
+              }${
+                item.url_documentacao_ies
+                  ? `<p><a href="${esc(item.url_documentacao_ies)}" target="_blank" rel="noopener">Edital / Página SISU da IES ↗</a></p>`
+                  : ""
+              }</details>`
+            : "";
+
+        const rows = item.modalidades_avaliadas
+          .map((m) => {
+            const [sitLabel, sitCls] = SITUACAO_LABELS[m.situacao_referencia] || [
+              m.situacao_referencia,
+              "badge-blue",
+            ];
+            const corteStr =
+              m.ultimo_corte_nota !== null
+                ? `${m.ultimo_corte_nota.toFixed(2)} (${m.ultimo_corte_ano})`
+                : "—";
+            const margStr =
+              m.margem_vs_ultimo_corte !== null
+                ? `${m.margem_vs_ultimo_corte >= 0 ? "+" : ""}${m.margem_vs_ultimo_corte.toFixed(2)}`
+                : "—";
+            const notaEfetiva =
+              m.nota_com_bonus !== null
+                ? `${m.nota_com_bonus.toFixed(2)} (+${m.bonus_percentual.toFixed(0)}%)`
+                : item.nota_ponderada_sem_bonus.toFixed(2);
+            return `
+              <tr>
+                <td><strong>${esc(m.codigo)}</strong></td>
+                <td class="num">${m.vagas}</td>
+                <td class="num">${esc(notaEfetiva)}</td>
+                <td class="num">${esc(corteStr)}</td>
+                <td class="num">${esc(margStr)}</td>
+                <td><span class="badge ${sitCls}">${esc(sitLabel)}</span></td>
+              </tr>
+            `;
+          })
+          .join("");
+
+        const offerKey = `${item.co_ies}|${item.co_curso}|${item.campus}|${item.turno}`;
+        const isPinned1 = app.sisuPinned?.opt1?.offerKey === offerKey;
+        const isPinned2 = app.sisuPinned?.opt2?.offerKey === offerKey;
+
+        return `
+          <article class="offer-item">
+            <div class="offer-top">
+              <h3 class="offer-title">${esc(item.ies_sigla)} (${esc(item.uf)}) · ${esc(item.curso)}</h3>
+              <div class="badges-row">
+                <span class="badge badge-blue">Melhor ENEM ${item.melhor_edicao_ano}: ${item.nota_ponderada_sem_bonus.toFixed(2)}</span>
+                ${pmHtml}
+                ${emecBadgeHtml}
+              </div>
+            </div>
+            <div class="offer-meta">
+              ${esc(item.ies_nome)} · Campus ${esc(item.campus)} (${esc(item.municipio)}/${esc(item.uf)}) · ${esc(item.grau)} · ${esc(item.turno)}<br />
+              Pesos [CN:${item.pesos.cn} CH:${item.pesos.ch} LC:${item.pesos.lc} MT:${item.pesos.mt} RED:${item.pesos.redacao}] · Comparativo: <span class="num-input">${esc(compStr)}</span>
+            </div>
+            ${minAlert}
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Modalidade</th><th>Vagas</th><th>Sua nota</th><th>Último corte</th><th>Margem</th><th>Situação</th></tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+            <div class="offer-pin-actions no-print">
+              <button type="button" class="btn btn-sm${isPinned1 ? " btn-primary" : ""}" data-pin-slot="opt1" data-offer-index="${res.ofertas.indexOf(item)}">
+                ${isPinned1 ? "1ª Opção fixada ✓" : "Fixar 1ª Opção"}
+              </button>
+              <button type="button" class="btn btn-sm${isPinned2 ? " btn-primary" : ""}" data-pin-slot="opt2" data-offer-index="${res.ofertas.indexOf(item)}">
+                ${isPinned2 ? "2ª Opção fixada ✓" : "Fixar 2ª Opção"}
+              </button>
+            </div>
+            ${bonusHtml}${docsHtml}
+          </article>
+        `;
+      })
+      .join("");
+
+    const nonSisuMatches = detectarIesForaDoSisu(ies);
+    const nonSisuHtml =
+      nonSisuMatches.length > 0
+        ? `<div class="alert-box alert-blue" id="sisu-non-sisu-guide">
+            <strong>Instituição com seleção própria via ENEM (fora do SISU)</strong>
+            <p style="margin:0.35rem 0 0">
+              A busca “${esc(ies)}” corresponde a instituição que não participa do SISU do MEC
+              (por isso ela não aparece no catálogo acima):
+            </p>
+            <ul style="margin:0.45rem 0 0;padding-left:1.15rem">
+              ${nonSisuMatches
+                .map(
+                  (m) =>
+                    `<li><strong>${esc(m.sigla)} — ${esc(m.nome)}</strong> (${esc(m.processo)}): ${esc(m.resumo)} <a href="${esc(m.url)}" target="_blank" rel="noopener">Edital / página oficial ↗</a></li>`,
+                )
+                .join("")}
+            </ul>
+            ${
+              res.ofertas.length === 0
+                ? `<div style="margin-top:0.6rem"><button type="button" class="btn btn-sm" id="btn-clear-sisu-ies">Limpar filtro IES e ver ofertas do SISU</button></div>`
+                : ""
+            }
+          </div>`
+        : "";
+
+    const emptyMsg =
+      res.ofertas.length === 0 && nonSisuMatches.length === 0
+        ? `<div class="alert-box alert-amber">Nenhuma oferta exibida com os filtros atuais. Experimente ampliar o curso ou limpar a UF.</div>`
+        : "";
+
+    const strategyHtml = renderSisuStrategyBox(app, avaliarEstrategiaDuasOpcoes);
+
+    out.innerHTML = `
+      <div class="kpi-strip">
+        <div class="kpi-box"><div class="kpi-label">Ofertas filtradas</div><div class="kpi-val">${res.total_ofertas_filtradas}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Edições válidas</div><div class="kpi-val">${res.edicoes_validas.join(", ") || "Nenhuma"}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Modalidades avaliadas</div><div class="kpi-val" style="font-size:0.95rem">${esc(res.modalidades_consideradas.join(" -> "))}</div></div>
+      </div>
+      ${renderAlerts(res.alertas, "alert-amber")}
+      ${nonSisuHtml}
+      ${strategyHtml}
+      ${emptyMsg}
+      <div class="offer-list">${cards}</div>
+      ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+    `;
+
+    out.querySelector("#btn-clear-sisu-ies")?.addEventListener("click", () => {
+      const iesEl = document.getElementById("sisu-ies");
+      if (iesEl) iesEl.value = "";
+      app.saveState();
+      void runSisu(app);
+    });
+
+    out.querySelectorAll("[data-pin-slot]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const slot = btn.getAttribute("data-pin-slot");
+        const idx = Number(btn.getAttribute("data-offer-index"));
+        const offer = res.ofertas[idx];
+        if (!offer || (slot !== "opt1" && slot !== "opt2")) return;
+        const firstMod = offer.modalidades_avaliadas?.[0] || null;
+        app.sisuPinned[slot] = {
+          offerKey: `${offer.co_ies}|${offer.co_curso}|${offer.campus}|${offer.turno}`,
+          co_ies: offer.co_ies,
+          co_curso: offer.co_curso,
+          ies_sigla: offer.ies_sigla,
+          uf: offer.uf,
+          curso: offer.curso,
+          campus: offer.campus,
+          turno: offer.turno,
+          melhor_edicao_ano: offer.melhor_edicao_ano,
+          nota_ponderada_sem_bonus: offer.nota_ponderada_sem_bonus,
+          elegivel_minimos: offer.elegivel_minimos,
+          melhor_margem_corte: offer.melhor_margem_corte,
+          ultimo_corte_nota: firstMod?.ultimo_corte_nota ?? null,
+          ultimo_corte_ano: firstMod?.ultimo_corte_ano ?? null,
+        };
+        app.saveState();
+        void runSisu(app);
+      });
+    });
+
+    out.querySelector("#btn-swap-sisu-opts")?.addEventListener("click", () => {
+      const prev1 = app.sisuPinned.opt1;
+      app.sisuPinned.opt1 = app.sisuPinned.opt2;
+      app.sisuPinned.opt2 = prev1;
+      app.saveState();
+      void runSisu(app);
+    });
+
+    out.querySelector("#btn-clear-sisu-opts")?.addEventListener("click", () => {
+      app.sisuPinned = { opt1: null, opt2: null };
+      app.saveState();
+      void runSisu(app);
+    });
+
+    if (app.viewMode === "tool" && app.activeTab === "sisu") {
+      await app.finalizeResult("sisu");
+    }
+  } catch (err) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
+}
+
+export async function runCotas(app) {
+  const out = document.getElementById("cotas-result");
+  if (!out || !app.paramsData) return;
+
+  const { classificarCotasSisu } = await loadEngine("cotas");
+  const res = classificarCotasSisu(
+    readCotasInput(),
+    app.getActiveParams(),
+    app.paramsData.cotas_checklists,
+  );
+
+  const groupsHtml = res.checklist_documental
+    .map((grp, gIdx) => {
+      const itemsHtml = grp.itens
+        .map((itemText, iIdx) => {
+          const key = `ck_${gIdx}_${iIdx}`;
+          const checked = Boolean(app.checklistState[key]);
+          return `
+            <label class="check-row">
+              <input type="checkbox" data-ck-key="${esc(key)}"${checked ? " checked" : ""} />
+              <span>${esc(itemText)}</span>
+            </label>
+          `;
+        })
+        .join("");
+      return `
+        <div class="checklist-group">
+          <h4>${esc(grp.categoria)}</h4>
+          <p class="checklist-obs">${esc(grp.observacao)}</p>
+          <div class="checkbox-stack">${itemsHtml}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  out.innerHTML = `
+    <div class="kpi-strip">
+      <div class="kpi-box"><div class="kpi-label">Cota mais específica</div><div class="kpi-val">${esc(res.modalidade_mais_especifica)}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Renda per capita</div><div class="kpi-val">${esc(formatBRL(res.renda_per_capita))}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Teto baixa renda (1 SM)</div><div class="kpi-val">${esc(formatBRL(res.teto_baixa_renda))}</div></div>
+    </div>
+    <div class="alert-box alert-blue">
+      <strong>Cascata de concorrência:</strong> ${esc(res.modalidades_elegiveis_em_cascata.join(" -> "))}<br />
+      <span>${esc(res.explicacao_cascata)}</span>
+    </div>
+    ${
+      res.ordem_remanejamento_sugerida.length > 0
+        ? `<p style="font-size:0.85rem;color:var(--ink-secondary)"><strong>Remanejamento de ociosas (Port. 704/2025):</strong> ${esc(res.ordem_remanejamento_sugerida.join(" -> "))}</p>`
+        : ""
+    }
+    ${renderAlerts(res.alertas, "alert-amber")}
+    ${groupsHtml ? `<h3 style="margin:0.8rem 0 0.5rem;font-size:1rem">Checklist documental interativo (salvo apenas neste aparelho)</h3>${groupsHtml}` : ""}
+    ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+  `;
+
+  out.querySelectorAll("[data-ck-key]").forEach((ck) => {
+    ck.addEventListener("change", () => {
+      const k = ck.getAttribute("data-ck-key");
+      if (k) {
+        app.checklistState[k] = ck.checked;
+        saveJsonStorage(CHECKLIST_KEY, app.checklistState);
+      }
+    });
+  });
+}
+
+export async function runFies(app) {
+  const out = document.getElementById("fies-result");
+  if (!out || !app.paramsData) return;
+
+  const { simularFiesFinanceiro } = await loadEngine("fies");
+  const entrada = {
+    mensalidade_integral: document.getElementById("fies-mensalidade")?.value || "0",
+    semestres: document.getElementById("fies-semestres")?.value || "8",
+    medicina: document.getElementById("fies-medicina")?.checked ?? false,
+    renda_familiar_bruta_mensal: document.getElementById("fies-renda")?.value || "0",
+    pessoas_familia: document.getElementById("fies-pessoas")?.value || "1",
+    cadunico_ativo: document.getElementById("fies-cadunico")?.checked ?? false,
+    prouni_parcial_50: document.getElementById("fies-prouni50")?.checked ?? false,
+    nota_media_enem: document.getElementById("fies-nota-enem")?.value || null,
+    nota_redacao_enem: document.getElementById("fies-redacao")?.value || null,
+    ano_enem: document.getElementById("fies-ano-enem")?.value || null,
+    renda_esperada_pos_formatura: document.getElementById("fies-renda-pos")?.value || null,
+  };
+  const res = simularFiesFinanceiro(entrada, app.getActiveParams());
+  const modMap = { fies_social: "FIES Social (até 100%)", fies_regular: "FIES Regular", inelegivel: "Inelegível" };
+  const modCls = res.modalidade === "inelegivel" ? "badge-red" : "badge-green";
+  const posStr =
+    res.parcela_pos_formatura_teto_13pct !== null
+      ? `${formatBRL(res.parcela_pos_formatura_teto_13pct)}/mês`
+      : "Informe renda pós";
+
+  out.innerHTML = `
+    <div class="badges-row" style="margin-bottom:0.75rem">
+      <span class="badge ${modCls}">${esc(modMap[res.modalidade] || res.modalidade)}</span>
+      ${res.dispensa_comprovacao_renda_cpsa ? '<span class="badge badge-blue">Dispensa renda CPSA</span>' : ""}
+      ${res.dispensa_fiador_fg_fies ? '<span class="badge badge-blue">Sem fiador (FG-FIES)</span>' : ""}
+    </div>
+    <div class="kpi-strip">
+      <div class="kpi-box"><div class="kpi-label">Renda per capita</div><div class="kpi-val">${esc(formatBRL(res.renda_per_capita))}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Financiado / semestre</div><div class="kpi-val">${esc(formatBRL(res.valor_financiado_semestral))}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Coparticipação mensal</div><div class="kpi-val">${esc(formatBRL(res.coparticipacao_mensal_estimada))}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Saldo projetado (s/ IPCA)</div><div class="kpi-val">${esc(formatBRL(res.saldo_devedor_total_real))}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Teto parcela 13%</div><div class="kpi-val">${esc(posStr)}</div></div>
+    </div>
+    ${renderAlerts(res.motivos_inelegibilidade, "alert-red")}
+    ${renderAlerts(res.alertas, "alert-amber")}
+    ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+  `;
+}
+
+export async function runBolsas(app) {
+  const out = document.getElementById("bolsas-result");
+  if (!out || !app.paramsData) return;
+
+  const { verificarPnaesEAcumuloBolsas } = await loadEngine("bolsas");
+  const vinculos = [...document.querySelectorAll("[data-bolsa-vinculo]:checked")].map((el) =>
+    el.getAttribute("data-bolsa-vinculo"),
+  );
+  const entrada = {
+    renda_familiar_bruta_mensal: document.getElementById("bolsas-renda")?.value || "0",
+    pessoas_familia: document.getElementById("bolsas-pessoas")?.value || "1",
+    instituicao_federal: document.getElementById("bolsas-federal")?.checked ?? true,
+    indigena_ou_quilombola: document.getElementById("bolsas-iq")?.checked ?? false,
+    pcd: document.getElementById("bolsas-pcd")?.checked ?? false,
+    curso_carga_minima_5h_ou_ept: document.getElementById("bolsas-5h")?.checked ?? false,
+    modalidade_curso: document.getElementById("bolsas-modalidade-curso")?.value || "presencial",
+    bolsas_e_vinculos: vinculos,
+    valor_outros_auxilios_permanencia_mensal:
+      document.getElementById("bolsas-outros-auxilios")?.value || "0",
+    familia_recebe_bolsa_familia: document.getElementById("bolsas-pbf")?.checked ?? false,
+    familia_recebe_bpc: document.getElementById("bolsas-bpc")?.checked ?? false,
+  };
+
+  const res = verificarPnaesEAcumuloBolsas(entrada, app.getActiveParams());
+  const [paeLabel, paeCls] = PAE_LABELS[res.faixa_prioridade_pae] || [
+    res.faixa_prioridade_pae,
+    "badge-blue",
+  ];
+
+  const analiseRows = res.analise_acumulo
+    .map((item) => {
+      const [stLabel, stCls] = ACUMULO_LABELS[item.status] || [item.status, "badge-blue"];
+      const nomes = item.itens.map((k) => BOLSAS_LABELS[k] || k).join(" + ");
+      return `
+        <tr>
+          <td><strong>${esc(nomes)}</strong><br /><small>${esc(item.explicacao)}</small></td>
+          <td><span class="badge ${stCls}">${esc(stLabel)}</span></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  out.innerHTML = `
+    <div class="badges-row" style="margin-bottom:0.75rem">
+      <span class="badge ${paeCls}">${esc(paeLabel)}</span>
+      <span class="badge ${res.acumulo_valido ? "badge-green" : "badge-red"}">${res.acumulo_valido ? "Acúmulo compatível" : "Conflito ou teto excedido"}</span>
+    </div>
+    <div class="kpi-strip">
+      <div class="kpi-box"><div class="kpi-label">Renda per capita</div><div class="kpi-val">${esc(formatBRL(res.renda_per_capita))}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Bolsa Permanência (PBP)</div><div class="kpi-val">${res.elegivel_pbp ? esc(formatBRL(res.valor_pbp_mensal)) : "Inelegível"}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Auxílios vs Teto 1,5 SM</div><div class="kpi-val">${esc(formatBRL(res.total_auxilios_permanencia_estimado))}</div></div>
+    </div>
+    ${
+      analiseRows
+        ? `<div class="table-scroll" style="margin-bottom:0.75rem"><table class="data-table"><thead><tr><th>Combinação / Regra</th><th>Status</th></tr></thead><tbody>${analiseRows}</tbody></table></div>`
+        : ""
+    }
+    ${renderAlerts(res.alertas, "alert-amber")}
+    ${renderAlerts(res.alertas_cadunico_pbf_bpc, "alert-blue")}
+    ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+  `;
+}
