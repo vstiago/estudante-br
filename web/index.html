@@ -1813,7 +1813,7 @@
       </section>
 
       <section id="panel-redacao" role="tabpanel" aria-labelledby="tab-redacao" hidden>
-        <div class="calc-layout">
+        <div class="panel-grid">
           <form id="form-redacao" class="sheet calc-form">
             <div class="sheet-head">
               <h2>Redação ENEM Zero-AI (Grade INEP &amp; SISU)</h2>
@@ -1948,7 +1948,7 @@
       </section>
 
       <section id="panel-estudo" role="tabpanel" aria-labelledby="tab-estudo" hidden>
-        <div class="calc-layout">
+        <div class="panel-grid">
           <form id="form-estudo" class="sheet calc-form">
             <div class="sheet-head">
               <h2>Simulado Offline, Caderno de Erros &amp; Revisão SM-2</h2>
@@ -1960,12 +1960,12 @@
               (formulário, CSV ou prompt BYO-AI + JSON) validado pela Lei nº 9.610/1998 e SHA-256.
             </p>
 
-            <div class="subtab-bar" role="group" aria-label="Modo de estudo">
-              <button type="button" class="subtab-btn is-active" data-estudo-mode="simulado">Simulado</button>
-              <button type="button" class="subtab-btn" data-estudo-mode="sm2">Revisão SM-2</button>
-              <button type="button" class="subtab-btn" data-estudo-mode="caderno">Caderno de Erros</button>
-              <button type="button" class="subtab-btn" data-estudo-mode="criar">Criar Pacote</button>
-              <button type="button" class="subtab-btn" data-estudo-mode="pacotes">Pacotes &amp; Backup</button>
+            <div class="submode-bar" role="group" aria-label="Modo de estudo">
+              <button type="button" class="submode-btn is-active" aria-pressed="true" data-estudo-mode="simulado">Simulado</button>
+              <button type="button" class="submode-btn" aria-pressed="false" data-estudo-mode="sm2">Revisão SM-2</button>
+              <button type="button" class="submode-btn" aria-pressed="false" data-estudo-mode="caderno">Caderno de Erros</button>
+              <button type="button" class="submode-btn" aria-pressed="false" data-estudo-mode="criar">Criar Pacote</button>
+              <button type="button" class="submode-btn" aria-pressed="false" data-estudo-mode="pacotes">Pacotes &amp; Backup</button>
             </div>
 
             <div class="estudo-pack-bar">

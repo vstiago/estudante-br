@@ -1033,7 +1033,7 @@ class EstudanteApp {
   registerServiceWorker() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
-        .register(`${this.basePath}sw.js`, { scope: this.basePath })
+        .register(`${this.basePath}sw.js`, { scope: this.basePath, updateViaCache: "none" })
         .catch(() => {});
     }
   }
