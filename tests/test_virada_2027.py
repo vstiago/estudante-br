@@ -55,7 +55,8 @@ def test_prouni_e_fies_2027_alertas_e_2via_caixa() -> None:
         )
     )
     assert any("88/2026" in a and "2027/1" in a for a in res_prouni.alertas)
-    assert len(res_prouni.passos[1].documentos_sugeridos) >= 5
+    assert len(res_prouni.passos[1].documentos_sugeridos) == 6
+    assert any("preferencialmente com CID" in d for d in res_prouni.passos[1].documentos_sugeridos)
 
     res_fies = simular_fies_financeiro(
         FiesSimulacaoInput(
@@ -67,7 +68,10 @@ def test_prouni_e_fies_2027_alertas_e_2via_caixa() -> None:
     )
     assert any("92/2026" in a and "2027/1" in a for a in res_fies.alertas)
     assert any(
-        p.ordem == 3 and "sifesweb.caixa.gov.br" in (p.url_oficial or "") for p in res_fies.passos
+        p.ordem == 3
+        and "contratos Caixa" in p.acao
+        and "sifesweb.caixa.gov.br" in (p.url_oficial or "")
+        for p in res_fies.passos
     )
 
 
@@ -81,10 +85,16 @@ def test_frequencia_inclui_calendario_pe_de_meia_portaria_169() -> None:
             competencia="2027-01",
         )
     )
-    assert any("169/2026" in a and "22/02-01/03/2027" in a for a in res.alertas)
+    assert any(
+        "169/2026" in a
+        and "ensino médio regular" in a
+        and "concluintes do 3º ano" in a
+        and "22/02-01/03/2027" in a
+        for a in res.alertas
+    )
 
 
-def test_js_ics_e_passos_prouni_fies_2027() -> None:
+def test_js_ics_frequencia_e_passos_prouni_fies_2027() -> None:
     params_2027 = json.loads((ROOT / "web/data/params.json").read_text(encoding="utf-8"))[
         "parametros"
     ]["2027-01"]
@@ -93,17 +103,33 @@ import assert from "node:assert/strict";
 import {{ buildEstudanteCalendarIcs }} from "./web/js/report-tools.js";
 import {{ simularProuniElegibilidade }} from "./web/js/prouni.js";
 import {{ simularFiesFinanceiro }} from "./web/js/fies.js";
+import {{ avaliarFrequenciaMultiRegra }} from "./web/js/frequencia.js";
 
-const ics = buildEstudanteCalendarIcs({{ year: 2027 }});
+const ics27 = buildEstudanteCalendarIcs({{ year: 2027 }});
 for (const needle of [
   "DTSTART;VALUE=DATE:20261221",
+  "DTEND;VALUE=DATE:20261229",
   "DTSTART;VALUE=DATE:20270125",
+  "DTEND;VALUE=DATE:20270202",
   "DTSTART;VALUE=DATE:20270222",
+  "DTEND;VALUE=DATE:20270302",
   "1.000",
+  "concluintes do 3º ano",
   "sifesweb.caixa.gov.br",
   "98/2026",
+  "88/2026",
 ]) {{
-  assert.ok(ics.includes(needle), `Missing in ICS: ${{needle}}`);
+  assert.ok(ics27.includes(needle), `Missing in ICS 2027: ${{needle}}`);
+}}
+
+const ics28 = buildEstudanteCalendarIcs({{ year: 2028 }});
+for (const forbidden of [
+  "pe-de-meia-9a-2026",
+  "pe-de-meia-10a-2028",
+  "pe-de-meia-conclusao-2028",
+  "2027/1",
+]) {{
+  assert.ok(!ics28.includes(forbidden), `Should not be in ICS 2028: ${{forbidden}}`);
 }}
 
 const params = {json.dumps(params_2027)};
@@ -114,16 +140,44 @@ const prouni = simularProuniElegibilidade({{
   nota_redacao_enem: "700",
 }}, params);
 assert.ok(prouni.alertas.some((a) => a.includes("88/2026") && a.includes("2027/1")));
-assert.ok(Array.isArray(prouni.passos) && prouni.passos[1].documentos_sugeridos.length >= 6);
+assert.equal(prouni.passos[1].documentos_sugeridos.length, 6);
+assert.ok(
+  prouni.passos[1].documentos_sugeridos.some((d) => d.includes("preferencialmente com CID")),
+);
 
 const fies = simularFiesFinanceiro({{
   mensalidade_integral: "1500.00",
   renda_familiar_bruta_mensal: "3000.00",
   pessoas_familia: 3,
 }}, params);
-assert.ok(fies.alertas[1]?.includes("92/2026") && fies.alertas[1]?.includes("2027/1"));
+const idx92 = fies.alertas.findIndex((a) => a.includes("92/2026") && a.includes("2027/1"));
+assert.ok(idx92 >= 0, "Missing FIES 92/2026 alert");
+if (params.meta.provisional) {{
+  assert.equal(idx92, 1, "Expected 92/2026 alert right after provisional alert");
+}}
 assert.ok(
-  fies.passos.some((p) => p.ordem === 3 && p.url_oficial?.includes("sifesweb.caixa.gov.br")),
+  fies.passos.some(
+    (p) =>
+      p.ordem === 3 &&
+      p.acao.includes("contratos Caixa") &&
+      p.url_oficial?.includes("sifesweb.caixa.gov.br"),
+  ),
+);
+
+const freq = avaliarFrequenciaMultiRegra({{
+  etapa: "medio",
+  total_previsto: "100",
+  faltas_acumuladas: "22",
+  recebe_pe_de_meia: true,
+}}, params);
+assert.ok(
+  freq.alertas.some(
+    (a) =>
+      a.includes("169/2026") &&
+      a.includes("ensino médio regular") &&
+      a.includes("concluintes do 3º ano") &&
+      a.includes("22/02-01/03/2027"),
+  ),
 );
 console.log("OK");
 """

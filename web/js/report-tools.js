@@ -506,7 +506,7 @@ export function buildEstudanteCalendarIcs({ year = 2027 } = {}) {
       date: `${y}-02-02`,
       summary: `Janela prevista: ProUni / FIES ${y}.1 e Documentação de Matrícula`,
       description:
-        "Aguarda edital de seleção 2027/1 (adesão IES: Editais MEC nº 88/2026 e nº 92/2026). Prepare comprovantes de renda per capita, escola pública, heteroidentificação e CadÚnico conforme checklist da IES. 2ª via boleto FIES Caixa: sifesweb.caixa.gov.br.",
+        `${y === 2027 ? "Aguarda edital de seleção 2027/1 (adesão IES: Editais MEC nº 88/2026 e nº 92/2026). " : ""}Prepare comprovantes de renda per capita, escola pública, heteroidentificação e CadÚnico conforme checklist da IES. 2ª via boleto FIES Caixa: sifesweb.caixa.gov.br.`,
     },
     ...(y === 2027
       ? [
@@ -518,24 +518,24 @@ export function buildEstudanteCalendarIcs({ year = 2027 } = {}) {
             description:
               "Portaria MEC nº 169/2026: parcela mensal de R$ 200,00 escalonada por mês de nascimento (exige frequência mensal >= 80%).",
           },
+          {
+            uid: `pe-de-meia-10a-${y}@estudante-br`,
+            date: `${y}-01-25`,
+            endDate: `${y}-02-01`,
+            summary: `Pé-de-Meia: 10ª parcela Frequência (25/01 a 01/02/${y})`,
+            description:
+              "Portaria MEC nº 169/2026: 10ª parcela mensal de incentivo-frequência (R$ 200,00), escalonada por mês de nascimento no Caixa Tem.",
+          },
+          {
+            uid: `pe-de-meia-conclusao-${y}@estudante-br`,
+            date: `${y}-02-22`,
+            endDate: `${y}-03-01`,
+            summary: `Pé-de-Meia: Conclusão R$ 1.000 e ENEM R$ 200 (22/02 a 01/03/${y})`,
+            description:
+              "Portaria MEC nº 169/2026: depósito do Incentivo-Conclusão (R$ 1.000,00 por aprovação) e Incentivo-ENEM (R$ 200,00 para concluintes do 3º ano). O saque dos depósitos de conclusão fica liberado após finalizar o 3º ano do Ensino Médio.",
+          },
         ]
       : []),
-    {
-      uid: `pe-de-meia-10a-${y}@estudante-br`,
-      date: `${y}-01-25`,
-      endDate: `${y}-02-01`,
-      summary: `Pé-de-Meia: 10ª parcela Frequência (25/01 a 01/02/${y})`,
-      description:
-        "Portaria MEC nº 169/2026: 10ª parcela mensal de incentivo-frequência (R$ 200,00), escalonada por mês de nascimento no Caixa Tem.",
-    },
-    {
-      uid: `pe-de-meia-conclusao-${y}@estudante-br`,
-      date: `${y}-02-22`,
-      endDate: `${y}-03-01`,
-      summary: `Pé-de-Meia: Conclusão R$ 1.000 e ENEM R$ 200 (22/02 a 01/03/${y})`,
-      description:
-        "Portaria MEC nº 169/2026: depósito do Incentivo-Conclusão (R$ 1.000,00 por aprovação) e Incentivo-ENEM (R$ 200,00). O saque dos depósitos de conclusão fica liberado após finalizar o 3º ano do Ensino Médio.",
-    },
     {
       uid: `corte-etario-bimestre-${y}@estudante-br`,
       date: `${y}-03-31`,

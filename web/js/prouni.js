@@ -200,7 +200,7 @@ export function simularProuniElegibilidade(entrada, params) {
           "Comprovante de residência atualizado",
           "Histórico escolar do Ensino Médio (ou declaração de bolsista integral/parcial)",
           "Comprovantes de renda do grupo familiar (contracheques, IRPF, extratos ou CadÚnico)",
-          "Laudo médico PcD com CID (se cota PcD) ou declaração de vínculo docente público",
+          "Laudo médico PcD (preferencialmente com CID, se cota PcD) ou declaração de vínculo docente público",
           "Termo de autodeclaração étnico-racial (quando concorrer a cotas PPI)",
         ],
         url_oficial: null,

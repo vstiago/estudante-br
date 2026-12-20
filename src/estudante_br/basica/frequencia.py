@@ -342,9 +342,10 @@ def avaliar_frequencia_multi_regra(entrada: FrequenciaInput) -> FrequenciaResult
         )
     if perfil_em or entrada.recebe_pe_de_meia:
         alertas.append(
-            "Calendário Pé-de-Meia (Portaria MEC nº 169/2026): 9ª parcela 21-28/12/2026, "
-            "10ª parcela 25/01-01/02/2027 e Conclusão (R$ 1.000,00) + ENEM (R$ 200,00) "
-            "em 22/02-01/03/2027 (saque da conclusão após finalizar o 3º ano)."
+            "Calendário Pé-de-Meia (Portaria MEC nº 169/2026, ensino médio regular; EJA tem "
+            "cadência semestral): 9ª parcela 21-28/12/2026, 10ª parcela 25/01-01/02/2027 e "
+            "Conclusão (R$ 1.000,00) + ENEM (R$ 200,00 para concluintes do 3º ano) em "
+            "22/02-01/03/2027 (saque da conclusão após finalizar o 3º ano)."
         )
 
     if entrada.etapa != "pre_escola" and not atende_75:

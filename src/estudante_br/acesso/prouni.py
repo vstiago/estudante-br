@@ -267,7 +267,10 @@ def simular_prouni_elegibilidade(inp: ProuniInput) -> ProuniResult:
                     "Comprovantes de renda do grupo familiar "
                     "(contracheques, IRPF, extratos ou CadÚnico)"
                 ),
-                "Laudo médico PcD com CID (se cota PcD) ou declaração de vínculo docente público",
+                (
+                    "Laudo médico PcD (preferencialmente com CID, se cota PcD) "
+                    "ou declaração de vínculo docente público"
+                ),
                 "Termo de autodeclaração étnico-racial (quando concorrer a cotas PPI)",
             ],
         ),

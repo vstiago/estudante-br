@@ -619,9 +619,10 @@ function renderPassosBox(passos, title) {
         Array.isArray(p.documentos_sugeridos) && p.documentos_sugeridos.length > 0
           ? `<ul>${p.documentos_sugeridos.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>`
           : "";
-      const link = p.url_oficial
-        ? ` <a href="${esc(p.url_oficial)}" target="_blank" rel="noopener noreferrer">Acessar canal oficial ↗</a>`
-        : "";
+      const link =
+        typeof p.url_oficial === "string" && p.url_oficial.startsWith("https://")
+          ? ` <a href="${esc(p.url_oficial)}" target="_blank" rel="noopener noreferrer">Acessar canal oficial ↗</a>`
+          : "";
       return `<li><strong>${esc(p.ordem)}. ${esc(p.canal)}:</strong> ${esc(p.acao)}${link}${docs}</li>`;
     })
     .join("");

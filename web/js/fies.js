@@ -257,7 +257,7 @@ export function simularFiesFinanceiro(entrada, params) {
       {
         ordem: 3,
         canal: "Agente Financeiro Caixa Econômica Federal (SIFESWeb)",
-        acao: "Para 2ª via de boleto FIES, extrato ou renegociação (Desenrola FIES), acesse o Portal SIFESWeb, o App FIES Caixa ou ligue Alô Caixa (4004-0104 capitais / 0800-104-0104 demais localidades).",
+        acao: "Para 2ª via de boleto FIES (contratos Caixa), extrato ou renegociação (Desenrola FIES), acesse o Portal SIFESWeb, o App FIES Caixa ou ligue Alô Caixa (4004-0104 capitais / 0800-104-0104 demais localidades).",
         documentos_sugeridos: [],
         url_oficial: "https://sifesweb.caixa.gov.br/",
       },
