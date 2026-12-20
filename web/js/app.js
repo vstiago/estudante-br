@@ -1,10 +1,9 @@
 /** Orquestrador PWA offline do estudante-br (27 módulos sob demanda). */
 
 import { bindHubSearchShortcuts, createCommandPalette, formatShortcutLabel } from "../vendor/ecobr/eco-shell.js";
-import { ECO_FONT_KEY, initEcoPrefs } from "../vendor/ecobr/prefs.js";
-import { foldText, formatBRL } from "./money.js";
-import { SIMPLE_RUNNERS, loadEngine, loadReportActions, loadShareState, loadSharedState, loadUiChunk, loadUiForSlug, loadWebMcp } from "./app/loaders.js";
-import { CHECKLIST_KEY, LEGACY_FONT_SCALE_STORAGE_KEY, LEGACY_THEME_KEY, PRESETS, SHARED_CONTROL_IDS, STORAGE_KEY, TAB_SLUGS, TOOL_META, TRIAGE_GUIDES, checkTextFieldPII, esc, getBasePath, loadJsonStorage, saveJsonStorage, syncHubFilterCounts } from "./app/meta.js";
+import { initEcoPrefs } from "../vendor/ecobr/prefs.js";
+import { SIMPLE_RUNNERS, loadEngine, loadHubPresets, loadReportActions, loadShareState, loadSharedState, loadStateForms, loadUiChunk, loadUiForSlug, loadWebMcp } from "./app/loaders.js";
+import { CHECKLIST_KEY, LEGACY_FONT_SCALE_STORAGE_KEY, LEGACY_THEME_KEY, TAB_SLUGS, TOOL_META, esc, foldText, formatBrlShort, getBasePath, loadJsonStorage, syncHubFilterCounts } from "./app/meta.js";
 
 const SHARED_STORAGE_KEY = "estudante_br_shared_v1";
 const SELF_FINALIZING = new Set(["sisu", "catalogo-tecnico", "escolas", "estudo"]);
@@ -63,6 +62,11 @@ class EstudanteApp {
     this._estudoEventsBound = false;
     this._modalControlsBound = false;
     this._tabSeq = 0;
+    this._stateForms = null;
+  }
+
+  _defaultEnemEditions() {
+    return DEFAULT_ENEM_EDITIONS();
   }
 
   getActiveParams() {
@@ -100,9 +104,13 @@ class EstudanteApp {
     this._revealInitialRouteSync();
 
     try {
-      const resp = await fetch(`${this.basePath}data/params.json`);
+      const [resp, sfMod] = await Promise.all([
+        fetch(`${this.basePath}data/params.json`),
+        loadStateForms(),
+      ]);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       this.paramsData = await resp.json();
+      this._stateForms = sfMod;
       const banner = $("catalog-status-badge");
       if (banner) { banner.textContent = "27 ferramentas prontas · Offline"; banner.className = "sr-only"; }
     } catch {
@@ -115,7 +123,7 @@ class EstudanteApp {
     this.restoreSavedState();
     const decoded = await this._parseHash(window.location.hash);
     if (decoded?.shared) {
-      this.applySharedFragmentState(decoded.slug, decoded.shared);
+      await this.applySharedFragmentState(decoded.slug, decoded.shared);
     } else {
       let hasShared = false;
       try {
@@ -146,7 +154,7 @@ class EstudanteApp {
       const p = this.paramsData.parametros[comp];
       const opt = document.createElement("option");
       opt.value = comp;
-      const sm = formatBRL(p.salario_minimo.mensal);
+      const sm = formatBrlShort(p.salario_minimo.mensal);
       opt.textContent = p.meta.provisional ? `${comp} [Provisório · SM ${sm}]` : `${comp} (Vigente · SM ${sm})`;
       if (comp === this.paramsData.default_competencia) opt.selected = true;
       sel.appendChild(opt);
@@ -192,35 +200,9 @@ class EstudanteApp {
     });
 
     $("btn-clear-local")?.addEventListener("click", async () => {
-      try {
-        for (const k of [STORAGE_KEY, CHECKLIST_KEY, ECO_FONT_KEY, LEGACY_FONT_SCALE_STORAGE_KEY]) {
-          window.localStorage.removeItem(k);
-        }
-      } catch {}
-      try { window.sessionStorage.removeItem(SHARED_STORAGE_KEY); } catch {}
-      try { const { clearSharedProfile } = await loadSharedState(); clearSharedProfile(); } catch {}
-      try { const { wipeEstudoLocalData } = await loadUiChunk("redacao-estudo"); await wipeEstudoLocalData(this); } catch {}
-      for (const id of ["redacao-rascunho", "estudo-byo-json"]) { const el = $(id); if (el) el.value = ""; }
-      this.prefs?.setFontScale("md", { persist: false });
-      this.checklistState = {};
-      this.sisuPinned = { opt1: null, opt2: null };
-      this.lastRedacaoResult = null;
-      this.enemEditions = DEFAULT_ENEM_EDITIONS();
-      this._enemRendered = false;
-      document.querySelectorAll("form.calc-form").forEach((form) => form.reset());
-      this.setTecMode("etec");
-      this.setEjaMode("certificacao");
-      this.setFreqMode("faltas");
-      this.setBasicaMode("corte");
-      this.setMatMode("lista");
-      this.setEstudoMode("simulado");
-      const badge = $("estudo-status-badge");
-      if (badge) { badge.textContent = "Dados locais apagados"; badge.className = "badge badge-blue"; }
-      if (window.location.hash.includes("&s=")) history.replaceState(null, "", window.location.pathname);
-      if (this.viewMode === "tool" && this.paramsData) {
-        await this.runActiveTool({ init: this.activeTab === "estudo", updateStatus: this.activeTab === "escolas" });
-      }
-      this._flashEl($("privacy-feedback"), "Dados locais e perfil de sessão apagados deste navegador.", 4000);
+      const sf = this._stateForms || (await loadStateForms());
+      this._stateForms = sf;
+      await sf.clearLocalData(this);
     });
   }
 
@@ -288,26 +270,9 @@ class EstudanteApp {
     $("btn-export-ics")?.addEventListener("click", () => { void this.exportStudentCalendar(); });
   }
 
-  renderTriagePanel(key) {
-    const panel = $("hub-triage-panel");
-    if (!panel) return;
-    const guide = key ? TRIAGE_GUIDES[key] : null;
-    if (!guide) {
-      panel.hidden = true;
-      panel.innerHTML = "";
-      return;
-    }
-    const btns = guide.tools
-      .map((t) => `<button type="button" class="btn btn-sm btn-primary" data-open-triage="${esc(t.slug)}">${esc(t.label)}</button>`)
-      .join("");
-    panel.innerHTML = `<div style="font-size:0.86rem;font-weight:600;color:var(--ink-primary)">${esc(guide.summary)}</div><div class="triage-panel-actions">${btns}</div>`;
-    panel.hidden = false;
-    panel.querySelectorAll("[data-open-triage]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const slug = btn.getAttribute("data-open-triage");
-        if (slug) void this.selectTab(slug, true, { scrollTop: true });
-      });
-    });
+  async renderTriagePanel(key) {
+    const mod = await loadHubPresets();
+    mod.renderTriagePanel(this, key);
   }
 
   filterHubCards() {
@@ -336,19 +301,8 @@ class EstudanteApp {
   }
 
   async applyPreset(presetId) {
-    const preset = PRESETS[presetId];
-    if (!preset || !this.paramsData) return;
-    if (preset.submode) this._applySharedSubmode(preset.slug, preset.submode);
-    if (Array.isArray(preset.enemEditions)) {
-      this.enemEditions = preset.enemEditions.map((ed) => ({ ...ed }));
-      this._enemRendered = false;
-    }
-    await this._hydrateFields(preset.fields);
-    this.saveState();
-    await this.selectTab(preset.slug, true, {
-      autoLoadEstudoDemo: presetId === "estudo-demo-sm2",
-      scrollTop: true,
-    });
+    const mod = await loadHubPresets();
+    await mod.applyPreset(this, presetId);
   }
 
   isPrunedSubpage() {
@@ -401,7 +355,7 @@ class EstudanteApp {
     }
     const decoded = await this._parseHash(window.location.hash);
     if (decoded?.shared) {
-      if (this.paramsData) this.applySharedFragmentState(decoded.slug, decoded.shared);
+      if (this.paramsData) await this.applySharedFragmentState(decoded.slug, decoded.shared);
       await this.selectTab(decoded.slug, false);
     } else if (decoded?.slug && TAB_SLUGS.includes(decoded.slug)) {
       await this.selectTab(decoded.slug, false);
@@ -540,197 +494,26 @@ class EstudanteApp {
   }
 
   _applySharedSubmode(slug, submode) {
-    if (slug === "tecnico") this.setTecMode(submode === "partiu_if" ? "partiu" : submode);
-    else if (slug === "eja") this.setEjaMode(submode);
-    else if (slug === "frequencia") this.setFreqMode(submode === "novo_em" ? "nem" : submode);
-    else if (slug === "basica") this.setBasicaMode(submode);
-    else if (slug === "material-escolar") this.setMatMode(submode === "privada" ? "privada" : "lista");
-    else if (slug === "estudo") this.setEstudoMode(submode);
+    this._stateForms?.applySharedSubmode(this, slug, submode);
   }
-
   async _hydrateFields(fields) {
-    if (!fields || typeof fields !== "object") return;
-    let syncControl = null;
-    try {
-      ({ syncControlToShared: syncControl } = await loadSharedState());
-    } catch {
-      syncControl = null;
-    }
-    for (const [id, val] of Object.entries(fields)) {
-      const el = $(id);
-      if (!el) continue;
-      if (el.type === "checkbox") el.checked = Boolean(val);
-      else el.value = String(val);
-      if (syncControl) syncControl(document, id, el.type === "checkbox" ? el.checked : el.value);
-    }
+    const sf = this._stateForms || (await loadStateForms());
+    this._stateForms = sf;
+    return sf.hydrateFields(fields);
   }
-
-  applySharedFragmentState(slug, shared) {
-    if (!shared || typeof shared !== "object") return;
-    if (shared.competencia) {
-      const compSel = $("competencia-select");
-      if (compSel && this.paramsData?.parametros?.[shared.competencia]) compSel.value = shared.competencia;
-    }
-    if (shared.submode) this._applySharedSubmode(slug, shared.submode);
-    if (Array.isArray(shared.enemEditions) && shared.enemEditions.length > 0) {
-      this.enemEditions = shared.enemEditions.slice(0, 3);
-      this._enemRendered = false;
-    }
-    if (shared.fields && typeof shared.fields === "object") {
-      for (const [id, val] of Object.entries(shared.fields)) {
-        const el = $(id);
-        if (!el || el.getAttribute("data-no-persist") === "true" || el.dataset?.noPersist === "true") continue;
-        if (el.type === "checkbox") el.checked = Boolean(val);
-        else el.value = String(val);
-      }
-    }
+  async applySharedFragmentState(slug, shared) {
+    const sf = this._stateForms || (await loadStateForms());
+    this._stateForms = sf;
+    return sf.applySharedFragmentState(this, slug, shared);
   }
-
   restoreSavedState() {
-    const saved = loadJsonStorage(STORAGE_KEY, null);
-    if (!saved || typeof saved !== "object") return;
-    if (saved.competencia) {
-      const compSel = $("competencia-select");
-      if (compSel && this.paramsData.parametros[saved.competencia]) compSel.value = saved.competencia;
-    }
-    if (Array.isArray(saved.enemEditions) && saved.enemEditions.length > 0) {
-      this.enemEditions = saved.enemEditions.slice(0, 3);
-      this._enemRendered = false;
-    }
-    if (saved.fields && typeof saved.fields === "object") {
-      for (const [id, val] of Object.entries(saved.fields)) {
-        const el = $(id);
-        if (!el || el.getAttribute("data-no-persist") === "true" || el.dataset?.noPersist === "true") continue;
-        if (el.type === "checkbox") el.checked = Boolean(val);
-        else el.value = String(val);
-      }
-    }
-    if (saved.tecMode) this.setTecMode(saved.tecMode);
-    if (saved.ejaMode) this.setEjaMode(saved.ejaMode);
-    if (saved.freqMode) this.setFreqMode(saved.freqMode);
-    if (saved.basicaMode) this.setBasicaMode(saved.basicaMode);
-    if (saved.matMode) this.setMatMode(saved.matMode);
-    if (saved.estudoMode) this.setEstudoMode(saved.estudoMode);
-    if (saved.sisuPinned && typeof saved.sisuPinned === "object") {
-      this.sisuPinned = { opt1: saved.sisuPinned.opt1 || null, opt2: saved.sisuPinned.opt2 || null };
-    }
+    this._stateForms?.restoreSavedState(this);
   }
-
   saveState() {
-    const prev = loadJsonStorage(STORAGE_KEY, null);
-    const fields = prev?.fields && typeof prev.fields === "object" && !Array.isArray(prev.fields) ? { ...prev.fields } : {};
-    const textValues = [];
-    for (const el of document.querySelectorAll("form.calc-form input[id], form.calc-form select[id], form.calc-form textarea[id]")) {
-      if (el.closest("#enem-editions-list")) continue;
-      if (el.getAttribute("data-no-persist") === "true" || el.dataset?.noPersist === "true") continue;
-      if (el.type === "checkbox") {
-        fields[el.id] = el.checked;
-      } else {
-        fields[el.id] = el.value;
-        if (el.type === "text" || el.type === "search" || el.tagName === "TEXTAREA") textValues.push([el.id, el.value]);
-      }
-    }
-    if (checkTextFieldPII(textValues)) return;
-    saveJsonStorage(STORAGE_KEY, {
-      competencia: $("competencia-select")?.value,
-      tecMode: this.tecMode,
-      ejaMode: this.ejaMode,
-      freqMode: this.freqMode,
-      basicaMode: this.basicaMode,
-      matMode: this.matMode,
-      estudoMode: this.estudoMode,
-      sisuPinned: this.sisuPinned,
-      enemEditions: this.enemEditions,
-      fields,
-    });
+    this._stateForms?.saveState(this);
   }
-
   bindFormEvents() {
-    $("btn-add-enem")?.addEventListener("click", async () => {
-      const used = new Set(this.enemEditions.map((e) => Number(e.ano)));
-      const nextYear = [2026, 2025, 2024].find((y) => !used.has(y));
-      if (!nextYear || this.enemEditions.length >= 3) return;
-      const last = this.enemEditions[this.enemEditions.length - 1];
-      this.enemEditions.push({ ...last, ano: nextYear, treineiro: false });
-      const mod = await loadUiChunk("acesso-superior");
-      mod.renderEnemEditions(this);
-      this._enemRendered = true;
-      this.saveState();
-      if (this.catalogData) await mod.runSisu(this);
-    });
-
-    const syncEv = async (ev) => {
-      const t = ev?.target;
-      if (!t || !t.id || t.closest?.("#enem-editions-list") || !SHARED_CONTROL_IDS.has(t.id)) {
-        return [];
-      }
-      try {
-        const { syncControlToShared } = await loadSharedState();
-        return syncControlToShared(document, t.id, t.type === "checkbox" ? t.checked : t.value);
-      } catch {
-        return [];
-      }
-    };
-
-    const wireForm = (slug, extra) => {
-      const form = $(`form-${slug}`);
-      if (!form) return;
-      const run = async (ev) => {
-        if (ev.type !== "submit" && ev.target?.closest?.("#enem-editions-list")) return;
-        await syncEv(ev);
-        this.saveState();
-        await this.runModule(slug);
-        if (extra) await extra();
-      };
-      form.addEventListener("submit", (ev) => { ev.preventDefault(); void run(ev); });
-      form.addEventListener("input", (ev) => { void run(ev); });
-      form.addEventListener("change", (ev) => { void run(ev); });
-    };
-
-    wireForm("cotas", async () => {
-      if ($("sisu-usar-cotas-aba")?.checked && this.catalogData) {
-        const mod = await loadUiChunk("acesso-superior");
-        await mod.runSisu(this);
-      }
-    });
-    ["sisu", "fies", "bolsas", "estagio", "aprendiz", "meia-entrada", "tecnico", "eja", "frequencia", "basica", "material-escolar", "catalogo-tecnico", "redacao"].forEach((s) => wireForm(s));
-
-    const formEscolas = $("form-escolas");
-    if (formEscolas) {
-      const runEsc = async (ev, forceDownload, updateStatus = false) => {
-        await syncEv(ev);
-        this.saveState();
-        await this.runModule("escolas", { forceDownload, updateStatus });
-      };
-      formEscolas.addEventListener("submit", (ev) => { ev.preventDefault(); void runEsc(ev, true, false); });
-      formEscolas.addEventListener("input", (ev) => { void runEsc(ev, false, false); });
-      formEscolas.addEventListener("change", (ev) => {
-        void runEsc(ev, false, ev?.target?.id === "esc-uf");
-      });
-    }
-    $("btn-esc-load")?.addEventListener("click", () => { void this.runModule("escolas", { forceDownload: true }); });
-
-    for (const [attr, fn, slug] of [
-      ["data-tec-mode", "setTecMode", "tecnico"],
-      ["data-eja-mode", "setEjaMode", "eja"],
-      ["data-freq-mode", "setFreqMode", "frequencia"],
-      ["data-basica-mode", "setBasicaMode", "basica"],
-      ["data-mat-mode", "setMatMode", "material-escolar"],
-    ]) {
-      document.querySelectorAll(`[${attr}]`).forEach((btn) => {
-        btn.addEventListener("click", () => {
-          this[fn](btn.getAttribute(attr));
-          this.saveState();
-          void this.runModule(slug);
-        });
-      });
-    }
-
-    $("btn-redacao-limpar-rascunho")?.addEventListener("click", () => {
-      const draft = $("redacao-rascunho");
-      if (draft) draft.value = "";
-      void this.runModule("redacao");
-    });
+    this._stateForms?.bindFormEvents(this);
   }
 
   getActiveSubmode(slug) {
@@ -744,45 +527,12 @@ class EstudanteApp {
   }
 
   collectCurrentToolFields(slug) {
-    const panel = $(`panel-${slug}`);
-    const fields = {};
-    if (!panel) return { fields, enemEditions: null };
-    for (const el of panel.querySelectorAll("form.calc-form input[id], form.calc-form select[id], form.calc-form textarea[id]")) {
-      if (el.closest("#enem-editions-list")) continue;
-      if (el.getAttribute("data-no-persist") === "true" || el.dataset?.noPersist === "true") continue;
-      if (el.type === "checkbox") {
-        if (el.checked) fields[el.id] = true;
-      } else if (el.value !== "") {
-        fields[el.id] = el.value;
-      }
-    }
-    return { fields, enemEditions: slug === "sisu" ? this.enemEditions : null };
+    return this._stateForms ? this._stateForms.collectCurrentToolFields(this, slug) : { fields: {}, enemEditions: null };
   }
-
   async copyText(text) {
-    const clean = String(text || "");
-    if (!clean) return false;
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-        await navigator.clipboard.writeText(clean);
-        return true;
-      }
-    } catch {
-      // Fallback below
-    }
-    try {
-      const ta = document.createElement("textarea");
-      ta.value = clean;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand("copy");
-      ta.remove();
-      return ok;
-    } catch {
-      return false;
-    }
+    const sf = this._stateForms || (await loadStateForms());
+    this._stateForms = sf;
+    return sf.copyText(text);
   }
 
   async buildCurrentShareUrl(slug) { return (await loadReportActions()).buildCurrentShareUrl(this, slug); }

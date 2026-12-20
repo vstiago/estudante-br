@@ -2,9 +2,9 @@
  * Controladores de interface para Educação Básica (Frequência, Básica/AEE/Lei 15.100, Material Escolar e Escolas).
  */
 
-import { formatBRL } from "../money.js";
+import { checkTextFieldPII, formatBRL } from "../money.js";
 import { loadEngine } from "./loaders.js";
-import { checkTextFieldPII, esc, renderAlerts, renderCitations } from "./meta.js";
+import { esc, renderAlerts, renderCitations } from "./meta.js";
 
 export async function runFrequencia(app) {
   const out = document.getElementById("frequencia-result");

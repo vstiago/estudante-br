@@ -2,9 +2,9 @@
  * Controladores de interface para Técnico, Catálogo Técnico CNCT e EJA/ENCCEJA.
  */
 
-import { formatBRL } from "../money.js";
+import { checkTextFieldPII, formatBRL } from "../money.js";
 import { loadEngine } from "./loaders.js";
-import { checkTextFieldPII, esc, renderAlerts, renderCitations } from "./meta.js";
+import { esc, renderAlerts, renderCitations } from "./meta.js";
 
 export async function runTecnico(app) {
   const out = document.getElementById("tecnico-result");

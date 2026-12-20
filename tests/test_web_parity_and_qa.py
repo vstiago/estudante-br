@@ -2067,12 +2067,13 @@ const piiRes = await redacaoTool.execute({
 });
 assert.equal(piiRes.ok, false);
 
-// 3. Static contracts for sw.js and app.js
+// 3. Static contracts for sw.js, app.js and state-forms.js
 const swText = fs.readFileSync("./web/sw.js", "utf8");
 assert.match(swText, /offlineRedirectSingleSlug:\s*true/);
 const appText = fs.readFileSync("./web/js/app.js", "utf8");
 assert.match(appText, /navigator\.onLine\s*===\s*false/);
-assert.match(appText, /const prev = loadJsonStorage\(STORAGE_KEY, null\);/);
+const stateFormsText = fs.readFileSync("./web/js/app/state-forms.js", "utf8");
+assert.match(stateFormsText, /const prev = loadJsonStorage\(STORAGE_KEY, null\);/);
 console.log(JSON.stringify({ ok: true }));
 """
     proc = subprocess.run(
@@ -2217,7 +2218,10 @@ def test_eco_wbs_4_2_modular_app_and_lazy_imports() -> None:
     }
     ui_chunk_names = {
         "report-actions.js",
+        "hub-presets.js",
+        "state-forms.js",
         "ui-acesso-superior.js",
+        "ui-graduacao.js",
         "ui-trabalho-direitos.js",
         "ui-tecnico-eja.js",
         "ui-educacao-basica.js",
@@ -2225,6 +2229,8 @@ def test_eco_wbs_4_2_modular_app_and_lazy_imports() -> None:
     }
     leaked_boot = sorted(visited_names & (lazy_targets | ui_chunk_names))
     assert not leaked_boot, f"Boot static closure leaked lazy modules: {leaked_boot}"
+    assert "money.js" not in visited_names, "money.js leaked back into static boot closure"
+    assert {"hub-presets.js", "state-forms.js"}.isdisjoint(visited_names)
 
     app_dir = (WEB_DIR / "js" / "app").resolve()
     app_modules = sorted(app_dir.glob("*.js"))
@@ -2251,6 +2257,8 @@ def test_eco_wbs_4_2_modular_app_and_lazy_imports() -> None:
     assert "_tabSeq" in show_hub_block
     report_actions_txt = (app_dir / "report-actions.js").read_text(encoding="utf-8")
     assert "app._tabSeq !== seq" in report_actions_txt
+    state_forms_txt = (app_dir / "state-forms.js").read_text(encoding="utf-8")
+    assert "TAB_SLUGS.filter" in state_forms_txt
     basica_txt = (app_dir / "ui-educacao-basica.js").read_text(encoding="utf-8")
     assert "_escolasStatusSeq" in basica_txt and "_escolasRunSeq" in basica_txt
     tecnico_txt = (app_dir / "ui-tecnico-eja.js").read_text(encoding="utf-8")
@@ -2275,11 +2283,13 @@ import {
   SLUG_TO_UI_GROUP,
   clearLoaderCacheForTests,
   loadEngine,
+  loadHubPresets,
   loadReportActions,
   loadReportTools,
   loadShareCard,
   loadShareState,
   loadSharedState,
+  loadStateForms,
   loadUiChunk,
   loadUiForSlug,
   loadWebMcp,
@@ -2307,6 +2317,8 @@ for (const [label, fn] of [
   ["share-state", loadShareState],
   ["shared-state", loadSharedState],
   ["report-actions", loadReportActions],
+  ["hub-presets", loadHubPresets],
+  ["state-forms", loadStateForms],
   ["webmcp", loadWebMcp],
 ]) {
   const a = await fn();
@@ -2666,8 +2678,9 @@ def test_hub_filter_counts_and_vestibular_area() -> None:
             f"Optgroup {label!r} mostra {m.group(1)}, esperado {len(options)}"
         )
 
+    presets_js = (ROOT / "web" / "js" / "app" / "hub-presets.js").read_text(encoding="utf-8")
     assert 'category: "ENEM & Vestibular"' in meta_js
     assert 'category: "Ensino Superior & Pós"' in meta_js
-    assert "vestibular: {" in meta_js
+    assert "vestibular: {" in presets_js
     assert "syncHubFilterCounts()" in app_js
     assert "allCards.length || 16" not in app_js

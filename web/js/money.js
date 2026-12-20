@@ -254,6 +254,17 @@ export function detectPII(value) {
   return hits;
 }
 
+export function checkTextFieldPII(fields) {
+  for (const [label, value] of fields) {
+    if (!value) continue;
+    const hits = detectPII(value);
+    if (hits.length > 0) {
+      return `Possível dado pessoal (${hits.join(", ")}) detectado em "${label}". Remova dados pessoais para continuar.`;
+    }
+  }
+  return null;
+}
+
 export function toFixedStr(value, decimals = 2) {
   return roundHalfUp(value, decimals).toFixed(decimals);
 }

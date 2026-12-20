@@ -158,6 +158,14 @@ export function loadReportActions() {
   return memoize("app:report-actions", () => import("./report-actions.js"));
 }
 
+export function loadHubPresets() {
+  return memoize("app:hub-presets", () => import("./hub-presets.js"));
+}
+
+export function loadStateForms() {
+  return memoize("app:state-forms", () => import("./state-forms.js"));
+}
+
 export function loadWebMcp() {
   return memoize("mod:webmcp", () => import("../webmcp.js"));
 }
