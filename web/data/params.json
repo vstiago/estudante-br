@@ -1664,8 +1664,10 @@
       "bolsas": {
         "capes_doutorado_mensal": "3100.00",
         "capes_mestrado_mensal": "2100.00",
+        "capes_posdoc_mensal": "5200.00",
         "pibic_mensal": "700.00",
-        "pibid_mensal": "700.00"
+        "pibid_mensal": "700.00",
+        "prorrogacao_parental_dias": 180
       },
       "cotas": {
         "idade_minima_certificacao_enem_encceja": 18,
@@ -1823,8 +1825,10 @@
       "bolsas": {
         "capes_doutorado_mensal": "3100.00",
         "capes_mestrado_mensal": "2100.00",
+        "capes_posdoc_mensal": "5200.00",
         "pibic_mensal": "700.00",
-        "pibid_mensal": "700.00"
+        "pibid_mensal": "700.00",
+        "prorrogacao_parental_dias": 180
       },
       "cotas": {
         "idade_minima_certificacao_enem_encceja": 18,
@@ -2198,6 +2202,238 @@
         "sigla": "PSC-UFAM",
         "uf": "AM",
         "url_oficial": "https://compec.ufam.edu.br/"
+      }
+    ]
+  },
+  "sucupira_ppgs": {
+    "meta": {
+      "atualizacao": "2026-12",
+      "nota": "Catálogo de referência curado. Confira notas vigentes da Avaliação Quadrienal diretamente na Plataforma Sucupira/CAPES."
+    },
+    "ppgs": [
+      {
+        "area_avaliacao": "Ciência da Computação",
+        "codigo": "33002010001P0",
+        "conceito_capes": 7,
+        "grande_area": "Ciências Exatas e da Terra",
+        "ies_sigla": "USP",
+        "modalidades": [
+          "mestrado_academico",
+          "doutorado_academico"
+        ],
+        "municipio": "São Paulo",
+        "nome_ppg": "Ciência da Computação",
+        "uf": "SP",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Engenharias IV",
+        "codigo": "33003017004P9",
+        "conceito_capes": 7,
+        "grande_area": "Engenharias",
+        "ies_sigla": "UNICAMP",
+        "modalidades": [
+          "mestrado_academico",
+          "doutorado_academico"
+        ],
+        "municipio": "Campinas",
+        "nome_ppg": "Engenharia Elétrica",
+        "uf": "SP",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Ciência da Computação",
+        "codigo": "31001017021P3",
+        "conceito_capes": 7,
+        "grande_area": "Ciências Exatas e da Terra",
+        "ies_sigla": "UFRJ",
+        "modalidades": [
+          "mestrado_academico",
+          "doutorado_academico"
+        ],
+        "municipio": "Rio de Janeiro",
+        "nome_ppg": "Engenharia de Sistemas e Computação",
+        "uf": "RJ",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Saúde Coletiva",
+        "codigo": "32001010010P6",
+        "conceito_capes": 6,
+        "grande_area": "Ciências da Saúde",
+        "ies_sigla": "UFMG",
+        "modalidades": [
+          "mestrado_academico",
+          "doutorado_academico"
+        ],
+        "municipio": "Belo Horizonte",
+        "nome_ppg": "Saúde Pública",
+        "uf": "MG",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Direito",
+        "codigo": "53001010008P7",
+        "conceito_capes": 6,
+        "grande_area": "Ciências Sociais Aplicadas",
+        "ies_sigla": "UnB",
+        "modalidades": [
+          "mestrado_academico",
+          "doutorado_academico"
+        ],
+        "municipio": "Brasília",
+        "nome_ppg": "Direito",
+        "uf": "DF",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Educação",
+        "codigo": "42001013019P4",
+        "conceito_capes": 7,
+        "grande_area": "Ciências Humanas",
+        "ies_sigla": "UFRGS",
+        "modalidades": [
+          "mestrado_academico",
+          "doutorado_academico"
+        ],
+        "municipio": "Porto Alegre",
+        "nome_ppg": "Educação",
+        "uf": "RS",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Biodiversidade",
+        "codigo": "28001010015P1",
+        "conceito_capes": 5,
+        "grande_area": "Ciências Biológicas",
+        "ies_sigla": "UFBA",
+        "modalidades": [
+          "mestrado_academico",
+          "doutorado_academico"
+        ],
+        "municipio": "Salvador",
+        "nome_ppg": "Ciências Biológicas",
+        "uf": "BA",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Ciência da Computação",
+        "codigo": "25001019022P5",
+        "conceito_capes": 7,
+        "grande_area": "Ciências Exatas e da Terra",
+        "ies_sigla": "UFPE",
+        "modalidades": [
+          "mestrado_academico",
+          "doutorado_academico",
+          "mestrado_profissional"
+        ],
+        "municipio": "Recife",
+        "nome_ppg": "Ciência da Computação",
+        "uf": "PE",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Engenharias I",
+        "codigo": "22001018014P8",
+        "conceito_capes": 5,
+        "grande_area": "Engenharias",
+        "ies_sigla": "UFC",
+        "modalidades": [
+          "mestrado_academico",
+          "doutorado_academico"
+        ],
+        "municipio": "Fortaleza",
+        "nome_ppg": "Engenharia Civil",
+        "uf": "CE",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Psicologia",
+        "codigo": "40001016009P2",
+        "conceito_capes": 5,
+        "grande_area": "Ciências Humanas",
+        "ies_sigla": "UFPR",
+        "modalidades": [
+          "mestrado_academico",
+          "doutorado_academico"
+        ],
+        "municipio": "Curitiba",
+        "nome_ppg": "Psicologia",
+        "uf": "PR",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Biotecnologia",
+        "codigo": "12001015007P1",
+        "conceito_capes": 4,
+        "grande_area": "Ciências Biológicas",
+        "ies_sigla": "UFAM",
+        "modalidades": [
+          "mestrado_academico",
+          "doutorado_academico"
+        ],
+        "municipio": "Manaus",
+        "nome_ppg": "Biodiversidade e Biotecnologia",
+        "uf": "AM",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Saúde Coletiva",
+        "codigo": "31001017118P0",
+        "conceito_capes": 5,
+        "grande_area": "Ciências da Saúde",
+        "ies_sigla": "FIOCRUZ",
+        "modalidades": [
+          "mestrado_profissional",
+          "doutorado_profissional"
+        ],
+        "municipio": "Rio de Janeiro",
+        "nome_ppg": "Políticas Públicas e Gestão",
+        "uf": "RJ",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Ensino",
+        "codigo": "33004010033P6",
+        "conceito_capes": 4,
+        "grande_area": "Multidisciplinar",
+        "ies_sigla": "UNESP",
+        "modalidades": [
+          "mestrado_profissional",
+          "doutorado_profissional"
+        ],
+        "municipio": "Bauru",
+        "nome_ppg": "Ensino em Ciências e Matemática",
+        "uf": "SP",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Interdisciplinar",
+        "codigo": "53003012004P2",
+        "conceito_capes": 3,
+        "grande_area": "Multidisciplinar",
+        "ies_sigla": "IFB",
+        "modalidades": [
+          "mestrado_profissional"
+        ],
+        "municipio": "Brasília",
+        "nome_ppg": "Inovação e Propriedade Intelectual",
+        "uf": "DF",
+        "url_oficial": "https://sucupira.capes.gov.br/"
+      },
+      {
+        "area_avaliacao": "Administração Pública e de Empresas",
+        "codigo": "32005015011P9",
+        "conceito_capes": 4,
+        "grande_area": "Ciências Sociais Aplicadas",
+        "ies_sigla": "UFLA",
+        "modalidades": [
+          "mestrado_profissional"
+        ],
+        "municipio": "Lavras",
+        "nome_ppg": "Administração Pública",
+        "uf": "MG",
+        "url_oficial": "https://sucupira.capes.gov.br/"
       }
     ]
   },

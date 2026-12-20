@@ -238,6 +238,32 @@ def test_cli_all_subcommands_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert abnt.exit_code == 0
     assert json.loads(abnt.output)["citacao_parenteses_2023"] == "(Silva, 2024)"
 
+    pos_b = runner.invoke(
+        cli.main,
+        [
+            "pos-bolsas",
+            "--nivel",
+            "doutorado",
+            "--orgao-fomento",
+            "capes_ds",
+            "--atividade",
+            "clt_ou_servidor",
+            "--parental",
+            "--fim-bolsa",
+            "2027-03-01",
+            "--json",
+        ],
+    )
+    assert pos_b.exit_code == 0
+    assert json.loads(pos_b.output)["prorrogacao_parental_dias"] == 180
+
+    suc = runner.invoke(
+        cli.main,
+        ["sucupira", "--uf", "SP", "--conceito-min", "7", "--json"],
+    )
+    assert suc.exit_code == 0
+    assert json.loads(suc.output)["total_encontrados"] == 2
+
     bolsas = runner.invoke(
         cli.main,
         [
@@ -695,7 +721,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
 
     async def _run() -> dict[str, Any]:
         tools = await server.list_tools()
-        assert len(tools) == 31
+        assert len(tools) == 33
         names = {t.name for t in tools}
         assert {
             "simular_prouni_elegibilidade",
@@ -705,6 +731,8 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
             "avaliar_extensao_e_acc",
             "auditar_direitos_ies_privada",
             "gerar_e_validar_abnt",
+            "avaliar_pos_graduacao_bolsas",
+            "consultar_catalogo_sucupira",
         }.issubset(names)
         for tool in tools:
             assert tool.annotations is not None
@@ -870,6 +898,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
         "avaliar_certificacao_eja",
         "avaliar_extensao_e_acc",
         "avaliar_frequencia_multi_regra",
+        "avaliar_pos_graduacao_bolsas",
         "avaliar_rubrica_redacao_enem",
         "buscar_escolas_educacao_basica",
         "calcular_corte_etario_e_vaga",
@@ -882,6 +911,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
         "classificar_cotas_sisu",
         "classificar_cotas_tecnico",
         "conferir_carga_novo_ensino_medio",
+        "consultar_catalogo_sucupira",
         "consultar_catalogo_tecnico",
         "consultar_meia_entrada_e_passe_livre",
         "consultar_vagas_olimpicas",
@@ -918,7 +948,7 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert init_res.server_info.name == "estudante-br"
 
             tools_res = await session.list_tools()
-            assert len(tools_res.tools) == 31
+            assert len(tools_res.tools) == 33
 
             prompts_res = await session.list_prompts()
             assert len(prompts_res.prompts) == 7

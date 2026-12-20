@@ -42,6 +42,7 @@ const PRECACHE_URLS = [
   "./js/extensao-acc.js",
   "./js/ies-privada.js",
   "./js/abnt.js",
+  "./js/pos-graduacao.js",
   "./js/bolsas.js",
   "./js/estagio.js",
   "./js/aprendiz.js",

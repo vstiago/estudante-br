@@ -58,6 +58,8 @@ pibic_mensal = "700.00"
 pibid_mensal = "700.00"
 capes_mestrado_mensal = "2100.00"
 capes_doutorado_mensal = "3100.00"
+capes_posdoc_mensal = "5200.00"
+prorrogacao_parental_dias = 180
 
 [bolsa_familia]
 linha_pobreza_per_capita = "218.00"

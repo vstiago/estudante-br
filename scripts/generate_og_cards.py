@@ -155,6 +155,15 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
         ),
         "pills": ["NBR 6023:2018", "NBR 10520:2023", "100% no seu aparelho"],
     },
+    "pos-graduacao": {
+        "category": "Ensino Superior",
+        "headline": "Pós-Graduação: CAPES, CNPq e Sucupira",
+        "subtitle": (
+            "Acúmulo de bolsas (Port. CAPES 133/2023), prorrogação parental de "
+            "180 dias (Lei 14.925/2024) e catálogo Sucupira de PPGs (conceitos 3-7)."
+        ),
+        "pills": ["Port. CAPES 133/2023", "Lei 14.925 (180d)", "Catálogo Sucupira"],
+    },
     "tecnico": {
         "category": "Técnico & EJA",
         "headline": "Ensino Técnico: Cotas IF, Partiu IF & ETEC",

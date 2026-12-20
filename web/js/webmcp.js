@@ -28,6 +28,7 @@ import { avaliarExtensaoEAcc } from "./extensao-acc.js";
 import { simularFiesFinanceiro } from "./fies.js";
 import { auditarDireitosIesPrivada } from "./ies-privada.js";
 import { consultarVagasOlimpicas } from "./olimpiadas.js";
+import { avaliarPosGraduacaoBolsas, consultarCatalogoSucupira } from "./pos-graduacao.js";
 import { simularProuniElegibilidade } from "./prouni.js";
 import { calcularVestibularSeriado } from "./seriados.js";
 import {
@@ -782,6 +783,60 @@ export function buildWebMcpTools(runtime) {
         },
       },
       run: (inp) => gerarEValidarAbnt(inp),
+    },
+    {
+      name: "avaliar_pos_graduacao_bolsas",
+      description:
+        "Avalia acúmulo de bolsa com atividade remunerada (Portaria CAPES nº 133/2023), valores vigentes e prorrogação mínima de 180 dias (Lei nº 14.925/2024).",
+      inputSchema: {
+        type: "object",
+        required: ["nivel", "orgao_fomento"],
+        properties: {
+          nivel: { type: "string", enum: ["ic", "mestrado", "doutorado", "pos_doc"] },
+          orgao_fomento: { type: "string", enum: ["capes_ds", "capes_proex", "capes_prosup", "cnpq", "fap_estadual"] },
+          atividade_remunerada: {
+            type: "string",
+            enum: ["nenhuma", "clt_ou_servidor", "autonomo_mei", "docencia_ou_pesquisa", "outra_bolsa_publica"],
+          },
+          anuencia_orientador_ppg: { type: "boolean" },
+          maternidade_paternidade_adocao: { type: "boolean" },
+          data_fim_bolsa_atual: { type: "string" },
+          data_limite_defesa_atual: { type: "string" },
+          competencia: { type: "string", enum: ["2026-12", "2027-01"] },
+        },
+      },
+      run: (inp) => {
+        const pd = getParamsData();
+        return avaliarPosGraduacaoBolsas(inp, resolveParams(pd, inp?.competencia));
+      },
+    },
+    {
+      name: "consultar_catalogo_sucupira",
+      description:
+        "Filtra PPGs de referência da Plataforma Sucupira/CAPES por UF, área de conhecimento, modalidade (acadêmico/profissional) e conceito CAPES (3 a 7).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          uf: { type: "string" },
+          area_busca: { type: "string" },
+          termo_busca: { type: "string" },
+          modalidade: {
+            type: "string",
+            enum: [
+              "todas",
+              "mestrado_academico",
+              "mestrado_profissional",
+              "doutorado_academico",
+              "doutorado_profissional",
+            ],
+          },
+          conceito_minimo: { type: "integer", minimum: 3, maximum: 7 },
+        },
+      },
+      run: (inp) => {
+        const pd = getParamsData();
+        return consultarCatalogoSucupira(inp, pd.sucupira_ppgs);
+      },
     },
   ];
 

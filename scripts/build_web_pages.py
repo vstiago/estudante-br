@@ -355,6 +355,28 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         ),
     ),
     ToolPageSpec(
+        slug="pos-graduacao",
+        short_title="Pós-Graduação: CAPES/CNPq, Lei 14.925 & Sucupira",
+        category="Ensino Superior",
+        title="Pós-Graduação, Bolsas CAPES/CNPq e Catálogo Sucupira — estudante-br",
+        description=(
+            "Consulte regras de acúmulo de bolsas (Portaria CAPES nº 133/2023), prorrogação "
+            "parental de 180 dias (Lei nº 14.925/2024) e PPGs da Plataforma Sucupira (3-7)."
+        ),
+        og_alt="Pós-Graduação: Bolsas CAPES/CNPq e Catálogo Sucupira — estudante-br",
+        legal_summary=(
+            "Portaria CAPES nº 133/2023, Lei nº 14.925/2024 (180 dias) e dados abertos "
+            "da Plataforma Sucupira/CAPES."
+        ),
+        faqs=(
+            (
+                "Quem tem direito à prorrogação de 180 dias na pós-graduação?",
+                "A Lei nº 14.925/2024 assegura prorrogação mínima de 180 dias para conclusão "
+                "e vigência da bolsa em casos de parto, nascimento ou adoção.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
         slug="tecnico",
         short_title="Ensino Técnico: IFs, Cotas, Partiu IF & ETEC",
         category="Técnico & EJA",
