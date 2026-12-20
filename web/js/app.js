@@ -4,7 +4,7 @@ import { bindHubSearchShortcuts, createCommandPalette, formatShortcutLabel } fro
 import { ECO_FONT_KEY, initEcoPrefs } from "../vendor/ecobr/prefs.js";
 import { foldText, formatBRL } from "./money.js";
 import { SIMPLE_RUNNERS, loadEngine, loadReportActions, loadShareState, loadSharedState, loadUiChunk, loadUiForSlug, loadWebMcp } from "./app/loaders.js";
-import { CHECKLIST_KEY, LEGACY_FONT_SCALE_STORAGE_KEY, LEGACY_THEME_KEY, PRESETS, SHARED_CONTROL_IDS, STORAGE_KEY, TAB_SLUGS, TOOL_META, TRIAGE_GUIDES, checkTextFieldPII, esc, getBasePath, loadJsonStorage, saveJsonStorage } from "./app/meta.js";
+import { CHECKLIST_KEY, LEGACY_FONT_SCALE_STORAGE_KEY, LEGACY_THEME_KEY, PRESETS, SHARED_CONTROL_IDS, STORAGE_KEY, TAB_SLUGS, TOOL_META, TRIAGE_GUIDES, checkTextFieldPII, esc, getBasePath, loadJsonStorage, saveJsonStorage, syncHubFilterCounts } from "./app/meta.js";
 
 const SHARED_STORAGE_KEY = "estudante_br_shared_v1";
 const SELF_FINALIZING = new Set(["sisu", "catalogo-tecnico", "escolas", "estudo"]);
@@ -94,6 +94,7 @@ class EstudanteApp {
     });
     this.bindHeaderControls();
     this.bindHubControls();
+    syncHubFilterCounts();
     this.filterHubCards();
     this.bindTabs();
     this._revealInitialRouteSync();
@@ -316,7 +317,7 @@ class EstudanteApp {
     const clearBtn = $("btn-clear-search");
     if (clearBtn) clearBtn.hidden = rawQ.length === 0;
     const allCards = [...document.querySelectorAll(".hub-card[data-tool]")];
-    const totalCount = allCards.length || 16;
+    const totalCount = allCards.length;
     let visibleCount = 0;
     allCards.forEach((card) => {
       const groupOk = gf === "all" || (card.getAttribute("data-group") || "") === gf;

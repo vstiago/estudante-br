@@ -2606,3 +2606,61 @@ console.log("ESTUDANTE_CARD_V020_OK");
         check=True,
     )
     assert "ESTUDANTE_CARD_V020_OK" in proc.stdout
+
+
+def test_hub_filter_counts_and_vestibular_area() -> None:
+    """Garante que os chips de filtro, seções e optgroups batem com os cards reais."""
+    import re
+    from collections import Counter
+
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    meta_js = (ROOT / "web" / "js" / "app" / "meta.js").read_text(encoding="utf-8")
+    app_js = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
+
+    cards = re.findall(r'class="hub-card"[^>]*data-group="([^"]+)"', html)
+    assert len(cards) == 27
+    group_counts = Counter(cards)
+    assert group_counts["vestibular"] == 6
+    assert group_counts["superior"] == 6
+
+    sections = set(re.findall(r'data-group-section="([^"]+)"', html))
+    assert sections == set(group_counts.keys())
+
+    chips = re.findall(
+        r'data-group-filter="([^"]+)"[^>]*>([^<]+)</button>',
+        html,
+    )
+    assert len(chips) == len(group_counts) + 1
+    for group_key, label in chips:
+        m = re.search(r"\((\d+)\)\s*$", label)
+        assert m is not None, f"Chip sem contador: {label!r}"
+        expected = len(cards) if group_key == "all" else group_counts[group_key]
+        assert int(m.group(1)) == expected, (
+            f"Chip {group_key!r} mostra {m.group(1)}, esperado {expected}"
+        )
+
+    select_match = re.search(
+        r'<select id="quick-calc-select"[^>]*>(.*?)</select>',
+        html,
+        flags=re.DOTALL,
+    )
+    assert select_match is not None
+    optgroups = re.findall(
+        r'<optgroup label="([^"]+)">(.*?)</optgroup>',
+        select_match.group(1),
+        flags=re.DOTALL,
+    )
+    assert len(optgroups) == len(group_counts)
+    for label, body in optgroups:
+        m = re.search(r"\((\d+)\)\s*$", label)
+        assert m is not None, f"Optgroup sem contador: {label!r}"
+        options = re.findall(r"<option value=", body)
+        assert int(m.group(1)) == len(options), (
+            f"Optgroup {label!r} mostra {m.group(1)}, esperado {len(options)}"
+        )
+
+    assert 'category: "ENEM & Vestibular"' in meta_js
+    assert 'category: "Ensino Superior & Pós"' in meta_js
+    assert "vestibular: {" in meta_js
+    assert "syncHubFilterCounts()" in app_js
+    assert "allCards.length || 16" not in app_js
