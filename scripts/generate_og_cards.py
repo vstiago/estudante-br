@@ -76,7 +76,7 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
     },
     "prouni": {
         "category": "Ensino Superior",
-        "headline": "Simulador ProUni Completo (100% / 50%)",
+        "headline": "Simulador ProUni (100% e 50%)",
         "subtitle": (
             "Elegibilidade por renda (1,5 SM e 3 SM), ordem legal de prioridade, "
             "cotas PPI/PcD e dispensa de renda para professores da rede pública."

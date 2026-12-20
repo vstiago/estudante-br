@@ -226,3 +226,88 @@ console.log(JSON.stringify({ prouni, seriados, olimpiadas }));
     assert js["olimpiadas"]["citacoes_legais"][0]["url_oficial"] == (
         olimp_py.citacoes_legais[0].url_oficial
     )
+
+
+def test_wbs15_review_regressions() -> None:
+    import json
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    params_data = json.loads((root / "web" / "data" / "params.json").read_text(encoding="utf-8"))
+
+    # Provão Paulista (70.03, 70.03) -> 35.02 exato em Py e JS
+    sp_in = SeriadoInput(
+        programa="provao_paulista",
+        nota_etapa_1=Decimal("70.03"),
+        nota_etapa_2=Decimal("70.03"),
+    )
+    sp_py = calcular_vestibular_seriado(sp_in)
+    assert sp_py.escore_acumulado == Decimal("35.02")
+
+    # Dobra de acentos no filtro de área ("matematica" vs "Matemática")
+    ol_py = consultar_vagas_olimpicas(
+        OlimpiadasInput(olimpiada="OBMEP", medalha="ouro", area="matematica")
+    )
+    assert ol_py.total_elegiveis >= 1
+
+    payload = json.dumps(
+        {
+            "params": params_data["parametros"]["2026-12"],
+            "seriados_regras": params_data["seriados_regras"],
+            "olimpiadas_vagas": params_data["olimpiadas_vagas"],
+        }
+    )
+    script = """
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { simularProuniElegibilidade } from './web/js/prouni.js';
+import { calcularVestibularSeriado } from './web/js/seriados.js';
+import { consultarVagasOlimpicas } from './web/js/olimpiadas.js';
+
+const d = JSON.parse(fs.readFileSync(0, 'utf8'));
+const sp = calcularVestibularSeriado(
+  { programa: 'provao_paulista', nota_etapa_1: '70.03', nota_etapa_2: '70.03' },
+  d.seriados_regras,
+);
+assert.equal(sp.escore_acumulado, 35.02);
+
+const ol = consultarVagasOlimpicas(
+  { olimpiada: 'OBMEP', medalha: 'ouro', area: 'matematica' },
+  d.olimpiadas_vagas,
+);
+assert.ok(ol.total_elegiveis >= 1);
+
+assert.throws(() => simularProuniElegibilidade(
+  {
+    renda_familiar_bruta_mensal: -10,
+    pessoas_familia: 1,
+    nota_media_enem: 600,
+    nota_redacao_enem: 600,
+  },
+  d.params,
+));
+assert.throws(() => simularProuniElegibilidade(
+  {
+    renda_familiar_bruta_mensal: 1000,
+    pessoas_familia: 1,
+    nota_media_enem: Number.NaN,
+    nota_redacao_enem: 600,
+  },
+  d.params,
+));
+assert.throws(() => calcularVestibularSeriado(
+  { programa: 'provao_paulista', nota_etapa_1: Number.NaN },
+  d.seriados_regras,
+));
+console.log('OK');
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        cwd=root,
+        input=payload,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert proc.stdout.strip() == "OK"

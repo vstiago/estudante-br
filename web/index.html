@@ -771,12 +771,13 @@
                 </select>
               </div>
               <div class="field"><label for="prouni-uf">UF da instituição</label><input id="prouni-uf" type="text" maxlength="2" value="SP" /></div>
-              <div class="field full checkbox-stack">
+              <fieldset class="field full checkbox-stack">
+                <legend class="fieldset-title">Situação adicional e cotas</legend>
                 <label class="check-row"><input id="prouni-licenciatura" type="checkbox" /><span>Curso de licenciatura, pedagogia ou normal superior</span></label>
                 <label class="check-row"><input id="prouni-diploma" type="checkbox" /><span>Já possui diploma de ensino superior</span></label>
                 <label class="check-row"><input id="prouni-ppi" type="checkbox" /><span>Autodeclarado preto, pardo ou indígena (PPI)</span></label>
                 <label class="check-row"><input id="prouni-pcd" type="checkbox" /><span>Pessoa com deficiência (PcD)</span></label>
-              </div>
+              </fieldset>
             </div>
           </form>
           <div id="prouni-result" class="sheet" aria-live="polite"></div>

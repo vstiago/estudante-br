@@ -186,7 +186,7 @@ def simular_prouni_elegibilidade(inp: ProuniInput) -> ProuniResult:
     else:
         motivos.append(
             f"Renda familiar bruta per capita ({format_brl(renda_per_capita)}) acima do teto "
-            f"de bolsa parcial ({format_brl(teto_parcial)} — 3 SM)."
+            f"de bolsa parcial ({format_brl(teto_parcial)} — {params.prouni.teto_parcial_sm} SM)."
         )
 
     if motivos:
@@ -213,11 +213,11 @@ def simular_prouni_elegibilidade(inp: ProuniInput) -> ProuniResult:
             f"Percentual de cotas PPI/PcD no ProUni é proporcional à população da UF ({uf_up}) "
             "segundo o último censo do IBGE."
         )
-    if inp.nota_media_enem >= params.pe_de_meia_licenciaturas.nota_minima_enem_media_simples and (
-        inp.curso_licenciatura_ou_pedagogia
-    ):
+    nota_min_pdm = params.pe_de_meia_licenciaturas.nota_minima_enem_media_simples
+    if elegivel and inp.nota_media_enem >= nota_min_pdm and inp.curso_licenciatura_ou_pedagogia:
         alertas.append(
-            "Com média >= 650 em licenciatura, avalie também o programa Pé-de-Meia Licenciaturas."
+            f"Com média ≥ {nota_min_pdm} em licenciatura, avalie também o programa "
+            "Pé-de-Meia Licenciaturas."
         )
     if params.meta.provisional:
         alertas.append(params.meta.nota_provisoria)

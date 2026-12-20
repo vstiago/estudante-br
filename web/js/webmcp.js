@@ -644,7 +644,7 @@ export function buildWebMcpTools(runtime) {
           curso_licenciatura_ou_pedagogia: { type: "boolean" },
           ppi: { type: "boolean" },
           pcd: { type: "boolean" },
-          uf: { type: "string" },
+          uf: { type: "string", minLength: 2, maxLength: 2 },
           competencia: { type: "string", enum: ["2026-12", "2027-01"] },
         },
       },
@@ -683,8 +683,8 @@ export function buildWebMcpTools(runtime) {
         properties: {
           olimpiada: { type: "string", enum: ["OBMEP", "OBF", "OBI", "OBM", "ONHB", "OBA", "OBQ", "OBB"] },
           medalha: { type: "string", enum: ["ouro", "prata", "bronze", "mencao_honrosa"] },
-          uf: { type: "string" },
-          area: { type: "string" },
+          uf: { type: "string", minLength: 2, maxLength: 2 },
+          area: { type: "string", maxLength: 80 },
         },
       },
       run: (inp) => {

@@ -3,20 +3,32 @@
  * Paridade 100% com src/estudante_br/acesso/olimpiadas.py.
  */
 
-import { AVISO_LEGAL_ACESSO } from "./money.js";
+import { AVISO_LEGAL_ACESSO, foldText } from "./money.js";
+
+const VALID_OLIMPIADAS = new Set(["OBMEP", "OBF", "OBI", "OBM", "ONHB", "OBA", "OBQ", "OBB"]);
+const VALID_MEDALHAS = new Set(["ouro", "prata", "bronze", "mencao_honrosa"]);
 
 export function consultarVagasOlimpicas(entrada, olimpiadasVagas) {
   const olimpiada = String(entrada.olimpiada || "OBMEP").toUpperCase();
+  if (!VALID_OLIMPIADAS.has(olimpiada)) {
+    throw new Error(`Olimpíada inválida: '${olimpiada}'.`);
+  }
   const medalha = String(entrada.medalha || "ouro").toLowerCase();
+  if (!VALID_MEDALHAS.has(medalha)) {
+    throw new Error(`Medalha inválida: '${medalha}'.`);
+  }
   const ufFilter = entrada.uf ? String(entrada.uf).trim().toUpperCase() : "";
-  const areaFilter = entrada.area ? String(entrada.area).trim().toLowerCase() : "";
+  if (ufFilter && ufFilter.length !== 2) {
+    throw new Error("Filtro de UF deve ter exatamente 2 letras.");
+  }
+  const areaFilter = entrada.area ? foldText(entrada.area) : "";
 
   const encontradas = (olimpiadasVagas.instituicoes || [])
     .filter((inst) => {
       if (!inst.olimpiadas.includes(olimpiada)) return false;
       if (!inst.medalhas_aceitas.includes(medalha)) return false;
       if (ufFilter && inst.uf.toUpperCase() !== ufFilter) return false;
-      if (areaFilter && !inst.areas.some((a) => a.toLowerCase().includes(areaFilter))) return false;
+      if (areaFilter && !inst.areas.some((a) => foldText(a).includes(areaFilter))) return false;
       return true;
     })
     .map((inst) => ({

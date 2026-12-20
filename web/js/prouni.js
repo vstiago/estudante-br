@@ -40,16 +40,35 @@ const PRIORIDADE_MAP = {
 export function simularProuniElegibilidade(entrada, params) {
   const competencia = params.meta.competencia;
   const prouni = params.prouni;
+  const rendaNum = Number(entrada.renda_familiar_bruta_mensal ?? 0);
+  if (!Number.isFinite(rendaNum) || rendaNum < 0) {
+    throw new Error("Renda familiar bruta mensal deve ser um número >= 0.");
+  }
   const rendaFamiliar = String(entrada.renda_familiar_bruta_mensal ?? "0");
-  const pessoasFamilia = Math.max(1, Number(entrada.pessoas_familia || 1));
+  const pessoasFamilia = Number(entrada.pessoas_familia ?? 1);
+  if (!Number.isInteger(pessoasFamilia) || pessoasFamilia < 1 || pessoasFamilia > 50) {
+    throw new Error("Pessoas na família deve ser um inteiro entre 1 e 50.");
+  }
   const notaMediaEnem = Number(entrada.nota_media_enem ?? 0);
+  if (!Number.isFinite(notaMediaEnem) || notaMediaEnem < 0 || notaMediaEnem > 1000) {
+    throw new Error("Média simples do ENEM deve estar entre 0 e 1000.");
+  }
   const notaRedacao = Number(entrada.nota_redacao_enem ?? 0);
+  if (!Number.isFinite(notaRedacao) || notaRedacao < 0 || notaRedacao > 1000) {
+    throw new Error("Nota da redação do ENEM deve estar entre 0 e 1000.");
+  }
   const perfilEscolar = String(entrada.perfil_escolar || "escola_publica_integral");
+  if (!Object.prototype.hasOwnProperty.call(PRIORIDADE_MAP, perfilEscolar)) {
+    throw new Error(`Perfil escolar inválido para o ProUni: '${perfilEscolar}'.`);
+  }
   const possuiDiploma = Boolean(entrada.possui_diploma_superior);
   const cursoLic = Boolean(entrada.curso_licenciatura_ou_pedagogia);
   const ppi = Boolean(entrada.ppi);
   const pcd = Boolean(entrada.pcd);
-  const ufUp = String(entrada.uf || "SP").toUpperCase();
+  const ufUp = String(entrada.uf ?? "SP").trim().toUpperCase();
+  if (ufUp.length !== 2) {
+    throw new Error("UF da instituição deve conter exatamente 2 letras.");
+  }
 
   const rendaPerCapita = divRoundHalfUp(rendaFamiliar, pessoasFamilia, 2);
   const tetoIntegral = tetoEmSM(params, prouni.teto_integral_sm);
@@ -92,7 +111,7 @@ export function simularProuniElegibilidade(entrada, params) {
     modalidade = "parcial_50";
   } else {
     motivos.push(
-      `Renda familiar bruta per capita (${formatBRL(rendaPerCapita)}) acima do teto de bolsa parcial (${formatBRL(tetoParcial)} — 3 SM).`,
+      `Renda familiar bruta per capita (${formatBRL(rendaPerCapita)}) acima do teto de bolsa parcial (${formatBRL(tetoParcial)} — ${prouni.teto_parcial_sm} SM).`,
     );
   }
 
@@ -103,7 +122,7 @@ export function simularProuniElegibilidade(entrada, params) {
   const elegivel = modalidade !== "inelegivel";
   let prioridadeLegal = null;
   let descricaoPrioridade = "Não elegível pelas regras informadas.";
-  if (elegivel && PRIORIDADE_MAP[perfilEscolar]) {
+  if (elegivel) {
     [prioridadeLegal, descricaoPrioridade] = PRIORIDADE_MAP[perfilEscolar];
   }
 
@@ -122,9 +141,9 @@ export function simularProuniElegibilidade(entrada, params) {
     );
   }
   const notaMinPdm = Number(params.pe_de_meia_licenciaturas?.nota_minima_enem_media_simples ?? 650);
-  if (notaMediaEnem >= notaMinPdm && cursoLic) {
+  if (elegivel && notaMediaEnem >= notaMinPdm && cursoLic) {
     alertas.push(
-      "Com média >= 650 em licenciatura, avalie também o programa Pé-de-Meia Licenciaturas.",
+      `Com média ≥ ${notaMinPdm} em licenciatura, avalie também o programa Pé-de-Meia Licenciaturas.`,
     );
   }
   if (params.meta.provisional && params.meta.nota_provisoria) {

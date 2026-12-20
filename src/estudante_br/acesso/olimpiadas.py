@@ -78,11 +78,21 @@ class OlimpiadasResult(BaseModel):
     aviso_legal: str
 
 
+def _fold(text: str) -> str:
+    import unicodedata
+
+    return (
+        unicodedata.normalize("NFKD", text.strip().upper())
+        .encode("ascii", "ignore")
+        .decode("ascii")
+    )
+
+
 def consultar_vagas_olimpicas(inp: OlimpiadasInput) -> OlimpiadasResult:
     """Retorna instituições elegíveis e calendário anual para a olimpíada e medalha informadas."""
     data = load_olimpiadas_vagas()
     uf_filter = inp.uf.upper() if inp.uf else None
-    area_filter = inp.area.strip().lower() if inp.area else None
+    area_filter = _fold(inp.area) if inp.area else None
 
     encontradas: list[InstituicaoOlimpicaItem] = []
     for inst in data.instituicoes:
@@ -92,7 +102,7 @@ def consultar_vagas_olimpicas(inp: OlimpiadasInput) -> OlimpiadasResult:
             continue
         if uf_filter and inst.uf.upper() != uf_filter:
             continue
-        if area_filter and not any(area_filter in a.lower() for a in inst.areas):
+        if area_filter and not any(area_filter in _fold(a) for a in inst.areas):
             continue
         encontradas.append(
             InstituicaoOlimpicaItem(
