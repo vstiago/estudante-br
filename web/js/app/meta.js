@@ -40,18 +40,18 @@ export const TAB_SLUGS = [
 ];
 
 export const TOOL_META = {
-  sisu: { title: "Simulador SISU Multi-ENEM (2024–2026) & e-MEC", category: "Ensino Superior", showIcs: true, keywords: ["enem", "nota corte", "emec", "universidade", "faculdade"] },
-  cotas: { title: "Nova Lei de Cotas (Lei nº 14.723/2023) & Checklist", category: "Ensino Superior", showIcs: true, keywords: ["ppi", "renda", "cadunico", "pcd", "escola publica"] },
-  prouni: { title: "Simulador ProUni Completo (Lei nº 11.096 & 14.350)", category: "Ensino Superior", showIcs: true, keywords: ["prouni", "bolsa 100", "bolsa 50", "professor", "renda", "cotas"] },
-  fies: { title: "Simulador Financeiro FIES / FIES Social & ProUni 50%", category: "Ensino Superior", showIcs: true, keywords: ["bolsa", "financiamento", "mensalidade", "prouni", "medicina"] },
-  seriados: { title: "Vestibulares Seriados (PAS-UnB, PISM, SSA, Provão SP, PSC)", category: "Ensino Superior", showIcs: false, keywords: ["pas", "unb", "pism", "ufjf", "ssa", "upe", "provao paulista", "psc", "ufam"] },
-  olimpiadas: { title: "Vagas Olímpicas & Calendário Científico (OBMEP/OBI/OBF)", category: "Ensino Superior", showIcs: true, keywords: ["olimpiada", "obmep", "obi", "obf", "onhb", "oba", "medalha", "vagas olimpicas"] },
-  "cr-ira": { title: "CR / IRA / CRA, Conversor de Escalas & Jubilamento", category: "Ensino Superior", showIcs: false, keywords: ["cr", "ira", "cra", "gpa", "mencao", "unb", "jubilamento", "trancamento"] },
-  "extensao-acc": { title: "Horas Complementares (ACC) & Extensão 10% (Res. 7/2018)", category: "Ensino Superior", showIcs: false, keywords: ["acc", "aacc", "extensao", "curricularizacao", "horas complementares", "tcc"] },
-  "ies-privada": { title: "Escudo do Ensino Superior Privado (Diploma, Retenção & Ex Officio)", category: "Ensino Superior", showIcs: false, keywords: ["faculdade privada", "diploma", "retencao", "inadimplencia", "ex officio", "reajuste"] },
-  abnt: { title: "Gerador & Validador ABNT Offline (NBR 6023 / 10520:2023)", category: "Ensino Superior", showIcs: false, keywords: ["abnt", "nbr 6023", "nbr 10520", "nbr 14724", "tcc", "referencias", "citacao"] },
-  "pos-graduacao": { title: "Pós-Graduação: Bolsas CAPES/CNPq, Lei 14.925 & Sucupira", category: "Ensino Superior", showIcs: false, keywords: ["mestrado", "doutorado", "capes", "cnpq", "sucupira", "ppg", "maternidade", "14925", "133"] },
-  bolsas: { title: "PNAES (Lei nº 14.914/2024) & Acúmulo de Bolsas", category: "Ensino Superior", showIcs: false, keywords: ["pibic", "pibid", "permanencia", "moradia", "auxilio"] },
+  sisu: { title: "Simulador SISU Multi-ENEM (2024–2026) & e-MEC", category: "ENEM & Vestibular", showIcs: true, keywords: ["enem", "nota corte", "emec", "universidade", "faculdade"] },
+  cotas: { title: "Nova Lei de Cotas (Lei nº 14.723/2023) & Checklist", category: "ENEM & Vestibular", showIcs: true, keywords: ["ppi", "renda", "cadunico", "pcd", "escola publica"] },
+  prouni: { title: "Simulador ProUni Completo (Lei nº 11.096 & 14.350)", category: "ENEM & Vestibular", showIcs: true, keywords: ["prouni", "bolsa 100", "bolsa 50", "professor", "renda", "cotas"] },
+  fies: { title: "Simulador Financeiro FIES / FIES Social & ProUni 50%", category: "ENEM & Vestibular", showIcs: true, keywords: ["bolsa", "financiamento", "mensalidade", "prouni", "medicina"] },
+  seriados: { title: "Vestibulares Seriados (PAS-UnB, PISM, SSA, Provão SP, PSC)", category: "ENEM & Vestibular", showIcs: false, keywords: ["pas", "unb", "pism", "ufjf", "ssa", "upe", "provao paulista", "psc", "ufam"] },
+  olimpiadas: { title: "Vagas Olímpicas & Calendário Científico (OBMEP/OBI/OBF)", category: "ENEM & Vestibular", showIcs: true, keywords: ["olimpiada", "obmep", "obi", "obf", "onhb", "oba", "medalha", "vagas olimpicas"] },
+  "cr-ira": { title: "CR / IRA / CRA, Conversor de Escalas & Jubilamento", category: "Ensino Superior & Pós", showIcs: false, keywords: ["cr", "ira", "cra", "gpa", "mencao", "unb", "jubilamento", "trancamento"] },
+  "extensao-acc": { title: "Horas Complementares (ACC) & Extensão 10% (Res. 7/2018)", category: "Ensino Superior & Pós", showIcs: false, keywords: ["acc", "aacc", "extensao", "curricularizacao", "horas complementares", "tcc"] },
+  "ies-privada": { title: "Escudo do Ensino Superior Privado (Diploma, Retenção & Ex Officio)", category: "Ensino Superior & Pós", showIcs: false, keywords: ["faculdade privada", "diploma", "retencao", "inadimplencia", "ex officio", "reajuste"] },
+  abnt: { title: "Gerador & Validador ABNT Offline (NBR 6023 / 10520:2023)", category: "Ensino Superior & Pós", showIcs: false, keywords: ["abnt", "nbr 6023", "nbr 10520", "nbr 14724", "tcc", "referencias", "citacao"] },
+  "pos-graduacao": { title: "Pós-Graduação: Bolsas CAPES/CNPq, Lei 14.925 & Sucupira", category: "Ensino Superior & Pós", showIcs: false, keywords: ["mestrado", "doutorado", "capes", "cnpq", "sucupira", "ppg", "maternidade", "14925", "133"] },
+  bolsas: { title: "PNAES (Lei nº 14.914/2024) & Acúmulo de Bolsas", category: "Ensino Superior & Pós", showIcs: false, keywords: ["pibic", "pibid", "permanencia", "moradia", "auxilio"] },
   tecnico: { title: "Ensino Técnico: IFs, Cotas, Partiu IF & ETEC", category: "Técnico & EJA", showIcs: true, keywords: ["instituto federal", "cefet", "etec", "vestibulinho", "partiu if"] },
   "catalogo-tecnico": { title: "Catálogo Técnico Público (Rede Federal, ETEC & CNCT)", category: "Técnico & EJA", showIcs: false, keywords: ["cursos", "cnct", "if", "etec", "catalogo"] },
   eja: { title: "EJA, ENCCEJA & Certificação ENEM (Portarias INEP 7 e 15/2026)", category: "Técnico & EJA", showIcs: true, keywords: ["encceja", "proeja", "diploma", "supletivo", "inep"] },
@@ -70,8 +70,8 @@ export const TOOL_META = {
 };
 
 export const TRIAGE_GUIDES = {
-  universidade: {
-    summary: "Para ingresso e permanência no Ensino Superior, siga esta ordem prática:",
+  vestibular: {
+    summary: "Para ingresso via ENEM, vestibulares seriados, olimpíadas, ProUni ou FIES:",
     tools: [
       { slug: "cotas", label: "1. Conferir Lei de Cotas & Checklist" },
       { slug: "sisu", label: "2. Simular SISU Multi-ENEM & e-MEC" },
@@ -79,12 +79,17 @@ export const TRIAGE_GUIDES = {
       { slug: "fies", label: "4. Simular FIES / ProUni 50%" },
       { slug: "seriados", label: "5. Calcular Vestibular Seriado" },
       { slug: "olimpiadas", label: "6. Ver Vagas Olímpicas" },
-      { slug: "bolsas", label: "7. Consultar PNAES & Bolsas" },
-      { slug: "cr-ira", label: "8. Calcular CR/IRA & Jubilamento" },
-      { slug: "extensao-acc", label: "9. Controlar Extensão (10%) & ACC" },
-      { slug: "ies-privada", label: "10. Escudo IES Privada" },
-      { slug: "abnt", label: "11. Formatar/Validar ABNT" },
-      { slug: "pos-graduacao", label: "12. Pós-Graduação & Sucupira" },
+    ],
+  },
+  universidade: {
+    summary: "Para permanência, vida acadêmica e direitos na graduação ou pós-graduação:",
+    tools: [
+      { slug: "bolsas", label: "1. Consultar PNAES & Bolsas" },
+      { slug: "cr-ira", label: "2. Calcular CR/IRA & Jubilamento" },
+      { slug: "extensao-acc", label: "3. Controlar Extensão (10%) & ACC" },
+      { slug: "ies-privada", label: "4. Escudo IES Privada" },
+      { slug: "abnt", label: "5. Formatar/Validar ABNT" },
+      { slug: "pos-graduacao", label: "6. Pós-Graduação & Sucupira" },
     ],
   },
   tecnico: {
@@ -399,3 +404,19 @@ export const SHARED_CONTROL_IDS = new Set([
   "eja-cert-idade",
   "eja-rotas-idade",
 ]);
+
+export function syncHubFilterCounts(doc = document) {
+  const allCards = [...doc.querySelectorAll(".hub-card[data-tool]")];
+  const counts = { all: allCards.length };
+  allCards.forEach((card) => {
+    const g = card.getAttribute("data-group") || "";
+    if (g) counts[g] = (counts[g] || 0) + 1;
+  });
+  doc.querySelectorAll("[data-group-filter]").forEach((btn) => {
+    const g = btn.getAttribute("data-group-filter") || "all";
+    const n = counts[g] ?? 0;
+    const baseLabel = (btn.textContent || "").replace(/\s*\(\d+\)\s*$/, "").trim();
+    if (baseLabel) btn.textContent = `${baseLabel} (${n})`;
+  });
+}
+

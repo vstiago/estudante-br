@@ -208,13 +208,15 @@
           <label class="quick-switch-wrap">
             <span class="sr-only">Trocar de ferramenta</span>
             <select id="quick-calc-select" class="quick-calc-select" aria-label="Trocar de ferramenta">
-              <optgroup label="Ensino Superior (12)">
+              <optgroup label="ENEM &amp; Vestibular (6)">
                 <option value="sisu">SISU Multi-ENEM (2024–2026) &amp; e-MEC</option>
                 <option value="cotas">Nova Lei de Cotas (14.723) &amp; Checklist</option>
                 <option value="prouni">Simulador ProUni Completo (100% / 50%)</option>
                 <option value="fies">Simulador FIES, FIES Social &amp; ProUni 50%</option>
                 <option value="seriados">Vestibulares Seriados (PAS, PISM, SSA, Provão SP)</option>
                 <option value="olimpiadas">Vagas Olímpicas &amp; Calendário Científico</option>
+              </optgroup>
+              <optgroup label="Ensino Superior &amp; Pós (6)">
                 <option value="bolsas">PNAES (14.914) &amp; Acúmulo de Bolsas</option>
                 <option value="cr-ira">CR / IRA / CRA, Escalas &amp; Jubilamento</option>
                 <option value="extensao-acc">Extensão (10%) &amp; Horas Complementares (ACC)</option>
@@ -287,9 +289,13 @@
         <details id="hub-triage" class="triage-disclosure">
           <summary>Precisa de ajuda para escolher? Ver guia por situação</summary>
           <div class="triage-grid">
+            <button type="button" class="triage-btn" data-triage="vestibular" aria-expanded="false">
+              <span class="triage-title">Quero prestar ENEM, vestibular ou entrar na faculdade</span>
+              <span class="triage-sub">SISU 2024–2026, Cotas 14.723, ProUni, FIES, Seriados e Olimpíadas</span>
+            </button>
             <button type="button" class="triage-btn" data-triage="universidade" aria-expanded="false">
-              <span class="triage-title">Vou entrar ou permaneço na universidade</span>
-              <span class="triage-sub">SISU 2024–2026, Cotas 14.723, FIES/ProUni e PNAES</span>
+              <span class="triage-title">Já estou na graduação ou pós-graduação</span>
+              <span class="triage-sub">PNAES, CR/IRA, Extensão/ACC, IES Privada, ABNT e Sucupira</span>
             </button>
             <button type="button" class="triage-btn" data-triage="tecnico" aria-expanded="false">
               <span class="triage-title">Quero entrar em IF, CEFET ou ETEC</span>
@@ -316,56 +322,66 @@
         </details>
 
         <div id="hub-filters" class="hub-category-filters" role="group" aria-label="Filtrar ferramentas por categoria">
-          <button type="button" class="hub-filter-chip is-active" data-group-filter="all" aria-pressed="true">Todas (16)</button>
-          <button type="button" class="hub-filter-chip" data-group-filter="superior" aria-pressed="false">Ensino Superior (4)</button>
+          <button type="button" class="hub-filter-chip is-active" data-group-filter="all" aria-pressed="true">Todas (27)</button>
+          <button type="button" class="hub-filter-chip" data-group-filter="vestibular" aria-pressed="false">ENEM &amp; Vestibular (6)</button>
+          <button type="button" class="hub-filter-chip" data-group-filter="superior" aria-pressed="false">Ensino Superior &amp; Pós (6)</button>
           <button type="button" class="hub-filter-chip" data-group-filter="tecnico_eja" aria-pressed="false">Técnico &amp; EJA (3)</button>
-          <button type="button" class="hub-filter-chip" data-group-filter="basica" aria-pressed="false">Educação Básica (4)</button>
-          <button type="button" class="hub-filter-chip" data-group-filter="trabalho_direitos" aria-pressed="false">Estágio &amp; Direitos (3)</button>
-          <button type="button" class="hub-filter-chip" data-group-filter="estudo" aria-pressed="false">Estudo &amp; Redação (2)</button>
+          <button type="button" class="hub-filter-chip" data-group-filter="basica" aria-pressed="false">Educação Básica (5)</button>
+          <button type="button" class="hub-filter-chip" data-group-filter="trabalho_direitos" aria-pressed="false">Estágio &amp; Direitos (4)</button>
+          <button type="button" class="hub-filter-chip" data-group-filter="estudo" aria-pressed="false">Estudo &amp; Redação (3)</button>
         </div>
 
-        <div class="hub-group" data-group-section="superior">
+        <div class="hub-group" data-group-section="vestibular">
           <div class="hub-group-head">
-            <h3>Acesso &amp; Permanência no Ensino Superior</h3>
-            <p>SISU Multi-ENEM (2024–2026) com e-MEC, Cotas Lei 14.723, FIES/ProUni e PNAES.</p>
+            <h3>ENEM, Vestibular &amp; Acesso ao Ensino Superior</h3>
+            <p>SISU Multi-ENEM (2024–2026) com e-MEC, Cotas Lei 14.723, ProUni, FIES, Seriados e Vagas Olímpicas.</p>
           </div>
           <div class="hub-grid">
-            <button type="button" id="tab-sisu" class="hub-card" data-tool="sisu" data-group="superior" data-keywords="sisu enem notas pesos corte emec enade cpc igc pe de meia licenciaturas ies">
+            <button type="button" id="tab-sisu" class="hub-card" data-tool="sisu" data-group="vestibular" data-keywords="sisu enem notas pesos corte emec enade cpc igc pe de meia licenciaturas ies">
               <span class="hub-card-kicker">ACESSO SUPERIOR</span>
               <span class="hub-card-title">SISU Multi-ENEM &amp; e-MEC</span>
               <span class="hub-card-desc">Escolhe sua melhor média entre ENEM 2024, 2025 e 2026, compara cortes, ENADE/CPC/IGC e documentos da IES.</span>
               <span class="hub-card-cta">Abrir simulador →</span>
             </button>
-            <button type="button" id="tab-cotas" class="hub-card" data-tool="cotas" data-group="superior" data-keywords="cotas 14723 lb ppi quilombola pcd renda salario minimo cascata heteroidentificacao checklist">
+            <button type="button" id="tab-cotas" class="hub-card" data-tool="cotas" data-group="vestibular" data-keywords="cotas 14723 lb ppi quilombola pcd renda salario minimo cascata heteroidentificacao checklist">
               <span class="hub-card-kicker">LEI 14.723/2023</span>
               <span class="hub-card-title">Nova Lei de Cotas &amp; Checklist</span>
               <span class="hub-card-desc">Classifica as 9 modalidades em cascata (1º Ampla Concorrência), confere teto de 1 SM e gera checklist de matrícula.</span>
               <span class="hub-card-cta">Verificar cotas →</span>
             </button>
-            <button type="button" id="tab-prouni" class="hub-card" data-tool="prouni" data-group="superior" data-keywords="prouni bolsa 100 50 renda professor licenciatura cotas ppi pcd 11096 14350">
+            <button type="button" id="tab-prouni" class="hub-card" data-tool="prouni" data-group="vestibular" data-keywords="prouni bolsa 100 50 renda professor licenciatura cotas ppi pcd 11096 14350">
               <span class="hub-card-kicker">BOLSAS · LEI 14.350</span>
               <span class="hub-card-title">Simulador ProUni Completo</span>
               <span class="hub-card-desc">Checa bolsa integral (1,5 SM) e parcial (3 SM), prioridade legal, cotas PPI/PcD e dispensa para professores.</span>
               <span class="hub-card-cta">Simular ProUni →</span>
             </button>
-            <button type="button" id="tab-fies" class="hub-card" data-tool="fies" data-group="superior" data-keywords="fies social prouni financiamento medicina teto res 63 coparticipacao parcela 13%">
+            <button type="button" id="tab-fies" class="hub-card" data-tool="fies" data-group="vestibular" data-keywords="fies social prouni financiamento medicina teto res 63 coparticipacao parcela 13%">
               <span class="hub-card-kicker">FINANCIAMENTO</span>
               <span class="hub-card-title">FIES, FIES Social &amp; ProUni 50%</span>
               <span class="hub-card-desc">Verifica FIES Social (até 100%), tetos semestrais da Res. 63/2025, combo com ProUni 50% e trava pós-formatura de 13%.</span>
               <span class="hub-card-cta">Simular FIES →</span>
             </button>
-            <button type="button" id="tab-seriados" class="hub-card" data-tool="seriados" data-group="superior" data-keywords="vestibular seriado pas unb pism ufjf ssa upe provao paulista psc ufam etapas meta">
+            <button type="button" id="tab-seriados" class="hub-card" data-tool="seriados" data-group="vestibular" data-keywords="vestibular seriado pas unb pism ufjf ssa upe provao paulista psc ufam etapas meta">
               <span class="hub-card-kicker">ACESSO SERIADO</span>
               <span class="hub-card-title">Vestibulares Seriados</span>
               <span class="hub-card-desc">Calcula escore ponderado acumulado e nota necessária nas próximas etapas (PAS-UnB, PISM, SSA, Provão SP e PSC).</span>
               <span class="hub-card-cta">Calcular escore →</span>
             </button>
-            <button type="button" id="tab-olimpiadas" class="hub-card" data-tool="olimpiadas" data-group="superior" data-keywords="vagas olimpicas obmep obi obf obm onhb oba obq obb medalha calendario usp unicamp unesp">
+            <button type="button" id="tab-olimpiadas" class="hub-card" data-tool="olimpiadas" data-group="vestibular" data-keywords="vagas olimpicas obmep obi obf obm onhb oba obq obb medalha calendario usp unicamp unesp">
               <span class="hub-card-kicker">OLIMPÍADAS</span>
               <span class="hub-card-title">Vagas Olímpicas &amp; Calendário</span>
               <span class="hub-card-desc">Consulta universidades que aceitam medalhas (USP, Unicamp, Unesp, UNIFEI, UFMS, UFABC) e datas de fases 2027.</span>
               <span class="hub-card-cta">Consultar vagas →</span>
             </button>
+          </div>
+        </div>
+
+        <div class="hub-group" data-group-section="superior">
+          <div class="hub-group-head">
+            <h3>Ensino Superior &amp; Pós-Graduação</h3>
+            <p>PNAES e bolsas, CR/IRA, Extensão e ACC, Escudo IES Privada, ABNT e Pós-Graduação/Sucupira.</p>
+          </div>
+          <div class="hub-grid">
             <button type="button" id="tab-bolsas" class="hub-card" data-tool="bolsas" data-group="superior" data-keywords="pnaes bolsas permanencia pbp pibic pibid capes pe de meia cadunico bolsa familia bpc">
               <span class="hub-card-kicker">PERMANÊNCIA</span>
               <span class="hub-card-title">PNAES &amp; Acúmulo de Bolsas</span>

@@ -62,7 +62,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="sisu",
         short_title="Simulador SISU Multi-ENEM (2024-2026) & e-MEC",
-        category="Ensino Superior",
+        category="ENEM & Vestibular",
         title="Simulador SISU Multi-ENEM 2027 (2024-2026) — estudante-br",
         description=(
             "Simule gratuitamente e 100% offline sua melhor média ponderada entre ENEM 2024, "
@@ -103,7 +103,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="cotas",
         short_title="Nova Lei de Cotas (Lei nº 14.723/2023) & Checklist",
-        category="Ensino Superior",
+        category="ENEM & Vestibular",
         title="Nova Lei de Cotas (Lei nº 14.723/2023) e Checklist — estudante-br",
         description=(
             "Verifique sua elegibilidade nas 9 modalidades da Lei de Cotas, teto de 1 salário "
@@ -136,7 +136,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="fies",
         short_title="Simulador Financeiro FIES / FIES Social & ProUni 50%",
-        category="Ensino Superior",
+        category="ENEM & Vestibular",
         title="Simulador Financeiro FIES, FIES Social e ProUni 50% — estudante-br",
         description=(
             "Calcule enquadramento no FIES Social ou Regular, tetos semestrais do Compromisso "
@@ -168,7 +168,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="prouni",
         short_title="Simulador ProUni Completo (Leis 11.096 e 14.350)",
-        category="Ensino Superior",
+        category="ENEM & Vestibular",
         title="Simulador ProUni Completo (100% e 50%) — estudante-br",
         description=(
             "Verifique elegibilidade para bolsa integral (1,5 SM) e parcial (3 SM) do ProUni, "
@@ -196,7 +196,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="seriados",
         short_title="Vestibulares Seriados (PAS, PISM, SSA, Provão SP, PSC)",
-        category="Ensino Superior",
+        category="ENEM & Vestibular",
         title="Calculadora de Vestibulares Seriados — estudante-br",
         description=(
             "Calcule escore ponderado acumulado e nota mínima necessária nas etapas restantes "
@@ -218,7 +218,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="olimpiadas",
         short_title="Vagas Olímpicas & Calendário Científico 2027",
-        category="Ensino Superior",
+        category="ENEM & Vestibular",
         title="Vagas Olímpicas e Calendário de Olimpíadas — estudante-br",
         description=(
             "Consulte universidades públicas que reservam vagas para medalhistas de OBMEP, "
@@ -240,7 +240,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="bolsas",
         short_title="PNAES (Lei nº 14.914/2024) & Acúmulo de Bolsas",
-        category="Ensino Superior",
+        category="Ensino Superior & Pós",
         title="PNAES (Lei nº 14.914/2024) e Acúmulo de Bolsas — estudante-br",
         description=(
             "Consulte elegibilidade ao PAE e Bolsa Permanência (PBP), compatibilidade entre "
@@ -274,7 +274,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="cr-ira",
         short_title="CR / IRA / CRA, Escalas & Jubilamento",
-        category="Ensino Superior",
+        category="Ensino Superior & Pós",
         title="Calculadora de CR/IRA, Conversor de Escalas e Jubilamento — estudante-br",
         description=(
             "Converta notas entre 0-10, 0-100, menções UnB, conceitos A-F e GPA 4.0, "
@@ -295,7 +295,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="extensao-acc",
         short_title="Extensão (10%) & Horas Complementares (ACC)",
-        category="Ensino Superior",
+        category="Ensino Superior & Pós",
         title="Controle de Extensão (10%) e Horas Complementares (ACC) — estudante-br",
         description=(
             "Calcule a meta obrigatória de 10% de extensão (Res. CNE/CES nº 7/2018) e valide "
@@ -314,7 +314,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="ies-privada",
         short_title="Escudo do Ensino Superior Privado",
-        category="Ensino Superior",
+        category="Ensino Superior & Pós",
         title="Escudo de Direitos no Ensino Superior Privado — estudante-br",
         description=(
             "Verifique ilegalidade em retenção de documentos (Lei nº 9.870/1999), taxa de 1ª via "
@@ -336,7 +336,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="abnt",
         short_title="Gerador & Validador ABNT (NBR 6023 / 10520:2023)",
-        category="Ensino Superior",
+        category="Ensino Superior & Pós",
         title="Gerador e Validador ABNT Offline (NBR 10520:2023) — estudante-br",
         description=(
             "Gere referências NBR 6023:2018, valide citações conforme a atualização "
@@ -357,7 +357,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
     ToolPageSpec(
         slug="pos-graduacao",
         short_title="Pós-Graduação: CAPES/CNPq, Lei 14.925 & Sucupira",
-        category="Ensino Superior",
+        category="Ensino Superior & Pós",
         title="Pós-Graduação, Bolsas CAPES/CNPq e Catálogo Sucupira — estudante-br",
         description=(
             "Consulte regras de acúmulo de bolsas (Portaria CAPES nº 133/2023), prorrogação "
