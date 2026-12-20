@@ -1,4 +1,4 @@
-"""Gera cartões Open Graph estáticos 1200x630 (web/og/<slug>.png) para as 16 rotas."""
+"""Gera cartões Open Graph estáticos 1200x630 (web/og/<slug>.png) para as 27 rotas."""
 
 from __future__ import annotations
 
@@ -274,12 +274,12 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
     },
     "creche-transporte": {
         "category": "Educação Básica",
-        "headline": "Creche (Tema 548 STF), Transporte & Merenda",
+        "headline": "Creche, Transporte PNATE e Merenda PNAE",
         "subtitle": (
             "Direito imediato a vaga em creche/pré-escola (Tema 548 STF), transporte "
             "escolar gratuito (PNATE) e alimentação adaptada (PNAE) com protocolo pronto."
         ),
-        "pills": ["STF Tema 548", "PNATE (>= 2 km/Rural)", "PNAE Adaptado"],
+        "pills": ["STF Tema 548", "PNATE (≥ 2 km/Rural)", "PNAE Adaptado"],
     },
     "acessibilidade-provas": {
         "category": "Estágio & Direitos",
@@ -292,12 +292,12 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
     },
     "tri-cronograma": {
         "category": "Estudo & Redação",
-        "headline": "Estimador TRI (ENEM) & Cronograma .ics",
+        "headline": "Estimador TRI & Agenda Semanal .ics",
         "subtitle": (
             "Estime sua faixa histórica de nota TRI por acertos, calcule a média "
             "ponderada do curso e baixe seu cronograma semanal com revisão SM-2 em .ics."
         ),
-        "pills": ["Faixa Min/Med/Máx", "Pesos do Curso", "Exportação .ics"],
+        "pills": ["Faixa Mín/Med/Máx", "Pesos do Curso", "Exportação .ics"],
     },
 }
 

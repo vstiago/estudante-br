@@ -8,7 +8,7 @@
 - Pacote PyPI / CLI: `uvx estudante-br --help` (`estudante-br`)
 - Servidor MCP (`stdio`): `uvx estudante-br serve` / `estudante-br-mcp`
 - Official MCP Registry: `io.github.vstiago/estudante-br`
-- WebMCP no navegador: `navigator.modelContext` (24 tools `readOnlyHint: true`)
+- WebMCP no navegador: `navigator.modelContext` (36 tools `readOnlyHint: true`)
 
 ---
 

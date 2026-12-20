@@ -7,23 +7,33 @@ import { AVISO_LEGAL_BASICA } from "./money.js";
 
 export function avaliarCrecheTransporteMerenda(entrada) {
   const idade = Number(entrada.idade_anos ?? 3);
+  if (!Number.isInteger(idade) || idade < 0 || idade > 18) {
+    throw new Error("Idade deve ser um número inteiro entre 0 e 18 anos.");
+  }
   const zona = String(entrada.zona_residencia || "urbana");
+  if (zona !== "urbana" && zona !== "rural") {
+    throw new Error(`Zona de residência inválida: '${zona}'.`);
+  }
   const distKm = Number(entrada.distancia_escola_km ?? 0);
+  if (!Number.isFinite(distKm) || distKm < 0 || distKm > 200) {
+    throw new Error("Distância até a escola deve estar entre 0 e 200 km.");
+  }
   const fila = Boolean(entrada.negativa_ou_fila_creche);
   const necAlim = Boolean(entrada.necessidade_alimentar_especial);
   const redePub = entrada.rede_publica === undefined ? true : Boolean(entrada.rede_publica);
 
   let etapa = "EJA / Educação de Jovens e Adultos";
   if (idade <= 3) etapa = "Creche (0 a 3 anos)";
-  else if (idade <= 5) etapa = "Pré-escola (4 a 5 anos — obrigatória)";
+  else if (idade <= 5) etapa = "Pré-escola (4 a 5 anos - obrigatória)";
   else if (idade <= 14) etapa = "Ensino Fundamental (obrigatório)";
   else if (idade <= 17) etapa = "Ensino Médio (obrigatório)";
 
+  const vagaImediata = redePub && idade <= 5;
   const transporteOk = redePub && (zona === "rural" || distKm >= 2);
   const alimentacaoOk = redePub && necAlim;
 
   const alertas = [];
-  if (idade <= 3) {
+  if (vagaImediata) {
     alertas.push(
       "Tema 548 do STF (RE 1.008.166): o poder público tem dever constitucional imediato de assegurar vaga em creche e pré-escola, sem alegação genérica de fila de espera.",
     );
@@ -49,12 +59,17 @@ export function avaliarCrecheTransporteMerenda(entrada) {
     );
   }
 
+  const baseLegal =
+    idade <= 5
+      ? "Constituição Federal (art. 208), LDB (art. 4º, VIII) e Tema 548 do STF"
+      : "Constituição Federal (art. 208) e LDB (art. 4º, VIII)";
+
   return {
     etapa_faixa: etapa,
-    direito_vaga_imediata: true,
+    direito_vaga_imediata: vagaImediata,
     direito_transporte_gratuito: transporteOk,
     direito_alimentacao_adaptada: alimentacaoOk,
-    texto_protocolo_sugerido: `Com fundamento na Constituição Federal (art. 208), na LDB (art. 4º, VIII) e no Tema 548 do STF, solicito providências imediatas referentes à faixa '${etapa}', incluindo garantia de vaga em unidade próxima à residência, transporte escolar gratuito (quando aplicável) e alimentação adaptada às necessidades nutricionais.`,
+    texto_protocolo_sugerido: `Com fundamento na ${baseLegal}, solicito providências referentes à faixa '${etapa}', incluindo garantia de vaga em unidade próxima à residência, transporte escolar gratuito (quando aplicável) e alimentação adaptada às necessidades nutricionais.`,
     alertas,
     citacoes_legais: [
       {

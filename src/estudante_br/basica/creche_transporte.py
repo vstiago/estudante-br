@@ -46,27 +46,24 @@ def avaliar_creche_transporte_merenda(
     """Avalia direitos de acesso (Tema 548 STF), transporte (PNATE) e alimentação (PNAE)."""
     if inp.idade_anos <= 3:
         etapa = "Creche (0 a 3 anos)"
-        vaga_imediata = True
     elif inp.idade_anos <= 5:
-        etapa = "Pré-escola (4 a 5 anos — obrigatória)"
-        vaga_imediata = True
+        etapa = "Pré-escola (4 a 5 anos - obrigatória)"
     elif inp.idade_anos <= 14:
         etapa = "Ensino Fundamental (obrigatório)"
-        vaga_imediata = True
     elif inp.idade_anos <= 17:
         etapa = "Ensino Médio (obrigatório)"
-        vaga_imediata = True
     else:
         etapa = "EJA / Educação de Jovens e Adultos"
-        vaga_imediata = True
 
+    # Tema 548 do STF (RE 1.008.166) trata especificamente de Educação Infantil (0 a 5 anos).
+    vaga_imediata = inp.rede_publica and inp.idade_anos <= 5
     transporte_ok = inp.rede_publica and (
         inp.zona_residencia == "rural" or inp.distancia_escola_km >= Decimal("2")
     )
     alimentacao_ok = inp.rede_publica and inp.necessidade_alimentar_especial
 
     alertas: list[str] = []
-    if inp.idade_anos <= 3:
+    if vaga_imediata:
         alertas.append(
             "Tema 548 do STF (RE 1.008.166): o poder público tem dever constitucional imediato "
             "de assegurar vaga em creche e pré-escola, sem alegação genérica de fila de espera."
@@ -92,9 +89,13 @@ def avaliar_creche_transporte_merenda(
             "educacional e o Código de Defesa do Consumidor."
         )
 
+    base_legal = (
+        "Constituição Federal (art. 208), LDB (art. 4º, VIII) e Tema 548 do STF"
+        if inp.idade_anos <= 5
+        else "Constituição Federal (art. 208) e LDB (art. 4º, VIII)"
+    )
     protocolo = (
-        f"Com fundamento na Constituição Federal (art. 208), na LDB (art. 4º, VIII) e no "
-        f"Tema 548 do STF, solicito providências imediatas referentes à faixa '{etapa}', "
+        f"Com fundamento na {base_legal}, solicito providências referentes à faixa '{etapa}', "
         "incluindo garantia de vaga em unidade próxima à residência, transporte escolar "
         "gratuito (quando aplicável) e alimentação adaptada às necessidades nutricionais."
     )

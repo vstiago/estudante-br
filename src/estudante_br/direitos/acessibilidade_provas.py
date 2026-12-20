@@ -141,11 +141,17 @@ def consultar_acessibilidade_provas(
             "a divulgação do resultado preliminar de atendimento especializado)."
         )
 
+    fundamentos = ["LBI (Lei nº 13.146/2015)"]
+    if "lactante" in inp.condicoes:
+        fundamentos.append("Lei nº 13.872/2019 (lactantes)")
+    if "sabatista" in inp.condicoes:
+        fundamentos.append("Lei nº 13.796/2019 (guarda religiosa)")
+    if "nome_social" in inp.condicoes:
+        fundamentos.append("Decreto nº 8.727/2016 (nome social)")
     recurso = (
         "Apresento recurso administrativo contra o indeferimento do pedido de atendimento "
         "especializado, requerendo a concessão integral dos recursos de acessibilidade "
-        "solicitados na inscrição, nos termos da LBI (Lei nº 13.146/2015), da Lei nº 13.872/2019 "
-        "(lactantes) e da Lei nº 13.796/2019 (guarda religiosa)."
+        f"solicitados na inscrição, nos termos de: {', '.join(fundamentos)}."
     )
 
     citacoes = [

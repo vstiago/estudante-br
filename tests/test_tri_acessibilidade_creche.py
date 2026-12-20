@@ -202,3 +202,58 @@ console.log(JSON.stringify({
     )
     assert js_out["creche"]["texto_protocolo_sugerido"] == creche_py.texto_protocolo_sugerido
     assert js_out["creche"]["alertas"] == creche_py.alertas
+    assert js_out["tri"]["aviso_legal"] == tri_py.aviso_legal
+    assert js_out["acess"]["aviso_legal"] == acess_py.aviso_legal
+    assert js_out["creche"]["aviso_legal"] == creche_py.aviso_legal
+    assert "DTSTAMP:20270301T000000Z" in tri_py.ics_conteudo
+    assert "DTEND;VALUE=DATE:" in tri_py.ics_conteudo
+
+
+def test_wbs18_review_regressions() -> None:
+    # Tema 548 (RE 1.008.166) aplica-se à Educação Infantil (0-5 anos) na rede pública
+    infantil = avaliar_creche_transporte_merenda(
+        CrecheTransporteInput(idade_anos=2, rede_publica=True)
+    )
+    assert infantil.direito_vaga_imediata is True
+    assert any("Tema 548" in a for a in infantil.alertas)
+
+    pre = avaliar_creche_transporte_merenda(CrecheTransporteInput(idade_anos=5, rede_publica=True))
+    assert pre.direito_vaga_imediata is True
+    assert any("Tema 548" in a for a in pre.alertas)
+
+    fund = avaliar_creche_transporte_merenda(
+        CrecheTransporteInput(idade_anos=10, rede_publica=True)
+    )
+    assert fund.direito_vaga_imediata is False
+    assert "Tema 548" not in fund.texto_protocolo_sugerido
+
+    tri_data = load_tri_enem_faixas().model_dump(mode="json")
+    proc = subprocess.run(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            """
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { estimarTriECronograma } from "./web/js/tri-cronograma.js";
+import { consultarAcessibilidadeProvas } from "./web/js/acessibilidade-provas.js";
+import { avaliarCrecheTransporteMerenda } from "./web/js/creche-transporte.js";
+
+const triData = JSON.parse(fs.readFileSync(0, "utf8"));
+assert.throws(() => estimarTriECronograma({ acertos_lc: Number.NaN }, triData));
+assert.throws(() => estimarTriECronograma({ peso_lc: 0 }, triData));
+assert.throws(() => consultarAcessibilidadeProvas({ exame: "invalido" }));
+assert.throws(() => consultarAcessibilidadeProvas({ condicoes: ["invalida"] }));
+assert.throws(() => avaliarCrecheTransporteMerenda({ idade_anos: -1 }));
+assert.throws(() => avaliarCrecheTransporteMerenda({ idade_anos: Number.NaN }));
+console.log("OK");
+""",
+        ],
+        input=json.dumps(tri_data),
+        text=True,
+        capture_output=True,
+        cwd=ROOT,
+        check=True,
+    )
+    assert proc.stdout.strip() == "OK"

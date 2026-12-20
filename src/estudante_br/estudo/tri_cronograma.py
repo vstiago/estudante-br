@@ -106,13 +106,17 @@ def _gerar_ics(blocos: list[BlocoCronograma], semanas: int) -> str:
         "CALSCALE:GREGORIAN",
     ]
     dias_dt = ["20270301", "20270302", "20270303", "20270304", "20270305", "20270306"]
+    dias_end = ["20270302", "20270303", "20270304", "20270305", "20270306", "20270307"]
     for i, b in enumerate(blocos):
         dt = dias_dt[i % len(dias_dt)]
+        dt_end = dias_end[i % len(dias_end)]
         linhas.extend(
             [
                 "BEGIN:VEVENT",
                 f"UID:estudante-br-cron-{i + 1}@local",
+                "DTSTAMP:20270301T000000Z",
                 f"DTSTART;VALUE=DATE:{dt}",
+                f"DTEND;VALUE=DATE:{dt_end}",
                 f"RRULE:FREQ=WEEKLY;COUNT={semanas}",
                 f"SUMMARY:Estudo {b.disciplina} ({b.horas_semana}h/semana)",
                 "DESCRIPTION:Bloco gerado offline pelo estudante-br (pesos do curso + SM-2).",

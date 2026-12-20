@@ -944,7 +944,7 @@ def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
 
 
 def render_sitemap_xml(pages: tuple[ToolPageSpec, ...] = TOOL_PAGES) -> str:
-    """Gera sitemap.xml determinístico com URL raiz + 16 rotas de ferramentas."""
+    """Gera sitemap.xml determinístico com URL raiz + 27 rotas de ferramentas."""
     entries = [
         SitemapEntry(
             loc=f"{BASE_URL}/", lastmod=SITEMAP_LASTMOD, changefreq="monthly", priority="1.0"
@@ -1185,7 +1185,7 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         f"        <p>{esc_desc}</p>\n"
         f"        <p><strong>Base legal:</strong> {html_lib.escape(page.legal_summary)}</p>\n"
         "        <p>Ative o JavaScript para simular offline no navegador ou volte para "
-        '<a href="../">todas as 16 ferramentas</a>.</p>\n'
+        '<a href="../">todas as 27 ferramentas</a>.</p>\n'
         "      </noscript>"
     )
     out = re.sub(

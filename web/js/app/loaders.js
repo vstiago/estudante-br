@@ -1,5 +1,5 @@
 /**
- * Carregadores dinâmicos memoizados sob demanda para os 16 módulos, UI por domínio e ferramentas auxiliares.
+ * Carregadores dinâmicos memoizados sob demanda para os 27 módulos, UI por domínio e ferramentas auxiliares.
  */
 
 const cache = new Map();

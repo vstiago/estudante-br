@@ -670,25 +670,29 @@ export async function runCrecheTransporte() {
   const out = document.getElementById("creche-transporte-result");
   if (!out) return;
 
-  const { avaliarCrecheTransporteMerenda } = await loadEngine("creche-transporte");
-  const res = avaliarCrecheTransporteMerenda({
-    idade_anos: document.getElementById("creche-idade")?.value || "3",
-    zona_residencia: document.getElementById("creche-zona")?.value || "urbana",
-    distancia_escola_km: document.getElementById("creche-dist")?.value || "0",
-    negativa_ou_fila_creche: document.getElementById("creche-fila")?.checked ?? false,
-    necessidade_alimentar_especial: document.getElementById("creche-alim")?.checked ?? false,
-    rede_publica: document.getElementById("creche-publica")?.checked ?? true,
-  });
+  try {
+    const { avaliarCrecheTransporteMerenda } = await loadEngine("creche-transporte");
+    const res = avaliarCrecheTransporteMerenda({
+      idade_anos: document.getElementById("creche-idade")?.value || "3",
+      zona_residencia: document.getElementById("creche-zona")?.value || "urbana",
+      distancia_escola_km: document.getElementById("creche-dist")?.value || "0",
+      negativa_ou_fila_creche: document.getElementById("creche-fila")?.checked ?? false,
+      necessidade_alimentar_especial: document.getElementById("creche-alim")?.checked ?? false,
+      rede_publica: document.getElementById("creche-publica")?.checked ?? true,
+    });
 
-  out.innerHTML = `
-    <div class="badges-row" style="margin-bottom:0.75rem">
-      <span class="badge badge-green">Vaga imediata: Sim</span>
-      <span class="badge ${res.direito_transporte_gratuito ? "badge-green" : "badge-blue"}">Transporte PNATE: ${res.direito_transporte_gratuito ? "Garantido" : "Conferir regra local"}</span>
-      <span class="badge ${res.direito_alimentacao_adaptada ? "badge-green" : "badge-blue"}">Merenda adaptada: ${res.direito_alimentacao_adaptada ? "Garantida" : "Não solicitada"}</span>
-    </div>
-    <div class="alert-box alert-blue"><strong>Faixa identificada:</strong> ${esc(res.etapa_faixa)}</div>
-    <div class="alert-box alert-amber"><strong>Texto sugerido para protocolo (sem dados pessoais):</strong><br />${esc(res.texto_protocolo_sugerido)}</div>
-    ${renderAlerts(res.alertas, "alert-amber")}
-    ${renderCitations(res.citacoes_legais, res.aviso_legal)}
-  `;
+    out.innerHTML = `
+      <div class="badges-row" style="margin-bottom:0.75rem">
+        <span class="badge ${res.direito_vaga_imediata ? "badge-green" : "badge-blue"}">Vaga imediata (Tema 548): ${res.direito_vaga_imediata ? "Sim" : "Ver regra da faixa/rede"}</span>
+        <span class="badge ${res.direito_transporte_gratuito ? "badge-green" : "badge-blue"}">Transporte PNATE: ${res.direito_transporte_gratuito ? "Garantido" : "Conferir regra local"}</span>
+        <span class="badge ${res.direito_alimentacao_adaptada ? "badge-green" : "badge-blue"}">Merenda adaptada: ${res.direito_alimentacao_adaptada ? "Garantida" : "Não solicitada"}</span>
+      </div>
+      <div class="alert-box alert-blue"><strong>Faixa identificada:</strong> ${esc(res.etapa_faixa)}</div>
+      <div class="alert-box alert-amber"><strong>Texto sugerido para protocolo (sem dados pessoais):</strong><br />${esc(res.texto_protocolo_sugerido)}</div>
+      ${renderAlerts(res.alertas, "alert-amber")}
+      ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+    `;
+  } catch (err) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
 }

@@ -3,7 +3,9 @@
  * Paridade 100% com src/estudante_br/direitos/acessibilidade_provas.py.
  */
 
-import { AVISO_LEGAL_ACESSO } from "./money.js";
+import { AVISO_LEGAL } from "./money.js";
+
+const VALID_EXAMES = new Set(["enem", "vestibular_publico", "concurso_publico"]);
 
 const RECURSOS_MAP = {
   baixa_visao_ou_cegueira: [
@@ -71,6 +73,9 @@ const RECURSOS_MAP = {
 
 export function consultarAcessibilidadeProvas(entrada) {
   const exame = String(entrada.exame || "enem");
+  if (!VALID_EXAMES.has(exame)) {
+    throw new Error(`Tipo de exame inválido: '${exame}'.`);
+  }
   const condicoes = Array.isArray(entrada.condicoes) ? entrada.condicoes : [];
   const indeferido = Boolean(entrada.teve_pedido_indeferido);
 
@@ -79,8 +84,10 @@ export function consultarAcessibilidadeProvas(entrada) {
   const alertas = [];
 
   for (const cond of condicoes) {
+    if (!Object.prototype.hasOwnProperty.call(RECURSOS_MAP, cond)) {
+      throw new Error(`Condição de atendimento inválida: '${cond}'.`);
+    }
     const pair = RECURSOS_MAP[cond];
-    if (!pair) continue;
     for (const r of pair[0]) {
       if (!recursos.includes(r)) recursos.push(r);
     }
@@ -98,12 +105,16 @@ export function consultarAcessibilidadeProvas(entrada) {
     );
   }
 
+  const fundamentos = ["LBI (Lei nº 13.146/2015)"];
+  if (condicoes.includes("lactante")) fundamentos.push("Lei nº 13.872/2019 (lactantes)");
+  if (condicoes.includes("sabatista")) fundamentos.push("Lei nº 13.796/2019 (guarda religiosa)");
+  if (condicoes.includes("nome_social")) fundamentos.push("Decreto nº 8.727/2016 (nome social)");
+
   return {
     exame,
     recursos_garantidos: recursos,
     checklist_documental_anonimo: checklist,
-    texto_recurso_administrativo:
-      "Apresento recurso administrativo contra o indeferimento do pedido de atendimento especializado, requerendo a concessão integral dos recursos de acessibilidade solicitados na inscrição, nos termos da LBI (Lei nº 13.146/2015), da Lei nº 13.872/2019 (lactantes) e da Lei nº 13.796/2019 (guarda religiosa).",
+    texto_recurso_administrativo: `Apresento recurso administrativo contra o indeferimento do pedido de atendimento especializado, requerendo a concessão integral dos recursos de acessibilidade solicitados na inscrição, nos termos de: ${fundamentos.join(", ")}.`,
     alertas,
     citacoes_legais: [
       {
@@ -122,6 +133,6 @@ export function consultarAcessibilidadeProvas(entrada) {
         url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2019/lei/l13796.htm",
       },
     ],
-    aviso_legal: AVISO_LEGAL_ACESSO,
+    aviso_legal: AVISO_LEGAL,
   };
 }
