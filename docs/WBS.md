@@ -100,28 +100,28 @@ estudante-br
 │   ├── 14.2 Motor Determinístico ENEM fora do SISU (Pesos, Mínimos & Prazos Próprios) .... [#40 📋]
 │   └── 14.3 Rota PWA `/enem-proprio/`, CLI, MCP Tools, `.ics` & Release (`v0.8.0`) ....... [#41 📋]
 │
-├── 15. ProUni Completo, Vestibulares Seriados & Vagas Olímpicas [M11: v0.9.0 📋]
-│   ├── 15.1 Motor & Catálogo ProUni Completo (`Lei 11.096/2005` & `Lei 14.350/2022`) ..... [#50 📋]
-│   ├── 15.2 Calculadoras de Vestibulares Seriados (PAS-UnB, PISM, SSA, Provão SP, PSC) ... [#51 📋]
-│   ├── 15.3 Vagas Olímpicas & Calendário de Olimpíadas Científicas (OBMEP/OBF/OBI/ONHB) .. [#52 📋]
-│   └── 15.4 Rotas PWA (`/prouni/`, `/seriados/`, `/olimpiadas/`), CLI, MCP & (`v0.9.0`) .. [#53 📋]
+├── 15. ProUni Completo, Vestibulares Seriados & Vagas Olímpicas [M11: v0.9.0 ✅]
+│   ├── 15.1 Motor & Catálogo ProUni Completo (`Lei 11.096/2005` & `Lei 14.350/2022`) ..... [#50 ✅]
+│   ├── 15.2 Calculadoras de Vestibulares Seriados (PAS-UnB, PISM, SSA, Provão SP, PSC) ... [#51 ✅]
+│   ├── 15.3 Vagas Olímpicas & Calendário de Olimpíadas Científicas (OBMEP/OBF/OBI/ONHB) .. [#52 ✅]
+│   └── 15.4 Rotas PWA (`/prouni/`, `/seriados/`, `/olimpiadas/`), CLI, MCP & (`v0.9.0`) .. [#53 ✅]
 │
-├── 16. Vida Universitária, Ensino Superior Privado & ABNT Offline [M12: v0.10.0 📋]
-│   ├── 16.1 Calculadora de CR / IRA / CRA, Conversor de Escalas & Risco de Jubilamento ... [#54 📋]
-│   ├── 16.2 Controle de Horas Complementares (ACC) & Extensão 10% (`Res. CNE/CES 7/2018`) [#55 📋]
-│   ├── 16.3 Escudo Ensino Superior Privado (`Lei 9.870`, `Port. MEC 1.095`, `Lei 9.536`) . [#56 📋]
-│   └── 16.4 Gerador/Validador ABNT (`NBR 6023/10520:2023/14724`), PWA, CLI, MCP (`v0.10`) [#57 📋]
+├── 16. Vida Universitária, Ensino Superior Privado & ABNT Offline [M12: v0.10.0 ✅]
+│   ├── 16.1 Calculadora de CR / IRA / CRA, Conversor de Escalas & Risco de Jubilamento ... [#54 ✅]
+│   ├── 16.2 Controle de Horas Complementares (ACC) & Extensão 10% (`Res. CNE/CES 7/2018`) [#55 ✅]
+│   ├── 16.3 Escudo Ensino Superior Privado (`Lei 9.870`, `Port. MEC 1.095`, `Lei 9.536`) . [#56 ✅]
+│   └── 16.4 Gerador/Validador ABNT (`NBR 6023/10520:2023/14724`), PWA, CLI, MCP (`v0.10`) [#57 ✅]
 │
-├── 17. Pós-Graduação, Bolsas CAPES/CNPq & Catálogo Sucupira [M13: v0.11.0 📋]
-│   ├── 17.1 Motor de Bolsas & Direitos Pós (`Port. CAPES 133/2023` & `Lei 14.925/2024`) .. [#58 📋]
-│   ├── 17.2 ETL & Catálogo Offline Plataforma Sucupira / CAPES (PPGs Conceito 3–7) ....... [#59 📋]
-│   └── 17.3 Rota PWA `/pos-graduacao/`, CLI, MCP Tools, Dossiê/Protocolo & (`v0.11.0`) ... [#60 📋]
+├── 17. Pós-Graduação, Bolsas CAPES/CNPq & Catálogo Sucupira [M13: v0.11.0 ✅]
+│   ├── 17.1 Motor de Bolsas & Direitos Pós (`Port. CAPES 133/2023` & `Lei 14.925/2024`) .. [#58 ✅]
+│   ├── 17.2 ETL & Catálogo Offline Plataforma Sucupira / CAPES (PPGs Conceito 3–7) ....... [#59 ✅]
+│   └── 17.3 Rota PWA `/pos-graduacao/`, CLI, MCP Tools, Dossiê/Protocolo & (`v0.11.0`) ... [#60 ✅]
 │
-└── 18. Estudo TRI & Cronograma `.ics`, Acessibilidade em Provas & Creche/PNATE [M14: v0.12.0 📋]
-    ├── 18.1 Estimador Histórico Acertos → Faixa TRI (INEP) & Cronograma Ponderado `.ics` . [#61 📋]
-    ├── 18.2 Guia Determinístico de Atendimento Especializado em Provas (`Lei 13.872`) .... [#62 📋]
-    ├── 18.3 Direito à Vaga em Creche (`Tema 548 STF`), Transporte (`PNATE`) & (`PNAE`) ... [#63 📋]
-    └── 18.4 Integração PWA (`/estudo/`, `/acessibilidade-provas/`, `/basica/`) (`v0.12.0`) [#64 📋]
+└── 18. Estudo TRI & Cronograma `.ics`, Acessibilidade em Provas & Creche/PNATE [M14: v0.12.0 ✅]
+    ├── 18.1 Estimador Histórico Acertos → Faixa TRI (INEP) & Cronograma Ponderado `.ics` . [#61 ✅]
+    ├── 18.2 Guia Determinístico de Atendimento Especializado em Provas (`Lei 13.872`) .... [#62 ✅]
+    ├── 18.3 Direito à Vaga em Creche (`Tema 548 STF`), Transporte (`PNATE`) & (`PNAE`) ... [#63 ✅]
+    └── 18.4 Integração PWA (`/estudo/`, `/acessibilidade-provas/`, `/basica/`) (`v0.12.0`) [#64 ✅]
 ```
 
 ---
@@ -171,21 +171,21 @@ estudante-br
 | **14.1** | [#39](https://github.com/vstiago/estudante-br/issues/39) | 📋 | ETL & Catálogo Oficial ENEM fora do SISU (ENEM-USP/FUVEST, ENEM-Unicamp/COMVEST & Unesp-Enem/VUNESP; schema extensível para UnB, UFPA & UERJ) | `v0.8.0` | Média | [#2](https://github.com/vstiago/estudante-br/issues/2), [#30](https://github.com/vstiago/estudante-br/issues/30) |
 | **14.2** | [#40](https://github.com/vstiago/estudante-br/issues/40) | 📋 | Motor Determinístico "ENEM fora do SISU" (Python `Decimal` ↔ JS `BigInt`, pesos/mínimos próprios, ENEM 2025/2026 & alertas de prazos/taxas) | `v0.8.0` | Média | [#39](https://github.com/vstiago/estudante-br/issues/39) |
 | **14.3** | [#41](https://github.com/vstiago/estudante-br/issues/41) | 📋 | Rota PWA `/enem-proprio/`, CLI, MCP Tools, Dossiê A4/QR, Calendário `.ics`, QA & Release (`v0.8.0`) | `v0.8.0` | Média | [#40](https://github.com/vstiago/estudante-br/issues/40) |
-| **15.1** | [#50](https://github.com/vstiago/estudante-br/issues/50) | 📋 | Motor & Catálogo ProUni Completo (`Lei 11.096/2005` & `Lei 14.350/2022`) | `v0.9.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#30](https://github.com/vstiago/estudante-br/issues/30) |
-| **15.2** | [#51](https://github.com/vstiago/estudante-br/issues/51) | 📋 | Calculadoras de Vestibulares Seriados (PAS-UnB, PISM-UFJF, SSA-UPE, Provão Paulista & PSC-UFAM) | `v0.9.0` | Média | [#2](https://github.com/vstiago/estudante-br/issues/2) |
-| **15.3** | [#52](https://github.com/vstiago/estudante-br/issues/52) | 📋 | Vagas Olímpicas & Calendário de Olimpíadas Científicas (OBMEP, OBF, OBI, ONHB & OBA) | `v0.9.0` | Média | [#28](https://github.com/vstiago/estudante-br/issues/28) |
-| **15.4** | [#53](https://github.com/vstiago/estudante-br/issues/53) | 📋 | Rotas PWA (`/prouni/`, `/seriados/`, `/olimpiadas/`), CLI, MCP Tools, QA & Release (`v0.9.0`) | `v0.9.0` | Alta | [#50](https://github.com/vstiago/estudante-br/issues/50)–[#52](https://github.com/vstiago/estudante-br/issues/52) |
-| **16.1** | [#54](https://github.com/vstiago/estudante-br/issues/54) | 📋 | Calculadora de CR / IRA / CRA, Conversor de Escalas & Risco de Jubilamento | `v0.10.0` | Média | [#30](https://github.com/vstiago/estudante-br/issues/30) |
-| **16.2** | [#55](https://github.com/vstiago/estudante-br/issues/55) | 📋 | Controle de Horas Complementares (ACC) & Curricularização da Extensão (`10% — Res. CNE/CES 7/2018`) | `v0.10.0` | Média | [#30](https://github.com/vstiago/estudante-br/issues/30) |
-| **16.3** | [#56](https://github.com/vstiago/estudante-br/issues/56) | 📋 | Escudo do Ensino Superior Privado (`Lei 9.870/1999`, `Portaria MEC 1.095/2018` & `Lei 9.536/1997`) | `v0.10.0` | Alta | [#22](https://github.com/vstiago/estudante-br/issues/22), [#28](https://github.com/vstiago/estudante-br/issues/28) |
-| **16.4** | [#57](https://github.com/vstiago/estudante-br/issues/57) | 📋 | Gerador & Validador ABNT Offline (`NBR 6023:2018`, `NBR 10520:2023` & `NBR 14724`) + Rotas PWA, CLI, MCP & Release (`v0.10.0`) | `v0.10.0` | Alta | [#54](https://github.com/vstiago/estudante-br/issues/54)–[#56](https://github.com/vstiago/estudante-br/issues/56) |
-| **17.1** | [#58](https://github.com/vstiago/estudante-br/issues/58) | 📋 | Motor de Bolsas & Direitos da Pós-Graduação (`Portaria CAPES 133/2023` & `Lei 14.925/2024`) | `v0.11.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#8](https://github.com/vstiago/estudante-br/issues/8) |
-| **17.2** | [#59](https://github.com/vstiago/estudante-br/issues/59) | 📋 | ETL & Catálogo Offline Plataforma Sucupira / CAPES (PPGs por Área, UF & Conceito 3–7) | `v0.11.0` | Média | [#24](https://github.com/vstiago/estudante-br/issues/24) |
-| **17.3** | [#60](https://github.com/vstiago/estudante-br/issues/60) | 📋 | Rota PWA (`/pos-graduacao/`), CLI, MCP Tools, Dossiê A4/Protocolo, QA & Release (`v0.11.0`) | `v0.11.0` | Média | [#58](https://github.com/vstiago/estudante-br/issues/58), [#59](https://github.com/vstiago/estudante-br/issues/59) |
-| **18.1** | [#61](https://github.com/vstiago/estudante-br/issues/61) | 📋 | Estimador Histórico de Acertos → Faixa TRI (ENEM) & Gerador de Cronograma Ponderado `.ics` | `v0.12.0` | Alta | [#16](https://github.com/vstiago/estudante-br/issues/16), [#29](https://github.com/vstiago/estudante-br/issues/29) |
-| **18.2** | [#62](https://github.com/vstiago/estudante-br/issues/62) | 📋 | Guia Determinístico de Atendimento Especializado em Provas (ENEM, Vestibulares & Concursos) | `v0.12.0` | Média | [#21](https://github.com/vstiago/estudante-br/issues/21), [#28](https://github.com/vstiago/estudante-br/issues/28) |
-| **18.3** | [#63](https://github.com/vstiago/estudante-br/issues/63) | 📋 | Direito à Vaga em Creche (`Tema 548 STF`), Transporte Escolar (`PNATE`) & Alimentação (`PNAE`) | `v0.12.0` | Média | [#21](https://github.com/vstiago/estudante-br/issues/21), [#28](https://github.com/vstiago/estudante-br/issues/28) |
-| **18.4** | [#64](https://github.com/vstiago/estudante-br/issues/64) | 📋 | Integração PWA (`/estudo/`, `/acessibilidade-provas/`, `/basica/`), CLI, MCP Tools, QA & Release (`v0.12.0`) | `v0.12.0` | Média | [#61](https://github.com/vstiago/estudante-br/issues/61)–[#63](https://github.com/vstiago/estudante-br/issues/63) |
+| **15.1** | [#50](https://github.com/vstiago/estudante-br/issues/50) | ✅ | Motor & Catálogo ProUni Completo (`Lei 11.096/2005` & `Lei 14.350/2022`) | `v0.9.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#30](https://github.com/vstiago/estudante-br/issues/30) |
+| **15.2** | [#51](https://github.com/vstiago/estudante-br/issues/51) | ✅ | Calculadoras de Vestibulares Seriados (PAS-UnB, PISM-UFJF, SSA-UPE, Provão Paulista & PSC-UFAM) | `v0.9.0` | Média | [#2](https://github.com/vstiago/estudante-br/issues/2) |
+| **15.3** | [#52](https://github.com/vstiago/estudante-br/issues/52) | ✅ | Vagas Olímpicas & Calendário de Olimpíadas Científicas (OBMEP, OBF, OBI, ONHB & OBA) | `v0.9.0` | Média | [#28](https://github.com/vstiago/estudante-br/issues/28) |
+| **15.4** | [#53](https://github.com/vstiago/estudante-br/issues/53) | ✅ | Rotas PWA (`/prouni/`, `/seriados/`, `/olimpiadas/`), CLI, MCP Tools, QA & Release (`v0.9.0`) | `v0.9.0` | Alta | [#50](https://github.com/vstiago/estudante-br/issues/50)–[#52](https://github.com/vstiago/estudante-br/issues/52) |
+| **16.1** | [#54](https://github.com/vstiago/estudante-br/issues/54) | ✅ | Calculadora de CR / IRA / CRA, Conversor de Escalas & Risco de Jubilamento | `v0.10.0` | Média | [#30](https://github.com/vstiago/estudante-br/issues/30) |
+| **16.2** | [#55](https://github.com/vstiago/estudante-br/issues/55) | ✅ | Controle de Horas Complementares (ACC) & Curricularização da Extensão (`10% — Res. CNE/CES 7/2018`) | `v0.10.0` | Média | [#30](https://github.com/vstiago/estudante-br/issues/30) |
+| **16.3** | [#56](https://github.com/vstiago/estudante-br/issues/56) | ✅ | Escudo do Ensino Superior Privado (`Lei 9.870/1999`, `Portaria MEC 1.095/2018` & `Lei 9.536/1997`) | `v0.10.0` | Alta | [#22](https://github.com/vstiago/estudante-br/issues/22), [#28](https://github.com/vstiago/estudante-br/issues/28) |
+| **16.4** | [#57](https://github.com/vstiago/estudante-br/issues/57) | ✅ | Gerador & Validador ABNT Offline (`NBR 6023:2018`, `NBR 10520:2023` & `NBR 14724`) + Rotas PWA, CLI, MCP & Release (`v0.10.0`) | `v0.10.0` | Alta | [#54](https://github.com/vstiago/estudante-br/issues/54)–[#56](https://github.com/vstiago/estudante-br/issues/56) |
+| **17.1** | [#58](https://github.com/vstiago/estudante-br/issues/58) | ✅ | Motor de Bolsas & Direitos da Pós-Graduação (`Portaria CAPES 133/2023` & `Lei 14.925/2024`) | `v0.11.0` | Alta | [#2](https://github.com/vstiago/estudante-br/issues/2), [#8](https://github.com/vstiago/estudante-br/issues/8) |
+| **17.2** | [#59](https://github.com/vstiago/estudante-br/issues/59) | ✅ | ETL & Catálogo Offline Plataforma Sucupira / CAPES (PPGs por Área, UF & Conceito 3–7) | `v0.11.0` | Média | [#24](https://github.com/vstiago/estudante-br/issues/24) |
+| **17.3** | [#60](https://github.com/vstiago/estudante-br/issues/60) | ✅ | Rota PWA (`/pos-graduacao/`), CLI, MCP Tools, Dossiê A4/Protocolo, QA & Release (`v0.11.0`) | `v0.11.0` | Média | [#58](https://github.com/vstiago/estudante-br/issues/58), [#59](https://github.com/vstiago/estudante-br/issues/59) |
+| **18.1** | [#61](https://github.com/vstiago/estudante-br/issues/61) | ✅ | Estimador Histórico de Acertos → Faixa TRI (ENEM) & Gerador de Cronograma Ponderado `.ics` | `v0.12.0` | Alta | [#16](https://github.com/vstiago/estudante-br/issues/16), [#29](https://github.com/vstiago/estudante-br/issues/29) |
+| **18.2** | [#62](https://github.com/vstiago/estudante-br/issues/62) | ✅ | Guia Determinístico de Atendimento Especializado em Provas (ENEM, Vestibulares & Concursos) | `v0.12.0` | Média | [#21](https://github.com/vstiago/estudante-br/issues/21), [#28](https://github.com/vstiago/estudante-br/issues/28) |
+| **18.3** | [#63](https://github.com/vstiago/estudante-br/issues/63) | ✅ | Direito à Vaga em Creche (`Tema 548 STF`), Transporte Escolar (`PNATE`) & Alimentação (`PNAE`) | `v0.12.0` | Média | [#21](https://github.com/vstiago/estudante-br/issues/21), [#28](https://github.com/vstiago/estudante-br/issues/28) |
+| **18.4** | [#64](https://github.com/vstiago/estudante-br/issues/64) | ✅ | Integração PWA (`/estudo/`, `/acessibilidade-provas/`, `/basica/`), CLI, MCP Tools, QA & Release (`v0.12.0`) | `v0.12.0` | Média | [#61](https://github.com/vstiago/estudante-br/issues/61)–[#63](https://github.com/vstiago/estudante-br/issues/63) |
 
 ---
 
@@ -203,9 +203,9 @@ estudante-br
 | **`v0.7.0` — Estudo Offline Opt-In (SM-2 & Redação INEP)** | Entregue (15/12/2026) | ✅ Concluída | `#16`, `#26`, `#35` (`WBS 13.1`–`13.3`) | Simulado offline + Caderno de Erros zero-PII + Revisão Espaçada SM-2 + `.estudante-pack.json.gz` com auditoria LDA (ENEM, ENCCEJA, Vestibulinhos) + Checklist/Linter determinístico Zero-AI de Redação ENEM |
 | **`v0.7.1` — Criador de Pacotes, Prompt BYO-AI & Guia de Bancos Abertos** | Entregue (15/12/2026) | ✅ Concluída | `#36`–`#38` (`WBS 13.4`–`13.6`) | Criador offline no navegador (`/estudo/`: formulário + CSV + `.json.gz`), gerador de prompt BYO-AI + colagem direta de JSON, guia LDA na UI, `--fetch-hf` em `etl/packs/compile_pack.py` e notebook Google Colab zero-install |
 | **`v0.8.0` — ENEM fora do SISU (USP, Unicamp, Unesp & Seleções Próprias)** | Pós-v0.7.1 / Pré-Jan 2027 | 📋 Planejada | `#39`–`#41` (`WBS 14.1`–`14.3`) | Catálogo oficial e motor determinístico para ENEM-USP (FUVEST), ENEM-Unicamp (COMVEST) e Unesp-Enem (VUNESP) — extensível para UnB, UFPA & UERJ — com reaproveitamento das notas ENEM, Dossiê/QR, `.ics`, CLI & MCP |
-| **`v0.9.0` — ProUni Completo, Vestibulares Seriados & Vagas Olímpicas** | Pós-v0.8.0 | 📋 Planejada | `#50`–`#53` (`WBS 15.1`–`15.4`) | Motor & catálogo ProUni (`Lei 11.096` / `14.350`), calculadoras de seriados (PAS-UnB, PISM-UFJF, SSA-UPE, Provão Paulista, PSC-UFAM) e vagas olímpicas + calendário `.ics` de olimpíadas científicas |
-| **`v0.10.0` — Vida Universitária, IES Privada & ABNT Offline** | Pós-v0.9.0 | 📋 Planejada | `#54`–`#57` (`WBS 16.1`–`16.4`) | Calculadora CR/IRA/CRA & risco de jubilamento, horas complementares (ACC) + extensão 10% (`Res. 7/2018`), Escudo IES Privada (`Lei 9.870`, `Port. MEC 1.095`, `Lei 9.536`) e gerador/validador ABNT offline (`NBR 6023/10520:2023/14724`) |
-| **`v0.11.0` — Pós-Graduação, Bolsas CAPES/CNPq & Catálogo Sucupira** | Pós-v0.10.0 | 📋 Planejada | `#58`–`#60` (`WBS 17.1`–`17.3`) | Regras de acúmulo de bolsa (`Port. CAPES 133/2023`), prorrogação por maternidade/paternidade (`Lei 14.925/2024` — 180 dias) e catálogo offline Sucupira/CAPES (PPGs conceito 3–7) |
-| **`v0.12.0` — Estudo TRI/Cronograma `.ics`, Acessibilidade em Provas & Creche/PNATE** | Pós-v0.11.0 | 📋 Planejada | `#61`–`#64` (`WBS 18.1`–`18.4`) | Estimador histórico acertos → faixa TRI (INEP) + cronograma ponderado `.ics` no `/estudo/`, guia determinístico de atendimento especializado em provas (`Lei 13.872/2019`) e creche (`Tema 548 STF`) / transporte (`PNATE`) / merenda (`PNAE`) |
+| **`v0.9.0` — ProUni Completo, Vestibulares Seriados & Vagas Olímpicas** | Dez/2026 (consolidada em `v0.12.0`) | ✅ Concluída (em PR) | `#50`–`#53` (`WBS 15.1`–`15.4`) | Motor & catálogo ProUni (`Lei 11.096` / `14.350`), calculadoras de seriados (PAS-UnB, PISM-UFJF, SSA-UPE, Provão Paulista, PSC-UFAM) e vagas olímpicas + calendário `.ics` de olimpíadas científicas |
+| **`v0.10.0` — Vida Universitária, IES Privada & ABNT Offline** | Dez/2026 (consolidada em `v0.12.0`) | ✅ Concluída (em PR) | `#54`–`#57` (`WBS 16.1`–`16.4`) | Calculadora CR/IRA/CRA & risco de jubilamento, horas complementares (ACC) + extensão 10% (`Res. 7/2018`), Escudo IES Privada (`Lei 9.870`, `Port. MEC 1.095`, `Lei 9.536`) e gerador/validador ABNT offline (`NBR 6023/10520:2023/14724`) |
+| **`v0.11.0` — Pós-Graduação, Bolsas CAPES/CNPq & Catálogo Sucupira** | Dez/2026 (consolidada em `v0.12.0`) | ✅ Concluída (em PR) | `#58`–`#60` (`WBS 17.1`–`17.3`) | Regras de acúmulo de bolsa (`Port. CAPES 133/2023`), prorrogação por maternidade/paternidade (`Lei 14.925/2024` — 180 dias) e catálogo offline Sucupira/CAPES (PPGs conceito 3–7) |
+| **`v0.12.0` — Estudo TRI/Cronograma `.ics`, Acessibilidade em Provas & Creche/PNATE** | Dez/2026 (20/12/2026) | ✅ Concluída (em PR) | `#61`–`#64` (`WBS 18.1`–`18.4`) | Estimador histórico acertos → faixa TRI (INEP) + cronograma ponderado `.ics` em `/tri-cronograma/`, guia determinístico de atendimento especializado em provas (`Lei 13.872/2019`) e creche (`Tema 548 STF`) / transporte (`PNATE`) / merenda (`PNAE`) |
 
 

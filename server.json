@@ -3,7 +3,7 @@
   "name": "io.github.vstiago/estudante-br",
   "title": "estudante-br",
   "description": "Zero-PII BR: SISU/e-MEC, Cotas, FIES, IF/ETEC/CNCT, Escolas IDEB, Redação ENEM, SM-2, Estágio.",
-  "version": "0.7.1",
+  "version": "0.12.0",
   "websiteUrl": "https://vstiago.github.io/estudante-br/",
   "repository": {
     "url": "https://github.com/vstiago/estudante-br",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "estudante-br",
-      "version": "0.7.1",
+      "version": "0.12.0",
       "runtimeHint": "uvx",
       "packageArguments": [
         {

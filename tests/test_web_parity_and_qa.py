@@ -1701,7 +1701,9 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     assert 'content="#234fa8"' in index_html
     assert 'src="./vendor/ecobr/theme-init.js"' in index_html
-    header_slice = index_html.split('<header class="site-header eco-site-header no-print">', 1)[1].split("</header>", 1)[0]
+    header_slice = index_html.split('<header class="site-header eco-site-header no-print">', 1)[
+        1
+    ].split("</header>", 1)[0]
     assert '<div class="eco-microbar">' in header_slice
     assert "Dev &amp; MCP" in header_slice
     for badge_txt in (
@@ -1714,7 +1716,9 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
     assert 'id="hub-presets"' not in index_html
     assert 'id="active-version-badge"' not in index_html
     assert 'id="btn-clear-search"' in index_html
-    footer_slice = index_html.split('<footer class="site-footer eco-footer no-print">', 1)[1].split("</footer>", 1)[0]
+    footer_slice = index_html.split('<footer class="site-footer eco-footer no-print">', 1)[1].split(
+        "</footer>", 1
+    )[0]
     assert 'id="btn-clear-local"' in footer_slice
     assert (
         '<span id="privacy-feedback" class="badge badge-green" '
@@ -2426,9 +2430,24 @@ const catDoc = {
 const catRes = makeEl({
   qsa: {
     ".kpi-box": [
-      makeEl({ qs: { ".kpi-label": { textContent: "Ofertas filtradas" }, ".kpi-val, .kpi-value": { textContent: "42" } } }),
-      makeEl({ qs: { ".kpi-label": { textContent: "Exibidas" }, ".kpi-val, .kpi-value": { textContent: "20" } } }),
-      makeEl({ qs: { ".kpi-label": { textContent: "Privacidade" }, ".kpi-val, .kpi-value": { textContent: "Sem cadastro" } } }),
+      makeEl({
+        qs: {
+          ".kpi-label": { textContent: "Ofertas filtradas" },
+          ".kpi-val, .kpi-value": { textContent: "42" },
+        },
+      }),
+      makeEl({
+        qs: {
+          ".kpi-label": { textContent: "Exibidas" },
+          ".kpi-val, .kpi-value": { textContent: "20" },
+        },
+      }),
+      makeEl({
+        qs: {
+          ".kpi-label": { textContent: "Privacidade" },
+          ".kpi-val, .kpi-value": { textContent: "Sem cadastro" },
+        },
+      }),
     ],
     ".offer-item": [
       makeEl({
@@ -2436,20 +2455,38 @@ const catRes = makeEl({
           ".offer-title": { textContent: "Técnico em Informática" },
           ".offer-top .badge": { textContent: "REDE FEDERAL" },
           ".offer-meta strong": { textContent: "IFSP Campus Campinas" },
-          ".offer-meta": { textContent: "IFSP Campus Campinas · Campinas/SP · Código INEP 35000001" },
+          ".offer-meta": {
+            textContent: "IFSP Campus Campinas · Campinas/SP · Código INEP 35000001",
+          },
         },
-        qsa: { ".badges-row .badge": [{ textContent: "Informação e Comunicação" }, { textContent: "CNCT 1200h" }] },
+        qsa: {
+          ".badges-row .badge": [
+            { textContent: "Informação e Comunicação" },
+            { textContent: "CNCT 1200h" },
+          ],
+        },
       }),
     ],
   },
 });
-const catData = buildEstudanteCardData("catalogo-tecnico", catRes, { doc: catDoc, competencia: "2026-12 (Vigente · SM R$ 1.621,00)" });
+const catData = buildEstudanteCardData("catalogo-tecnico", catRes, {
+  doc: catDoc,
+  competencia: "2026-12 (Vigente · SM R$ 1.621,00)",
+});
 assert.equal(catData.subtitle, "Filtros: SP · Informática");
 assert.equal(catData.competencia, "2026-12");
 assert.ok(catData.highlights.some((h) => h.includes("42 ofertas públicas")));
-assert.ok(catData.highlights.some((h) => h.includes("Técnico em Informática") && h.includes("IFSP Campus Campinas")));
+assert.ok(
+  catData.highlights.some(
+    (h) => h.includes("Técnico em Informática") && h.includes("IFSP Campus Campinas"),
+  ),
+);
 assert.ok(catData.highlights.every((h) => !/Privacidade|Exibidas/i.test(h)));
-const catBuilt = buildSafeCardPayload({ slug: "catalogo-tecnico", title: "Catálogo Técnico", ...catData });
+const catBuilt = buildSafeCardPayload({
+  slug: "catalogo-tecnico",
+  title: "Catálogo Técnico",
+  ...catData,
+});
 assert.equal(catBuilt.ok, true);
 assert.equal(catBuilt.payload.subtitle, "Filtros: SP · Informática");
 
@@ -2457,43 +2494,100 @@ const cotasRes = makeEl({
   qs: { ".alert-box": { textContent: "Cascata de concorrência: AC -> LI_EP -> LB_PPI." } },
   qsa: {
     ".kpi-box": [
-      makeEl({ qs: { ".kpi-label": { textContent: "Cota mais específica" }, ".kpi-val, .kpi-value": { textContent: "LB_PPI" } } }),
-      makeEl({ qs: { ".kpi-label": { textContent: "Renda per capita" }, ".kpi-val, .kpi-value": { textContent: "R$ 800,00" } } }),
+      makeEl({
+        qs: {
+          ".kpi-label": { textContent: "Cota mais específica" },
+          ".kpi-val, .kpi-value": { textContent: "LB_PPI" },
+        },
+      }),
+      makeEl({
+        qs: {
+          ".kpi-label": { textContent: "Renda per capita" },
+          ".kpi-val, .kpi-value": { textContent: "R$ 800,00" },
+        },
+      }),
     ],
   },
 });
-const cotasData = buildEstudanteCardData("cotas", cotasRes, { doc: { getElementById: () => null }, competencia: "2026-12" });
+const cotasData = buildEstudanteCardData("cotas", cotasRes, {
+  doc: { getElementById: () => null },
+  competencia: "2026-12",
+});
 assert.ok(cotasData.highlights.some((h) => h.includes("Cota mais específica: LB_PPI")));
 assert.ok(cotasData.highlights.some((h) => h.includes("→") && !h.includes("->")));
 
 const matRes = makeEl({
   qsa: {
-    ".badges-row .badge": [{ textContent: "2 proibido(s) (Lei 12.886)" }, { textContent: "1 permitido(s)" }],
+    ".badges-row .badge": [
+      { textContent: "2 proibido(s) (Lei 12.886)" },
+      { textContent: "1 permitido(s)" },
+    ],
     "tbody tr": [
-      makeEl({ qsa: { td: [{ textContent: "2 rolos de papel higiênico" }, { textContent: "Uso coletivo" }, { textContent: "Proibido" }] } }),
-      makeEl({ qsa: { td: [{ textContent: "1 caixa de lápis" }, { textContent: "Individual" }, { textContent: "OK" }] } }),
+      makeEl({
+        qsa: {
+          td: [
+            { textContent: "2 rolos de papel higiênico" },
+            { textContent: "Uso coletivo" },
+            { textContent: "Proibido" },
+          ],
+        },
+      }),
+      makeEl({
+        qsa: {
+          td: [
+            { textContent: "1 caixa de lápis" },
+            { textContent: "Individual" },
+            { textContent: "OK" },
+          ],
+        },
+      }),
     ],
   },
 });
-const matData = buildEstudanteCardData("material-escolar", matRes, { doc: { getElementById: () => null }, competencia: "2026-12" });
+const matData = buildEstudanteCardData("material-escolar", matRes, {
+  doc: { getElementById: () => null },
+  competencia: "2026-12",
+});
 assert.ok(matData.highlights[0].includes("Resumo:"));
 assert.ok(matData.highlights.some((h) => h.includes("Proibido: 2 rolos de papel higiênico")));
 
 const sisuDoc = {
-  getElementById: (id) => ({ "sisu-uf": { value: "MG" }, "sisu-curso": { value: "Engenharia" } })[id] ?? null,
+  getElementById: (id) =>
+    ({ "sisu-uf": { value: "MG" }, "sisu-curso": { value: "Engenharia" } })[id] ?? null,
 };
 const sisuRes = makeEl({
   qsa: {
     ".kpi-box": [
-      makeEl({ qs: { ".kpi-label": { textContent: "Ofertas filtradas" }, ".kpi-val, .kpi-value": { textContent: "8" } } }),
-      makeEl({ qs: { ".kpi-label": { textContent: "Edições válidas" }, ".kpi-val, .kpi-value": { textContent: "2026" } } }),
+      makeEl({
+        qs: {
+          ".kpi-label": { textContent: "Ofertas filtradas" },
+          ".kpi-val, .kpi-value": { textContent: "8" },
+        },
+      }),
+      makeEl({
+        qs: {
+          ".kpi-label": { textContent: "Edições válidas" },
+          ".kpi-val, .kpi-value": { textContent: "2026" },
+        },
+      }),
     ],
     ".offer-item": [
       makeEl({
         qs: {
           ".offer-title": { textContent: "UFMG (MG) · Engenharia Civil" },
           ".offer-top .badge-blue": { textContent: "Melhor ENEM 2026: 740.20" },
-          "tbody tr": makeEl({ qsa: { td: [{ textContent: "AC" }, { textContent: "40" }, { textContent: "740.20" }, { textContent: "725.10" }, { textContent: "+15.10" }, { textContent: "Acima" }] } }),
+          "tbody tr": makeEl({
+            qsa: {
+              td: [
+                { textContent: "AC" },
+                { textContent: "40" },
+                { textContent: "740.20" },
+                { textContent: "725.10" },
+                { textContent: "+15.10" },
+                { textContent: "Acima" },
+              ],
+            },
+          }),
         },
       }),
     ],
@@ -2512,4 +2606,3 @@ console.log("ESTUDANTE_CARD_V020_OK");
         check=True,
     )
     assert "ESTUDANTE_CARD_V020_OK" in proc.stdout
-
