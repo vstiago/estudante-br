@@ -16,7 +16,7 @@ CompetenciaNivel = Literal[0, 40, 80, 120, 160, 200]
 
 AVISO_LEGAL_REDACAO = (
     "Autoavaliação determinística Zero-AI e Zero-PII baseada na Grade Específica da Redação "
-    "do ENEM (INEP) e no Edital MEC/SESu nº 86/2026 (peso da redação no SISU). O linter "
+    "do ENEM (INEP) e no Edital MEC/SESu nº 98/2026 (peso da redação no SISU). O linter "
     "estrutural opcional analisa apenas métricas mecânicas em memória RAM (nunca persistidas) "
     "e não substitui correção humana oficial nem avalia argumentação ou pertinência ao tema."
 )
@@ -486,7 +486,7 @@ def avaliar_rubrica_redacao_enem(entrada: RedacaoEnemInput) -> RedacaoEnemResult
     if nota_zero:
         prioridades.append(
             "Prioridade máxima: eliminar todas as causas eliminatórias de Nota Zero; no SISU, "
-            "redação zerada desclassifica a edição do ENEM (Edital MEC nº 86/2026)."
+            "redação zerada desclassifica a edição do ENEM (Edital MEC nº 98/2026)."
         )
     else:
         if c5_faltantes:
@@ -509,7 +509,7 @@ def avaliar_rubrica_redacao_enem(entrada: RedacaoEnemInput) -> RedacaoEnemResult
     alertas: list[str] = []
     if nota_zero:
         alertas.append(
-            "Nota Zero ativada: pelo Edital MEC/SESu nº 86/2026, a edição com redação zerada "
+            "Nota Zero ativada: pelo Edital MEC/SESu nº 98/2026, a edição com redação zerada "
             "não participa do cálculo multi-ENEM do SISU."
         )
     if linter is not None:
@@ -544,7 +544,7 @@ def avaliar_rubrica_redacao_enem(entrada: RedacaoEnemInput) -> RedacaoEnemResult
             ),
         ),
         LegalCitation(
-            norma="Edital MEC/SESu nº 86/2026 (SISU Multi-ENEM)",
+            norma="Edital MEC/SESu nº 98/2026 (SISU Multi-ENEM)",
             dispositivo="Desconsideração automática de redação zero e ponderação por curso",
             url_oficial="https://acessounico.mec.gov.br/sisu",
             resumo=(

@@ -512,7 +512,7 @@ def simular_sisu_com_catalogo(
             ),
         ),
         LegalCitation(
-            norma="Edital MEC/SESu nº 86/2026 (SISU 2027 — Multi-ENEM)",
+            norma="Editais MEC/SESu nº 86/2026 (adesão IES) e nº 98/2026 (seleção SISU 2027)",
             dispositivo="aproveitamento das 3 últimas edições",
             url_oficial="https://www.gov.br/mec/pt-br/sisu",
             resumo=(

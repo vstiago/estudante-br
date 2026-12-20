@@ -152,6 +152,12 @@ def simular_fies_financeiro(entrada: FiesSimulacaoInput) -> FiesSimulacaoResult:
         alertas.append(
             f"Parâmetros provisórios ({entrada.competencia}): {params.meta.nota_provisoria}"
         )
+    if entrada.competencia.startswith("2027"):
+        alertas.append(
+            "FIES 2027/1: o edital de seleção de candidatos ainda não foi publicado "
+            "(publicado apenas o Edital MEC/SESu nº 92/2026 de adesão das IES). "
+            "Acompanhe o Portal Acesso Único."
+        )
 
     if entrada.nota_media_enem is not None and entrada.nota_media_enem < Decimal(
         params.fies.nota_minima_enem_media
@@ -332,6 +338,16 @@ def simular_fies_financeiro(entrada: FiesSimulacaoInput) -> FiesSimulacaoResult:
                 "Comprovante de residência e notas do ENEM",
                 "Comprovante do CadÚnico (FIES Social) ou comprovação de renda familiar",
             ],
+        ),
+        ActionStep(
+            ordem=3,
+            canal="Agente Financeiro Caixa Econômica Federal (SIFESWeb)",
+            acao=(
+                "Para 2ª via de boleto FIES, extrato ou renegociação (Desenrola FIES), "
+                "acesse o Portal SIFESWeb, o App FIES Caixa ou ligue Alô Caixa "
+                "(4004-0104 capitais / 0800-104-0104 demais localidades)."
+            ),
+            url_oficial="https://sifesweb.caixa.gov.br/",
         ),
     ]
 

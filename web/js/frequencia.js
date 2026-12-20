@@ -145,6 +145,11 @@ export function avaliarFrequenciaMultiRegra(entrada, params) {
       `ZONA CRÍTICA PÉ-DE-MEIA (75%-79,9%): com ${freqPctExact}%, você atende ao mínimo escolar da LDB (75%), MAS fica abaixo dos 80% exigidos e perde a parcela mensal de ${formatBRL(b.pe_de_meia_parcela_frequencia_mensal)} no Pé-de-Meia do mês apurado.`,
     );
   }
+  if (perfilEm || recebePeDeMeia) {
+    alertas.push(
+      "Calendário Pé-de-Meia (Portaria MEC nº 169/2026): 9ª parcela 21-28/12/2026, 10ª parcela 25/01-01/02/2027 e Conclusão (R$ 1.000,00) + ENEM (R$ 200,00) em 22/02-01/03/2027 (saque da conclusão após finalizar o 3º ano).",
+    );
+  }
   if (etapa !== "pre_escola" && !atende75) {
     alertas.push(
       `Abaixo do mínimo de 75% da LDB (excedeu ${pisos[1].excedente_faltas} ${unidade}). Procure a coordenação imediatamente para conferir lançamentos, justificativas legais e busca ativa/compensação de ausências previstas no regimento.`,

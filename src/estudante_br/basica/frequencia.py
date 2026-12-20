@@ -340,6 +340,12 @@ def avaliar_frequencia_multi_regra(entrada: FrequenciaInput) -> FrequenciaResult
             f"da LDB (75%), MAS fica abaixo dos 80% exigidos e perde a parcela mensal de "
             f"{format_brl(b.pe_de_meia_parcela_frequencia_mensal)} no Pé-de-Meia do mês apurado."
         )
+    if perfil_em or entrada.recebe_pe_de_meia:
+        alertas.append(
+            "Calendário Pé-de-Meia (Portaria MEC nº 169/2026): 9ª parcela 21-28/12/2026, "
+            "10ª parcela 25/01-01/02/2027 e Conclusão (R$ 1.000,00) + ENEM (R$ 200,00) "
+            "em 22/02-01/03/2027 (saque da conclusão após finalizar o 3º ano)."
+        )
 
     if entrada.etapa != "pre_escola" and not atende_75:
         p75 = pisos[1]

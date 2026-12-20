@@ -221,6 +221,12 @@ def simular_prouni_elegibilidade(inp: ProuniInput) -> ProuniResult:
         )
     if params.meta.provisional:
         alertas.append(params.meta.nota_provisoria)
+    if inp.competencia.startswith("2027"):
+        alertas.append(
+            "ProUni 2027/1: o edital de seleção de candidatos ainda não foi publicado "
+            "(publicado apenas o Edital MEC/SESu nº 88/2026 de adesão das IES). "
+            "Acompanhe o Portal Acesso Único."
+        )
 
     citacoes = [
         LegalCitation(
@@ -254,9 +260,15 @@ def simular_prouni_elegibilidade(inp: ProuniInput) -> ProuniResult:
                 "declaração de vínculo docente público."
             ),
             documentos_sugeridos=[
-                "Histórico escolar do Ensino Médio",
-                "Comprovantes de renda do grupo familiar",
-                "Laudo PcD ou declaração docente (quando aplicável)",
+                "Documento de identificação com foto e CPF de todos os membros do grupo familiar",
+                "Comprovante de residência atualizado",
+                "Histórico escolar do Ensino Médio (ou declaração de bolsista integral/parcial)",
+                (
+                    "Comprovantes de renda do grupo familiar "
+                    "(contracheques, IRPF, extratos ou CadÚnico)"
+                ),
+                "Laudo médico PcD com CID (se cota PcD) ou declaração de vínculo docente público",
+                "Termo de autodeclaração étnico-racial (quando concorrer a cotas PPI)",
             ],
         ),
         ActionStep(

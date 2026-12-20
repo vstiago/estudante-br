@@ -611,6 +611,23 @@ export async function runCotas(app) {
   });
 }
 
+function renderPassosBox(passos, title) {
+  if (!Array.isArray(passos) || passos.length === 0) return "";
+  const itemsHtml = passos
+    .map((p) => {
+      const docs =
+        Array.isArray(p.documentos_sugeridos) && p.documentos_sugeridos.length > 0
+          ? `<ul>${p.documentos_sugeridos.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>`
+          : "";
+      const link = p.url_oficial
+        ? ` <a href="${esc(p.url_oficial)}" target="_blank" rel="noopener noreferrer">Acessar canal oficial ↗</a>`
+        : "";
+      return `<li><strong>${esc(p.ordem)}. ${esc(p.canal)}:</strong> ${esc(p.acao)}${link}${docs}</li>`;
+    })
+    .join("");
+  return `<details class="details-box" open><summary>${esc(title)}</summary><ol>${itemsHtml}</ol></details>`;
+}
+
 export async function runFies(app) {
   const out = document.getElementById("fies-result");
   if (!out || !app.paramsData) return;
@@ -652,6 +669,7 @@ export async function runFies(app) {
     </div>
     ${renderAlerts(res.motivos_inelegibilidade, "alert-red")}
     ${renderAlerts(res.alertas, "alert-amber")}
+    ${renderPassosBox(res.passos, "Próximos passos e 2ª via de boleto (Caixa)")}
     ${renderCitations(res.citacoes_legais, res.aviso_legal)}
   `;
 }
@@ -765,6 +783,7 @@ export async function runProuni(app) {
       <div class="alert-box alert-blue"><strong>Prioridade legal:</strong> ${esc(res.descricao_prioridade)}</div>
       ${renderAlerts(res.motivos_inelegibilidade, "alert-red")}
       ${renderAlerts(res.alertas, "alert-amber")}
+      ${renderPassosBox(res.passos, "Documentação e próximos passos do ProUni")}
       ${renderCitations(res.citacoes_legais, res.aviso_legal)}
     `;
   } catch (err) {

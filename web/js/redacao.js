@@ -7,7 +7,7 @@ import { detectPII, parseBigScaled } from "./money.js";
 
 export const AVISO_LEGAL_REDACAO =
   "Autoavaliação baseada na Grade Específica da Redação do ENEM (INEP) e nas regras do SISU " +
-  "(Edital MEC/SESu nº 86/2026). A verificação de estrutura opcional analisa o rascunho " +
+  "(Edital MEC/SESu nº 98/2026). A verificação de estrutura opcional analisa o rascunho " +
   "apenas na tela do seu aparelho (sem salvar nem enviar seu texto) e não substitui " +
   "correção humana oficial nem avalia argumentação ou pertinência ao tema.";
 
@@ -405,7 +405,7 @@ export function avaliarRubricaRedacaoEnem(rawInput = {}) {
   if (notaZero) {
     prioridades.push(
       "Prioridade máxima: eliminar todas as causas eliminatórias de Nota Zero; no SISU, " +
-        "redação zerada desclassifica a edição do ENEM (Edital MEC nº 86/2026).",
+        "redação zerada desclassifica a edição do ENEM (Edital MEC nº 98/2026).",
     );
   } else {
     if (c5Faltantes.length > 0) {
@@ -432,7 +432,7 @@ export function avaliarRubricaRedacaoEnem(rawInput = {}) {
   const alertas = [];
   if (notaZero) {
     alertas.push(
-      "Nota Zero ativada: pelo Edital MEC/SESu nº 86/2026, a edição com redação zerada " +
+      "Nota Zero ativada: pelo Edital MEC/SESu nº 98/2026, a edição com redação zerada " +
         "não participa do cálculo multi-ENEM do SISU.",
     );
   }
@@ -477,7 +477,7 @@ export function avaliarRubricaRedacaoEnem(rawInput = {}) {
           "Define 5 competências avaliadas de 0 a 200 pontos (C5 por 5 elementos obrigatórios) e anulação por <= 7 linhas, fuga ao tema, cópia ou identificação.",
       },
       {
-        norma: "Edital MEC/SESu nº 86/2026 (SISU Multi-ENEM)",
+        norma: "Edital MEC/SESu nº 98/2026 (SISU Multi-ENEM)",
         dispositivo: "Desconsideração automática de redação zero e ponderação por curso",
         url_oficial: "https://acessounico.mec.gov.br/sisu",
         resumo:
