@@ -31,7 +31,7 @@ class ExtensaoAccInput(StrictZeroPIIModel):
     """Entrada anônima para conferência de Extensão (10%) e ACC."""
 
     carga_horaria_total_curso: Decimal = Field(
-        gt=Decimal("0"),
+        ge=Decimal("1"),
         le=Decimal("20000"),
         description="Carga horária total do curso no PPC (ex.: 3000 horas).",
     )
@@ -86,7 +86,11 @@ def avaliar_extensao_e_acc(inp: ExtensaoAccInput) -> ExtensaoAccResult:
     meta_ext = _q2(inp.carga_horaria_total_curso * Decimal("0.10"))
     ext_real = _q2(inp.horas_extensao_realizadas)
     ext_falt = _q2(max(Decimal("0"), meta_ext - ext_real))
-    pct_ext = _q2(min(Decimal("100"), (ext_real / meta_ext) * Decimal("100")))
+    pct_ext = (
+        _q2(min(Decimal("100"), (ext_real / meta_ext) * Decimal("100")))
+        if meta_ext > Decimal("0")
+        else Decimal("100.00")
+    )
     ext_ok = ext_real >= meta_ext
 
     resumos: list[GrupoAccResumo] = []

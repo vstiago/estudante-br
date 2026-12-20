@@ -340,7 +340,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         title="Gerador e Validador ABNT Offline (NBR 10520:2023) — estudante-br",
         description=(
             "Gere referências NBR 6023:2018, valide citações conforme a atualização "
-            "NBR 10520:2023 apenas em RAM e confira o checklist estrutural NBR 14724."
+            "NBR 10520:2023 só no seu navegador (não fica salvo) e confira o checklist NBR 14724."
         ),
         og_alt="Gerador e Validador ABNT Offline — estudante-br",
         legal_summary=(

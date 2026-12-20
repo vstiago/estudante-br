@@ -3,11 +3,11 @@
  * Paridade 100% com src/estudante_br/graduacao/abnt.py.
  */
 
-import { AVISO_LEGAL_ACESSO } from "./money.js";
+import { AVISO_LEGAL } from "./money.js";
 
 const PAREN_UPPER_RE = /\(([A-ZÀ-Ý]{3,}(?:[;\s]+[A-ZÀ-Ý]{2,})*),\s*(\d{4})/g;
 const ET_AL_NO_DOT_RE = /\bet\s+al\b(?!\.)/;
-const DIRECT_QUOTE_RE = /"[^"]{15,}"/;
+const DIRECT_QUOTE_RE = /["\u201c][^"\u201d]{15,}["\u201d]/;
 const PAGE_REF_RE = /\bp\.\s*\d+/i;
 
 const CHECKLIST_NBR_14724 = [
@@ -27,6 +27,16 @@ function extrairAutorCitacao2023(autoria) {
   const base = raw.split(",")[0].split(";")[0].trim();
   if (!base) return "Autor";
   return base[0].toUpperCase() + base.slice(1).toLowerCase();
+}
+
+function capitalizarAutoresParenteses(grp) {
+  return grp
+    .split(";")
+    .map((p) => {
+      const s = p.trim();
+      return s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : "";
+    })
+    .join("; ");
 }
 
 export function gerarEValidarAbnt(entrada) {
@@ -74,7 +84,7 @@ export function gerarEValidarAbnt(entrada) {
     for (const m of citTexto.matchAll(PAREN_UPPER_RE)) {
       const grp = m[1];
       const y = m[2];
-      const sugerido = grp[0].toUpperCase() + grp.slice(1).toLowerCase();
+      const sugerido = capitalizarAutoresParenteses(grp);
       alertas.push(
         `NBR 10520:2023: substitua (${grp}, ${y}) por (${sugerido}, ${y}) (fim da caixa alta obrigatória para sobrenomes entre parênteses).`,
       );
@@ -114,6 +124,6 @@ export function gerarEValidarAbnt(entrada) {
         url_oficial: "https://www.abnt.org.br/",
       },
     ],
-    aviso_legal: AVISO_LEGAL_ACESSO,
+    aviso_legal: AVISO_LEGAL,
   };
 }

@@ -37,13 +37,6 @@ def _q2(val: Decimal) -> Decimal:
     return val.quantize(_TWO_DEC, rounding=ROUND_HALF_UP)
 
 
-class DisciplinaNotaInput(StrictZeroPIIModel):
-    """Par anônimo de créditos e nota para ponderação."""
-
-    creditos: int = Field(ge=1, le=60, description="Quantidade de créditos da disciplina.")
-    nota: Decimal = Field(ge=Decimal("0"), le=Decimal("100"), description="Nota obtida.")
-
-
 class CrIraInput(StrictZeroPIIModel):
     """Entrada anônima para cálculo de CR/IRA/CRA, conversão e risco de integralização."""
 

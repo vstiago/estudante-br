@@ -150,10 +150,10 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
         "category": "Ensino Superior",
         "headline": "Gerador & Validador ABNT Offline",
         "subtitle": (
-            "Referências NBR 6023:2018, linter determinístico de citações "
-            "NBR 10520:2023 em RAM e checklist estrutural de TCC NBR 14724."
+            "Referências NBR 6023:2018, checagem de citações NBR 10520:2023 no navegador "
+            "e checklist estrutural de TCC NBR 14724."
         ),
-        "pills": ["NBR 6023:2018", "NBR 10520:2023", "100% Local / Zero-PII"],
+        "pills": ["NBR 6023:2018", "NBR 10520:2023", "100% no seu aparelho"],
     },
     "tecnico": {
         "category": "Técnico & EJA",

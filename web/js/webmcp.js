@@ -782,7 +782,6 @@ export function buildWebMcpTools(runtime) {
         },
       },
       run: (inp) => gerarEValidarAbnt(inp),
-      piiOptions: { allowedKeys: ["autoria", "citacao_texto"] },
     },
   ];
 

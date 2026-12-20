@@ -3,10 +3,21 @@
  * Paridade 100% com src/estudante_br/graduacao/ies_privada.py.
  */
 
-import { AVISO_LEGAL_ACESSO } from "./money.js";
+import { AVISO_LEGAL } from "./money.js";
+
+const VALID_SITUACOES = new Set([
+  "retencao_documentos_inadimplencia",
+  "taxa_emissao_diploma",
+  "transferencia_ex_officio",
+  "reajuste_mensalidade",
+  "cancelamento_matricula",
+]);
 
 export function auditarDireitosIesPrivada(entrada) {
   const situacao = String(entrada.situacao || "retencao_documentos_inadimplencia");
+  if (!VALID_SITUACOES.has(situacao)) {
+    throw new Error(`Situação inválida: '${situacao}'.`);
+  }
   const servidor = Boolean(entrada.servidor_publico_ou_militar);
   const origem = String(entrada.ies_origem_tipo || "privada");
   const destino = String(entrada.ies_destino_tipo || "privada");
@@ -20,7 +31,7 @@ export function auditarDireitosIesPrivada(entrada) {
   const pctRetidoRaw = entrada.percentual_retido;
   const pctRetido =
     pctRetidoRaw === null || pctRetidoRaw === undefined || String(pctRetidoRaw).trim() === ""
-      ? 0
+      ? null
       : Number(pctRetidoRaw);
 
   let irregular = false;
@@ -92,12 +103,17 @@ export function auditarDireitosIesPrivada(entrada) {
       url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/l9870.htm",
     });
   } else {
-    irregular = pctRetido > 10;
+    if (pctRetido !== null && (!Number.isFinite(pctRetido) || pctRetido < 0 || pctRetido > 100)) {
+      throw new Error("Percentual retido deve estar entre 0 e 100.");
+    }
+    irregular = pctRetido !== null && pctRetido > 10;
     fundamentacao =
       "Retenção superior a 10% sobre valores pagos antes do início das aulas é amplamente considerada abusiva pela jurisprudência e pelo CDC (art. 51).";
     protocolo =
       "Solicito o cancelamento de matrícula e a devolução proporcional dos valores pagos, afastando retenção abusiva superior ao limite razoável de custos administrativos (CDC, art. 51, IV).";
-    if (!irregular) {
+    if (pctRetido === null) {
+      alertas.push("Informe o percentual retido (%) para verificar se ultrapassa a referência de 10%.");
+    } else if (!irregular) {
       alertas.push(`Percentual retido (${pctRetido}%) dentro da referência de até 10%.`);
     }
     citacoes.push({
@@ -114,6 +130,6 @@ export function auditarDireitosIesPrivada(entrada) {
     texto_protocolo_sugerido: protocolo,
     alertas,
     citacoes_legais: citacoes,
-    aviso_legal: AVISO_LEGAL_ACESSO,
+    aviso_legal: AVISO_LEGAL,
   };
 }

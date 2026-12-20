@@ -3,7 +3,7 @@
  * Paridade 100% com src/estudante_br/graduacao/extensao_acc.py.
  */
 
-import { AVISO_LEGAL_ACESSO, divRoundHalfUp, mulRoundHalfUp } from "./money.js";
+import { AVISO_LEGAL, divRoundHalfUp, mulRoundHalfUp } from "./money.js";
 
 function q2(val) {
   return mulRoundHalfUp(String(val), "1", 2);
@@ -11,13 +11,25 @@ function q2(val) {
 
 export function avaliarExtensaoEAcc(entrada) {
   const chTotal = Number(entrada.carga_horaria_total_curso ?? 3000);
-  const extReal = q2(Number(entrada.horas_extensao_realizadas ?? 0));
-  const metaAcc = q2(Number(entrada.meta_acc_horas ?? 200));
+  if (!Number.isFinite(chTotal) || chTotal < 1 || chTotal > 20000) {
+    throw new Error("Carga horária total do curso deve estar entre 1 e 20000 horas.");
+  }
+  const extRaw = Number(entrada.horas_extensao_realizadas ?? 0);
+  if (!Number.isFinite(extRaw) || extRaw < 0) {
+    throw new Error("Horas de extensão realizadas deve ser um número >= 0.");
+  }
+  const metaRaw = Number(entrada.meta_acc_horas ?? 200);
+  if (!Number.isFinite(metaRaw) || metaRaw < 0) {
+    throw new Error("Meta de horas complementares (ACC) deve ser um número >= 0.");
+  }
+  const extReal = q2(extRaw);
+  const metaAcc = q2(metaRaw);
   const grupos = Array.isArray(entrada.grupos_acc) ? entrada.grupos_acc : [];
 
   const metaExt = mulRoundHalfUp(chTotal, "0.10", 2);
   const extFalt = q2(Math.max(0, metaExt - extReal));
-  const pctExt = q2(Math.min(100, divRoundHalfUp(extReal * 100, metaExt, 2)));
+  const pctExt =
+    metaExt > 0 ? q2(Math.min(100, divRoundHalfUp(extReal * 100, metaExt, 2))) : 100;
   const extOk = extReal >= metaExt;
 
   const resumos = [];
@@ -91,6 +103,6 @@ export function avaliarExtensaoEAcc(entrada) {
           "https://portal.mec.gov.br/index.php?option=com_docman&view=download&alias=104251-rces007-18&category_slug=dezembro-2018-pdf&Itemid=30192",
       },
     ],
-    aviso_legal: AVISO_LEGAL_ACESSO,
+    aviso_legal: AVISO_LEGAL,
   };
 }

@@ -14,7 +14,7 @@ TipoObraAbnt = Literal["livro", "artigo", "legislacao", "tcc", "site"]
 
 _PAREN_UPPER_RE = re.compile(r"\(([A-ZÀ-Ý]{3,}(?:[;\s]+[A-ZÀ-Ý]{2,})*),\s*(\d{4})")
 _ET_AL_NO_DOT_RE = re.compile(r"\bet\s+al\b(?!\.)")
-_DIRECT_QUOTE_RE = re.compile(r'"[^"]{15,}"')
+_DIRECT_QUOTE_RE = re.compile(r'["\u201c][^"\u201d]{15,}["\u201d]')
 _PAGE_REF_RE = re.compile(r"\bp\.\s*\d+", re.IGNORECASE)
 
 _CHECKLIST_NBR_14724: list[str] = [
@@ -40,6 +40,11 @@ def _extrair_autor_citacao_2023(autoria: str) -> str:
     return base[0].upper() + base[1:].lower()
 
 
+def _capitalizar_autores_parenteses(grp: str) -> str:
+    parts = [p.strip() for p in grp.split(";")]
+    return "; ".join(p[0].upper() + p[1:].lower() if p else "" for p in parts)
+
+
 class AbntReferenciaInput(StrictZeroPIIModel):
     """Entrada anônima para geração ABNT NBR 6023 e validação NBR 10520:2023."""
 
@@ -59,7 +64,7 @@ class AbntReferenciaInput(StrictZeroPIIModel):
     citacao_texto: str | None = Field(
         default=None,
         max_length=2000,
-        description="Trecho opcional analisado apenas em RAM contra a NBR 10520:2023.",
+        description="Trecho opcional analisado apenas no navegador contra a NBR 10520:2023.",
     )
 
 
@@ -120,7 +125,7 @@ def gerar_e_validar_abnt(inp: AbntReferenciaInput) -> AbntResult:
         txt = inp.citacao_texto.strip()
         upper_matches = _PAREN_UPPER_RE.findall(txt)
         for grp, y in upper_matches:
-            sugerido = grp[0].upper() + grp[1:].lower()
+            sugerido = _capitalizar_autores_parenteses(grp)
             alertas.append(
                 f"NBR 10520:2023: substitua ({grp}, {y}) por ({sugerido}, {y}) "
                 "(fim da caixa alta obrigatória para sobrenomes entre parênteses)."

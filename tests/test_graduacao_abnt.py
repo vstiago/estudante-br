@@ -240,3 +240,69 @@ console.log(JSON.stringify({
     assert js["abnt"]["citacao_parenteses_2023"] == abnt_py.citacao_parenteses_2023
     assert js["abnt"]["citacao_valida_nbr_10520_2023"] == abnt_py.citacao_valida_nbr_10520_2023
     assert len(js["abnt"]["alertas_citacao"]) == len(abnt_py.alertas_citacao)
+    assert js["cr"]["aviso_legal"] == cr_py.aviso_legal
+    assert js["acc"]["aviso_legal"] == acc_py.aviso_legal
+    assert js["ies"]["aviso_legal"] == ies_py.aviso_legal
+    assert js["abnt"]["aviso_legal"] == abnt_py.aviso_legal
+
+
+def test_wbs16_review_regressions() -> None:
+    import subprocess
+    from pathlib import Path
+
+    # carga_horaria_total_curso=0.01 rejeitada (evita DivisionUndefined)
+    with pytest.raises(ValidationError):
+        ExtensaoAccInput(carga_horaria_total_curso=Decimal("0.01"))
+
+    # Múltiplos autores entre parênteses + aspas tipográficas
+    abnt_multi = gerar_e_validar_abnt(
+        AbntReferenciaInput(
+            autoria="SILVA, Maria",
+            titulo_obra="Pesquisa aberta",
+            ano_publicacao="2024",
+            citacao_texto=(
+                "Como afirmam (SILVA; SOUZA, 2020) e \u201ctrecho direto longo sem pagina\u201d."
+            ),
+        )
+    )
+    assert any("(Silva; Souza, 2020)" in a for a in abnt_multi.alertas_citacao)
+    assert any("sem indicação de página" in a for a in abnt_multi.alertas_citacao)
+
+    root = Path(__file__).resolve().parent.parent
+    script = """
+import assert from 'node:assert/strict';
+import { calcularCrIraEJubilamento } from './web/js/cr-ira.js';
+import { avaliarExtensaoEAcc } from './web/js/extensao-acc.js';
+import { auditarDireitosIesPrivada } from './web/js/ies-privada.js';
+import { gerarEValidarAbnt } from './web/js/abnt.js';
+
+assert.throws(() => calcularCrIraEJubilamento({ escala: 'nota_10', cr_atual: -1 }));
+assert.throws(() => calcularCrIraEJubilamento({ escala: 'invalida', cr_atual: 7 }));
+assert.throws(() => avaliarExtensaoEAcc({ carga_horaria_total_curso: 0.5 }));
+assert.throws(() => auditarDireitosIesPrivada({ situacao: 'desconhecida' }));
+
+const canc = auditarDireitosIesPrivada({
+  situacao: 'cancelamento_matricula',
+  percentual_retido: '',
+});
+assert.ok(canc.alertas.some((a) => a.includes('Informe o percentual')));
+
+const abnt = gerarEValidarAbnt({
+  autoria: 'SILVA, Maria',
+  titulo_obra: 'Pesquisa aberta',
+  ano_publicacao: '2024',
+  citacao_texto:
+    'Como afirmam (SILVA; SOUZA, 2020) e \\u201ctrecho direto longo sem pagina\\u201d.',
+});
+assert.ok(abnt.alertas_citacao.some((a) => a.includes('(Silva; Souza, 2020)')));
+assert.ok(abnt.alertas_citacao.some((a) => a.includes('sem indicação de página')));
+console.log('OK');
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        cwd=root,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert proc.stdout.strip() == "OK"

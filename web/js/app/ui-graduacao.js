@@ -5,6 +5,20 @@
 import { loadEngine } from "./loaders.js";
 import { esc, renderAlerts, renderCitations } from "./meta.js";
 
+const RISCO_LABELS = {
+  baixo: "Baixo",
+  atencao: "Atenção",
+  critico: "Crítico",
+};
+
+const ACC_LABELS = {
+  ensino: "Ensino",
+  pesquisa: "Pesquisa",
+  extensao: "Extensão",
+  eventos: "Eventos",
+  representacao: "Representação",
+};
+
 export async function runCrIra() {
   const out = document.getElementById("cr-ira-result");
   if (!out) return;
@@ -37,7 +51,7 @@ export async function runCrIra() {
 
     out.innerHTML = `
       <div class="badges-row" style="margin-bottom:0.75rem">
-        <span class="badge ${riscoCls}">Risco de jubilamento: ${esc(res.risco_jubilamento)}</span>
+        <span class="badge ${riscoCls}">Risco de jubilamento: ${esc(RISCO_LABELS[res.risco_jubilamento] || res.risco_jubilamento)}</span>
         <span class="badge badge-blue">GPA 4.0: ${res.gpa_4_equivalente.toFixed(2)}</span>
       </div>
       <div class="kpi-strip">
@@ -59,104 +73,116 @@ export async function runExtensaoAcc() {
   const out = document.getElementById("extensao-acc-result");
   if (!out) return;
 
-  const { avaliarExtensaoEAcc } = await loadEngine("extensao-acc");
-  const grupos = [
-    { categoria: "ensino", horas_realizadas: document.getElementById("acc-ensino")?.value || "0", teto_categoria: document.getElementById("acc-teto-ensino")?.value || "60" },
-    { categoria: "pesquisa", horas_realizadas: document.getElementById("acc-pesquisa")?.value || "0", teto_categoria: document.getElementById("acc-teto-pesquisa")?.value || "80" },
-    { categoria: "eventos", horas_realizadas: document.getElementById("acc-eventos")?.value || "0", teto_categoria: document.getElementById("acc-teto-eventos")?.value || "80" },
-  ];
-  const res = avaliarExtensaoEAcc({
-    carga_horaria_total_curso: document.getElementById("acc-ch-total")?.value || "3000",
-    horas_extensao_realizadas: document.getElementById("acc-ext-real")?.value || "0",
-    meta_acc_horas: document.getElementById("acc-meta")?.value || "200",
-    grupos_acc: grupos,
-  });
+  try {
+    const { avaliarExtensaoEAcc } = await loadEngine("extensao-acc");
+    const grupos = [
+      { categoria: "ensino", horas_realizadas: document.getElementById("acc-ensino")?.value || "0", teto_categoria: document.getElementById("acc-teto-ensino")?.value || "60" },
+      { categoria: "pesquisa", horas_realizadas: document.getElementById("acc-pesquisa")?.value || "0", teto_categoria: document.getElementById("acc-teto-pesquisa")?.value || "80" },
+      { categoria: "eventos", horas_realizadas: document.getElementById("acc-eventos")?.value || "0", teto_categoria: document.getElementById("acc-teto-eventos")?.value || "80" },
+    ];
+    const res = avaliarExtensaoEAcc({
+      carga_horaria_total_curso: document.getElementById("acc-ch-total")?.value || "3000",
+      horas_extensao_realizadas: document.getElementById("acc-ext-real")?.value || "0",
+      meta_acc_horas: document.getElementById("acc-meta")?.value || "200",
+      grupos_acc: grupos,
+    });
 
-  const rows = res.grupos_resumo
-    .map(
-      (g) => `<tr><td>${esc(g.categoria)}</td><td>${g.horas_realizadas.toFixed(1)}h</td><td>${g.teto_categoria.toFixed(1)}h</td><td><strong>${g.horas_aproveitadas.toFixed(1)}h</strong></td><td>${g.horas_excedentes_descartadas.toFixed(1)}h</td></tr>`,
-    )
-    .join("");
+    const rows = res.grupos_resumo
+      .map(
+        (g) => `<tr><td>${esc(ACC_LABELS[g.categoria] || g.categoria)}</td><td>${g.horas_realizadas.toFixed(1)}h</td><td>${g.teto_categoria.toFixed(1)}h</td><td><strong>${g.horas_aproveitadas.toFixed(1)}h</strong></td><td>${g.horas_excedentes_descartadas.toFixed(1)}h</td></tr>`,
+      )
+      .join("");
 
-  out.innerHTML = `
-    <div class="badges-row" style="margin-bottom:0.75rem">
-      <span class="badge ${res.extensao_cumprida ? "badge-green" : "badge-amber"}">Extensão 10%: ${res.extensao_cumprida ? "Cumprida" : "Pendente"}</span>
-      <span class="badge ${res.acc_cumprida ? "badge-green" : "badge-amber"}">ACC: ${res.acc_cumprida ? "Cumprida" : "Pendente"}</span>
-    </div>
-    <div class="kpi-strip">
-      <div class="kpi-box"><div class="kpi-label">Meta extensão (10%)</div><div class="kpi-val">${res.meta_extensao_10pct.toFixed(0)}h</div></div>
-      <div class="kpi-box"><div class="kpi-label">Extensão concluída</div><div class="kpi-val">${res.percentual_extensao_concluido.toFixed(1)}%</div></div>
-      <div class="kpi-box"><div class="kpi-label">ACC aproveitadas</div><div class="kpi-val">${res.total_acc_aproveitadas.toFixed(0)}h</div></div>
-      <div class="kpi-box"><div class="kpi-label">ACC excedentes</div><div class="kpi-val">${res.total_acc_excedentes.toFixed(0)}h</div></div>
-    </div>
-    <div class="table-scroll" style="margin-bottom:0.75rem">
-      <table class="data-table"><thead><tr><th>Categoria</th><th>Realizadas</th><th>Teto</th><th>Aproveitadas</th><th>Excedente</th></tr></thead><tbody>${rows}</tbody></table>
-    </div>
-    ${renderAlerts(res.alertas, "alert-amber")}
-    ${renderCitations(res.citacoes_legais, res.aviso_legal)}
-  `;
+    out.innerHTML = `
+      <div class="badges-row" style="margin-bottom:0.75rem">
+        <span class="badge ${res.extensao_cumprida ? "badge-green" : "badge-amber"}">Extensão 10%: ${res.extensao_cumprida ? "Cumprida" : "Pendente"}</span>
+        <span class="badge ${res.acc_cumprida ? "badge-green" : "badge-amber"}">ACC: ${res.acc_cumprida ? "Cumprida" : "Pendente"}</span>
+      </div>
+      <div class="kpi-strip">
+        <div class="kpi-box"><div class="kpi-label">Meta extensão (10%)</div><div class="kpi-val">${res.meta_extensao_10pct.toFixed(0)}h</div></div>
+        <div class="kpi-box"><div class="kpi-label">Extensão concluída</div><div class="kpi-val">${res.percentual_extensao_concluido.toFixed(1)}%</div></div>
+        <div class="kpi-box"><div class="kpi-label">ACC aproveitadas</div><div class="kpi-val">${res.total_acc_aproveitadas.toFixed(0)}h</div></div>
+        <div class="kpi-box"><div class="kpi-label">ACC excedentes</div><div class="kpi-val">${res.total_acc_excedentes.toFixed(0)}h</div></div>
+      </div>
+      <div class="table-scroll" style="margin-bottom:0.75rem">
+        <table class="data-table"><thead><tr><th>Categoria</th><th>Realizadas</th><th>Teto</th><th>Aproveitadas</th><th>Excedente</th></tr></thead><tbody>${rows}</tbody></table>
+      </div>
+      ${renderAlerts(res.alertas, "alert-amber")}
+      ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+    `;
+  } catch (err) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
 }
 
 export async function runIesPrivada() {
   const out = document.getElementById("ies-privada-result");
   if (!out) return;
 
-  const { auditarDireitosIesPrivada } = await loadEngine("ies-privada");
-  const res = auditarDireitosIesPrivada({
-    situacao: document.getElementById("ies-situacao")?.value || "retencao_documentos_inadimplencia",
-    servidor_publico_ou_militar: document.getElementById("ies-servidor")?.checked ?? false,
-    ies_origem_tipo: document.getElementById("ies-origem")?.value || "privada",
-    ies_destino_tipo: document.getElementById("ies-destino")?.value || "privada",
-    valor_cobrado: document.getElementById("ies-valor")?.value || "",
-    percentual_retido: document.getElementById("ies-pct-retido")?.value || "",
-  });
+  try {
+    const { auditarDireitosIesPrivada } = await loadEngine("ies-privada");
+    const res = auditarDireitosIesPrivada({
+      situacao: document.getElementById("ies-situacao")?.value || "retencao_documentos_inadimplencia",
+      servidor_publico_ou_militar: document.getElementById("ies-servidor")?.checked ?? false,
+      ies_origem_tipo: document.getElementById("ies-origem")?.value || "privada",
+      ies_destino_tipo: document.getElementById("ies-destino")?.value || "privada",
+      valor_cobrado: document.getElementById("ies-valor")?.value || "",
+      percentual_retido: document.getElementById("ies-pct-retido")?.value || "",
+    });
 
-  out.innerHTML = `
-    <div class="badges-row" style="margin-bottom:0.75rem">
-      <span class="badge ${res.irregularidade_detectada ? "badge-red" : "badge-blue"}">${res.irregularidade_detectada ? "Possível irregularidade / Direito assegurado" : "Conferir requisitos"}</span>
-    </div>
-    <div class="alert-box alert-blue"><strong>Fundamentação:</strong> ${esc(res.fundamentacao)}</div>
-    <div class="alert-box alert-amber"><strong>Texto sugerido para protocolo (sem dados pessoais):</strong><br />${esc(res.texto_protocolo_sugerido)}</div>
-    ${renderAlerts(res.alertas, "alert-amber")}
-    ${renderCitations(res.citacoes_legais, res.aviso_legal)}
-  `;
+    out.innerHTML = `
+      <div class="badges-row" style="margin-bottom:0.75rem">
+        <span class="badge ${res.irregularidade_detectada ? "badge-red" : "badge-blue"}">${res.irregularidade_detectada ? "Possível irregularidade / Direito assegurado" : "Conferir requisitos"}</span>
+      </div>
+      <div class="alert-box alert-blue"><strong>Fundamentação:</strong> ${esc(res.fundamentacao)}</div>
+      <div class="alert-box alert-amber"><strong>Texto sugerido para protocolo (sem dados pessoais):</strong><br />${esc(res.texto_protocolo_sugerido)}</div>
+      ${renderAlerts(res.alertas, "alert-amber")}
+      ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+    `;
+  } catch (err) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
 }
 
 export async function runAbnt() {
   const out = document.getElementById("abnt-result");
   if (!out) return;
 
-  const { gerarEValidarAbnt } = await loadEngine("abnt");
-  const res = gerarEValidarAbnt({
-    tipo_obra: document.getElementById("abnt-tipo")?.value || "livro",
-    autoria: document.getElementById("abnt-autoria")?.value || "SILVA, Maria",
-    titulo_obra: document.getElementById("abnt-titulo")?.value || "Educação aberta no Brasil",
-    subtitulo: document.getElementById("abnt-subtitulo")?.value || "",
-    local_publicacao: document.getElementById("abnt-local")?.value || "",
-    editora: document.getElementById("abnt-editora")?.value || "",
-    ano_publicacao: document.getElementById("abnt-ano")?.value || "2024",
-    url_acesso: document.getElementById("abnt-url")?.value || "",
-    data_acesso: document.getElementById("abnt-data-acesso")?.value || "",
-    citacao_texto: document.getElementById("abnt-citacao")?.value || "",
-  });
+  try {
+    const { gerarEValidarAbnt } = await loadEngine("abnt");
+    const res = gerarEValidarAbnt({
+      tipo_obra: document.getElementById("abnt-tipo")?.value || "livro",
+      autoria: document.getElementById("abnt-autoria")?.value || "SILVA, Maria",
+      titulo_obra: document.getElementById("abnt-titulo")?.value || "Educação aberta no Brasil",
+      subtitulo: document.getElementById("abnt-subtitulo")?.value || "",
+      local_publicacao: document.getElementById("abnt-local")?.value || "",
+      editora: document.getElementById("abnt-editora")?.value || "",
+      ano_publicacao: document.getElementById("abnt-ano")?.value || "2024",
+      url_acesso: document.getElementById("abnt-url")?.value || "",
+      data_acesso: document.getElementById("abnt-data-acesso")?.value || "",
+      citacao_texto: document.getElementById("abnt-citacao")?.value || "",
+    });
 
-  const citBadge =
-    res.citacao_valida_nbr_10520_2023 === null
-      ? ""
-      : `<span class="badge ${res.citacao_valida_nbr_10520_2023 ? "badge-green" : "badge-amber"}">${res.citacao_valida_nbr_10520_2023 ? "Citação ok (NBR 10520:2023)" : "Ajustes sugeridos na citação"}</span>`;
+    const citBadge =
+      res.citacao_valida_nbr_10520_2023 === null
+        ? ""
+        : `<span class="badge ${res.citacao_valida_nbr_10520_2023 ? "badge-green" : "badge-amber"}">${res.citacao_valida_nbr_10520_2023 ? "Citação ok (NBR 10520:2023)" : "Ajustes sugeridos na citação"}</span>`;
 
-  const ckHtml = res.checklist_tcc_nbr_14724.map((item) => `<li>${esc(item)}</li>`).join("");
+    const ckHtml = res.checklist_tcc_nbr_14724.map((item) => `<li>${esc(item)}</li>`).join("");
 
-  out.innerHTML = `
-    <div class="badges-row" style="margin-bottom:0.75rem">
-      <span class="badge badge-blue">ABNT NBR 6023:2018</span>
-      ${citBadge}
-    </div>
-    <div class="alert-box alert-blue"><strong>Referência formatada:</strong><br />${esc(res.referencia_formatada)}</div>
-    <div class="alert-box alert-blue"><strong>Citação entre parênteses (NBR 10520:2023):</strong> ${esc(res.citacao_parenteses_2023)}</div>
-    ${renderAlerts(res.alertas_citacao, "alert-amber")}
-    <h3 style="margin:0.8rem 0 0.4rem;font-size:0.95rem">Checklist Estrutural TCC (NBR 14724)</h3>
-    <ul style="margin:0;padding-left:1.2rem;font-size:0.88rem">${ckHtml}</ul>
-    ${renderCitations(res.citacoes_legais, res.aviso_legal)}
-  `;
+    out.innerHTML = `
+      <div class="badges-row" style="margin-bottom:0.75rem">
+        <span class="badge badge-blue">ABNT NBR 6023:2018</span>
+        ${citBadge}
+      </div>
+      <div class="alert-box alert-blue"><strong>Referência formatada:</strong><br />${esc(res.referencia_formatada)}</div>
+      <div class="alert-box alert-blue"><strong>Citação entre parênteses (NBR 10520:2023):</strong> ${esc(res.citacao_parenteses_2023)}</div>
+      ${renderAlerts(res.alertas_citacao, "alert-amber")}
+      <h3 style="margin:0.8rem 0 0.4rem;font-size:0.95rem">Checklist Estrutural TCC (NBR 14724)</h3>
+      <ul style="margin:0;padding-left:1.2rem;font-size:0.88rem">${ckHtml}</ul>
+      ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+    `;
+  } catch (err) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
 }
