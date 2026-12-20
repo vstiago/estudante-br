@@ -77,6 +77,11 @@ export function simularFiesFinanceiro(entrada, params) {
   if (params.meta.provisional && params.meta.nota_provisoria) {
     alertas.push(`Parâmetros provisórios (${competencia}): ${params.meta.nota_provisoria}`);
   }
+  if (String(competencia).startsWith("2027")) {
+    alertas.push(
+      "FIES 2027/1: o edital de seleção de candidatos ainda não foi publicado (publicado apenas o Edital MEC/SESu nº 92/2026 de adesão das IES). Acompanhe o Portal Acesso Único.",
+    );
+  }
 
   if (notaMediaEnem !== null && notaMediaEnem < Number(fies.nota_minima_enem_media)) {
     motivos.push(
@@ -230,6 +235,33 @@ export function simularFiesFinanceiro(entrada, params) {
     meses_estimados_quitacao_sem_ipca: mesesQuitacao,
     alertas,
     citacoes_legais: citacoesLegais,
+    passos: [
+      {
+        ordem: 1,
+        canal: "Portal Acesso Único / FiesSeleção",
+        acao: "Conferir o Grupo de Preferência e os parâmetros de teto do curso na inscrição.",
+        documentos_sugeridos: [],
+        url_oficial: "https://acessounico.mec.gov.br/fies",
+      },
+      {
+        ordem: 2,
+        canal: "CPSA da IES e Agente Financeiro (Caixa/BB)",
+        acao: "Validar a inscrição na CPSA dentro do prazo do edital e formalizar o contrato no banco.",
+        documentos_sugeridos: [
+          "Documento de identificação e CPF",
+          "Comprovante de residência e notas do ENEM",
+          "Comprovante do CadÚnico (FIES Social) ou comprovação de renda familiar",
+        ],
+        url_oficial: null,
+      },
+      {
+        ordem: 3,
+        canal: "Agente Financeiro Caixa Econômica Federal (SIFESWeb)",
+        acao: "Para 2ª via de boleto FIES (contratos Caixa), extrato ou renegociação (Desenrola FIES), acesse o Portal SIFESWeb, o App FIES Caixa ou ligue Alô Caixa (4004-0104 capitais / 0800-104-0104 demais localidades).",
+        documentos_sugeridos: [],
+        url_oficial: "https://sifesweb.caixa.gov.br/",
+      },
+    ],
     aviso_legal: AVISO_LEGAL_ACESSO,
   };
 }

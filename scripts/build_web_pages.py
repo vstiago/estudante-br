@@ -70,8 +70,9 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         ),
         og_alt="Simulador SISU Multi-ENEM 2027, Cortes e Indicadores e-MEC — estudante-br",
         legal_summary=(
-            "Edital MEC/SESu nº 86/2026 (Multi-ENEM 2024-2026), Portaria MEC nº 21/2012, "
-            "Nova Lei de Cotas (Lei nº 14.723/2023) e conceitos INEP/SINAES."
+            "Editais MEC/SESu nº 86/2026 (adesão IES) e nº 98/2026 (seleção Multi-ENEM 2024-2026), "
+            "Portaria MEC nº 21/2012, Nova Lei de Cotas (Lei nº 14.723/2023) e "
+            "conceitos INEP/SINAES."
         ),
         faqs=(
             (
@@ -715,7 +716,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         og_alt="Redação ENEM Offline: Grade INEP C1-C5, Nota Zero e SISU — estudante-br",
         legal_summary=(
             "Grade Específica de Correção da Redação do ENEM (INEP / Cartilha do Participante) "
-            "e Edital MEC/SESu nº 86/2026 (eliminação de edição com redação zero no SISU)."
+            "e Edital MEC/SESu nº 98/2026 (eliminação de edição com redação zero no SISU)."
         ),
         faqs=(
             (
@@ -731,7 +732,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             ),
             (
                 "Por que tirar Nota Zero na redação impede participar do SISU Multi-ENEM?",
-                "Pelo Edital MEC nº 86/2026, edições com nota zero na redação são "
+                "Pelo Edital MEC nº 98/2026, edições com nota zero na redação são "
                 "automaticamente descartadas no cálculo da melhor média ponderada entre "
                 "2024, 2025 e 2026.",
             ),

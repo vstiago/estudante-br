@@ -1171,7 +1171,7 @@ const safe = buildSafeCardPayload({{
     "Contato pessoal: aluno@escola.br",
     "UFBA Engenharia Civil: +18.40 pts vs. corte",
   ],
-  legalBasis: "Edital MEC/SESu nº 86/2026",
+  legalBasis: "Edital MEC/SESu nº 98/2026",
   shareUrl: "https://vstiago.github.io/estudante-br/#sisu",
 }});
 assert.equal(safe.ok, true);

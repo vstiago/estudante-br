@@ -149,6 +149,11 @@ export function simularProuniElegibilidade(entrada, params) {
   if (params.meta.provisional && params.meta.nota_provisoria) {
     alertas.push(params.meta.nota_provisoria);
   }
+  if (String(competencia).startsWith("2027")) {
+    alertas.push(
+      "ProUni 2027/1: o edital de seleção de candidatos ainda não foi publicado (publicado apenas o Edital MEC/SESu nº 88/2026 de adesão das IES). Acompanhe o Portal Acesso Único.",
+    );
+  }
 
   return {
     competencia,
@@ -176,6 +181,36 @@ export function simularProuniElegibilidade(entrada, params) {
         norma: "Lei nº 14.350/2022",
         dispositivo: "regras de prioridade, cotas e comprovação",
         url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14350.htm",
+      },
+    ],
+    passos: [
+      {
+        ordem: 1,
+        canal: "Portal INEP / Edital ProUni",
+        acao: `Conferir edição do ENEM aceita: o ProUni utiliza as ${params.prouni.edicoes_enem_aceitas} edições mais recentes (média >= 450 e redação > 0).`,
+        documentos_sugeridos: [],
+        url_oficial: null,
+      },
+      {
+        ordem: 2,
+        canal: "Instituição de Ensino (IES)",
+        acao: "Separar comprovação de renda e escolaridade: histórico do ensino médio, comprovantes de renda do grupo familiar e, se aplicável, laudo PcD ou declaração de vínculo docente público.",
+        documentos_sugeridos: [
+          "Documento de identificação com foto e CPF de todos os membros do grupo familiar",
+          "Comprovante de residência atualizado",
+          "Histórico escolar do Ensino Médio (ou declaração de bolsista integral/parcial)",
+          "Comprovantes de renda do grupo familiar (contracheques, IRPF, extratos ou CadÚnico)",
+          "Laudo médico PcD (preferencialmente com CID, se cota PcD) ou declaração de vínculo docente público",
+          "Termo de autodeclaração étnico-racial (quando concorrer a cotas PPI)",
+        ],
+        url_oficial: null,
+      },
+      {
+        ordem: 3,
+        canal: "Portal Acesso Único (MEC)",
+        acao: "Inscrever-se e acompanhar 1ª e 2ª chamadas, além da manifestação de interesse na Lista de Espera.",
+        documentos_sugeridos: [],
+        url_oficial: "https://acessounico.mec.gov.br/prouni",
       },
     ],
     aviso_legal: AVISO_LEGAL_ACESSO,
