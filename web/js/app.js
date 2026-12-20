@@ -1,4 +1,4 @@
-/** Orquestrador PWA offline do estudante-br (24 módulos sob demanda). */
+/** Orquestrador PWA offline do estudante-br (27 módulos sob demanda). */
 
 import { bindHubSearchShortcuts, createCommandPalette, formatShortcutLabel } from "../vendor/ecobr/eco-shell.js";
 import { ECO_FONT_KEY, initEcoPrefs } from "../vendor/ecobr/prefs.js";

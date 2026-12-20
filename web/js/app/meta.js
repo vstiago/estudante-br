@@ -29,11 +29,14 @@ export const TAB_SLUGS = [
   "basica",
   "escolas",
   "material-escolar",
+  "creche-transporte",
   "estagio",
   "aprendiz",
   "meia-entrada",
+  "acessibilidade-provas",
   "redacao",
   "estudo",
+  "tri-cronograma",
 ];
 
 export const TOOL_META = {
@@ -56,11 +59,14 @@ export const TOOL_META = {
   basica: { title: "Corte Etário (31/03), Vaga, AEE/Inclusão & Lei 15.100", category: "Educação Básica", showIcs: false, keywords: ["creche", "pre escola", "aee", "celular", "idade"] },
   escolas: { title: "Buscador de Escolas Básicas por UF (Censo Escolar + IDEB)", category: "Educação Básica", showIcs: false, keywords: ["ideb", "censo escolar", "aee", "municipio", "inep"] },
   "material-escolar": { title: "Auditor de Material Escolar (12.886) & Escola Privada (9.870)", category: "Educação Básica", showIcs: false, keywords: ["lista material", "mensalidade", "reajuste", "procon"] },
+  "creche-transporte": { title: "Creche (Tema 548 STF), Transporte (PNATE) & Merenda (PNAE)", category: "Educação Básica", showIcs: false, keywords: ["creche", "fila", "pnate", "transporte escolar", "pnae", "merenda", "tema 548"] },
   estagio: { title: "Lei do Estágio (11.788/2008): Jornada, Recesso & Fraude CLT", category: "Estágio & Direitos", showIcs: false, keywords: ["bolsa auxilio", "recesso", "clt", "carga horaria", "tce"] },
   aprendiz: { title: "Jovem Aprendiz (CLT 428–433): Piso, FGTS 2% & BPC/PBF", category: "Estágio & Direitos", showIcs: false, keywords: ["fgts", "bpc", "bolsa familia", "salario minimo", "clt"] },
   "meia-entrada": { title: "Meia-Entrada (CIE/DNE), ID Jovem & Passe Livre por UF", category: "Estágio & Direitos", showIcs: false, keywords: ["cie", "dne", "id jovem", "transporte", "carteirinha"] },
+  "acessibilidade-provas": { title: "Acessibilidade em Provas (ENEM, Vestibulares & Concursos)", category: "Estágio & Direitos", showIcs: false, keywords: ["atendimento especializado", "tempo adicional", "lactante", "sabatista", "libras", "braille", "tdah", "lbi"] },
   redacao: { title: "Redação ENEM (Grade INEP & SISU)", category: "Estudo & Redação", showIcs: true, keywords: ["competencias", "c5", "nota zero", "nota mil", "enem"] },
   estudo: { title: "Simulado Offline, Caderno de Erros & Revisão Inteligente", category: "Estudo & Redação", showIcs: true, keywords: ["questoes", "sm2", "flashcards", "pack", "simulado"] },
+  "tri-cronograma": { title: "Estimador TRI (Acertos -> Faixa) & Cronograma .ics", category: "Estudo & Redação", showIcs: true, keywords: ["tri", "acertos", "enem", "cronograma", "ics", "plano de estudo", "sm2"] },
 };
 
 export const TRIAGE_GUIDES = {
@@ -101,9 +107,10 @@ export const TRIAGE_GUIDES = {
     summary: "Para direitos na Educação Básica (Infantil, Fundamental e Médio):",
     tools: [
       { slug: "basica", label: "1. Corte 31/03, Vaga, AEE & Celular" },
-      { slug: "frequencia", label: "2. Frequência 60/75/80% (Pé-de-Meia)" },
-      { slug: "material-escolar", label: "3. Auditar Material & Escola Privada" },
-      { slug: "escolas", label: "4. Buscar Escolas com AEE/IDEB na UF" },
+      { slug: "creche-transporte", label: "2. Creche (Tema 548), PNATE & Merenda" },
+      { slug: "frequencia", label: "3. Frequência 60/75/80% (Pé-de-Meia)" },
+      { slug: "material-escolar", label: "4. Auditar Material & Escola Privada" },
+      { slug: "escolas", label: "5. Buscar Escolas com AEE/IDEB na UF" },
     ],
   },
   trabalho: {
@@ -112,14 +119,16 @@ export const TRIAGE_GUIDES = {
       { slug: "estagio", label: "1. Lei do Estágio & Fraude CLT" },
       { slug: "aprendiz", label: "2. Jovem Aprendiz (FGTS 2% & BPC)" },
       { slug: "meia-entrada", label: "3. Meia-Entrada CIE, ID Jovem & Passe" },
+      { slug: "acessibilidade-provas", label: "4. Acessibilidade em Provas (ENEM/Concursos)" },
     ],
   },
   estudo: {
     summary: "Para treino offline rumo ao ENEM, ENCCEJA ou Vestibulinho sem enviar dados:",
     tools: [
-      { slug: "redacao", label: "1. Avaliar Redação ENEM (INEP + SISU)" },
-      { slug: "estudo", label: "2. Fazer Simulado e Revisão Inteligente" },
-      { slug: "sisu", label: "3. Projetar Nota no Simulador SISU" },
+      { slug: "tri-cronograma", label: "1. Estimar Faixa TRI & Cronograma .ics" },
+      { slug: "redacao", label: "2. Avaliar Redação ENEM (INEP + SISU)" },
+      { slug: "estudo", label: "3. Fazer Simulado e Revisão Inteligente" },
+      { slug: "sisu", label: "4. Projetar Nota no Simulador SISU" },
     ],
   },
 };

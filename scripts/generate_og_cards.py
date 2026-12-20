@@ -272,6 +272,33 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
         ),
         "pills": ["Algoritmo SM-2", "Caderno de Erros", "Salvo no Aparelho"],
     },
+    "creche-transporte": {
+        "category": "Educação Básica",
+        "headline": "Creche (Tema 548 STF), Transporte & Merenda",
+        "subtitle": (
+            "Direito imediato a vaga em creche/pré-escola (Tema 548 STF), transporte "
+            "escolar gratuito (PNATE) e alimentação adaptada (PNAE) com protocolo pronto."
+        ),
+        "pills": ["STF Tema 548", "PNATE (>= 2 km/Rural)", "PNAE Adaptado"],
+    },
+    "acessibilidade-provas": {
+        "category": "Estágio & Direitos",
+        "headline": "Acessibilidade em Provas & Atendimento Especial",
+        "subtitle": (
+            "Consulte recursos garantidos (LBI, lactantes Lei 13.872 e sabatistas Lei "
+            "13.796), checklist documental e minuta de recurso para ENEM e concursos."
+        ),
+        "pills": ["LBI / Tempo +60 min", "Lactante & Sabatista", "Minuta de Recurso"],
+    },
+    "tri-cronograma": {
+        "category": "Estudo & Redação",
+        "headline": "Estimador TRI (ENEM) & Cronograma .ics",
+        "subtitle": (
+            "Estime sua faixa histórica de nota TRI por acertos, calcule a média "
+            "ponderada do curso e baixe seu cronograma semanal com revisão SM-2 em .ics."
+        ),
+        "pills": ["Faixa Min/Med/Máx", "Pesos do Curso", "Exportação .ics"],
+    },
 }
 
 

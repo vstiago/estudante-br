@@ -1178,3 +1178,69 @@ export function renderEstudoPacotesStage(app, stage) {
     });
   });
 }
+
+export async function runTriCronograma(app) {
+  const out = document.getElementById("tri-cronograma-result");
+  if (!out || !app.paramsData?.tri_enem_faixas) return;
+
+  const { estimarTriECronograma } = await loadEngine("tri-cronograma");
+  const res = estimarTriECronograma(
+    {
+      acertos_lc: document.getElementById("tri-acertos-lc")?.value || "30",
+      acertos_ch: document.getElementById("tri-acertos-ch")?.value || "30",
+      acertos_cn: document.getElementById("tri-acertos-cn")?.value || "25",
+      acertos_mt: document.getElementById("tri-acertos-mt")?.value || "30",
+      nota_redacao_estimada: document.getElementById("tri-redacao")?.value || "800",
+      peso_lc: document.getElementById("tri-peso-lc")?.value || "1",
+      peso_ch: document.getElementById("tri-peso-ch")?.value || "1",
+      peso_cn: document.getElementById("tri-peso-cn")?.value || "1",
+      peso_mt: document.getElementById("tri-peso-mt")?.value || "1",
+      peso_redacao: document.getElementById("tri-peso-red")?.value || "1",
+      horas_estudo_semana: document.getElementById("tri-horas")?.value || "15",
+      semanas_ate_prova: document.getElementById("tri-semanas")?.value || "20",
+    },
+    app.paramsData.tri_enem_faixas,
+  );
+
+  const areaRows = res.faixas_areas
+    .map(
+      (a) =>
+        `<tr><td>${esc(a.area)}</td><td>${a.acertos}/45</td><td>${a.tri_min.toFixed(1)}</td><td><strong>${a.tri_mediana.toFixed(1)}</strong></td><td>${a.tri_max.toFixed(1)}</td></tr>`,
+    )
+    .join("");
+  const cronRows = res.cronograma_semanal
+    .map(
+      (b) =>
+        `<tr><td>${esc(b.dia_sugerido)}</td><td>${esc(b.disciplina)}</td><td><strong>${b.horas_semana.toFixed(2)}h</strong></td></tr>`,
+    )
+    .join("");
+
+  out.innerHTML = `
+    <div class="kpi-strip">
+      <div class="kpi-box"><div class="kpi-label">Média mínima</div><div class="kpi-val">${res.media_ponderada_min.toFixed(1)}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Média mediana</div><div class="kpi-val">${res.media_ponderada_mediana.toFixed(1)}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Média máxima</div><div class="kpi-val">${res.media_ponderada_max.toFixed(1)}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Revisão SM-2/sem</div><div class="kpi-val">${res.horas_revisao_sm2.toFixed(2)}h</div></div>
+    </div>
+    <div style="margin-bottom:0.75rem"><button type="button" id="btn-download-tri-ics" class="btn btn-sm">Baixar cronograma (.ics)</button></div>
+    <div class="table-scroll" style="margin-bottom:0.75rem">
+      <table class="data-table"><thead><tr><th>Área</th><th>Acertos</th><th>Mín.</th><th>Mediana</th><th>Máx.</th></tr></thead><tbody>${areaRows}</tbody></table>
+    </div>
+    <h3 style="margin:0.8rem 0 0.4rem;font-size:0.95rem">Cronograma semanal ponderado</h3>
+    <div class="table-scroll" style="margin-bottom:0.75rem">
+      <table class="data-table"><thead><tr><th>Dia</th><th>Bloco</th><th>Horas/semana</th></tr></thead><tbody>${cronRows}</tbody></table>
+    </div>
+    ${renderAlerts(res.alertas, "alert-amber")}
+    ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+  `;
+
+  out.querySelector("#btn-download-tri-ics")?.addEventListener("click", () => {
+    const blob = new Blob([res.ics_conteudo], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "cronograma-enem-estudante-br.ics";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+}

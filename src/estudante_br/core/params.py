@@ -686,6 +686,42 @@ def load_sucupira_ppgs() -> SucupiraPpgsData:
     return SucupiraPpgsData.model_validate(tomllib.loads(raw))
 
 
+class TriMetaToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    atualizacao: str
+    edicoes_referencia: str
+    nota: str
+
+
+class TriPontoToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    acertos: int
+    lc: list[Decimal]
+    ch: list[Decimal]
+    cn: list[Decimal]
+    mt: list[Decimal]
+
+
+class TriEnemFaixasData(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    meta: TriMetaToml
+    pontos: list[TriPontoToml]
+
+
+@lru_cache(maxsize=1)
+def load_tri_enem_faixas() -> TriEnemFaixasData:
+    """Carrega marcos históricos de referência Acertos -> Faixa TRI (ENEM/INEP)."""
+    raw = (
+        resources.files("estudante_br.data")
+        .joinpath("tri_enem_faixas.toml")
+        .read_text(encoding="utf-8")
+    )
+    return TriEnemFaixasData.model_validate(tomllib.loads(raw))
+
+
 __all__ = [
     "AprendizParams",
     "BasicaParams",
@@ -734,6 +770,9 @@ __all__ = [
     "SucupiraPpgToml",
     "SucupiraPpgsData",
     "TecnicoParams",
+    "TriEnemFaixasData",
+    "TriMetaToml",
+    "TriPontoToml",
     "VestibulinhosData",
     "list_competencias",
     "load_certificadoras_enem",
@@ -745,6 +784,7 @@ __all__ = [
     "load_passe_livre_guia",
     "load_seriados_regras",
     "load_sucupira_ppgs",
+    "load_tri_enem_faixas",
     "load_vestibulinhos_guia",
     "teto_em_sm",
 ]

@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+from estudante_br.basica.creche_transporte import (
+    CrecheTransporteInput,
+    CrecheTransporteResult,
+    ZonaResidencia,
+    avaliar_creche_transporte_merenda,
+)
 from estudante_br.basica.escola_privada import (
     EscolaPrivadaInput,
     EscolaPrivadaResult,
@@ -63,6 +69,8 @@ __all__ = [
     "AfastamentoLegalResult",
     "CorteEtarioInput",
     "CorteEtarioResult",
+    "CrecheTransporteInput",
+    "CrecheTransporteResult",
     "EscolaBasicaItem",
     "EscolaPrivadaInput",
     "EscolaPrivadaResult",
@@ -94,7 +102,9 @@ __all__ = [
     "StatusItemMaterial",
     "TipoEscola",
     "UnidadeFrequencia",
+    "ZonaResidencia",
     "auditar_lista_material",
+    "avaliar_creche_transporte_merenda",
     "avaliar_frequencia_multi_regra",
     "buscar_escolas_basica",
     "buscar_escolas_com_catalogo",

@@ -776,6 +776,71 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             ),
         ),
     ),
+    ToolPageSpec(
+        slug="creche-transporte",
+        short_title="Creche (Tema 548 STF), Transporte (PNATE) & Merenda (PNAE)",
+        category="Educação Básica",
+        title="Vaga em Creche (Tema 548 STF), Transporte PNATE e Merenda PNAE - estudante-br",
+        description=(
+            "Consulte o direito imediato a vaga em creche e pré-escola (STF Tema 548), "
+            "transporte escolar gratuito (LDB/PNATE) e merenda adaptada (PNAE)."
+        ),
+        og_alt="Creche (Tema 548 STF), Transporte PNATE e Merenda PNAE - estudante-br",
+        legal_summary=(
+            "STF Tema 548 (RE 1.008.166), LDB art. 4º VIII (PNATE) e Leis nº 11.947/2009 "
+            "e nº 12.982/2014 (PNAE / alimentação adaptada)."
+        ),
+        faqs=(
+            (
+                "A prefeitura pode negar vaga em creche alegando falta de verba ou fila?",
+                "Não. No Tema 548 (RE 1.008.166), o STF fixou que o poder público tem dever "
+                "constitucional imediato de assegurar vaga em creche e pré-escola.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="acessibilidade-provas",
+        short_title="Acessibilidade em Provas (ENEM, Vestibulares & Concursos)",
+        category="Estágio & Direitos",
+        title="Atendimento Especializado e Acessibilidade em Provas - estudante-br",
+        description=(
+            "Verifique recursos de acessibilidade (tempo adicional, Libras, Braille, "
+            "lactante, sabatista e nome social), checklist e minuta de recurso offline."
+        ),
+        og_alt="Acessibilidade em Provas (LBI, Lactante, Sabatista) - estudante-br",
+        legal_summary=(
+            "LBI (Lei nº 13.146/2015), Lei nº 13.872/2019 (lactantes), "
+            "Lei nº 13.796/2019 (guarda religiosa) e Decreto nº 8.727/2016 (nome social)."
+        ),
+        faqs=(
+            (
+                "Lactantes têm compensação do tempo de amamentação na prova?",
+                "Sim. A Lei nº 13.872/2019 assegura amamentação a cada 2 horas por até "
+                "30 minutos com compensação integral do tempo ao final do exame.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="tri-cronograma",
+        short_title="Estimador TRI (ENEM) & Cronograma Semanal .ics",
+        category="Estudo & Redação",
+        title="Estimador TRI por Acertos e Cronograma Semanal .ics - estudante-br",
+        description=(
+            "Estime faixas históricas TRI (mínima, mediana e máxima) por acertos no ENEM, "
+            "calcule média ponderada e exporte seu cronograma semanal com SM-2 em .ics."
+        ),
+        og_alt="Estimador TRI do ENEM e Cronograma .ics - estudante-br",
+        legal_summary=(
+            "Faixas históricas interpoladas com base nos Microdados Públicos do ENEM (INEP)."
+        ),
+        faqs=(
+            (
+                "A estimativa TRI garante minha nota exata no ENEM?",
+                "Não. A TRI depende da coerência pedagógica e dificuldade dos itens de cada "
+                "edição; a ferramenta exibe faixas históricas de referência para planejamento.",
+            ),
+        ),
+    ),
 )
 
 

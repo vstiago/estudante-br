@@ -20,6 +20,7 @@ from estudante_br.core.params import (
     load_passe_livre_guia,
     load_seriados_regras,
     load_sucupira_ppgs,
+    load_tri_enem_faixas,
     load_vestibulinhos_guia,
 )
 from estudante_br.estudo.packs import build_demo_calibration_pack, serialize_pack_gz
@@ -58,6 +59,7 @@ def build_params_payload(root: Path = ROOT) -> dict[str, Any]:
         "seriados_regras": load_seriados_regras().model_dump(mode="json"),
         "olimpiadas_vagas": load_olimpiadas_vagas().model_dump(mode="json"),
         "sucupira_ppgs": load_sucupira_ppgs().model_dump(mode="json"),
+        "tri_enem_faixas": load_tri_enem_faixas().model_dump(mode="json"),
         "catalogo_manifest": catalogo_manifest,
         "tecnico_manifest": tecnico_manifest,
         "escolas_manifest": escolas_manifest,

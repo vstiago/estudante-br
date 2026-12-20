@@ -140,3 +140,33 @@ export async function runMeiaEntrada(app) {
     ${renderCitations(res.citacoes_legais, res.aviso_legal)}
   `;
 }
+
+export async function runAcessibilidadeProvas() {
+  const out = document.getElementById("acessibilidade-provas-result");
+  if (!out) return;
+
+  const { consultarAcessibilidadeProvas } = await loadEngine("acessibilidade-provas");
+  const condicoes = [...document.querySelectorAll("[data-acess-cond]:checked")].map((el) =>
+    el.getAttribute("data-acess-cond"),
+  );
+  const res = consultarAcessibilidadeProvas({
+    exame: document.getElementById("acess-exame")?.value || "enem",
+    condicoes,
+    teve_pedido_indeferido: document.getElementById("acess-indeferido")?.checked ?? false,
+  });
+
+  const recHtml = res.recursos_garantidos.map((r) => `<li>${esc(r)}</li>`).join("");
+  const docHtml = res.checklist_documental_anonimo.map((d) => `<li>${esc(d)}</li>`).join("");
+
+  out.innerHTML = `
+    <div class="kpi-strip">
+      <div class="kpi-box"><div class="kpi-label">Recursos identificados</div><div class="kpi-val">${res.recursos_garantidos.length}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Itens de checklist</div><div class="kpi-val">${res.checklist_documental_anonimo.length}</div></div>
+    </div>
+    ${recHtml ? `<h3 style="margin:0.6rem 0 0.3rem;font-size:0.95rem">Recursos garantidos</h3><ul style="margin:0 0 0.6rem;padding-left:1.2rem;font-size:0.88rem">${recHtml}</ul>` : ""}
+    ${docHtml ? `<h3 style="margin:0.6rem 0 0.3rem;font-size:0.95rem">Checklist documental</h3><ul style="margin:0 0 0.6rem;padding-left:1.2rem;font-size:0.88rem">${docHtml}</ul>` : ""}
+    <div class="alert-box alert-amber"><strong>Texto sugerido para recurso (sem dados pessoais):</strong><br />${esc(res.texto_recurso_administrativo)}</div>
+    ${renderAlerts(res.alertas, "alert-amber")}
+    ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+  `;
+}
