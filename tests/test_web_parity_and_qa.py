@@ -1033,7 +1033,14 @@ assert.ok(
     ics.includes("BEGIN:VEVENT") &&
     ics.includes("END:VCALENDAR"),
 );
-assert.ok(ics.includes("20270118"));
+assert.ok(ics.includes("DTSTART;VALUE=DATE:20270118"));
+assert.ok(ics.includes("DTEND;VALUE=DATE:20270119"));
+assert.ok(ics.includes("DTSTART;VALUE=DATE:20270119"));
+assert.ok(ics.includes("DTEND;VALUE=DATE:20270124"));
+assert.ok(ics.includes("DTSTART;VALUE=DATE:20270129"));
+assert.ok(ics.includes("DTEND;VALUE=DATE:20270130"));
+assert.ok(ics.includes("DTEND;VALUE=DATE:20270203"));
+assert.ok(ics.includes("Edital MEC/SESu nº 98/2026"));
 
 // 5. webmcp.js 24 read-only tools + PII guard + real execution
 assert.ok(containsPiiInInput({{ cpf: "12345678901" }}) !== null);

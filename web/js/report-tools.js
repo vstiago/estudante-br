@@ -474,16 +474,32 @@ export function buildEstudanteCalendarIcs({ year = 2027 } = {}) {
     {
       uid: `enem-resultado-${y}@estudante-br`,
       date: `${y}-01-18`,
-      summary: `Divulgação prevista/confirmada ENEM ${y - 1}`,
+      summary: `Divulgação oficial do resultado do ENEM ${y - 1}`,
       description:
-        "Resultado das notas do ENEM. No SISU 2027, o sistema considera automaticamente a melhor média elegível entre 2024, 2025 e 2026 (exceto treineiro ou redação zero).",
+        "Resultado das notas do ENEM. No SISU 2027 (Edital MEC/SESu nº 98/2026), o sistema considera automaticamente a melhor média ponderada elegível entre 2024, 2025 e 2026 (exceto treineiro ou redação zero).",
     },
     {
-      uid: `sisu-janela-${y}@estudante-br`,
-      date: `${y}-01-22`,
-      summary: `Janela prevista: Inscrições SISU ${y}`,
+      uid: `sisu-inscricoes-${y}@estudante-br`,
+      date: `${y}-01-19`,
+      endDate: `${y}-01-23`,
+      summary: `Inscrições SISU ${y} (19 a 23/01 — até 23h59 BRT)`,
       description:
-        "Acompanhe o Portal Acesso Único (MEC) para datas oficiais, pesos por curso e regras de cota (Lei 14.723/2023).",
+        "Edital MEC/SESu nº 98/2026: inscrição gratuita no Portal Acesso Único (acessounico.mec.gov.br/sisu) com conta Gov.br, até 2 opções de curso e reserva de vagas pela Lei de Cotas (Lei nº 14.723/2023).",
+    },
+    {
+      uid: `sisu-chamada-regular-${y}@estudante-br`,
+      date: `${y}-01-29`,
+      summary: `Resultado da Chamada Regular SISU ${y}`,
+      description:
+        "Chamada única do SISU 2027 (Edital MEC/SESu nº 98/2026). Acompanhe o edital próprio da instituição selecionada para prazos, matrícula e comprovação documental.",
+    },
+    {
+      uid: `sisu-lista-espera-${y}@estudante-br`,
+      date: `${y}-01-29`,
+      endDate: `${y}-02-02`,
+      summary: `Lista de Espera SISU ${y} (29/01 a 02/02 — até 23h59 BRT)`,
+      description:
+        "Manifestação para apenas 1 opção no Portal Acesso Único, exclusiva para quem NÃO foi selecionado na chamada regular em nenhuma das duas opções (Edital MEC/SESu nº 98/2026).",
     },
     {
       uid: `prouni-fies-janela-${y}@estudante-br`,
@@ -534,7 +550,7 @@ export function buildEstudanteCalendarIcs({ year = 2027 } = {}) {
 
   for (const ev of events) {
     const startCompact = ev.date.replace(/-/g, "");
-    const endCompact = addOneDayIso(ev.date).replace(/-/g, "");
+    const endCompact = addOneDayIso(ev.endDate || ev.date).replace(/-/g, "");
     lines.push("BEGIN:VEVENT");
     lines.push(`UID:${ev.uid}`);
     lines.push(`DTSTAMP:${dtStamp}`);
