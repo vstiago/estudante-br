@@ -32,40 +32,44 @@ def compile_sucupira_csv(
     str_idx: dict[str, int] = {}
     records: list[list[int]] = []
 
-    raw_text = csv_path.read_text(encoding="utf-8-sig")
-    delimiter = (
-        ";" if raw_text.splitlines()[0].count(";") >= raw_text.splitlines()[0].count(",") else ","
-    )
-    reader = csv.DictReader(raw_text.splitlines(), delimiter=delimiter)
+    with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
+        header = fh.readline()
+        if not header.strip():
+            raise ValueError(f"Arquivo CSV vazio ou sem cabeçalho: {csv_path}")
+        delimiter = ";" if header.count(";") >= header.count(",") else ","
+        fh.seek(0)
+        reader = csv.DictReader(fh, delimiter=delimiter)
 
-    for row in reader:
-        norm = {k.strip().upper(): (v or "").strip() for k, v in row.items() if k}
-        codigo = norm.get("CD_PROGRAMA_IES") or norm.get("CODIGO") or ""
-        nome = norm.get("NM_PROGRAMA_IES") or norm.get("NOME_PPG") or ""
-        ies = norm.get("SG_ENTIDADE_ENSINO") or norm.get("IES_SIGLA") or ""
-        uf = norm.get("SG_UF_PROGRAMA") or norm.get("UF") or ""
-        municipio = norm.get("NM_MUNICIPIO_PROGRAMA_IES") or norm.get("MUNICIPIO") or ""
-        grande_area = norm.get("NM_GRANDE_AREA_CONHECIMENTO") or norm.get("GRANDE_AREA") or ""
-        area = norm.get("NM_AREA_AVALIACAO") or norm.get("AREA_AVALIACAO") or ""
-        conceito_raw = norm.get("CD_CONCEITO_PROGRAMA") or norm.get("CONCEITO_CAPES") or "3"
-        try:
-            conceito = int(conceito_raw)
-        except ValueError:
-            conceito = 3
-        if not codigo or not nome:
-            continue
-        records.append(
-            [
-                _intern(strings, str_idx, codigo),
-                _intern(strings, str_idx, nome),
-                _intern(strings, str_idx, ies),
-                _intern(strings, str_idx, uf.upper()),
-                _intern(strings, str_idx, municipio),
-                _intern(strings, str_idx, grande_area),
-                _intern(strings, str_idx, area),
-                conceito,
-            ]
-        )
+        for row in reader:
+            norm = {k.strip().upper(): (v or "").strip() for k, v in row.items() if k}
+            codigo = norm.get("CD_PROGRAMA_IES") or norm.get("CODIGO") or ""
+            nome = norm.get("NM_PROGRAMA_IES") or norm.get("NOME_PPG") or ""
+            ies = norm.get("SG_ENTIDADE_ENSINO") or norm.get("IES_SIGLA") or ""
+            uf = norm.get("SG_UF_PROGRAMA") or norm.get("UF") or ""
+            municipio = norm.get("NM_MUNICIPIO_PROGRAMA_IES") or norm.get("MUNICIPIO") or ""
+            grande_area = norm.get("NM_GRANDE_AREA_CONHECIMENTO") or norm.get("GRANDE_AREA") or ""
+            area = norm.get("NM_AREA_AVALIACAO") or norm.get("AREA_AVALIACAO") or ""
+            conceito_raw = norm.get("CD_CONCEITO_PROGRAMA") or norm.get("CONCEITO_CAPES") or ""
+            try:
+                conceito = int(conceito_raw)
+            except ValueError:
+                continue
+            if not (3 <= conceito <= 7):
+                continue
+            if not codigo or not nome:
+                continue
+            records.append(
+                [
+                    _intern(strings, str_idx, codigo),
+                    _intern(strings, str_idx, nome),
+                    _intern(strings, str_idx, ies),
+                    _intern(strings, str_idx, uf.upper()),
+                    _intern(strings, str_idx, municipio),
+                    _intern(strings, str_idx, grande_area),
+                    _intern(strings, str_idx, area),
+                    conceito,
+                ]
+            )
 
     payload = {
         "schema": "sucupira-ppg-v1",

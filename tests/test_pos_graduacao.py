@@ -149,3 +149,68 @@ console.log(JSON.stringify({
 
     assert js["suc"]["total_encontrados"] == suc_py.total_encontrados
     assert [p["codigo"] for p in js["suc"]["ppgs"]] == [p.codigo for p in suc_py.ppgs]
+
+
+def test_wbs17_review_regressions(tmp_path: Path) -> None:
+    import json
+    import subprocess
+
+    from etl.compile_sucupira_catalog import compile_sucupira_csv
+
+    empty_csv = tmp_path / "empty.csv"
+    empty_csv.write_text("", encoding="utf-8")
+    with pytest.raises(ValueError, match="vazio"):
+        compile_sucupira_csv(empty_csv, tmp_path / "out.json.gz", tmp_path / "man.json")
+
+    bolsa_nenhuma = avaliar_pos_graduacao_bolsas(
+        PosBolsasInput(nivel="mestrado", atividade_remunerada="nenhuma")
+    )
+    assert "acúmulo" not in bolsa_nenhuma.texto_protocolo_sugerido.lower()
+
+    suc_fold = consultar_catalogo_sucupira(SucupiraConsultaInput(area_busca="computacao"))
+    assert suc_fold.total_encontrados >= 1
+
+    root = Path(__file__).resolve().parent.parent
+    params_data = json.loads((root / "web" / "data" / "params.json").read_text(encoding="utf-8"))
+    payload = json.dumps(
+        {
+            "params": params_data["parametros"]["2026-12"],
+            "sucupira_ppgs": params_data["sucupira_ppgs"],
+        }
+    )
+    script = """
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { avaliarPosGraduacaoBolsas, consultarCatalogoSucupira } from './web/js/pos-graduacao.js';
+
+const d = JSON.parse(fs.readFileSync(0, 'utf8'));
+assert.throws(() => avaliarPosGraduacaoBolsas(
+  {
+    nivel: 'mestrado',
+    maternidade_paternidade_adocao: true,
+    data_fim_bolsa_atual: '2026-02-31',
+  },
+  d.params,
+));
+const b = avaliarPosGraduacaoBolsas(
+  { nivel: 'mestrado', atividade_remunerada: 'nenhuma' },
+  d.params,
+);
+assert.ok(!b.texto_protocolo_sugerido.toLowerCase().includes('acúmulo'));
+assert.throws(() => consultarCatalogoSucupira(
+  { conceito_minimo: Number.NaN },
+  d.sucupira_ppgs,
+));
+const sf = consultarCatalogoSucupira({ area_busca: 'computacao' }, d.sucupira_ppgs);
+assert.ok(sf.total_encontrados >= 1);
+console.log('OK');
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        cwd=root,
+        input=payload,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert proc.stdout.strip() == "OK"

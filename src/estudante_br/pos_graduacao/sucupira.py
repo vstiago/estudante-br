@@ -56,12 +56,22 @@ class SucupiraConsultaResult(BaseModel):
     aviso_legal: str
 
 
+def _fold(text: str) -> str:
+    import unicodedata
+
+    return (
+        unicodedata.normalize("NFKD", text.strip().upper())
+        .encode("ascii", "ignore")
+        .decode("ascii")
+    )
+
+
 def consultar_catalogo_sucupira(inp: SucupiraConsultaInput) -> SucupiraConsultaResult:
     """Filtra PPGs de referência por UF, área, termo, modalidade e conceito CAPES (3-7)."""
     data = load_sucupira_ppgs()
     uf_f = inp.uf.strip().upper() if inp.uf else None
-    area_f = inp.area_busca.strip().lower() if inp.area_busca else None
-    termo_f = inp.termo_busca.strip().lower() if inp.termo_busca else None
+    area_f = _fold(inp.area_busca) if inp.area_busca else None
+    termo_f = _fold(inp.termo_busca) if inp.termo_busca else None
 
     encontrados: list[SucupiraPpgItem] = []
     for p in data.ppgs:
@@ -71,17 +81,13 @@ def consultar_catalogo_sucupira(inp: SucupiraConsultaInput) -> SucupiraConsultaR
             continue
         if inp.modalidade != "todas" and inp.modalidade not in p.modalidades:
             continue
-        if (
-            area_f
-            and area_f not in p.grande_area.lower()
-            and area_f not in p.area_avaliacao.lower()
-        ):
+        if area_f and area_f not in _fold(p.grande_area) and area_f not in _fold(p.area_avaliacao):
             continue
         if (
             termo_f
-            and termo_f not in p.nome_ppg.lower()
-            and termo_f not in p.ies_sigla.lower()
-            and termo_f not in p.municipio.lower()
+            and termo_f not in _fold(p.nome_ppg)
+            and termo_f not in _fold(p.ies_sigla)
+            and termo_f not in _fold(p.municipio)
         ):
             continue
         encontrados.append(
@@ -100,7 +106,13 @@ def consultar_catalogo_sucupira(inp: SucupiraConsultaInput) -> SucupiraConsultaR
         )
 
     encontrados.sort(
-        key=lambda item: (-item.conceito_capes, item.uf, item.ies_sigla, item.nome_ppg)
+        key=lambda item: (
+            -item.conceito_capes,
+            item.uf,
+            item.ies_sigla,
+            item.nome_ppg,
+            item.codigo,
+        )
     )
 
     alertas: list[str] = []

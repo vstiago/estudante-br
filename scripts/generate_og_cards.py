@@ -157,7 +157,7 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
     },
     "pos-graduacao": {
         "category": "Ensino Superior",
-        "headline": "Pós-Graduação: CAPES/CNPq & Sucupira",
+        "headline": "Pós-Graduação: CAPES, CNPq e Sucupira",
         "subtitle": (
             "Acúmulo de bolsas (Port. CAPES 133/2023), prorrogação parental de "
             "180 dias (Lei 14.925/2024) e catálogo Sucupira de PPGs (conceitos 3-7)."

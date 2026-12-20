@@ -135,8 +135,13 @@ def avaliar_pos_graduacao_bolsas(inp: PosBolsasInput) -> PosBolsasResult:
 
     if inp.maternidade_paternidade_adocao:
         protocolo = (
-            "Solicito a prorrogação mínima de 180 dias no prazo de conclusão/defesa e na "
-            "vigência da bolsa de pesquisa, com fundamento na Lei nº 14.925/2024."
+            f"Solicito a prorrogação mínima de {dias_prorrog} dias no prazo de conclusão/defesa "
+            "e na vigência da bolsa de pesquisa, com fundamento na Lei nº 14.925/2024."
+        )
+    elif inp.atividade_remunerada == "nenhuma":
+        protocolo = (
+            "Solicito a manutenção regular da bolsa de pesquisa e confirmação dos prazos de "
+            "vigência/defesa junto à secretaria do PPG."
         )
     else:
         protocolo = (

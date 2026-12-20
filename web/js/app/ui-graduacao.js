@@ -2,6 +2,7 @@
  * Controladores de interface para Vida Universitária (CR/IRA, ACC/Extensão, IES Privada e ABNT).
  */
 
+import { formatBRL } from "../money.js";
 import { loadEngine } from "./loaders.js";
 import { esc, renderAlerts, renderCitations } from "./meta.js";
 
@@ -191,61 +192,67 @@ export async function runPosGraduacao(app) {
   const out = document.getElementById("pos-graduacao-result");
   if (!out || !app.paramsData) return;
 
-  const { avaliarPosGraduacaoBolsas, consultarCatalogoSucupira } = await loadEngine(
-    "pos-graduacao",
-  );
-  const { formatBRL } = await import("../money.js");
+  try {
+    const { avaliarPosGraduacaoBolsas, consultarCatalogoSucupira } = await loadEngine(
+      "pos-graduacao",
+    );
 
-  const bolsaRes = avaliarPosGraduacaoBolsas(
-    {
-      nivel: document.getElementById("pos-nivel")?.value || "mestrado",
-      orgao_fomento: document.getElementById("pos-orgao-fomento")?.value || "capes_ds",
-      atividade_remunerada: document.getElementById("pos-atividade")?.value || "nenhuma",
-      anuencia_orientador_ppg: document.getElementById("pos-anuencia")?.checked ?? true,
-      maternidade_paternidade_adocao: document.getElementById("pos-parental")?.checked ?? false,
-      data_fim_bolsa_atual: document.getElementById("pos-fim-bolsa")?.value || "",
-      data_limite_defesa_atual: document.getElementById("pos-fim-defesa")?.value || "",
-    },
-    app.getActiveParams(),
-  );
+    const bolsaRes = avaliarPosGraduacaoBolsas(
+      {
+        nivel: document.getElementById("pos-nivel")?.value || "mestrado",
+        orgao_fomento: document.getElementById("pos-orgao-fomento")?.value || "capes_ds",
+        atividade_remunerada: document.getElementById("pos-atividade")?.value || "nenhuma",
+        anuencia_orientador_ppg: document.getElementById("pos-anuencia")?.checked ?? true,
+        maternidade_paternidade_adocao: document.getElementById("pos-parental")?.checked ?? false,
+        data_fim_bolsa_atual: document.getElementById("pos-fim-bolsa")?.value || "",
+        data_limite_defesa_atual: document.getElementById("pos-fim-defesa")?.value || "",
+      },
+      app.getActiveParams(),
+    );
 
-  const sucRes = consultarCatalogoSucupira(
-    {
-      uf: document.getElementById("pos-suc-uf")?.value || "",
-      area_busca: document.getElementById("pos-suc-area")?.value || "",
-      termo_busca: document.getElementById("pos-suc-termo")?.value || "",
-      modalidade: document.getElementById("pos-suc-mod")?.value || "todas",
-      conceito_minimo: document.getElementById("pos-suc-conc")?.value || "3",
-    },
-    app.paramsData.sucupira_ppgs,
-  );
+    const sucRes = consultarCatalogoSucupira(
+      {
+        uf: document.getElementById("pos-suc-uf")?.value || "",
+        area_busca: document.getElementById("pos-suc-area")?.value || "",
+        termo_busca: document.getElementById("pos-suc-termo")?.value || "",
+        modalidade: document.getElementById("pos-suc-mod")?.value || "todas",
+        conceito_minimo: document.getElementById("pos-suc-conc")?.value || "3",
+      },
+      app.paramsData.sucupira_ppgs,
+    );
 
-  const ppgRows = sucRes.ppgs
-    .map(
-      (p) =>
-        `<tr><td><strong>${esc(p.ies_sigla)}</strong> (${esc(p.uf)})</td><td>${esc(p.nome_ppg)}<br /><small>${esc(p.area_avaliacao)}</small></td><td><strong>${p.conceito_capes}</strong></td><td><a href="${esc(p.url_oficial)}" target="_blank" rel="noopener noreferrer">Sucupira</a></td></tr>`,
-    )
-    .join("");
+    const tableHtml =
+      sucRes.ppgs.length > 0
+        ? `<div class="table-scroll" style="margin-bottom:0.75rem">
+      <table class="data-table"><thead><tr><th>IES</th><th>Programa / Área</th><th>Nota</th><th>Fonte</th></tr></thead><tbody>${sucRes.ppgs
+        .map(
+          (p) =>
+            `<tr><td><strong>${esc(p.ies_sigla)}</strong> (${esc(p.uf)})</td><td>${esc(p.nome_ppg)}<br /><small>${esc(p.area_avaliacao)}</small></td><td><strong>${p.conceito_capes}</strong></td><td><a href="${esc(p.url_oficial)}" target="_blank" rel="noopener noreferrer">Sucupira</a></td></tr>`,
+        )
+        .join("")}</tbody></table>
+    </div>`
+        : `<div class="alert-box alert-blue">Nenhum programa encontrado para os filtros informados. Reduza o conceito mínimo ou limpe UF/área.</div>`;
 
-  out.innerHTML = `
-    <div class="badges-row" style="margin-bottom:0.75rem">
-      <span class="badge ${bolsaRes.acumulo_permitido ? "badge-green" : "badge-red"}">${bolsaRes.acumulo_permitido ? "Acúmulo permitido" : "Acúmulo vedado / sem anuência"}</span>
-      ${bolsaRes.prorrogacao_parental_dias > 0 ? `<span class="badge badge-blue">Prorrogação +${bolsaRes.prorrogacao_parental_dias} dias (Lei 14.925)</span>` : ""}
-    </div>
-    <div class="kpi-strip">
-      <div class="kpi-box"><div class="kpi-label">Valor mensal</div><div class="kpi-val">${esc(formatBRL(bolsaRes.valor_bolsa_mensal))}</div></div>
-      <div class="kpi-box"><div class="kpi-label">Nova data bolsa</div><div class="kpi-val">${esc(bolsaRes.nova_data_fim_bolsa || "—")}</div></div>
-      <div class="kpi-box"><div class="kpi-label">Nova data defesa</div><div class="kpi-val">${esc(bolsaRes.nova_data_limite_defesa || "—")}</div></div>
-      <div class="kpi-box"><div class="kpi-label">PPGs encontrados</div><div class="kpi-val">${sucRes.total_encontrados}</div></div>
-    </div>
-    <div class="alert-box alert-blue"><strong>Regra de acúmulo:</strong> ${esc(bolsaRes.justificativa_acumulo)}</div>
-    <div class="alert-box alert-amber"><strong>Texto sugerido para protocolo (sem dados pessoais):</strong><br />${esc(bolsaRes.texto_protocolo_sugerido)}</div>
-    ${renderAlerts(bolsaRes.alertas, "alert-amber")}
-    <h3 style="margin:0.8rem 0 0.4rem;font-size:0.95rem">Catálogo Sucupira / CAPES (referência)</h3>
-    <div class="table-scroll" style="margin-bottom:0.75rem">
-      <table class="data-table"><thead><tr><th>IES</th><th>Programa / Área</th><th>Nota</th><th>Fonte</th></tr></thead><tbody>${ppgRows}</tbody></table>
-    </div>
-    ${renderAlerts(sucRes.alertas, "alert-blue")}
-    ${renderCitations(bolsaRes.citacoes_legais, bolsaRes.aviso_legal)}
-  `;
+    out.innerHTML = `
+      <div class="badges-row" style="margin-bottom:0.75rem">
+        <span class="badge ${bolsaRes.acumulo_permitido ? "badge-green" : "badge-red"}">${bolsaRes.acumulo_permitido ? "Acúmulo permitido" : "Acúmulo vedado / sem anuência"}</span>
+        ${bolsaRes.prorrogacao_parental_dias > 0 ? `<span class="badge badge-blue">Prorrogação +${bolsaRes.prorrogacao_parental_dias} dias (Lei 14.925)</span>` : ""}
+      </div>
+      <div class="kpi-strip">
+        <div class="kpi-box"><div class="kpi-label">Valor mensal</div><div class="kpi-val">${esc(formatBRL(bolsaRes.valor_bolsa_mensal))}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Nova data bolsa</div><div class="kpi-val">${esc(bolsaRes.nova_data_fim_bolsa || "—")}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Nova data defesa</div><div class="kpi-val">${esc(bolsaRes.nova_data_limite_defesa || "—")}</div></div>
+        <div class="kpi-box"><div class="kpi-label">PPGs encontrados</div><div class="kpi-val">${sucRes.total_encontrados}</div></div>
+      </div>
+      <div class="alert-box alert-blue"><strong>Regra de acúmulo:</strong> ${esc(bolsaRes.justificativa_acumulo)}</div>
+      <div class="alert-box alert-amber"><strong>Texto sugerido para protocolo (sem dados pessoais):</strong><br />${esc(bolsaRes.texto_protocolo_sugerido)}</div>
+      ${renderAlerts(bolsaRes.alertas, "alert-amber")}
+      <h3 style="margin:0.8rem 0 0.4rem;font-size:0.95rem">Catálogo Sucupira / CAPES (referência)</h3>
+      ${tableHtml}
+      ${renderAlerts(sucRes.alertas, "alert-blue")}
+      ${renderCitations(bolsaRes.citacoes_legais, bolsaRes.aviso_legal)}
+    `;
+  } catch (err) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
 }
