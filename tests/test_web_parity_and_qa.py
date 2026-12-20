@@ -2684,3 +2684,22 @@ def test_hub_filter_counts_and_vestibular_area() -> None:
     assert "vestibular: {" in presets_js
     assert "syncHubFilterCounts()" in app_js
     assert "allCards.length || 16" not in app_js
+
+    assert "Ensino Superior (12)" not in html
+    footer_groups = re.findall(
+        r'<div class="tool-directory-group">\s*<h3>([^<]+)</h3>\s*'
+        r'<ul class="tool-directory-list">(.*?)</ul>\s*</div>',
+        html,
+        flags=re.DOTALL,
+    )
+    assert len(footer_groups) == 6
+    footer_total = 0
+    for heading, ul_body in footer_groups:
+        m = re.search(r"\((\d+)\)\s*$", heading)
+        assert m is not None, f"Grupo do rodapé sem contador: {heading!r}"
+        links = re.findall(r"<li><a href=", ul_body)
+        assert int(m.group(1)) == len(links), (
+            f"Rodapé {heading!r} mostra {m.group(1)}, esperado {len(links)}"
+        )
+        footer_total += len(links)
+    assert footer_total == 27
