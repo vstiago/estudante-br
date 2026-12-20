@@ -264,6 +264,48 @@ def test_cli_all_subcommands_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert suc.exit_code == 0
     assert json.loads(suc.output)["total_encontrados"] == 2
 
+    tri = runner.invoke(
+        cli.main,
+        ["tri-cronograma", "--lc", "32", "--mt", "35", "--semanas", "12", "--json"],
+    )
+    assert tri.exit_code == 0
+    tri_data = json.loads(tri.output)
+    assert "BEGIN:VCALENDAR" in tri_data["ics_conteudo"]
+
+    acess = runner.invoke(
+        cli.main,
+        [
+            "acessibilidade-provas",
+            "--exame",
+            "enem",
+            "--condicao",
+            "lactante",
+            "--indeferido",
+            "--json",
+        ],
+    )
+    assert acess.exit_code == 0
+    assert any("amamentar" in r for r in json.loads(acess.output)["recursos_garantidos"])
+
+    creche = runner.invoke(
+        cli.main,
+        [
+            "creche-transporte",
+            "--idade",
+            "3",
+            "--zona",
+            "rural",
+            "--fila-creche",
+            "--alimentacao-especial",
+            "--json",
+        ],
+    )
+    assert creche.exit_code == 0
+    creche_data = json.loads(creche.output)
+    assert creche_data["direito_vaga_imediata"] is True
+    assert creche_data["direito_transporte_gratuito"] is True
+    assert creche_data["direito_alimentacao_adaptada"] is True
+
     bolsas = runner.invoke(
         cli.main,
         [
@@ -721,7 +763,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
 
     async def _run() -> dict[str, Any]:
         tools = await server.list_tools()
-        assert len(tools) == 33
+        assert len(tools) == 36
         names = {t.name for t in tools}
         assert {
             "simular_prouni_elegibilidade",
@@ -733,6 +775,9 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
             "gerar_e_validar_abnt",
             "avaliar_pos_graduacao_bolsas",
             "consultar_catalogo_sucupira",
+            "estimar_tri_e_cronograma",
+            "consultar_acessibilidade_provas",
+            "avaliar_creche_transporte_merenda",
         }.issubset(names)
         for tool in tools:
             assert tool.annotations is not None
@@ -896,6 +941,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
         "auditar_direitos_ies_privada",
         "auditar_lista_material",
         "avaliar_certificacao_eja",
+        "avaliar_creche_transporte_merenda",
         "avaliar_extensao_e_acc",
         "avaliar_frequencia_multi_regra",
         "avaliar_pos_graduacao_bolsas",
@@ -911,10 +957,12 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
         "classificar_cotas_sisu",
         "classificar_cotas_tecnico",
         "conferir_carga_novo_ensino_medio",
+        "consultar_acessibilidade_provas",
         "consultar_catalogo_sucupira",
         "consultar_catalogo_tecnico",
         "consultar_meia_entrada_e_passe_livre",
         "consultar_vagas_olimpicas",
+        "estimar_tri_e_cronograma",
         "gerar_e_validar_abnt",
         "orientar_rotas_eja",
         "simular_fies_financeiro",
@@ -948,7 +996,7 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert init_res.server_info.name == "estudante-br"
 
             tools_res = await session.list_tools()
-            assert len(tools_res.tools) == 33
+            assert len(tools_res.tools) == 36
 
             prompts_res = await session.list_prompts()
             assert len(prompts_res.prompts) == 7

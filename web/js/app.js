@@ -1,4 +1,4 @@
-/** Orquestrador PWA offline do estudante-br (24 módulos sob demanda). */
+/** Orquestrador PWA offline do estudante-br (27 módulos sob demanda). */
 
 import { bindHubSearchShortcuts, createCommandPalette, formatShortcutLabel } from "../vendor/ecobr/eco-shell.js";
 import { ECO_FONT_KEY, initEcoPrefs } from "../vendor/ecobr/prefs.js";
@@ -103,7 +103,7 @@ class EstudanteApp {
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       this.paramsData = await resp.json();
       const banner = $("catalog-status-badge");
-      if (banner) { banner.textContent = "16 ferramentas prontas · Offline"; banner.className = "sr-only"; }
+      if (banner) { banner.textContent = "27 ferramentas prontas · Offline"; banner.className = "sr-only"; }
     } catch {
       const banner = $("catalog-status-badge");
       if (banner) { banner.textContent = "Erro ao carregar parâmetros locais"; banner.className = "sr-only"; }

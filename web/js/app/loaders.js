@@ -1,5 +1,5 @@
 /**
- * Carregadores dinâmicos memoizados sob demanda para os 16 módulos, UI por domínio e ferramentas auxiliares.
+ * Carregadores dinâmicos memoizados sob demanda para os 27 módulos, UI por domínio e ferramentas auxiliares.
  */
 
 const cache = new Map();
@@ -42,6 +42,9 @@ export const ENGINE_LOADERS = {
   "meia-entrada": () => import("../meia-entrada.js"),
   redacao: () => import("../redacao.js"),
   estudo: () => import("../estudo-sm2.js"),
+  "tri-cronograma": () => import("../tri-cronograma.js"),
+  "acessibilidade-provas": () => import("../acessibilidade-provas.js"),
+  "creche-transporte": () => import("../creche-transporte.js"),
   "pack-builder": () => import("../pack-builder.js"),
 };
 
@@ -70,6 +73,7 @@ export const SLUG_TO_UI_GROUP = {
   estagio: "trabalho-direitos",
   aprendiz: "trabalho-direitos",
   "meia-entrada": "trabalho-direitos",
+  "acessibilidade-provas": "trabalho-direitos",
   tecnico: "tecnico-eja",
   "catalogo-tecnico": "tecnico-eja",
   eja: "tecnico-eja",
@@ -77,8 +81,10 @@ export const SLUG_TO_UI_GROUP = {
   basica: "educacao-basica",
   escolas: "educacao-basica",
   "material-escolar": "educacao-basica",
+  "creche-transporte": "educacao-basica",
   redacao: "redacao-estudo",
   estudo: "redacao-estudo",
+  "tri-cronograma": "redacao-estudo",
 };
 
 export const SIMPLE_RUNNERS = {
@@ -96,13 +102,16 @@ export const SIMPLE_RUNNERS = {
   estagio: "runEstagio",
   aprendiz: "runAprendiz",
   "meia-entrada": "runMeiaEntrada",
+  "acessibilidade-provas": "runAcessibilidadeProvas",
   tecnico: "runTecnico",
   "catalogo-tecnico": "runCatalogoTecnico",
   eja: "runEja",
   frequencia: "runFrequencia",
   basica: "runBasica",
   "material-escolar": "runMaterialEscolar",
+  "creche-transporte": "runCrecheTransporte",
   redacao: "runRedacao",
+  "tri-cronograma": "runTriCronograma",
 };
 
 export async function loadEngine(key) {

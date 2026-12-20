@@ -1,0 +1,78 @@
+# Marcos históricos de referência Acertos -> Faixa TRI (ENEM / INEP) — WBS 18.1 / v0.12.0
+# Valores aproximados compilados de microdados públicos históricos (mínimo, mediana, máximo).
+# A nota TRI oficial depende da coerência pedagógica entre acertos fáceis, médios e difíceis.
+
+[meta]
+atualizacao = "2026-12"
+edicoes_referencia = "ENEM 2021-2025 (INEP)"
+nota = "Estimativa estatística de referência. A nota real na TRI varia conforme o padrão de coerência pedagógica da prova."
+
+[[pontos]]
+acertos = 0
+lc = ["0.0", "0.0", "0.0"]
+ch = ["0.0", "0.0", "0.0"]
+cn = ["0.0", "0.0", "0.0"]
+mt = ["0.0", "0.0", "0.0"]
+
+[[pontos]]
+acertos = 5
+lc = ["320.0", "375.0", "425.0"]
+ch = ["330.0", "390.0", "440.0"]
+cn = ["340.0", "395.0", "450.0"]
+mt = ["340.0", "400.0", "460.0"]
+
+[[pontos]]
+acertos = 10
+lc = ["380.0", "435.0", "490.0"]
+ch = ["390.0", "445.0", "500.0"]
+cn = ["400.0", "460.0", "515.0"]
+mt = ["400.0", "475.0", "545.0"]
+
+[[pontos]]
+acertos = 15
+lc = ["430.0", "490.0", "545.0"]
+ch = ["440.0", "500.0", "555.0"]
+cn = ["460.0", "520.0", "580.0"]
+mt = ["470.0", "550.0", "620.0"]
+
+[[pontos]]
+acertos = 20
+lc = ["480.0", "535.0", "585.0"]
+ch = ["490.0", "545.0", "595.0"]
+cn = ["520.0", "575.0", "635.0"]
+mt = ["540.0", "620.0", "695.0"]
+
+[[pontos]]
+acertos = 25
+lc = ["525.0", "575.0", "625.0"]
+ch = ["535.0", "585.0", "635.0"]
+cn = ["575.0", "625.0", "680.0"]
+mt = ["605.0", "680.0", "750.0"]
+
+[[pontos]]
+acertos = 30
+lc = ["565.0", "615.0", "660.0"]
+ch = ["575.0", "625.0", "670.0"]
+cn = ["625.0", "670.0", "720.0"]
+mt = ["670.0", "735.0", "800.0"]
+
+[[pontos]]
+acertos = 35
+lc = ["610.0", "655.0", "695.0"]
+ch = ["620.0", "665.0", "710.0"]
+cn = ["670.0", "715.0", "760.0"]
+mt = ["730.0", "795.0", "855.0"]
+
+[[pontos]]
+acertos = 40
+lc = ["665.0", "705.0", "745.0"]
+ch = ["680.0", "720.0", "765.0"]
+cn = ["725.0", "765.0", "815.0"]
+mt = ["800.0", "860.0", "910.0"]
+
+[[pontos]]
+acertos = 45
+lc = ["780.0", "805.0", "830.0"]
+ch = ["800.0", "825.0", "855.0"]
+cn = ["830.0", "855.0", "880.0"]
+mt = ["930.0", "955.0", "985.0"]

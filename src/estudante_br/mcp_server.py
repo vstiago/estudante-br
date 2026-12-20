@@ -32,6 +32,8 @@ from estudante_br.basica import (
     AfastamentoLegalResult,
     CorteEtarioInput,
     CorteEtarioResult,
+    CrecheTransporteInput,
+    CrecheTransporteResult,
     EscolaPrivadaInput,
     EscolaPrivadaResult,
     EscolasBuscaInput,
@@ -49,6 +51,9 @@ from estudante_br.basica import (
 )
 from estudante_br.basica import (
     auditar_lista_material as _auditar_lista_material,
+)
+from estudante_br.basica import (
+    avaliar_creche_transporte_merenda as _avaliar_creche_transporte_merenda,
 )
 from estudante_br.basica import (
     avaliar_frequencia_multi_regra as _avaliar_frequencia_multi_regra,
@@ -79,6 +84,13 @@ from estudante_br.core.snapshot import (
     load_escolas_manifest,
     load_sisu_catalog,
     load_tecnico_catalog,
+)
+from estudante_br.direitos.acessibilidade_provas import (
+    AcessibilidadeProvasInput,
+    AcessibilidadeProvasResult,
+)
+from estudante_br.direitos.acessibilidade_provas import (
+    consultar_acessibilidade_provas as _consultar_acessibilidade_provas,
 )
 from estudante_br.direitos.aprendiz import AprendizInput, AprendizResult
 from estudante_br.direitos.aprendiz import (
@@ -114,12 +126,17 @@ from estudante_br.estudo import (
     RedacaoEnemResult,
     Sm2RevisaoInput,
     Sm2RevisaoResult,
+    TriCronogramaInput,
+    TriCronogramaResult,
 )
 from estudante_br.estudo import (
     avaliar_rubrica_redacao_enem as _avaliar_rubrica_redacao_enem,
 )
 from estudante_br.estudo import (
     calcular_revisao_sm2 as _calcular_revisao_sm2,
+)
+from estudante_br.estudo import (
+    estimar_tri_e_cronograma as _estimar_tri_e_cronograma,
 )
 from estudante_br.graduacao import (
     AbntReferenciaInput,
@@ -796,6 +813,49 @@ def create_mcp_server() -> MCPServer:
     def consultar_catalogo_sucupira(entrada: SucupiraConsultaInput) -> SucupiraConsultaResult:
         """Consulta offline o catálogo curado de PPGs da CAPES."""
         return _consultar_catalogo_sucupira(entrada)
+
+    @server.tool(
+        name="estimar_tri_e_cronograma",
+        title="Estimar Faixa TRI (ENEM) & Cronograma .ics",
+        description=(
+            "Estima faixas históricas TRI (mínima, mediana e máxima) por acertos nas "
+            "4 áreas do ENEM, calcula média ponderada e gera cronograma semanal .ics com SM-2."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def estimar_tri_e_cronograma(entrada: TriCronogramaInput) -> TriCronogramaResult:
+        """Estima faixas históricas TRI e monta grade semanal offline."""
+        return _estimar_tri_e_cronograma(entrada)
+
+    @server.tool(
+        name="consultar_acessibilidade_provas",
+        title="Consultar Acessibilidade em Provas",
+        description=(
+            "Retorna recursos de atendimento especializado garantidos em ENEM, vestibulares "
+            "e concursos (LBI, lactantes Lei 13.872, sabatistas Lei 13.796 e nome social)."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def consultar_acessibilidade_provas(
+        entrada: AcessibilidadeProvasInput,
+    ) -> AcessibilidadeProvasResult:
+        """Consulta direitos de acessibilidade em provas sem dados pessoais."""
+        return _consultar_acessibilidade_provas(entrada)
+
+    @server.tool(
+        name="avaliar_creche_transporte_merenda",
+        title="Avaliar Creche (Tema 548), PNATE & PNAE",
+        description=(
+            "Avalia direito imediato a vaga em creche/pré-escola (STF Tema 548), transporte "
+            "escolar gratuito (LDB/PNATE) e merenda adaptada (PNAE) com protocolo pronto."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def avaliar_creche_transporte_merenda(
+        entrada: CrecheTransporteInput,
+    ) -> CrecheTransporteResult:
+        """Avalia vaga em creche, transporte e merenda escolar sem dados pessoais."""
+        return _avaliar_creche_transporte_merenda(entrada)
 
     return server
 

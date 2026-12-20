@@ -1,5 +1,5 @@
 /**
- * Adaptador WebMCP Zero-PII (`navigator.modelContext`) expondo as 24 ferramentas
+ * Adaptador WebMCP Zero-PII (`navigator.modelContext`) expondo as 36 ferramentas
  * read-only determinísticas do estudante-br diretamente no navegador.
  */
 
@@ -10,6 +10,7 @@ import {
   registerWebMcpToolsBatchAsync,
   wrapSafeToolExecute,
 } from "../vendor/ecobr/webmcp-core.js";
+import { consultarAcessibilidadeProvas } from "./acessibilidade-provas.js";
 import { calcularDireitosAprendiz } from "./aprendiz.js";
 import {
   calcularCorteEtarioEVaga,
@@ -18,6 +19,7 @@ import {
 } from "./basica.js";
 import { verificarPnaesEAcumuloBolsas } from "./bolsas.js";
 import { classificarCotasSisu } from "./cotas.js";
+import { avaliarCrecheTransporteMerenda } from "./creche-transporte.js";
 import { avaliarCertificacaoEja, orientarRotasEja } from "./eja.js";
 import { buscarEscolasBasica } from "./escolas.js";
 import { calcularDireitosEstagio } from "./estagio.js";
@@ -31,6 +33,7 @@ import { consultarVagasOlimpicas } from "./olimpiadas.js";
 import { avaliarPosGraduacaoBolsas, consultarCatalogoSucupira } from "./pos-graduacao.js";
 import { simularProuniElegibilidade } from "./prouni.js";
 import { calcularVestibularSeriado } from "./seriados.js";
+import { estimarTriECronograma } from "./tri-cronograma.js";
 import {
   avaliarFrequenciaMultiRegra,
   conferirCargaNovoEnsinoMedio,
@@ -837,6 +840,78 @@ export function buildWebMcpTools(runtime) {
         const pd = getParamsData();
         return consultarCatalogoSucupira(inp, pd.sucupira_ppgs);
       },
+    },
+    {
+      name: "estimar_tri_e_cronograma",
+      description:
+        "Estima faixas históricas TRI (mínima, mediana e máxima) por acertos nas 4 áreas do ENEM, calcula média ponderada e gera cronograma semanal .ics com SM-2.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          acertos_lc: { type: "integer", minimum: 0, maximum: 45 },
+          acertos_ch: { type: "integer", minimum: 0, maximum: 45 },
+          acertos_cn: { type: "integer", minimum: 0, maximum: 45 },
+          acertos_mt: { type: "integer", minimum: 0, maximum: 45 },
+          nota_redacao_estimada: { type: "number", minimum: 0, maximum: 1000 },
+          peso_lc: { type: "number", minimum: 0.1, maximum: 10 },
+          peso_ch: { type: "number", minimum: 0.1, maximum: 10 },
+          peso_cn: { type: "number", minimum: 0.1, maximum: 10 },
+          peso_mt: { type: "number", minimum: 0.1, maximum: 10 },
+          peso_redacao: { type: "number", minimum: 0.1, maximum: 10 },
+          horas_estudo_semana: { type: "number", minimum: 1, maximum: 70 },
+          semanas_ate_prova: { type: "integer", minimum: 1, maximum: 104 },
+        },
+      },
+      run: (inp) => {
+        const pd = getParamsData();
+        return estimarTriECronograma(inp, pd.tri_enem_faixas);
+      },
+    },
+    {
+      name: "consultar_acessibilidade_provas",
+      description:
+        "Retorna recursos de atendimento especializado garantidos em ENEM, vestibulares e concursos (LBI, lactantes Lei 13.872, sabatistas Lei 13.796 e nome social).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          exame: { type: "string", enum: ["enem", "vestibular_publico", "concurso_publico"] },
+          condicoes: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: [
+                "baixa_visao_ou_cegueira",
+                "surdez_ou_deficiencia_auditiva",
+                "tdah_dislexia_ou_autismo",
+                "deficiencia_fisica_mobilidade",
+                "lactante",
+                "sabatista",
+                "nome_social",
+                "gestante_ou_idoso",
+              ],
+            },
+          },
+          teve_pedido_indeferido: { type: "boolean" },
+        },
+      },
+      run: (inp) => consultarAcessibilidadeProvas(inp),
+    },
+    {
+      name: "avaliar_creche_transporte_merenda",
+      description:
+        "Avalia direito imediato a vaga em creche/pré-escola (STF Tema 548), transporte escolar gratuito (LDB/PNATE) e merenda adaptada (PNAE) com protocolo pronto.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          idade_anos: { type: "integer", minimum: 0, maximum: 18 },
+          zona_residencia: { type: "string", enum: ["urbana", "rural"] },
+          distancia_escola_km: { type: "number", minimum: 0, maximum: 200 },
+          negativa_ou_fila_creche: { type: "boolean" },
+          necessidade_alimentar_especial: { type: "boolean" },
+          rede_publica: { type: "boolean" },
+        },
+      },
+      run: (inp) => avaliarCrecheTransporteMerenda(inp),
     },
   ];
 

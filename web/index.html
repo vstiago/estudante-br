@@ -227,20 +227,23 @@
                 <option value="catalogo-tecnico">Catálogo Técnico Público (CNCT 5ª ed.)</option>
                 <option value="eja">EJA, ENCCEJA &amp; Certificação ENEM</option>
               </optgroup>
-              <optgroup label="Educação Básica &amp; Escolas (4)">
+              <optgroup label="Educação Básica &amp; Escolas (5)">
                 <option value="frequencia">Frequência (60/75/80%) &amp; Novo Ensino Médio</option>
                 <option value="basica">Corte 31/03, Vaga, Inclusão/AEE &amp; Lei 15.100</option>
                 <option value="escolas">Escolas Básicas por UF (Censo + IDEB)</option>
                 <option value="material-escolar">Material Escolar (12.886) &amp; Escola Privada</option>
+                <option value="creche-transporte">Creche (Tema 548), PNATE &amp; Merenda</option>
               </optgroup>
-              <optgroup label="Estágio, Aprendiz &amp; Direitos (3)">
+              <optgroup label="Estágio, Aprendiz &amp; Direitos (4)">
                 <option value="estagio">Lei do Estágio (11.788) &amp; Fraude CLT</option>
                 <option value="aprendiz">Jovem Aprendiz (CLT 428 / FGTS 2%)</option>
                 <option value="meia-entrada">Meia-Entrada (CIE/DNE), ID Jovem &amp; Passe Livre</option>
+                <option value="acessibilidade-provas">Acessibilidade em Provas (ENEM/Concursos)</option>
               </optgroup>
-              <optgroup label="Estudo &amp; Redação (2)">
+              <optgroup label="Estudo &amp; Redação (3)">
                 <option value="redacao">Redação ENEM (Grade INEP &amp; SISU)</option>
                 <option value="estudo">Simulados Offline, Caderno de Erros &amp; Revisão</option>
+                <option value="tri-cronograma">Estimador TRI &amp; Cronograma .ics</option>
               </optgroup>
             </select>
           </label>
@@ -251,7 +254,7 @@
     <main id="main-content" class="wrap">
       <noscript id="noscript-overview" class="sheet">
         <h2>estudante-br — Ferramentas 100% Offline e Gratuitas</h2>
-        <p>Ative o JavaScript no navegador para rodar as 16 ferramentas localmente em modo offline, ou execute a mesma lógica no terminal com <code>uvx estudante-br --help</code>.</p>
+        <p>Ative o JavaScript no navegador para rodar as 27 ferramentas localmente em modo offline, ou execute a mesma lógica no terminal com <code>uvx estudante-br --help</code>.</p>
       </noscript>
 
       <section id="hub-view" class="hub-view no-print" aria-label="Catálogo de ferramentas estudante-br">
@@ -262,7 +265,7 @@
               Comece pela sua situação abaixo ou pesquise por assunto — tudo roda direto no seu aparelho.
             </p>
           </div>
-          <p id="hub-search-count" class="hub-search-count eco-section-status" aria-live="polite">Exibindo 16 de 16 ferramentas</p>
+          <p id="hub-search-count" class="hub-search-count eco-section-status" aria-live="polite">Exibindo 27 de 27 ferramentas</p>
         </div>
 
         <div class="hub-search-wrap eco-search-wrap">
@@ -459,6 +462,12 @@
               <span class="hub-card-desc">Audita itens proibidos de uso coletivo/marca (Lei 12.886) e analisa reajustes, multas e inadimplência (Lei 9.870).</span>
               <span class="hub-card-cta">Auditar lista ou contrato →</span>
             </button>
+            <button type="button" id="tab-creche-transporte" class="hub-card" data-tool="creche-transporte" data-group="basica" data-keywords="creche fila tema 548 stf pnate transporte escolar pnae merenda adaptada">
+              <span class="hub-card-kicker">TEMA 548 · PNATE · PNAE</span>
+              <span class="hub-card-title">Creche, Transporte &amp; Merenda</span>
+              <span class="hub-card-desc">Direito imediato a vaga em creche/pré-escola (STF), transporte escolar gratuito e alimentação adaptada com minuta.</span>
+              <span class="hub-card-cta">Consultar direitos →</span>
+            </button>
           </div>
         </div>
 
@@ -486,6 +495,12 @@
               <span class="hub-card-desc">Verifica direito à CIE/DNE (presencial e EaD), ID Jovem (CadÚnico) e guia estadual/municipal de Passe Livre.</span>
               <span class="hub-card-cta">Consultar direitos →</span>
             </button>
+            <button type="button" id="tab-acessibilidade-provas" class="hub-card" data-tool="acessibilidade-provas" data-group="trabalho_direitos" data-keywords="acessibilidade provas atendimento especializado lbi lactante sabatista nome social libras braille tdah">
+              <span class="hub-card-kicker">LBI · LEI 13.872 · 13.796</span>
+              <span class="hub-card-title">Acessibilidade em Provas</span>
+              <span class="hub-card-desc">Recursos de atendimento especializado para ENEM, vestibulares e concursos, checklist documental e minuta de recurso.</span>
+              <span class="hub-card-cta">Ver recursos →</span>
+            </button>
           </div>
         </div>
 
@@ -506,6 +521,12 @@
               <span class="hub-card-title">Simulado Offline, Caderno de Erros &amp; Revisão</span>
               <span class="hub-card-desc">Pratique offline com o simulado de exemplo (12 itens), importe pacotes de questões e agende revisões inteligentes.</span>
               <span class="hub-card-cta">Abrir ferramenta de estudo →</span>
+            </button>
+            <button type="button" id="tab-tri-cronograma" class="hub-card" data-tool="tri-cronograma" data-group="estudo" data-keywords="tri enem acertos faixa estimador cronograma ics plano estudo sm2 pesos">
+              <span class="hub-card-kicker">TRI &amp; AGENDA .ICS</span>
+              <span class="hub-card-title">Estimador TRI &amp; Cronograma .ics</span>
+              <span class="hub-card-desc">Estima faixas históricas TRI (mínima, mediana e máxima) por acertos, média ponderada e exporta grade semanal em .ics.</span>
+              <span class="hub-card-cta">Estimar TRI →</span>
             </button>
           </div>
         </div>
@@ -1278,6 +1299,45 @@
         </div>
       </section>
 
+      <!-- Acessibilidade & Atendimento Especializado em Provas -->
+      <section id="panel-acessibilidade-provas" role="tabpanel" aria-labelledby="tab-acessibilidade-provas" hidden>
+        <div class="panel-grid">
+          <form id="form-acessibilidade-provas" class="sheet calc-form">
+            <h2>Acessibilidade em Provas (ENEM, Vestibulares &amp; Concursos)</h2>
+            <p class="sheet-lead">
+              Consulte recursos de atendimento especializado garantidos por lei (LBI, lactantes Lei nº 13.872/2019,
+              sabatistas Lei nº 13.796/2019 e nome social), checklist documental e minuta de recurso.
+            </p>
+            <div class="form-grid">
+              <div class="field full">
+                <label for="acess-exame">Tipo de exame</label>
+                <select id="acess-exame">
+                  <option value="enem" selected>ENEM</option>
+                  <option value="vestibular_publico">Vestibular público</option>
+                  <option value="concurso_publico">Concurso público</option>
+                </select>
+              </div>
+              <fieldset class="field full checkbox-stack">
+                <legend class="fieldset-title">Condições para atendimento especializado</legend>
+                <label class="check-row"><input type="checkbox" data-acess-cond="baixa_visao_ou_cegueira" /><span>Baixa visão ou cegueira (prova ampliada, Braille, ledor)</span></label>
+                <label class="check-row"><input type="checkbox" data-acess-cond="surdez_ou_deficiencia_auditiva" /><span>Surdez ou deficiência auditiva (Libras, videoprova)</span></label>
+                <label class="check-row"><input type="checkbox" data-acess-cond="tdah_dislexia_ou_autismo" /><span>TDAH, dislexia ou autismo (tempo adicional +60 min)</span></label>
+                <label class="check-row"><input type="checkbox" data-acess-cond="deficiencia_fisica_mobilidade" /><span>Deficiência física / mobilidade reduzida</span></label>
+                <label class="check-row"><input type="checkbox" data-acess-cond="lactante" /><span>Lactante (Lei nº 13.872/2019 - compensação de tempo)</span></label>
+                <label class="check-row"><input type="checkbox" data-acess-cond="sabatista" /><span>Sabatista / guarda religiosa (Lei nº 13.796/2019)</span></label>
+                <label class="check-row"><input type="checkbox" data-acess-cond="nome_social" /><span>Nome social (Decreto nº 8.727/2016)</span></label>
+                <label class="check-row"><input type="checkbox" data-acess-cond="gestante_ou_idoso" /><span>Gestante ou pessoa idosa</span></label>
+              </fieldset>
+              <fieldset class="field full checkbox-stack">
+                <legend class="fieldset-title">Situação do pedido</legend>
+                <label class="check-row"><input id="acess-indeferido" type="checkbox" /><span>Meu pedido preliminar foi indeferido (preciso recorrer)</span></label>
+              </fieldset>
+            </div>
+          </form>
+          <div id="acessibilidade-provas-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
       <!-- 8. Ensino Técnico, IF & ETEC -->
       <section id="panel-tecnico" role="tabpanel" aria-labelledby="tab-tecnico" hidden>
         <div class="panel-grid">
@@ -2001,6 +2061,44 @@
         </div>
       </section>
 
+      <!-- Creche, Transporte Escolar (PNATE) & Merenda (PNAE) -->
+      <section id="panel-creche-transporte" role="tabpanel" aria-labelledby="tab-creche-transporte" hidden>
+        <div class="panel-grid">
+          <form id="form-creche-transporte" class="sheet calc-form">
+            <h2>Creche (Tema 548 STF), Transporte (PNATE) &amp; Merenda (PNAE)</h2>
+            <p class="sheet-lead">
+              Consulte o direito imediato a vaga em creche e pré-escola (STF Tema 548),
+              transporte escolar gratuito (LDB/PNATE) e alimentação adaptada (PNAE) com texto
+              pronto para protocolo sem dados pessoais.
+            </p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="creche-idade">Idade da criança/estudante (anos)</label>
+                <input id="creche-idade" class="num-input" type="number" min="0" max="18" step="1" value="3" />
+              </div>
+              <div class="field">
+                <label for="creche-zona">Zona de residência</label>
+                <select id="creche-zona">
+                  <option value="urbana" selected>Urbana</option>
+                  <option value="rural">Rural</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="creche-dist">Distância até a escola (km)</label>
+                <input id="creche-dist" class="num-input" type="number" min="0" max="200" step="0.5" value="0" />
+              </div>
+              <fieldset class="field full checkbox-stack">
+                <legend class="fieldset-title">Situação escolar e alimentação</legend>
+                <label class="check-row"><input id="creche-publica" type="checkbox" checked /><span>Rede pública de ensino</span></label>
+                <label class="check-row"><input id="creche-fila" type="checkbox" /><span>Houve negativa ou fila de espera para vaga em creche</span></label>
+                <label class="check-row"><input id="creche-alim" type="checkbox" /><span>Necessidade alimentar especial (alergia, diabetes, celíaca etc.)</span></label>
+              </fieldset>
+            </div>
+          </form>
+          <div id="creche-transporte-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
       <!-- 13. Catálogo Técnico, Rede Federal & CNCT -->
       <section id="panel-catalogo-tecnico" role="tabpanel" aria-labelledby="tab-catalogo-tecnico" hidden>
         <div class="panel-grid">
@@ -2386,13 +2484,77 @@
         </div>
       </section>
 
+      <!-- Estimador TRI & Cronograma .ics -->
+      <section id="panel-tri-cronograma" role="tabpanel" aria-labelledby="tab-tri-cronograma" hidden>
+        <div class="panel-grid">
+          <form id="form-tri-cronograma" class="sheet calc-form">
+            <h2>Estimador TRI (ENEM) &amp; Cronograma .ics</h2>
+            <p class="sheet-lead">
+              Estime sua faixa histórica TRI (mínima, mediana e máxima) a partir dos acertos por área,
+              calcule a média ponderada para o curso desejado e exporte seu plano semanal com revisão SM-2 em .ics.
+            </p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="tri-acertos-lc">Acertos Linguagens (0-45)</label>
+                <input id="tri-acertos-lc" class="num-input" type="number" min="0" max="45" step="1" value="30" />
+              </div>
+              <div class="field">
+                <label for="tri-acertos-ch">Acertos Humanas (0-45)</label>
+                <input id="tri-acertos-ch" class="num-input" type="number" min="0" max="45" step="1" value="30" />
+              </div>
+              <div class="field">
+                <label for="tri-acertos-cn">Acertos Natureza (0-45)</label>
+                <input id="tri-acertos-cn" class="num-input" type="number" min="0" max="45" step="1" value="25" />
+              </div>
+              <div class="field">
+                <label for="tri-acertos-mt">Acertos Matemática (0-45)</label>
+                <input id="tri-acertos-mt" class="num-input" type="number" min="0" max="45" step="1" value="30" />
+              </div>
+              <div class="field">
+                <label for="tri-redacao">Nota estimada Redação (0-1000)</label>
+                <input id="tri-redacao" class="num-input" type="number" min="0" max="1000" step="20" value="800" />
+              </div>
+              <div class="field">
+                <label for="tri-horas">Horas de estudo/semana</label>
+                <input id="tri-horas" class="num-input" type="number" min="1" max="70" step="0.5" value="15" />
+              </div>
+              <div class="field">
+                <label for="tri-semanas">Semanas até a prova</label>
+                <input id="tri-semanas" class="num-input" type="number" min="1" max="104" step="1" value="20" />
+              </div>
+              <div class="field">
+                <label for="tri-peso-lc">Peso Linguagens</label>
+                <input id="tri-peso-lc" class="num-input" type="number" min="0.1" max="10" step="0.5" value="1" />
+              </div>
+              <div class="field">
+                <label for="tri-peso-ch">Peso Humanas</label>
+                <input id="tri-peso-ch" class="num-input" type="number" min="0.1" max="10" step="0.5" value="1" />
+              </div>
+              <div class="field">
+                <label for="tri-peso-cn">Peso Natureza</label>
+                <input id="tri-peso-cn" class="num-input" type="number" min="0.1" max="10" step="0.5" value="1" />
+              </div>
+              <div class="field">
+                <label for="tri-peso-mt">Peso Matemática</label>
+                <input id="tri-peso-mt" class="num-input" type="number" min="0.1" max="10" step="0.5" value="1" />
+              </div>
+              <div class="field">
+                <label for="tri-peso-red">Peso Redação</label>
+                <input id="tri-peso-red" class="num-input" type="number" min="0.1" max="10" step="0.5" value="1" />
+              </div>
+            </div>
+          </form>
+          <div id="tri-cronograma-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
       <aside id="companion-links-slot" class="companion-strip no-print" aria-label="Próximos passos e ecossistema irmão" hidden></aside>
       <div id="print-dossier-footer" class="print-only print-dossier-footer"></div>
     </main>
 
     <footer class="site-footer eco-footer no-print">
       <div class="wrap">
-      <nav class="tool-directory" aria-label="Mapa das 24 ferramentas">
+      <nav class="tool-directory" aria-label="Mapa das 27 ferramentas">
         <div class="tool-directory-grid">
           <div class="tool-directory-group">
             <h3>Ensino Superior (12)</h3>
@@ -2420,27 +2582,30 @@
             </ul>
           </div>
           <div class="tool-directory-group">
-            <h3>Educação Básica (4)</h3>
+            <h3>Educação Básica (5)</h3>
             <ul class="tool-directory-list">
               <li><a href="./frequencia/">Frequência &amp; Novo Ensino Médio</a></li>
               <li><a href="./basica/">Corte 31/03, Vaga &amp; AEE</a></li>
               <li><a href="./escolas/">Escolas Básicas (Censo + IDEB)</a></li>
               <li><a href="./material-escolar/">Material Escolar &amp; Privada</a></li>
+              <li><a href="./creche-transporte/">Creche, PNATE &amp; Merenda</a></li>
             </ul>
           </div>
           <div class="tool-directory-group">
-            <h3>Estágio &amp; Direitos (3)</h3>
+            <h3>Estágio &amp; Direitos (4)</h3>
             <ul class="tool-directory-list">
               <li><a href="./estagio/">Lei do Estágio (11.788)</a></li>
               <li><a href="./aprendiz/">Jovem Aprendiz (CLT 428)</a></li>
               <li><a href="./meia-entrada/">Meia-Entrada, ID Jovem &amp; Passe</a></li>
+              <li><a href="./acessibilidade-provas/">Acessibilidade em Provas</a></li>
             </ul>
           </div>
           <div class="tool-directory-group">
-            <h3>Estudo &amp; Redação (2)</h3>
+            <h3>Estudo &amp; Redação (3)</h3>
             <ul class="tool-directory-list">
               <li><a href="./redacao/">Redação ENEM (Grade INEP)</a></li>
               <li><a href="./estudo/">Simulados &amp; Caderno de Erros</a></li>
+              <li><a href="./tri-cronograma/">Estimador TRI &amp; Cronograma .ics</a></li>
             </ul>
           </div>
         </div>

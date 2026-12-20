@@ -31,6 +31,7 @@ from estudante_br.acesso.seriados import (
 from estudante_br.basica import (
     AfastamentoLegalInput,
     CorteEtarioInput,
+    CrecheTransporteInput,
     EscolaPrivadaInput,
     EtapaFrequencia,
     EtapaMaterial,
@@ -46,7 +47,9 @@ from estudante_br.basica import (
     SituacaoEscolaPrivada,
     TipoEscola,
     UnidadeFrequencia,
+    ZonaResidencia,
     auditar_lista_material,
+    avaliar_creche_transporte_merenda,
     avaliar_frequencia_multi_regra,
     calcular_corte_etario_e_vaga,
     conferir_carga_novo_ensino_medio,
@@ -58,6 +61,12 @@ from estudante_br.basica import (
 from estudante_br.core.money import format_brl
 from estudante_br.core.params import list_competencias, load_params
 from estudante_br.core.snapshot import load_sisu_catalog, update_sisu_snapshot
+from estudante_br.direitos.acessibilidade_provas import (
+    AcessibilidadeProvasInput,
+    CondicaoAtendimento,
+    ExameTipo,
+    consultar_acessibilidade_provas,
+)
 from estudante_br.direitos.aprendiz import AprendizInput, calcular_direitos_aprendiz
 from estudante_br.direitos.estagio import EstagioInput, calcular_direitos_estagio
 from estudante_br.direitos.meia_entrada import (
@@ -81,8 +90,10 @@ from estudante_br.estudo import (
     CompetenciaNivel,
     RedacaoEnemInput,
     Sm2RevisaoInput,
+    TriCronogramaInput,
     avaliar_rubrica_redacao_enem,
     calcular_revisao_sm2,
+    estimar_tri_e_cronograma,
     validate_pack_file,
 )
 from estudante_br.graduacao import (
@@ -2459,6 +2470,163 @@ def cmd_sucupira(
     lines = [f"Sucupira/CAPES: {res.total_encontrados} PPG(s) encontrado(s)"]
     for p in res.ppgs:
         lines.append(f"- [{p.conceito_capes}] {p.ies_sigla} ({p.uf}) — {p.nome_ppg}")
+    _emit_model(res, as_json, lines)
+
+
+@main.command("tri-cronograma")
+@click.option("--lc", type=int, default=30, show_default=True, help="Acertos Linguagens (0-45).")
+@click.option("--ch", type=int, default=30, show_default=True, help="Acertos Humanas (0-45).")
+@click.option("--cn", type=int, default=25, show_default=True, help="Acertos Natureza (0-45).")
+@click.option("--mt", type=int, default=30, show_default=True, help="Acertos Matemática (0-45).")
+@click.option(
+    "--redacao", type=str, default="800", show_default=True, help="Nota estimada Redação."
+)
+@click.option("--peso-lc", type=str, default="1", show_default=True)
+@click.option("--peso-ch", type=str, default="1", show_default=True)
+@click.option("--peso-cn", type=str, default="1", show_default=True)
+@click.option("--peso-mt", type=str, default="1", show_default=True)
+@click.option("--peso-redacao", type=str, default="1", show_default=True)
+@click.option("--horas", type=str, default="15", show_default=True, help="Horas por semana.")
+@click.option("--semanas", type=int, default=20, show_default=True, help="Semanas até a prova.")
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_tri_cronograma(
+    lc: int,
+    ch: int,
+    cn: int,
+    mt: int,
+    redacao: str,
+    peso_lc: str,
+    peso_ch: str,
+    peso_cn: str,
+    peso_mt: str,
+    peso_redacao: str,
+    horas: str,
+    semanas: int,
+    as_json: bool,
+) -> None:
+    """Estima faixas históricas TRI (ENEM) e gera cronograma semanal .ics."""
+    try:
+        res = estimar_tri_e_cronograma(
+            TriCronogramaInput(
+                acertos_lc=lc,
+                acertos_ch=ch,
+                acertos_cn=cn,
+                acertos_mt=mt,
+                nota_redacao_estimada=_dec_req(redacao),
+                peso_lc=_dec_req(peso_lc),
+                peso_ch=_dec_req(peso_ch),
+                peso_cn=_dec_req(peso_cn),
+                peso_mt=_dec_req(peso_mt),
+                peso_redacao=_dec_req(peso_redacao),
+                horas_estudo_semana=_dec_req(horas),
+                semanas_ate_prova=semanas,
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"Média ponderada estimada: {res.media_ponderada_min} | "
+        f"mediana {res.media_ponderada_mediana} | máx {res.media_ponderada_max}",
+        f"Revisão SM-2 sugerida: {res.horas_revisao_sm2}h/semana",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("acessibilidade-provas")
+@click.option(
+    "--exame",
+    type=click.Choice(["enem", "vestibular_publico", "concurso_publico"]),
+    default="enem",
+    show_default=True,
+)
+@click.option(
+    "--condicao",
+    "condicoes",
+    multiple=True,
+    type=click.Choice(
+        [
+            "baixa_visao_ou_cegueira",
+            "surdez_ou_deficiencia_auditiva",
+            "tdah_dislexia_ou_autismo",
+            "deficiencia_fisica_mobilidade",
+            "lactante",
+            "sabatista",
+            "nome_social",
+            "gestante_ou_idoso",
+        ]
+    ),
+    help="Condição para atendimento especializado (pode repetir).",
+)
+@click.option("--indeferido", is_flag=True, help="Pedido preliminar foi indeferido.")
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_acessibilidade_provas(
+    exame: str,
+    condicoes: tuple[str, ...],
+    indeferido: bool,
+    as_json: bool,
+) -> None:
+    """Consulta recursos de acessibilidade em ENEM, vestibulares e concursos."""
+    try:
+        res = consultar_acessibilidade_provas(
+            AcessibilidadeProvasInput(
+                exame=cast(ExameTipo, exame),
+                condicoes=[cast(CondicaoAtendimento, c) for c in condicoes],
+                teve_pedido_indeferido=indeferido,
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [f"Acessibilidade ({res.exame}): {len(res.recursos_garantidos)} recurso(s)"]
+    for r in res.recursos_garantidos:
+        lines.append(f"- {r}")
+    _emit_model(res, as_json, lines)
+
+
+@main.command("creche-transporte")
+@click.option("--idade", type=int, default=3, show_default=True, help="Idade em anos (0-18).")
+@click.option(
+    "--zona",
+    type=click.Choice(["urbana", "rural"]),
+    default="urbana",
+    show_default=True,
+)
+@click.option("--distancia-km", type=str, default="0", show_default=True)
+@click.option("--fila-creche", is_flag=True, help="Houve negativa ou fila para vaga em creche.")
+@click.option("--alimentacao-especial", is_flag=True, help="Necessidade alimentar especial.")
+@click.option("--rede-privada", is_flag=True, help="Estudante matriculado na rede privada.")
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_creche_transporte(
+    idade: int,
+    zona: str,
+    distancia_km: str,
+    fila_creche: bool,
+    alimentacao_especial: bool,
+    rede_privada: bool,
+    as_json: bool,
+) -> None:
+    """Avalia vaga em creche (Tema 548 STF), transporte PNATE e merenda PNAE."""
+    try:
+        res = avaliar_creche_transporte_merenda(
+            CrecheTransporteInput(
+                idade_anos=idade,
+                zona_residencia=cast(ZonaResidencia, zona),
+                distancia_escola_km=_dec_req(distancia_km),
+                negativa_ou_fila_creche=fila_creche,
+                necessidade_alimentar_especial=alimentacao_especial,
+                rede_publica=not rede_privada,
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"Faixa: {res.etapa_faixa}",
+        f"Vaga imediata: {res.direito_vaga_imediata} | "
+        f"Transporte PNATE: {res.direito_transporte_gratuito} | "
+        f"Merenda adaptada: {res.direito_alimentacao_adaptada}",
+    ]
     _emit_model(res, as_json, lines)
 
 

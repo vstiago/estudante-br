@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+from estudante_br.direitos.acessibilidade_provas import (
+    AcessibilidadeProvasInput,
+    AcessibilidadeProvasResult,
+    CondicaoAtendimento,
+    ExameTipo,
+    consultar_acessibilidade_provas,
+)
 from estudante_br.direitos.aprendiz import (
     AprendizInput,
     AprendizResult,
@@ -28,11 +35,15 @@ from estudante_br.direitos.pnaes_bolsas import (
 )
 
 __all__ = [
+    "AcessibilidadeProvasInput",
+    "AcessibilidadeProvasResult",
     "AnaliseAcumuloItem",
     "AprendizInput",
     "AprendizResult",
+    "CondicaoAtendimento",
     "EstagioInput",
     "EstagioResult",
+    "ExameTipo",
     "MeiaEntradaInput",
     "MeiaEntradaResult",
     "NivelEnsinoMeiaEntrada",
@@ -42,6 +53,7 @@ __all__ = [
     "TipoBolsaOuVinculo",
     "calcular_direitos_aprendiz",
     "calcular_direitos_estagio",
+    "consultar_acessibilidade_provas",
     "consultar_meia_entrada_e_passe_livre",
     "verificar_pnaes_e_acumulo_bolsas",
 ]

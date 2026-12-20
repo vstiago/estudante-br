@@ -776,6 +776,71 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             ),
         ),
     ),
+    ToolPageSpec(
+        slug="creche-transporte",
+        short_title="Creche (Tema 548 STF), Transporte (PNATE) & Merenda (PNAE)",
+        category="Educação Básica",
+        title="Vaga em Creche (Tema 548 STF), Transporte PNATE e Merenda PNAE - estudante-br",
+        description=(
+            "Consulte o direito imediato a vaga em creche e pré-escola (STF Tema 548), "
+            "transporte escolar gratuito (LDB/PNATE) e merenda adaptada (PNAE)."
+        ),
+        og_alt="Creche (Tema 548 STF), Transporte PNATE e Merenda PNAE - estudante-br",
+        legal_summary=(
+            "STF Tema 548 (RE 1.008.166), LDB art. 4º VIII (PNATE) e Leis nº 11.947/2009 "
+            "e nº 12.982/2014 (PNAE / alimentação adaptada)."
+        ),
+        faqs=(
+            (
+                "A prefeitura pode negar vaga em creche alegando falta de verba ou fila?",
+                "Não. No Tema 548 (RE 1.008.166), o STF fixou que o poder público tem dever "
+                "constitucional imediato de assegurar vaga em creche e pré-escola.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="acessibilidade-provas",
+        short_title="Acessibilidade em Provas (ENEM, Vestibulares & Concursos)",
+        category="Estágio & Direitos",
+        title="Atendimento Especializado e Acessibilidade em Provas - estudante-br",
+        description=(
+            "Verifique recursos de acessibilidade (tempo adicional, Libras, Braille, "
+            "lactante, sabatista e nome social), checklist e minuta de recurso offline."
+        ),
+        og_alt="Acessibilidade em Provas (LBI, Lactante, Sabatista) - estudante-br",
+        legal_summary=(
+            "LBI (Lei nº 13.146/2015), Lei nº 13.872/2019 (lactantes), "
+            "Lei nº 13.796/2019 (guarda religiosa) e Decreto nº 8.727/2016 (nome social)."
+        ),
+        faqs=(
+            (
+                "Lactantes têm compensação do tempo de amamentação na prova?",
+                "Sim. A Lei nº 13.872/2019 assegura amamentação a cada 2 horas por até "
+                "30 minutos com compensação integral do tempo ao final do exame.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="tri-cronograma",
+        short_title="Estimador TRI (ENEM) & Cronograma Semanal .ics",
+        category="Estudo & Redação",
+        title="Estimador TRI por Acertos e Cronograma Semanal .ics - estudante-br",
+        description=(
+            "Estime faixas históricas TRI (mínima, mediana e máxima) por acertos no ENEM, "
+            "calcule média ponderada e exporte seu cronograma semanal com SM-2 em .ics."
+        ),
+        og_alt="Estimador TRI do ENEM e Cronograma .ics - estudante-br",
+        legal_summary=(
+            "Faixas históricas interpoladas com base nos Microdados Públicos do ENEM (INEP)."
+        ),
+        faqs=(
+            (
+                "A estimativa TRI garante minha nota exata no ENEM?",
+                "Não. A TRI depende da coerência pedagógica e dificuldade dos itens de cada "
+                "edição; a ferramenta exibe faixas históricas de referência para planejamento.",
+            ),
+        ),
+    ),
 )
 
 
@@ -879,7 +944,7 @@ def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
 
 
 def render_sitemap_xml(pages: tuple[ToolPageSpec, ...] = TOOL_PAGES) -> str:
-    """Gera sitemap.xml determinístico com URL raiz + 16 rotas de ferramentas."""
+    """Gera sitemap.xml determinístico com URL raiz + 27 rotas de ferramentas."""
     entries = [
         SitemapEntry(
             loc=f"{BASE_URL}/", lastmod=SITEMAP_LASTMOD, changefreq="monthly", priority="1.0"
@@ -1120,7 +1185,7 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         f"        <p>{esc_desc}</p>\n"
         f"        <p><strong>Base legal:</strong> {html_lib.escape(page.legal_summary)}</p>\n"
         "        <p>Ative o JavaScript para simular offline no navegador ou volte para "
-        '<a href="../">todas as 16 ferramentas</a>.</p>\n'
+        '<a href="../">todas as 27 ferramentas</a>.</p>\n'
         "      </noscript>"
     )
     out = re.sub(
