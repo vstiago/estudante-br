@@ -12,6 +12,21 @@ from estudante_br.acesso.fies_simulador import FiesSimulacaoInput, FiesSimulacao
 from estudante_br.acesso.fies_simulador import (
     simular_fies_financeiro as _simular_fies_financeiro,
 )
+from estudante_br.acesso.olimpiadas import (
+    OlimpiadasInput,
+    OlimpiadasResult,
+)
+from estudante_br.acesso.olimpiadas import (
+    consultar_vagas_olimpicas as _consultar_vagas_olimpicas,
+)
+from estudante_br.acesso.prouni import ProuniInput, ProuniResult
+from estudante_br.acesso.prouni import (
+    simular_prouni_elegibilidade as _simular_prouni_elegibilidade,
+)
+from estudante_br.acesso.seriados import SeriadoInput, SeriadoResult
+from estudante_br.acesso.seriados import (
+    calcular_vestibular_seriado as _calcular_vestibular_seriado,
+)
 from estudante_br.basica import (
     AfastamentoLegalInput,
     AfastamentoLegalResult,
@@ -629,6 +644,46 @@ def create_mcp_server() -> MCPServer:
             "lacunas (q < 3) ao Caderno de Erros com retorno em 1 dia.\n"
             "4. Consulte `estudante-br://estudo/pack-spec` caso o usuário importe simulados."
         )
+
+    @server.tool(
+        name="simular_prouni_elegibilidade",
+        title="Simular Elegibilidade ProUni Completo",
+        description=(
+            "Verifica elegibilidade a bolsa integral (100% — até 1,5 SM) ou parcial "
+            "(50% — até 3 SM) do ProUni (Leis 11.096/2005 e 14.350/2022), ordem legal de "
+            "prioridade, cotas PPI/PcD e dispensa de renda para professores da rede pública."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def simular_prouni_elegibilidade(entrada: ProuniInput) -> ProuniResult:
+        """Verifica elegibilidade ao ProUni sem coletar dados pessoais identificáveis."""
+        return _simular_prouni_elegibilidade(entrada)
+
+    @server.tool(
+        name="calcular_vestibular_seriado",
+        title="Calcular Vestibular Seriado",
+        description=(
+            "Calcula escore ponderado acumulado e média mínima necessária nas etapas restantes "
+            "de PAS-UnB, PISM-UFJF, SSA-UPE, Provão Paulista e PSC-UFAM."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def calcular_vestibular_seriado(entrada: SeriadoInput) -> SeriadoResult:
+        """Calcula escore e meta para vestibulares seriados brasileiros."""
+        return _calcular_vestibular_seriado(entrada)
+
+    @server.tool(
+        name="consultar_vagas_olimpicas",
+        title="Consultar Vagas Olímpicas e Calendário",
+        description=(
+            "Lista universidades públicas que reservam vagas para medalhistas de olimpíadas "
+            "científicas (OBMEP, OBI, OBF, OBM, ONHB, OBA, OBQ, OBB) e calendário 2027."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def consultar_vagas_olimpicas(entrada: OlimpiadasInput) -> OlimpiadasResult:
+        """Consulta vagas olímpicas por olimpíada, medalha, UF e área."""
+        return _consultar_vagas_olimpicas(entrada)
 
     return server
 

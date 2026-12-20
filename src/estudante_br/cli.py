@@ -12,6 +12,22 @@ from pydantic import BaseModel, ValidationError
 
 from estudante_br import __version__
 from estudante_br.acesso.fies_simulador import FiesSimulacaoInput, simular_fies_financeiro
+from estudante_br.acesso.olimpiadas import (
+    MedalhaTipo,
+    OlimpiadaSigla,
+    OlimpiadasInput,
+    consultar_vagas_olimpicas,
+)
+from estudante_br.acesso.prouni import (
+    PerfilEscolarProuni,
+    ProuniInput,
+    simular_prouni_elegibilidade,
+)
+from estudante_br.acesso.seriados import (
+    ProgramaSeriadoId,
+    SeriadoInput,
+    calcular_vestibular_seriado,
+)
 from estudante_br.basica import (
     AfastamentoLegalInput,
     CorteEtarioInput,
@@ -1912,6 +1928,164 @@ def cmd_pack_validar(
         f"OK: pacote '{res.pack_id}' válido ({res.total_questions} questões, "
         f"licença={res.source_license}, sha256={res.sha256_gzip[:12]}...)"
     )
+
+
+@main.command("prouni")
+@click.option("--renda", required=True, help="Renda familiar bruta mensal total (R$).")
+@click.option("--pessoas", type=int, required=True, help="Total de pessoas no grupo familiar.")
+@click.option("--nota-enem", required=True, help="Média simples das 5 notas do ENEM.")
+@click.option("--redacao", required=True, help="Nota da redação no ENEM.")
+@click.option(
+    "--perfil",
+    type=click.Choice(
+        [
+            "escola_publica_integral",
+            "bolsista_integral_privada",
+            "bolsista_parcial_privada",
+            "privada_sem_bolsa",
+            "pcd",
+            "professor_rede_publica",
+        ]
+    ),
+    default="escola_publica_integral",
+    show_default=True,
+)
+@click.option("--licenciatura", is_flag=True, help="Curso de licenciatura/pedagogia.")
+@click.option("--diploma", is_flag=True, help="Já possui diploma de ensino superior.")
+@click.option("--ppi", is_flag=True, help="Autodeclarado preto, pardo ou indígena.")
+@click.option("--pcd", is_flag=True, help="Pessoa com deficiência.")
+@click.option("--uf", default="SP", show_default=True, help="UF da instituição pretendida.")
+@click.option("--competencia", default="2026-12", show_default=True)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_prouni(
+    renda: str,
+    pessoas: int,
+    nota_enem: str,
+    redacao: str,
+    perfil: str,
+    licenciatura: bool,
+    diploma: bool,
+    ppi: bool,
+    pcd: bool,
+    uf: str,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Verifica elegibilidade, prioridade legal e cotas do ProUni (100% / 50%)."""
+    try:
+        res = simular_prouni_elegibilidade(
+            ProuniInput(
+                renda_familiar_bruta_mensal=_dec_req(renda),
+                pessoas_familia=pessoas,
+                nota_media_enem=_dec_req(nota_enem),
+                nota_redacao_enem=_dec_req(redacao),
+                perfil_escolar=cast(PerfilEscolarProuni, perfil),
+                possui_diploma_superior=diploma,
+                curso_licenciatura_ou_pedagogia=licenciatura,
+                ppi=ppi,
+                pcd=pcd,
+                uf=uf,
+                competencia=competencia,
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"ProUni: {res.modalidade_bolsa} | Renda per capita: {format_brl(res.renda_per_capita)}",
+        f"Prioridade: {res.descricao_prioridade}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("seriados")
+@click.option(
+    "--programa",
+    type=click.Choice(["pas_unb", "pism_ufjf", "ssa_upe", "provao_paulista", "psc_ufam"]),
+    default="pism_ufjf",
+    show_default=True,
+)
+@click.option("--n1", required=True, help="Nota da 1ª etapa.")
+@click.option("--n2", default=None, help="Nota da 2ª etapa (opcional).")
+@click.option("--n3", default=None, help="Nota da 3ª etapa (opcional).")
+@click.option("--alvo", default=None, help="Escore/média final alvo (opcional).")
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_seriados(
+    programa: str,
+    n1: str,
+    n2: str | None,
+    n3: str | None,
+    alvo: str | None,
+    as_json: bool,
+) -> None:
+    """Calcula escore acumulado e meta em vestibulares seriados."""
+    try:
+        res = calcular_vestibular_seriado(
+            SeriadoInput(
+                programa=cast(ProgramaSeriadoId, programa),
+                nota_etapa_1=_dec_req(n1),
+                nota_etapa_2=_dec_opt(n2),
+                nota_etapa_3=_dec_opt(n3),
+                nota_corte_alvo=_dec_opt(alvo),
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"{res.sigla} | Escore acumulado: {res.escore_acumulado}/{res.escore_maximo_total} "
+        f"({res.percentual_concluido_peso}% do peso)",
+        f"Viável: {res.viavel} | Média necessária restante: {res.media_minima_necessaria_restante}",
+        f"Aviso legal: {res.aviso_legal}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("olimpiadas")
+@click.option(
+    "--olimpiada",
+    type=click.Choice(["OBMEP", "OBF", "OBI", "OBM", "ONHB", "OBA", "OBQ", "OBB"]),
+    default="OBMEP",
+    show_default=True,
+)
+@click.option(
+    "--medalha",
+    type=click.Choice(["ouro", "prata", "bronze", "mencao_honrosa"]),
+    default="ouro",
+    show_default=True,
+)
+@click.option("--uf", default=None, help="Filtro opcional por UF.")
+@click.option("--area", default=None, help="Filtro opcional por área.")
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_olimpiadas(
+    olimpiada: str,
+    medalha: str,
+    uf: str | None,
+    area: str | None,
+    as_json: bool,
+) -> None:
+    """Consulta universidades que aceitam Vagas Olímpicas e calendário 2027."""
+    try:
+        res = consultar_vagas_olimpicas(
+            OlimpiadasInput(
+                olimpiada=cast(OlimpiadaSigla, olimpiada),
+                medalha=cast(MedalhaTipo, medalha),
+                uf=uf,
+                area=area,
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"Vagas Olímpicas ({res.olimpiada} — {res.medalha}): "
+        f"{res.total_elegiveis} instituição(ões)",
+    ]
+    for inst in res.instituicoes:
+        lines.append(f"- {inst.sigla} ({inst.uf}): {inst.criterio}")
+    lines.append(f"Aviso legal: {res.aviso_legal}")
+    _emit_model(res, as_json, lines)
 
 
 @main.command("serve")

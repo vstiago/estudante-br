@@ -166,6 +166,78 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         ),
     ),
     ToolPageSpec(
+        slug="prouni",
+        short_title="Simulador ProUni Completo (Leis 11.096 e 14.350)",
+        category="Ensino Superior",
+        title="Simulador ProUni Completo (100% e 50%) — estudante-br",
+        description=(
+            "Verifique elegibilidade para bolsa integral (1,5 SM) e parcial (3 SM) do ProUni, "
+            "ordem legal de prioridade, cotas PPI/PcD e dispensa de renda para professores."
+        ),
+        og_alt="Simulador ProUni Completo (Leis 11.096 e 14.350) — estudante-br",
+        legal_summary=(
+            "Lei nº 11.096/2005 e Lei nº 14.350/2022: bolsas integrais e parciais, ordem de "
+            "prioridade, cotas proporcionais ao IBGE e exceção para docentes da rede pública."
+        ),
+        faqs=(
+            (
+                "Qual a renda máxima para bolsa integral e parcial do ProUni?",
+                "Bolsa integral (100%) exige renda familiar bruta per capita de até 1,5 salário "
+                "mínimo; bolsa parcial (50%) admite até 3 salários mínimos per capita.",
+            ),
+            (
+                "Professores da rede pública têm exceção no ProUni?",
+                "Sim. Professores efetivos da rede pública em exercício que concorrem a cursos "
+                "de licenciatura, normal superior ou pedagogia ficam dispensados do limite de "
+                "renda e da vedação por diploma superior.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="seriados",
+        short_title="Vestibulares Seriados (PAS, PISM, SSA, Provão SP, PSC)",
+        category="Ensino Superior",
+        title="Calculadora de Vestibulares Seriados — estudante-br",
+        description=(
+            "Calcule escore ponderado acumulado e nota mínima necessária nas etapas restantes "
+            "do PAS-UnB, PISM-UFJF, SSA-UPE, Provão Paulista e PSC-UFAM."
+        ),
+        og_alt="Calculadoras de Vestibulares Seriados — estudante-br",
+        legal_summary=(
+            "Editais oficiais de referência: Cebraspe (PAS-UnB), COPESE (PISM-UFJF), "
+            "IAUPE (SSA-UPE), VUNESP/SEE-SP (Provão Paulista) e COMPEC (PSC-UFAM)."
+        ),
+        faqs=(
+            (
+                "Como funciona o cálculo da meta nos vestibulares seriados?",
+                "A calculadora multiplica cada nota informada pelo peso oficial da etapa e "
+                "divide a diferença restante pela soma dos pesos das etapas que faltam.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="olimpiadas",
+        short_title="Vagas Olímpicas & Calendário Científico 2027",
+        category="Ensino Superior",
+        title="Vagas Olímpicas e Calendário de Olimpíadas — estudante-br",
+        description=(
+            "Consulte universidades públicas que reservam vagas para medalhistas de OBMEP, "
+            "OBI, OBF, OBM, ONHB, OBA, OBQ e OBB e confira datas das fases 2027."
+        ),
+        og_alt="Vagas Olímpicas e Calendário Científico 2027 — estudante-br",
+        legal_summary=(
+            "Editais públicos de ingresso por competições científicas: USP/FUVEST, "
+            "Unicamp/COMVEST, Unesp/VUNESP, UNIFEI, UFMS e UFABC."
+        ),
+        faqs=(
+            (
+                "Quais medalhas costumam valer para vagas olímpicas?",
+                "A maioria dos editais aceita ouro, prata e bronze em olimpíadas nacionais; "
+                "algumas instituições (como Unicamp e UNIFEI) também pontuam menção honrosa.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
         slug="bolsas",
         short_title="PNAES (Lei nº 14.914/2024) & Acúmulo de Bolsas",
         category="Ensino Superior",

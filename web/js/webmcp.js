@@ -23,6 +23,9 @@ import { buscarEscolasBasica } from "./escolas.js";
 import { calcularDireitosEstagio } from "./estagio.js";
 import { calcularRevisaoSm2 } from "./estudo-sm2.js";
 import { simularFiesFinanceiro } from "./fies.js";
+import { consultarVagasOlimpicas } from "./olimpiadas.js";
+import { simularProuniElegibilidade } from "./prouni.js";
+import { calcularVestibularSeriado } from "./seriados.js";
 import {
   avaliarFrequenciaMultiRegra,
   conferirCargaNovoEnsinoMedio,
@@ -613,6 +616,81 @@ export function buildWebMcpTools(runtime) {
         },
       },
       run: (inp) => calcularRevisaoSm2(inp),
+    },
+    {
+      name: "simular_prouni_elegibilidade",
+      description:
+        "Verifica elegibilidade a bolsa integral (100% — até 1,5 SM) ou parcial (50% — até 3 SM) do ProUni (Leis 11.096/2005 e 14.350/2022), prioridade legal, cotas PPI/PcD e dispensa para professores.",
+      inputSchema: {
+        type: "object",
+        required: ["renda_familiar_bruta_mensal", "pessoas_familia", "nota_media_enem", "nota_redacao_enem"],
+        properties: {
+          renda_familiar_bruta_mensal: { type: "number", minimum: 0 },
+          pessoas_familia: { type: "integer", minimum: 1, maximum: 50 },
+          nota_media_enem: { type: "number", minimum: 0, maximum: 1000 },
+          nota_redacao_enem: { type: "number", minimum: 0, maximum: 1000 },
+          perfil_escolar: {
+            type: "string",
+            enum: [
+              "escola_publica_integral",
+              "bolsista_integral_privada",
+              "bolsista_parcial_privada",
+              "privada_sem_bolsa",
+              "pcd",
+              "professor_rede_publica",
+            ],
+          },
+          possui_diploma_superior: { type: "boolean" },
+          curso_licenciatura_ou_pedagogia: { type: "boolean" },
+          ppi: { type: "boolean" },
+          pcd: { type: "boolean" },
+          uf: { type: "string", minLength: 2, maxLength: 2 },
+          competencia: { type: "string", enum: ["2026-12", "2027-01"] },
+        },
+      },
+      run: (inp) => {
+        const pd = getParamsData();
+        return simularProuniElegibilidade(inp, resolveParams(pd, inp?.competencia));
+      },
+    },
+    {
+      name: "calcular_vestibular_seriado",
+      description:
+        "Calcula escore ponderado acumulado e média mínima necessária nas etapas restantes de PAS-UnB, PISM-UFJF, SSA-UPE, Provão Paulista e PSC-UFAM.",
+      inputSchema: {
+        type: "object",
+        required: ["programa", "nota_etapa_1"],
+        properties: {
+          programa: { type: "string", enum: ["pas_unb", "pism_ufjf", "ssa_upe", "provao_paulista", "psc_ufam"] },
+          nota_etapa_1: { type: "number", minimum: 0 },
+          nota_etapa_2: { type: "number", minimum: 0 },
+          nota_etapa_3: { type: "number", minimum: 0 },
+          nota_corte_alvo: { type: "number", minimum: 0 },
+        },
+      },
+      run: (inp) => {
+        const pd = getParamsData();
+        return calcularVestibularSeriado(inp, pd.seriados_regras);
+      },
+    },
+    {
+      name: "consultar_vagas_olimpicas",
+      description:
+        "Lista universidades públicas que reservam vagas para medalhistas de olimpíadas científicas (OBMEP, OBI, OBF, OBM, ONHB, OBA, OBQ, OBB) e calendário 2027.",
+      inputSchema: {
+        type: "object",
+        required: ["olimpiada", "medalha"],
+        properties: {
+          olimpiada: { type: "string", enum: ["OBMEP", "OBF", "OBI", "OBM", "ONHB", "OBA", "OBQ", "OBB"] },
+          medalha: { type: "string", enum: ["ouro", "prata", "bronze", "mencao_honrosa"] },
+          uf: { type: "string", minLength: 2, maxLength: 2 },
+          area: { type: "string", maxLength: 80 },
+        },
+      },
+      run: (inp) => {
+        const pd = getParamsData();
+        return consultarVagasOlimpicas(inp, pd.olimpiadas_vagas);
+      },
     },
   ];
 
