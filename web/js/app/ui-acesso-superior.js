@@ -2,7 +2,7 @@
  * Controladores de interface para Ensino Superior (SISU, Cotas, FIES/ProUni e PNAES/Bolsas).
  */
 
-import { formatBRL } from "../money.js";
+import { checkTextFieldPII, formatBRL } from "../money.js";
 import { loadEngine } from "./loaders.js";
 import {
   ACUMULO_LABELS,
@@ -10,7 +10,6 @@ import {
   CHECKLIST_KEY,
   PAE_LABELS,
   SITUACAO_LABELS,
-  checkTextFieldPII,
   esc,
   renderAlerts,
   renderCitations,

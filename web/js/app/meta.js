@@ -2,8 +2,6 @@
  * Metadados, presets, guias de triagem e utilitários compartilhados de UI do estudante-br.
  */
 
-import { detectPII } from "../money.js";
-
 export const STORAGE_KEY = "estudante_br_state_v1";
 export const CHECKLIST_KEY = "estudante_br_checklist_v1";
 export const LEGACY_THEME_KEY = "estudante_br_theme_v1";
@@ -67,197 +65,6 @@ export const TOOL_META = {
   redacao: { title: "Redação ENEM (Grade INEP & SISU)", category: "Estudo & Redação", showIcs: true, keywords: ["competencias", "c5", "nota zero", "nota mil", "enem"] },
   estudo: { title: "Simulado Offline, Caderno de Erros & Revisão Inteligente", category: "Estudo & Redação", showIcs: true, keywords: ["questoes", "sm2", "flashcards", "pack", "simulado"] },
   "tri-cronograma": { title: "Estimador TRI (Acertos -> Faixa) & Cronograma .ics", category: "Estudo & Redação", showIcs: true, keywords: ["tri", "acertos", "enem", "cronograma", "ics", "plano de estudo", "sm2"] },
-};
-
-export const TRIAGE_GUIDES = {
-  vestibular: {
-    summary: "Para ingresso via ENEM, vestibulares seriados, olimpíadas, ProUni ou FIES:",
-    tools: [
-      { slug: "cotas", label: "1. Conferir Lei de Cotas & Checklist" },
-      { slug: "sisu", label: "2. Simular SISU Multi-ENEM & e-MEC" },
-      { slug: "prouni", label: "3. Checar Elegibilidade ProUni" },
-      { slug: "fies", label: "4. Simular FIES / ProUni 50%" },
-      { slug: "seriados", label: "5. Calcular Vestibular Seriado" },
-      { slug: "olimpiadas", label: "6. Ver Vagas Olímpicas" },
-    ],
-  },
-  universidade: {
-    summary: "Para permanência, vida acadêmica e direitos na graduação ou pós-graduação:",
-    tools: [
-      { slug: "bolsas", label: "1. Consultar PNAES & Bolsas" },
-      { slug: "cr-ira", label: "2. Calcular CR/IRA & Jubilamento" },
-      { slug: "extensao-acc", label: "3. Controlar Extensão (10%) & ACC" },
-      { slug: "ies-privada", label: "4. Escudo IES Privada" },
-      { slug: "abnt", label: "5. Formatar/Validar ABNT" },
-      { slug: "pos-graduacao", label: "6. Pós-Graduação & Sucupira" },
-    ],
-  },
-  tecnico: {
-    summary: "Para Institutos Federais, CEFETs e ETECs:",
-    tools: [
-      { slug: "catalogo-tecnico", label: "1. Buscar Cursos Públicos (CNCT)" },
-      { slug: "tecnico", label: "2. Simular Cotas IF, Partiu IF & ETEC" },
-      { slug: "aprendiz", label: "3. Ver Jovem Aprendiz" },
-    ],
-  },
-  eja: {
-    summary: "Para concluir Ensino Fundamental ou Médio de forma acelerada:",
-    tools: [
-      { slug: "eja", label: "1. Avaliar ENCCEJA / ENEM & Rotas EJA" },
-      { slug: "catalogo-tecnico", label: "2. Ver Técnico Integrado / PROEJA" },
-      { slug: "frequencia", label: "3. Conferir Frequência EJA (60%)" },
-    ],
-  },
-  basica: {
-    summary: "Para direitos na Educação Básica (Infantil, Fundamental e Médio):",
-    tools: [
-      { slug: "basica", label: "1. Corte 31/03, Vaga, AEE & Celular" },
-      { slug: "creche-transporte", label: "2. Creche (Tema 548), PNATE & Merenda" },
-      { slug: "frequencia", label: "3. Frequência 60/75/80% (Pé-de-Meia)" },
-      { slug: "material-escolar", label: "4. Auditar Material & Escola Privada" },
-      { slug: "escolas", label: "5. Buscar Escolas com AEE/IDEB na UF" },
-    ],
-  },
-  trabalho: {
-    summary: "Para estágio, aprendizagem e benefícios de cultura/transporte:",
-    tools: [
-      { slug: "estagio", label: "1. Lei do Estágio & Fraude CLT" },
-      { slug: "aprendiz", label: "2. Jovem Aprendiz (FGTS 2% & BPC)" },
-      { slug: "meia-entrada", label: "3. Meia-Entrada CIE, ID Jovem & Passe" },
-      { slug: "acessibilidade-provas", label: "4. Acessibilidade em Provas (ENEM/Concursos)" },
-    ],
-  },
-  estudo: {
-    summary: "Para treino offline rumo ao ENEM, ENCCEJA ou Vestibulinho sem enviar dados:",
-    tools: [
-      { slug: "tri-cronograma", label: "1. Estimar Faixa TRI & Cronograma .ics" },
-      { slug: "redacao", label: "2. Avaliar Redação ENEM (INEP + SISU)" },
-      { slug: "estudo", label: "3. Fazer Simulado e Revisão Inteligente" },
-      { slug: "sisu", label: "4. Projetar Nota no Simulador SISU" },
-    ],
-  },
-};
-
-export const PRESETS = {
-  "sisu-eng-multi": {
-    slug: "sisu",
-    enemEditions: [
-      { ano: 2024, linguagens: "655", humanas: "665", natureza: "645", matematica: "730", redacao: "840", treineiro: false },
-      { ano: 2026, linguagens: "695", humanas: "690", natureza: "685", matematica: "780", redacao: "920", treineiro: false },
-    ],
-    fields: { "sisu-curso": "Engenharia", "sisu-uf": "SP", "sisu-limite": "10", "sisu-ocultar-alerta": true },
-  },
-  "cotas-lb-ppi": {
-    slug: "cotas",
-    fields: {
-      "cotas-escola-publica": true,
-      "cotas-privada": false,
-      "cotas-renda": "3200",
-      "cotas-pessoas": "4",
-      "cotas-ppi": "pardo",
-      "cotas-cadunico": true,
-      "cotas-pcd": false,
-    },
-  },
-  "fies-social-med": {
-    slug: "fies",
-    fields: {
-      "fies-mensalidade": "11500",
-      "fies-semestres": "12",
-      "fies-medicina": true,
-      "fies-renda": "2100",
-      "fies-pessoas": "3",
-      "fies-cadunico": true,
-      "fies-nota-enem": "710",
-      "fies-redacao": "860",
-    },
-  },
-  "etec-pontuacao": {
-    slug: "tecnico",
-    submode: "etec",
-    fields: {
-      "tec-etec-acertos": "38",
-      "tec-etec-total": "50",
-      "tec-etec-afro": true,
-      "tec-etec-publica": true,
-      "tec-etec-uf": "SP",
-    },
-  },
-  "eja-enem-2026": {
-    slug: "eja",
-    submode: "certificacao",
-    fields: {
-      "eja-cert-exame": "enem_medio",
-      "eja-cert-idade": "19",
-      "eja-cert-indicou": true,
-      "eja-cert-lc": "510",
-      "eja-cert-ch": "520",
-      "eja-cert-cn": "465",
-      "eja-cert-mt": "470",
-      "eja-cert-red": "560",
-      "eja-cert-uf": "SP",
-    },
-  },
-  "freq-pedemeia": {
-    slug: "frequencia",
-    submode: "faltas",
-    fields: {
-      "freq-etapa": "medio",
-      "freq-total": "200",
-      "freq-faltas": "45",
-      "freq-amparadas": "0",
-      "freq-pedemeia": true,
-      "freq-bolsafam": true,
-    },
-  },
-  "material-abusivo": {
-    slug: "material-escolar",
-    submode: "lista",
-    fields: {
-      "mat-etapa": "fundamental",
-      "mat-lista-texto": "2 cadernos universitários marca Tilibra\n1 pacote papel higiênico\n2 marcadores para quadro branco\n1 álcool em gel 70%\n1 caixa de lápis de cor",
-    },
-  },
-  "estagio-clt": {
-    slug: "estagio",
-    fields: {
-      "estagio-horas-dia": "8",
-      "estagio-horas-semana": "40",
-      "estagio-meses": "12",
-      "estagio-bolsa": "1400",
-      "estagio-tce": false,
-      "estagio-supervisor": false,
-      "estagio-seguro": false,
-    },
-  },
-  "redacao-c5-sisu": {
-    slug: "redacao",
-    fields: {
-      "redacao-linhas": "28",
-      "redacao-c1": "160",
-      "redacao-c2": "160",
-      "redacao-c3": "160",
-      "redacao-c4": "200",
-      "redacao-c5-agente": true,
-      "redacao-c5-acao": true,
-      "redacao-c5-meio": true,
-      "redacao-c5-efeito": true,
-      "redacao-c5-detalhamento": false,
-      "redacao-peso-l": "2",
-      "redacao-peso-h": "1",
-      "redacao-peso-n": "2",
-      "redacao-peso-m": "2",
-      "redacao-peso-r": "3",
-      "redacao-meta": "960",
-    },
-  },
-  "estudo-demo-sm2": {
-    slug: "estudo",
-    submode: "simulado",
-    fields: {
-      "estudo-area-filtro": "todas",
-    },
-  },
 };
 
 export const SITUACAO_LABELS = {
@@ -349,15 +156,22 @@ export function renderAlerts(alertas, type = "alert-amber") {
     .join("");
 }
 
-export function checkTextFieldPII(fields) {
-  for (const [label, value] of fields) {
-    if (!value) continue;
-    const hits = detectPII(value);
-    if (hits.length > 0) {
-      return `Possível dado pessoal (${hits.join(", ")}) detectado em "${label}". Remova dados pessoais para continuar.`;
-    }
-  }
-  return null;
+export function foldText(value) {
+  return String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, " ")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+export function formatBrlShort(value) {
+  const num = Number(value || 0);
+  const [intPart, decPart] = num.toFixed(2).split(".");
+  const sign = intPart.startsWith("-") ? "-" : "";
+  const digits = sign ? intPart.slice(1) : intPart;
+  const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `R$ ${sign}${grouped},${decPart}`;
 }
 
 export const SHARED_CONTROL_IDS = new Set([
