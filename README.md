@@ -1,6 +1,6 @@
 # estudante-br
 
-> **v0.7.1** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`) + WebMCP** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (educação básica/escolar, ensino superior, ensino técnico/IFs/ETEC, EJA/ENCCEJA, redação ENEM, revisão SM-2, estágio e aprendizagem).  
+> **v0.12.0** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`) + WebMCP** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (educação básica/escolar, ensino superior, pós-graduação, ensino técnico/IFs/ETEC, EJA/ENCCEJA, ProUni, seriados, olimpíadas, redação ENEM, TRI/cronograma `.ics`, revisão SM-2, ABNT, estágio e aprendizagem).  
 > Acesse o Web App offline: **https://vstiago.github.io/estudante-br/** · Planejamento: [docs/WBS.md](docs/WBS.md) · [Issues](https://github.com/vstiago/estudante-br/issues)
 
 ---
@@ -8,10 +8,10 @@
 ## Como Usar
 
 ### 1. No Navegador (PWA 100% Offline, Sem Cadastro)
-Acesse **https://vstiago.github.io/estudante-br/** (Hub Inteligente estilo `direitos-br` ou rota direta para `/sisu/`, `/cotas/`, `/fies/`, `/bolsas/`, `/tecnico/`, `/catalogo-tecnico/`, `/eja/`, `/frequencia/`, `/basica/`, `/escolas/`, `/material-escolar/`, `/redacao/`, `/estudo/`, `/estagio/`, `/aprendiz/`, `/meia-entrada/`):
-- **Hub Inteligente, Acessibilidade & Dossiê:** busca instantânea, triagem guiada por situação, **10 cenários prontos** de 1 clique, **controle de tamanho da fonte (`A− / A / A+`)**, perfil compartilhado de sessão Zero-PII, **Imprimir Dossiê (A4)**, **Copiar Resumo**, **Texto pronto para Protocolo (16 canais)**, **Compartilhar Link (`#fragmento`) + QR Code SVG offline**, exportação de **Cartão Visual PNG (1080×1080 / 1200×630)** e **Calendário 2027 (`.ics`)** e **WebMCP (`navigator.modelContext`)** com links contextuais para [`direitos-br`](https://vstiago.github.io/direitos-br/) e [`mei-br`](https://vstiago.github.io/mei-br/).
-- **Estudo Zero-AI, Criador de Pacotes & Zero-Copyright em Core:** `/redacao/` roda a rubrica INEP (0–1000, Nota Zero, 5 elementos de C5, linter estrutural apenas em RAM e exportação anônima **Copiar Rubrica INEP (BYO-AI)**); `/estudo/` executa simulados offline, Caderno de Erros e revisão espaçada **SuperMemo SM-2** em `IndexedDB`, com aba **Criar Pacote** (formulário manual, planilha CSV e Prompt **BYO-AI** + colagem direta de JSON exportando `.estudante-pack.json.gz`), guia para bancos abertos auditados + [Google Colab 1-clique](notebooks/gerar_pacote_estudante_br.ipynb) / `--fetch-hf` ([`docs/PACK_SPEC.md`](docs/PACK_SPEC.md)).
-- **Catálogos offline e *shards* sob demanda:** após o primeiro acesso, o Service Worker mantém todas as **16 calculadoras/consultas**, o catálogo completo do SISU enriquecido com indicadores **e-MEC/INEP (ENADE, CPC, IGC)** e documentação por IES e o **Catálogo Técnico/CNCT (17.461 ofertas)** operando sem internet; já o buscador de **Escolas de Educação Básica (181.065 escolas em 27 UFs)** baixa sob demanda apenas o *shard* `.json.gz` da UF escolhida (verificado via SHA-256 e salvo no `Cache API`).
+Acesse **https://vstiago.github.io/estudante-br/** (Hub Inteligente estilo `direitos-br` ou rota direta para `/sisu/`, `/cotas/`, `/fies/`, `/bolsas/`, `/prouni/`, `/seriados/`, `/olimpiadas/`, `/tecnico/`, `/catalogo-tecnico/`, `/eja/`, `/frequencia/`, `/basica/`, `/escolas/`, `/material-escolar/`, `/creche-transporte/`, `/acessibilidade-provas/`, `/redacao/`, `/estudo/`, `/tri-cronograma/`, `/cr-ira/`, `/extensao-acc/`, `/ies-privada/`, `/abnt/`, `/pos-graduacao/`, `/estagio/`, `/aprendiz/`, `/meia-entrada/`):
+- **Hub Inteligente, Acessibilidade & Dossiê:** busca instantânea, triagem guiada por situação, **cenários prontos** de 1 clique, **controle de tamanho da fonte (`A− / A / A+`)**, perfil compartilhado de sessão Zero-PII, **Imprimir Dossiê (A4)**, **Copiar Resumo**, **Texto pronto para Protocolo**, **Compartilhar Link (`#fragmento`) + QR Code SVG offline**, exportação de **Cartão Visual PNG (1080×1080 / 1200×630)** e **Calendário `.ics` (RFC 5545)** e **WebMCP (`navigator.modelContext`)** com links contextuais para [`direitos-br`](https://vstiago.github.io/direitos-br/) e [`mei-br`](https://vstiago.github.io/mei-br/).
+- **Estudo Zero-AI, Criador de Pacotes & Zero-Copyright em Core:** `/redacao/` roda a rubrica INEP (0–1000, Nota Zero, 5 elementos de C5, linter estrutural apenas em RAM e exportação anônima **Copiar Rubrica INEP (BYO-AI)**); `/estudo/` executa simulados offline, Caderno de Erros e revisão espaçada **SuperMemo SM-2** em `IndexedDB`, com aba **Criar Pacote** (formulário manual, planilha CSV e Prompt **BYO-AI** + colagem direta de JSON exportando `.estudante-pack.json.gz`), guia para bancos abertos auditados + [Google Colab 1-clique](notebooks/gerar_pacote_estudante_br.ipynb) / `--fetch-hf` ([`docs/PACK_SPEC.md`](docs/PACK_SPEC.md)); `/tri-cronograma/` estima faixa TRI a partir de acertos e gera cronograma ponderado `.ics`.
+- **Catálogos offline e *shards* sob demanda:** após o primeiro acesso, o Service Worker mantém todas as **27 calculadoras/consultas**, o catálogo completo do SISU enriquecido com indicadores **e-MEC/INEP (ENADE, CPC, IGC)** e documentação por IES, o **Catálogo Técnico/CNCT (17.461 ofertas)** e o catálogo offline **Sucupira/CAPES** operando sem internet; já o buscador de **Escolas de Educação Básica (181.065 escolas em 27 UFs)** baixa sob demanda apenas o *shard* `.json.gz` da UF escolhida (verificado via SHA-256 e salvo no `Cache API`).
 - **Zero-PII no navegador:** nenhum dado sai do dispositivo; há botão de 1 clique **"Apagar meus dados locais"** no cabeçalho (inclui `IndexedDB` de estudo e rascunhos em RAM).
 - **Paridade Python ↔ JS verificada em CI:** todas as regras financeiras, cotas, pontuação acrescida, frequência/carga horária, redação INEP, algoritmo SM-2 e médias ponderadas usam aritmética decimal exata (`BigInt` `ROUND_HALF_UP`) com saída idêntica ao núcleo Python.
 
@@ -64,6 +64,24 @@ uvx estudante-br update-data --catalog tecnico
 uvx estudante-br update-data --catalog escolas --uf DF
 uvx estudante-br escolas --uf DF --apenas-aee --ordenar-por ideb
 
+# ProUni, Vestibulares Seriados e Vagas Olímpicas (WBS 15)
+uvx estudante-br prouni --renda 2000 --pessoas 4 --nota-enem 650 --redacao 760 --perfil escola_publica_integral
+uvx estudante-br seriados --programa pism_ufjf --n1 75 --n2 80 --n3 85
+uvx estudante-br olimpiadas --olimpiada OBMEP --medalha ouro
+
+# Vida Universitária, IES Privada e ABNT Offline (WBS 16)
+uvx estudante-br cr-ira --escala nota_10 --atual 7.8 --creditos-concluidos 120 --creditos-restantes 40 --meta 8.2
+uvx estudante-br extensao-acc --ch-total 3000 --extensao 240 --meta-acc 200 --grupo pesquisa:90:80
+uvx estudante-br ies-privada --situacao retencao_documentos_inadimplencia
+uvx estudante-br abnt --tipo livro --autoria "SILVA, Maria" --titulo "Educação aberta" --ano 2025
+
+# Pós-Graduação, Catálogo Sucupira, TRI, Acessibilidade e Creche/PNATE (WBS 17–18)
+uvx estudante-br pos-bolsas --nivel mestrado --orgao-fomento capes_ds --atividade docencia_ou_pesquisa --parental --fim-bolsa 2027-02-28
+uvx estudante-br sucupira --uf SP --conceito-min 5
+uvx estudante-br tri-cronograma --lc 34 --ch 36 --cn 28 --mt 32 --redacao 840
+uvx estudante-br acessibilidade-provas --exame enem --condicao tdah_dislexia_ou_autismo --indeferido
+uvx estudante-br creche-transporte --idade 3 --fila-creche --zona rural --distancia-km 4
+
 # Atualizar opt-in os catálogos via GitHub Releases (SHA-256 verificado)
 uvx estudante-br update-data --catalog sisu
 ```
@@ -81,7 +99,7 @@ uvx estudante-br update-data --catalog sisu
 }
 ```
 
-Expõe **24 ferramentas `read_only` Zero-PII** (`simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `consultar_catalogo_tecnico`, `avaliar_certificacao_eja`, `orientar_rotas_eja`, `calcular_frequencia_e_alertas`, `consultar_afastamento_escolar`, `validar_carga_novo_ensino_medio`, `verificar_corte_etario_e_vaga`, `auditar_direito_inclusao_aee`, `consultar_lei_celulares_escola`, `auditar_lista_material_escolar`, `simular_escudo_escola_privada`, `buscar_escolas_educacao_basica`, `avaliar_rubrica_redacao_enem`, `calcular_revisao_sm2`), **7 MCP Prompts** (incluindo `preparar_redacao_e_revisao_enem`) e os **5 resources** `estudante-br://parametros/{competencia}`, `estudante-br://catalogo-sisu/manifesto`, `estudante-br://catalogo-tecnico/manifesto`, `estudante-br://catalogo-escolas/manifesto` e `estudante-br://estudo/pack-spec`.
+Expõe **36 ferramentas `read_only` Zero-PII** (`simular_sisu_multi_enem`, `classificar_cotas_sisu`, `simular_fies_financeiro`, `verificar_pnaes_e_acumulo_bolsas`, `calcular_direitos_estagio`, `calcular_direitos_aprendiz`, `consultar_meia_entrada_e_passe_livre`, `classificar_cotas_tecnico`, `verificar_partiu_if`, `calcular_vestibulinho_etec`, `consultar_catalogo_tecnico`, `avaliar_certificacao_eja`, `orientar_rotas_eja`, `avaliar_frequencia_multi_regra`, `verificar_afastamento_legal`, `conferir_carga_novo_ensino_medio`, `calcular_corte_etario_e_vaga`, `verificar_inclusao_aee`, `verificar_lei_15100_dispositivos`, `auditar_lista_material`, `verificar_escola_privada`, `buscar_escolas_educacao_basica`, `avaliar_rubrica_redacao_enem`, `calcular_revisao_sm2`, `simular_prouni_elegibilidade`, `calcular_vestibular_seriado`, `consultar_vagas_olimpicas`, `calcular_cr_ira_e_jubilamento`, `avaliar_extensao_e_acc`, `auditar_direitos_ies_privada`, `gerar_e_validar_abnt`, `avaliar_pos_graduacao_bolsas`, `consultar_catalogo_sucupira`, `estimar_tri_e_cronograma`, `consultar_acessibilidade_provas`, `avaliar_creche_transporte_merenda`), **7 MCP Prompts** (incluindo `preparar_redacao_e_revisao_enem`) e os **5 resources** `estudante-br://parametros/{competencia}`, `estudante-br://catalogo-sisu/manifesto`, `estudante-br://catalogo-tecnico/manifesto`, `estudante-br://catalogo-escolas/manifesto` e `estudante-br://estudo/pack-spec`.
 
 ---
 

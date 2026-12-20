@@ -305,7 +305,7 @@ graphics = [
 
 [[package]]
 name = "estudante-br"
-version = "0.7.1"
+version = "0.12.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },

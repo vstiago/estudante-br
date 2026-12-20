@@ -2,6 +2,31 @@
 
 Todas as mudanças relevantes deste projeto seguem [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e Versionamento Semântico (`SemVer`).
 
+## [0.12.0] - 2026-12-20
+
+### Adicionado
+- **WBS 15 (`#50`–`#53`, PR `#65`) — ProUni Completo, Vestibulares Seriados & Vagas Olímpicas:**
+  - Motor e rota PWA `/prouni/` (`Lei nº 11.096/2005` e `Lei nº 14.350/2022`), calculadoras `/seriados/` (`PAS-UnB`, `PISM-UFJF`, `SSA-UPE`, `Provão Paulista`, `PSC-UFAM` — `seriados_regras.toml`) e catálogo/calendário `/olimpiadas/` (`OBMEP`, `OBF`, `OBI`, `ONHB`, `OBA` — `olimpiadas_vagas.toml`).
+  - Comandos CLI `prouni`, `seriados`, `olimpiadas` e tools MCP/WebMCP `simular_prouni_elegibilidade`, `calcular_vestibular_seriado`, `consultar_vagas_olimpicas`.
+- **WBS 16 (`#54`–`#57`, PR `#66`) — Vida Universitária, IES Privada & ABNT Offline:**
+  - Rotas PWA `/cr-ira/` (CR/IRA/CRA, conversão de escalas e risco de jubilamento), `/extensao-acc/` (horas complementares e curricularização da extensão 10% — `Res. CNE/CES nº 7/2018`), `/ies-privada/` (`Lei nº 9.870/1999`, `Portaria MEC nº 1.095/2018`, `Lei nº 9.536/1997`) e `/abnt/` (gerador e validador `NBR 6023:2018`, `NBR 10520:2023`, `NBR 14724`).
+  - Comandos CLI `cr-ira`, `extensao-acc`, `ies-privada`, `abnt` e tools MCP/WebMCP `calcular_cr_ira_e_jubilamento`, `avaliar_extensao_e_acc`, `auditar_direitos_ies_privada`, `gerar_e_validar_abnt`.
+- **WBS 17 (`#58`–`#60`, PR `#67`) — Pós-Graduação, Bolsas CAPES/CNPq & Catálogo Sucupira:**
+  - Motor de bolsas e direitos (`Portaria CAPES nº 133/2023` e `Lei nº 14.925/2024` — prorrogação de 180 dias por maternidade/paternidade), pipeline ETL [`etl/compile_sucupira_catalog.py`](etl/compile_sucupira_catalog.py), catálogo offline `sucupira_ppgs.toml` (PPGs conceito 3–7) e rota PWA `/pos-graduacao/`.
+  - Comandos CLI `pos-bolsas`, `sucupira` e tools MCP/WebMCP `avaliar_pos_graduacao_bolsas`, `consultar_catalogo_sucupira`.
+- **WBS 18 (`#61`–`#64`, PR `#68`) — Estudo TRI & Cronograma `.ics`, Acessibilidade em Provas & Creche/PNATE/PNAE:**
+  - Estimador histórico acertos → faixa TRI (`tri_enem_faixas.toml`) e gerador de cronograma ponderado `.ics` (RFC 5545) em `/tri-cronograma/`, guia determinístico de atendimento especializado em provas (`Lei nº 13.872/2019`) em `/acessibilidade-provas/` e direitos de vaga em creche (`STF Tema 548`), transporte escolar (`PNATE`) e alimentação (`PNAE`) em `/creche-transporte/`.
+  - Comandos CLI `tri-cronograma`, `acessibilidade-provas`, `creche-transporte` e tools MCP/WebMCP `estimar_tri_e_cronograma`, `consultar_acessibilidade_provas`, `avaliar_creche_transporte_merenda`.
+- **Escala do PWA & Agentes:** 11 novas rotas (**27 módulos PWA**, 28 URLs no `sitemap.xml`, 27 cartões OG em `web/og/`) e 12 novas ferramentas (**36 tools MCP/WebMCP `read_only` Zero-PII**).
+
+### Corrigido & Alterado
+- **Hardening pós-revisão independente (UI/UX, Acessibilidade, Paridade & Segurança) nas ondas WBS 15–18:**
+  - Paridade decimal exata (`BigInt` `ROUND_HALF_UP`) reforçada em `seriados.js`, `cr-ira.js` e `tri-cronograma.js`; validação estrita de datas/enums e `foldText` com desempate determinístico em `prouni.js`, `olimpiadas.js/.py`, `ies-privada.js`, `pos-graduacao.js` e `abnt`.
+  - Correção de `DivisionUndefined` em `extensao_acc.py`, restrição de `direito_vaga_imediata` à rede pública `0–5` anos (`STF Tema 548`), `DTSTAMP`/`DTEND` RFC 5545 no `.ics`, padronização de `AVISO_LEGAL`/`AVISO_LEGAL_ESTUDO` em `web/js/money.js` e remoção de alegações imprecisas nos cards OG de `/abnt/`, `/tri-cronograma/` e `/creche-transporte/`.
+  - Acessibilidade e UI: `<fieldset>/<legend>`, `.offer-top`/`.btn`, `num-input`, rótulos pt-BR, empty states, `try/catch` e anúncio `aria-live` na exportação `.ics`.
+  - Regressão e qualidade: novos testes em `test_wbs15_review_regressions`, `test_wbs16_review_regressions`, `test_wbs17_review_regressions` e `test_wbs18_review_regressions`, além de correção de lint/format `ruff` em `tests/test_web_parity_and_qa.py`.
+- **Release & Empacotamento:** bump sincronizado para `0.12.0` (`pyproject.toml`, `src/estudante_br/__init__.py`, `server.json`, `uv.lock`, `web/data/params.json`), `CACHE_NAME` do Service Worker atualizado para `estudante-br-v0.12.0-eco1` e inclusão dos 4 novos TOMLs (`seriados_regras.toml`, `olimpiadas_vagas.toml`, `sucupira_ppgs.toml`, `tri_enem_faixas.toml`) na verificação de conteúdo do wheel em `.github/workflows/release.yml`.
+
 ## [0.7.1] - 2026-12-15
 
 ### Adicionado
