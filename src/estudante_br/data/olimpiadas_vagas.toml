@@ -1,0 +1,137 @@
+# Catálogo de Vagas Olímpicas e Calendário de Olimpíadas Científicas (WBS 15.3 / v0.9.0)
+# Referências: editais públicos oficiais (USP/FUVEST, Unicamp/COMVEST, Unesp/VUNESP, UNIFEI, UFMS, UFABC).
+
+[meta]
+atualizacao = "2026-12"
+ano_calendario = 2027
+nota = "Regras resumidas de referência. Verifique o edital específico do ano de ingresso na universidade."
+
+[[instituicoes]]
+id = "usp"
+sigla = "USP"
+nome = "Universidade de São Paulo — Competições do Conhecimento"
+uf = "SP"
+olimpiadas = ["OBMEP", "OBF", "OBI", "OBM", "ONHB", "OBA", "OBQ", "OBB"]
+medalhas_aceitas = ["ouro", "prata", "bronze"]
+areas = ["Exatas e Engenharia", "Computação", "Ciências da Natureza", "Humanas"]
+criterio = "Pontuação oficial por medalha/nível (nível nacional/internacional) em vagas supranumerárias; sem taxa."
+url_oficial = "https://www.fuvest.br/competicoes-do-conhecimento/"
+
+[[instituicoes]]
+id = "unicamp"
+sigla = "Unicamp"
+nome = "Universidade Estadual de Campinas — Vagas Olímpicas (COMVEST)"
+uf = "SP"
+olimpiadas = ["OBMEP", "OBF", "OBI", "OBM", "ONHB", "OBA", "OBQ", "OBB"]
+medalhas_aceitas = ["ouro", "prata", "bronze", "mencao_honrosa"]
+areas = ["Exatas e Engenharia", "Computação", "Biológicas e Saúde", "Humanas", "Artes"]
+criterio = "Classificação por tabela de pontos COMVEST (varia por curso e peso da olimpíada); aceita medalhas dos últimos 2 anos."
+url_oficial = "https://www.comvest.unicamp.br/"
+
+[[instituicoes]]
+id = "unesp"
+sigla = "Unesp"
+nome = "Universidade Estadual Paulista — Olimpíadas Científicas (VUNESP)"
+uf = "SP"
+olimpiadas = ["OBMEP", "OBF", "OBI", "OBM", "OBA", "OBQ", "OBB"]
+medalhas_aceitas = ["ouro", "prata", "bronze"]
+areas = ["Exatas e Engenharia", "Computação", "Ciências Biológicas", "Ciências Agrárias"]
+criterio = "Vagas adicionais em cursos participantes conforme tabela de equivalência e pontuação VUNESP."
+url_oficial = "https://vestibular.unesp.br/"
+
+[[instituicoes]]
+id = "unifei"
+sigla = "UNIFEI"
+nome = "Universidade Federal de Itajubá — Vagas Olímpicas"
+uf = "MG"
+olimpiadas = ["OBMEP", "OBF", "OBI", "OBM", "OBA", "OBQ"]
+medalhas_aceitas = ["ouro", "prata", "bronze", "mencao_honrosa"]
+areas = ["Exatas e Engenharia", "Computação", "Física e Matemática"]
+criterio = "Ingresso por edital próprio considerando medalhas nacionais nos últimos 3 anos e ordem de pontuação."
+url_oficial = "https://unifei.edu.br/"
+
+[[instituicoes]]
+id = "ufms"
+sigla = "UFMS"
+nome = "Universidade Federal de Mato Grosso do Sul — Ingresso Olímpico"
+uf = "MS"
+olimpiadas = ["OBMEP", "OBF", "OBI", "OBM", "ONHB", "OBA", "OBQ", "OBB"]
+medalhas_aceitas = ["ouro", "prata", "bronze"]
+areas = ["Exatas e Engenharia", "Computação", "Ciências da Natureza", "Humanas", "Saúde"]
+criterio = "Edital anual para medalhistas de olimpíadas científicas nacionais/internacionais reconhecidas."
+url_oficial = "https://ingresso.ufms.br/"
+
+[[instituicoes]]
+id = "ufabc"
+sigla = "UFABC"
+nome = "Universidade Federal do ABC — Ingresso por Competições Científicas"
+uf = "SP"
+olimpiadas = ["OBMEP", "OBF", "OBI", "OBM", "OBQ", "OBB"]
+medalhas_aceitas = ["ouro", "prata", "bronze"]
+areas = ["Ciência e Tecnologia", "Exatas e Engenharia", "Computação"]
+criterio = "Pontuação em vagas específicas nos Bacharelados Interdisciplinares (BC&T / BC&H conforme edital)."
+url_oficial = "https://prograd.ufabc.edu.br/"
+
+[[calendario]]
+olimpiada = "OBMEP"
+nome_completo = "Olimpíada Brasileira de Matemática das Escolas Públicas"
+inscricao_mes = "Fevereiro–Março"
+fase_1 = "2027-06-08"
+fase_2 = "2027-10-23"
+url_oficial = "https://www.obmep.org.br/"
+
+[[calendario]]
+olimpiada = "OBI"
+nome_completo = "Olimpíada Brasileira de Informática"
+inscricao_mes = "Março–Maio"
+fase_1 = "2027-06-12"
+fase_2 = "2027-08-14"
+url_oficial = "https://olimpiada.ic.unicamp.br/"
+
+[[calendario]]
+olimpiada = "OBF"
+nome_completo = "Olimpíada Brasileira de Física"
+inscricao_mes = "Março–Maio"
+fase_1 = "2027-05-15"
+fase_2 = "2027-08-21"
+url_oficial = "https://www.sbfisica.org.br/v1/olimpiada/"
+
+[[calendario]]
+olimpiada = "ONHB"
+nome_completo = "Olimpíada Nacional em História do Brasil"
+inscricao_mes = "Fevereiro–Abril"
+fase_1 = "2027-05-03"
+fase_2 = "2027-08-28"
+url_oficial = "https://www.olimpiadadehistoria.com.br/"
+
+[[calendario]]
+olimpiada = "OBA"
+nome_completo = "Olimpíada Brasileira de Astronomia e Astronáutica"
+inscricao_mes = "Janeiro–Abril"
+fase_1 = "2027-05-21"
+fase_2 = ""
+url_oficial = "https://www.oba.org.br/"
+
+[[calendario]]
+olimpiada = "OBQ"
+nome_completo = "Olimpíada Brasileira de Química"
+inscricao_mes = "Março–Maio"
+fase_1 = "2027-06-19"
+fase_2 = "2027-09-18"
+url_oficial = "https://www.obquimica.org/"
+
+[[calendario]]
+olimpiada = "OBB"
+nome_completo = "Olimpíada Brasileira de Biologia"
+inscricao_mes = "Janeiro–Março"
+fase_1 = "2027-03-19"
+fase_2 = "2027-04-25"
+url_oficial = "https://olimpiadasdebiologia.butantan.gov.br/"
+
+[[calendario]]
+olimpiada = "OBM"
+nome_completo = "Olimpíada Brasileira de Matemática"
+inscricao_mes = "Abril–Julho (via OBMEP/escolas)"
+fase_1 = "2027-09-25"
+fase_2 = "2027-10-23"
+url_oficial = "https://www.obm.org.br/"

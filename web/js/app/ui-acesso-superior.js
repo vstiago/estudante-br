@@ -719,3 +719,145 @@ export async function runBolsas(app) {
     ${renderCitations(res.citacoes_legais, res.aviso_legal)}
   `;
 }
+
+export async function runProuni(app) {
+  const out = document.getElementById("prouni-result");
+  if (!out || !app.paramsData) return;
+
+  const { simularProuniElegibilidade } = await loadEngine("prouni");
+  const entrada = {
+    renda_familiar_bruta_mensal: document.getElementById("prouni-renda")?.value || "0",
+    pessoas_familia: document.getElementById("prouni-pessoas")?.value || "1",
+    nota_media_enem: document.getElementById("prouni-nota-enem")?.value || "0",
+    nota_redacao_enem: document.getElementById("prouni-redacao")?.value || "0",
+    perfil_escolar: document.getElementById("prouni-perfil")?.value || "escola_publica_integral",
+    possui_diploma_superior: document.getElementById("prouni-diploma")?.checked ?? false,
+    curso_licenciatura_ou_pedagogia:
+      document.getElementById("prouni-licenciatura")?.checked ?? false,
+    ppi: document.getElementById("prouni-ppi")?.checked ?? false,
+    pcd: document.getElementById("prouni-pcd")?.checked ?? false,
+    uf: document.getElementById("prouni-uf")?.value || "SP",
+  };
+
+  const res = simularProuniElegibilidade(entrada, app.getActiveParams());
+  const modLabels = {
+    integral_100: "Bolsa Integral (100%)",
+    parcial_50: "Bolsa Parcial (50%)",
+    inelegivel: "Inelegível",
+  };
+  const modCls = res.modalidade_bolsa === "inelegivel" ? "badge-red" : "badge-green";
+  const prioStr = res.prioridade_legal ? `${res.prioridade_legal}ª faixa` : "—";
+
+  out.innerHTML = `
+    <div class="badges-row" style="margin-bottom:0.75rem">
+      <span class="badge ${modCls}">${esc(modLabels[res.modalidade_bolsa] || res.modalidade_bolsa)}</span>
+      ${res.dispensa_renda_professor ? '<span class="badge badge-blue">Dispensa de renda (Docente)</span>' : ""}
+      ${res.elegivel_cota_ppi ? '<span class="badge badge-blue">Cota PPI</span>' : ""}
+      ${res.elegivel_cota_pcd ? '<span class="badge badge-blue">Cota PcD</span>' : ""}
+      ${res.pode_combinar_fies_50 ? '<span class="badge badge-amber">Combinável com FIES 50%</span>' : ""}
+    </div>
+    <div class="kpi-strip">
+      <div class="kpi-box"><div class="kpi-label">Renda per capita</div><div class="kpi-val">${esc(formatBRL(res.renda_per_capita))}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Teto 100% (1,5 SM)</div><div class="kpi-val">${esc(formatBRL(res.teto_integral_valor))}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Teto 50% (3 SM)</div><div class="kpi-val">${esc(formatBRL(res.teto_parcial_valor))}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Ordem de prioridade</div><div class="kpi-val">${esc(prioStr)}</div></div>
+    </div>
+    <div class="alert-box alert-blue"><strong>Prioridade legal:</strong> ${esc(res.descricao_prioridade)}</div>
+    ${renderAlerts(res.motivos_inelegibilidade, "alert-red")}
+    ${renderAlerts(res.alertas, "alert-amber")}
+    ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+  `;
+}
+
+export async function runSeriados(app) {
+  const out = document.getElementById("seriados-result");
+  if (!out || !app.paramsData?.seriados_regras) return;
+
+  const { calcularVestibularSeriado } = await loadEngine("seriados");
+  const entrada = {
+    programa: document.getElementById("seriados-programa")?.value || "pism_ufjf",
+    nota_etapa_1: document.getElementById("seriados-n1")?.value || "0",
+    nota_etapa_2: document.getElementById("seriados-n2")?.value || "",
+    nota_etapa_3: document.getElementById("seriados-n3")?.value || "",
+    nota_corte_alvo: document.getElementById("seriados-alvo")?.value || "",
+  };
+
+  try {
+    const res = calcularVestibularSeriado(entrada, app.paramsData.seriados_regras);
+    const metaLabel =
+      res.viavel === null
+        ? "Sem meta"
+        : res.viavel
+          ? "Meta viável"
+          : "Meta inalcançável";
+    const metaCls = res.viavel === null ? "badge-blue" : res.viavel ? "badge-green" : "badge-red";
+    const necStr =
+      res.media_minima_necessaria_restante !== null
+        ? res.media_minima_necessaria_restante.toFixed(2)
+        : "—";
+
+    out.innerHTML = `
+      <div class="badges-row" style="margin-bottom:0.75rem">
+        <span class="badge badge-blue">${esc(res.sigla)} (${esc(res.uf)})</span>
+        <span class="badge ${metaCls}">${esc(metaLabel)}</span>
+      </div>
+      <div class="kpi-strip">
+        <div class="kpi-box"><div class="kpi-label">Escore acumulado</div><div class="kpi-val">${esc(res.escore_acumulado.toFixed(2))}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Escore máximo</div><div class="kpi-val">${esc(res.escore_maximo_total.toFixed(2))}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Peso concluído</div><div class="kpi-val">${esc(res.percentual_concluido_peso.toFixed(2))}%</div></div>
+        <div class="kpi-box"><div class="kpi-label">Média necessária restante</div><div class="kpi-val">${esc(necStr)}</div></div>
+      </div>
+      ${renderAlerts(res.alertas, res.viavel === false ? "alert-red" : "alert-amber")}
+      ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+    `;
+  } catch (err) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
+}
+
+export async function runOlimpiadas(app) {
+  const out = document.getElementById("olimpiadas-result");
+  if (!out || !app.paramsData?.olimpiadas_vagas) return;
+
+  const { consultarVagasOlimpicas } = await loadEngine("olimpiadas");
+  const entrada = {
+    olimpiada: document.getElementById("olimpiadas-sigla")?.value || "OBMEP",
+    medalha: document.getElementById("olimpiadas-medalha")?.value || "ouro",
+    uf: document.getElementById("olimpiadas-uf")?.value || "",
+    area: document.getElementById("olimpiadas-area")?.value || "",
+  };
+
+  const res = consultarVagasOlimpicas(entrada, app.paramsData.olimpiadas_vagas);
+  const instHtml = res.instituicoes
+    .map(
+      (inst) => `
+      <div class="offer-item">
+        <div class="offer-head">
+          <div>
+            <strong>${esc(inst.sigla)} — ${esc(inst.nome)}</strong>
+            <div class="offer-meta">${esc(inst.uf)} · Áreas: ${esc(inst.areas.join(", "))}</div>
+          </div>
+          <a class="btn btn-outline btn-sm" href="${esc(inst.url_oficial)}" target="_blank" rel="noopener noreferrer">Edital</a>
+        </div>
+        <p style="margin:0.4rem 0 0;font-size:0.88rem">${esc(inst.criterio)}</p>
+      </div>`,
+    )
+    .join("");
+
+  const calHtml = res.calendario_olimpiada
+    ? `<div class="alert-box alert-blue"><strong>Calendário ${esc(res.calendario_olimpiada.olimpiada)} ${res.ano_calendario}:</strong> inscrições (${esc(res.calendario_olimpiada.inscricao_mes)}) · Fase 1: ${esc(res.calendario_olimpiada.fase_1 || "A definir")}${res.calendario_olimpiada.fase_2 ? ` · Fase 2: ${esc(res.calendario_olimpiada.fase_2)}` : ""}</div>`
+    : "";
+
+  out.innerHTML = `
+    <div class="kpi-strip">
+      <div class="kpi-box"><div class="kpi-label">Olimpíada</div><div class="kpi-val">${esc(res.olimpiada)}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Instituições elegíveis</div><div class="kpi-val">${res.total_elegiveis}</div></div>
+      <div class="kpi-box"><div class="kpi-label">Calendário</div><div class="kpi-val">${res.ano_calendario}</div></div>
+    </div>
+    ${calHtml}
+    ${renderAlerts(res.alertas, "alert-amber")}
+    <div class="offer-list">${instHtml}</div>
+    ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+  `;
+}
+

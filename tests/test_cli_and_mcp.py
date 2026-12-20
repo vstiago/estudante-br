@@ -119,6 +119,61 @@ def test_cli_all_subcommands_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert fies.exit_code == 0
     assert json.loads(fies.output)["modalidade"] == "fies_social"
 
+    prouni = runner.invoke(
+        cli.main,
+        [
+            "prouni",
+            "--renda",
+            "3200",
+            "--pessoas",
+            "3",
+            "--nota-enem",
+            "620",
+            "--redacao",
+            "760",
+            "--ppi",
+            "--json",
+        ],
+    )
+    assert prouni.exit_code == 0
+    prouni_data = json.loads(prouni.output)
+    assert prouni_data["modalidade_bolsa"] == "integral_100"
+    assert prouni_data["elegivel_cota_ppi"] is True
+
+    seriados = runner.invoke(
+        cli.main,
+        [
+            "seriados",
+            "--programa",
+            "pism_ufjf",
+            "--n1",
+            "80",
+            "--n2",
+            "85",
+            "--alvo",
+            "950",
+            "--json",
+        ],
+    )
+    assert seriados.exit_code == 0
+    assert json.loads(seriados.output)["viavel"] is True
+
+    olimp = runner.invoke(
+        cli.main,
+        [
+            "olimpiadas",
+            "--olimpiada",
+            "OBMEP",
+            "--medalha",
+            "ouro",
+            "--uf",
+            "SP",
+            "--json",
+        ],
+    )
+    assert olimp.exit_code == 0
+    assert json.loads(olimp.output)["total_elegiveis"] >= 3
+
     bolsas = runner.invoke(
         cli.main,
         [
@@ -576,7 +631,13 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
 
     async def _run() -> dict[str, Any]:
         tools = await server.list_tools()
-        assert len(tools) == 24
+        assert len(tools) == 27
+        names = {t.name for t in tools}
+        assert {
+            "simular_prouni_elegibilidade",
+            "calcular_vestibular_seriado",
+            "consultar_vagas_olimpicas",
+        }.issubset(names)
         for tool in tools:
             assert tool.annotations is not None
             assert tool.annotations.read_only_hint is True
@@ -745,14 +806,17 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
         "calcular_direitos_aprendiz",
         "calcular_direitos_estagio",
         "calcular_revisao_sm2",
+        "calcular_vestibular_seriado",
         "calcular_vestibulinho_etec",
         "classificar_cotas_sisu",
         "classificar_cotas_tecnico",
         "conferir_carga_novo_ensino_medio",
         "consultar_catalogo_tecnico",
         "consultar_meia_entrada_e_passe_livre",
+        "consultar_vagas_olimpicas",
         "orientar_rotas_eja",
         "simular_fies_financeiro",
+        "simular_prouni_elegibilidade",
         "simular_sisu_multi_enem",
         "verificar_afastamento_legal",
         "verificar_escola_privada",
@@ -782,7 +846,7 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert init_res.server_info.name == "estudante-br"
 
             tools_res = await session.list_tools()
-            assert len(tools_res.tools) == 24
+            assert len(tools_res.tools) == 27
 
             prompts_res = await session.list_prompts()
             assert len(prompts_res.prompts) == 7

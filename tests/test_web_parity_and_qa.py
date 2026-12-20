@@ -1046,7 +1046,7 @@ assert.equal(
 );
 
 const tools = buildWebMcpTools({{ paramsData }});
-assert.equal(tools.length, 24);
+assert.equal(tools.length, 27);
 for (const t of tools) {{
   assert.equal(t.annotations.readOnlyHint, true);
 }}
@@ -1228,7 +1228,7 @@ assert.equal(bothBelow.risco_lista_espera, false);
 
 // 3. webmcp upgraded descriptions
 const tools = buildWebMcpTools({{ paramsData }});
-assert.equal(tools.length, 24);
+assert.equal(tools.length, 27);
 for (const tool of tools) {{
   assert.ok(tool.description.length >= 60, tool.name);
 }}
@@ -2279,7 +2279,7 @@ const expectedSharedIds = new Set(
 );
 assert.deepEqual([...SHARED_CONTROL_IDS].sort(), [...expectedSharedIds].sort());
 
-assert.equal(TAB_SLUGS.length, 16);
+assert.equal(TAB_SLUGS.length, 19);
 for (const slug of TAB_SLUGS) {
   assert.ok(slug in ENGINE_LOADERS, `Missing ENGINE_LOADERS[${slug}]`);
   assert.ok(slug in SLUG_TO_UI_GROUP, `Missing SLUG_TO_UI_GROUP[${slug}]`);
@@ -2310,7 +2310,10 @@ const expectedUiExports = {
     "ensureSisuCatalog",
     "runSisu",
     "runCotas",
+    "runProuni",
     "runFies",
+    "runSeriados",
+    "runOlimpiadas",
     "runBolsas",
   ],
   "trabalho-direitos": ["runEstagio", "runAprendiz", "runMeiaEntrada"],

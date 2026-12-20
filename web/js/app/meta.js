@@ -12,7 +12,10 @@ export const LEGACY_FONT_SCALE_STORAGE_KEY = "estudante_br_font_scale_v1";
 export const TAB_SLUGS = [
   "sisu",
   "cotas",
+  "prouni",
   "fies",
+  "seriados",
+  "olimpiadas",
   "bolsas",
   "tecnico",
   "catalogo-tecnico",
@@ -31,7 +34,10 @@ export const TAB_SLUGS = [
 export const TOOL_META = {
   sisu: { title: "Simulador SISU Multi-ENEM (2024–2026) & e-MEC", category: "Ensino Superior", showIcs: true, keywords: ["enem", "nota corte", "emec", "universidade", "faculdade"] },
   cotas: { title: "Nova Lei de Cotas (Lei nº 14.723/2023) & Checklist", category: "Ensino Superior", showIcs: true, keywords: ["ppi", "renda", "cadunico", "pcd", "escola publica"] },
+  prouni: { title: "Simulador ProUni Completo (Lei nº 11.096 & 14.350)", category: "Ensino Superior", showIcs: true, keywords: ["prouni", "bolsa 100", "bolsa 50", "professor", "renda", "cotas"] },
   fies: { title: "Simulador Financeiro FIES / FIES Social & ProUni 50%", category: "Ensino Superior", showIcs: true, keywords: ["bolsa", "financiamento", "mensalidade", "prouni", "medicina"] },
+  seriados: { title: "Vestibulares Seriados (PAS-UnB, PISM, SSA, Provão SP, PSC)", category: "Ensino Superior", showIcs: false, keywords: ["pas", "unb", "pism", "ufjf", "ssa", "upe", "provao paulista", "psc", "ufam"] },
+  olimpiadas: { title: "Vagas Olímpicas & Calendário Científico (OBMEP/OBI/OBF)", category: "Ensino Superior", showIcs: true, keywords: ["olimpiada", "obmep", "obi", "obf", "onhb", "oba", "medalha", "vagas olimpicas"] },
   bolsas: { title: "PNAES (Lei nº 14.914/2024) & Acúmulo de Bolsas", category: "Ensino Superior", showIcs: false, keywords: ["pibic", "pibid", "permanencia", "moradia", "auxilio"] },
   tecnico: { title: "Ensino Técnico: IFs, Cotas, Partiu IF & ETEC", category: "Técnico & EJA", showIcs: true, keywords: ["instituto federal", "cefet", "etec", "vestibulinho", "partiu if"] },
   "catalogo-tecnico": { title: "Catálogo Técnico Público (Rede Federal, ETEC & CNCT)", category: "Técnico & EJA", showIcs: false, keywords: ["cursos", "cnct", "if", "etec", "catalogo"] },
@@ -53,8 +59,11 @@ export const TRIAGE_GUIDES = {
     tools: [
       { slug: "cotas", label: "1. Conferir Lei de Cotas & Checklist" },
       { slug: "sisu", label: "2. Simular SISU Multi-ENEM & e-MEC" },
-      { slug: "fies", label: "3. Simular FIES / ProUni 50%" },
-      { slug: "bolsas", label: "4. Consultar PNAES & Bolsas" },
+      { slug: "prouni", label: "3. Checar Elegibilidade ProUni" },
+      { slug: "fies", label: "4. Simular FIES / ProUni 50%" },
+      { slug: "seriados", label: "5. Calcular Vestibular Seriado" },
+      { slug: "olimpiadas", label: "6. Ver Vagas Olímpicas" },
+      { slug: "bolsas", label: "7. Consultar PNAES & Bolsas" },
     ],
   },
   tecnico: {

@@ -1,0 +1,76 @@
+# Regras determinísticas de vestibulares seriados brasileiros (WBS 15.2 / v0.9.0)
+# Referências: editais oficiais públicos de PAS-UnB, PISM-UFJF, SSA-UPE, Provão Paulista e PSC-UFAM.
+
+[meta]
+atualizacao = "2026-12"
+nota = "Pesos e escalas de referência; confira sempre o edital vigente da banca antes da inscrição."
+
+[[programas]]
+id = "pas_unb"
+sigla = "PAS-UnB"
+nome = "Programa de Avaliação Seriada da UnB"
+banca = "Cebraspe"
+uf = "DF"
+url_oficial = "https://www.cebraspe.org.br/pas/"
+descricao = "Três etapas ao longo do Ensino Médio com pesos progressivos 1, 2 e 3 (escore bruto padronizado de referência 0 a 100 por etapa)."
+pesos = ["1", "2", "3"]
+max_notas = ["100", "100", "100"]
+min_notas = ["0", "0", "0"]
+nota_eliminatoria_redacao = true
+escala_tipo = "pontos_etapa"
+
+[[programas]]
+id = "pism_ufjf"
+sigla = "PISM-UFJF"
+nome = "Programa de Ingresso Seletivo Misto da UFJF"
+banca = "COPESE / UFJF"
+uf = "MG"
+url_oficial = "https://www2.ufjf.br/copese/pism/"
+descricao = "Três módulos com pesos 2, 3 e 5 (Módulos I e II até 120 pts; Módulo III até 140 pts; total máximo ponderado 1.300 pts)."
+pesos = ["2", "3", "5"]
+max_notas = ["120", "120", "140"]
+min_notas = ["0", "0", "0"]
+nota_eliminatoria_redacao = false
+escala_tipo = "pontos_etapa"
+
+[[programas]]
+id = "ssa_upe"
+sigla = "SSA-UPE"
+nome = "Sistema Seriado de Avaliação da UPE"
+banca = "IAUPE"
+uf = "PE"
+url_oficial = "https://processodeingresso.upe.pe.gov.br/"
+descricao = "Três fases com pesos 3, 3 e 4 sobre notas de 0 a 100 (média ponderada final 0 a 100)."
+pesos = ["0.3", "0.3", "0.4"]
+max_notas = ["100", "100", "100"]
+min_notas = ["0", "0", "0"]
+nota_eliminatoria_redacao = true
+escala_tipo = "media_ponderada"
+
+[[programas]]
+id = "provao_paulista"
+sigla = "Provão Paulista"
+nome = "Provão Paulista Seriado (SEE-SP)"
+banca = "VUNESP / SEE-SP"
+uf = "SP"
+url_oficial = "https://provaopaulistaseriado.vunesp.com.br/"
+descricao = "Avaliação seriada da rede pública paulista com pesos 15%, 35% e 50% para USP, Unicamp, Unesp, FATECs e UNIVESP."
+pesos = ["0.15", "0.35", "0.50"]
+max_notas = ["100", "100", "100"]
+min_notas = ["0", "0", "0"]
+nota_eliminatoria_redacao = true
+escala_tipo = "media_ponderada"
+
+[[programas]]
+id = "psc_ufam"
+sigla = "PSC-UFAM"
+nome = "Processo Seletivo Contínuo da UFAM"
+banca = "COMPEC / UFAM"
+uf = "AM"
+url_oficial = "https://compec.ufam.edu.br/"
+descricao = "Três etapas acumulativas (Etapas 1 e 2 até 162 pts; Etapa 3 até 216 pts com redação; soma direta até 540 pts)."
+pesos = ["1", "1", "1"]
+max_notas = ["162", "162", "216"]
+min_notas = ["0", "0", "0"]
+nota_eliminatoria_redacao = true
+escala_tipo = "pontos_etapa"

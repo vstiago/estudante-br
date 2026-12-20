@@ -1376,6 +1376,252 @@
       }
     ]
   },
+  "olimpiadas_vagas": {
+    "calendario": [
+      {
+        "fase_1": "2027-06-08",
+        "fase_2": "2027-10-23",
+        "inscricao_mes": "Fevereiro–Março",
+        "nome_completo": "Olimpíada Brasileira de Matemática das Escolas Públicas",
+        "olimpiada": "OBMEP",
+        "url_oficial": "https://www.obmep.org.br/"
+      },
+      {
+        "fase_1": "2027-06-12",
+        "fase_2": "2027-08-14",
+        "inscricao_mes": "Março–Maio",
+        "nome_completo": "Olimpíada Brasileira de Informática",
+        "olimpiada": "OBI",
+        "url_oficial": "https://olimpiada.ic.unicamp.br/"
+      },
+      {
+        "fase_1": "2027-05-15",
+        "fase_2": "2027-08-21",
+        "inscricao_mes": "Março–Maio",
+        "nome_completo": "Olimpíada Brasileira de Física",
+        "olimpiada": "OBF",
+        "url_oficial": "https://www.sbfisica.org.br/v1/olimpiada/"
+      },
+      {
+        "fase_1": "2027-05-03",
+        "fase_2": "2027-08-28",
+        "inscricao_mes": "Fevereiro–Abril",
+        "nome_completo": "Olimpíada Nacional em História do Brasil",
+        "olimpiada": "ONHB",
+        "url_oficial": "https://www.olimpiadadehistoria.com.br/"
+      },
+      {
+        "fase_1": "2027-05-21",
+        "fase_2": "",
+        "inscricao_mes": "Janeiro–Abril",
+        "nome_completo": "Olimpíada Brasileira de Astronomia e Astronáutica",
+        "olimpiada": "OBA",
+        "url_oficial": "https://www.oba.org.br/"
+      },
+      {
+        "fase_1": "2027-06-19",
+        "fase_2": "2027-09-18",
+        "inscricao_mes": "Março–Maio",
+        "nome_completo": "Olimpíada Brasileira de Química",
+        "olimpiada": "OBQ",
+        "url_oficial": "https://www.obquimica.org/"
+      },
+      {
+        "fase_1": "2027-03-19",
+        "fase_2": "2027-04-25",
+        "inscricao_mes": "Janeiro–Março",
+        "nome_completo": "Olimpíada Brasileira de Biologia",
+        "olimpiada": "OBB",
+        "url_oficial": "https://olimpiadasdebiologia.butantan.gov.br/"
+      },
+      {
+        "fase_1": "2027-09-25",
+        "fase_2": "2027-10-23",
+        "inscricao_mes": "Abril–Julho (via OBMEP/escolas)",
+        "nome_completo": "Olimpíada Brasileira de Matemática",
+        "olimpiada": "OBM",
+        "url_oficial": "https://www.obm.org.br/"
+      }
+    ],
+    "instituicoes": [
+      {
+        "areas": [
+          "Exatas e Engenharia",
+          "Computação",
+          "Ciências da Natureza",
+          "Humanas"
+        ],
+        "criterio": "Pontuação oficial por medalha/nível (nível nacional/internacional) em vagas supranumerárias; sem taxa.",
+        "id": "usp",
+        "medalhas_aceitas": [
+          "ouro",
+          "prata",
+          "bronze"
+        ],
+        "nome": "Universidade de São Paulo — Competições do Conhecimento",
+        "olimpiadas": [
+          "OBMEP",
+          "OBF",
+          "OBI",
+          "OBM",
+          "ONHB",
+          "OBA",
+          "OBQ",
+          "OBB"
+        ],
+        "sigla": "USP",
+        "uf": "SP",
+        "url_oficial": "https://www.fuvest.br/competicoes-do-conhecimento/"
+      },
+      {
+        "areas": [
+          "Exatas e Engenharia",
+          "Computação",
+          "Biológicas e Saúde",
+          "Humanas",
+          "Artes"
+        ],
+        "criterio": "Classificação por tabela de pontos COMVEST (varia por curso e peso da olimpíada); aceita medalhas dos últimos 2 anos.",
+        "id": "unicamp",
+        "medalhas_aceitas": [
+          "ouro",
+          "prata",
+          "bronze",
+          "mencao_honrosa"
+        ],
+        "nome": "Universidade Estadual de Campinas — Vagas Olímpicas (COMVEST)",
+        "olimpiadas": [
+          "OBMEP",
+          "OBF",
+          "OBI",
+          "OBM",
+          "ONHB",
+          "OBA",
+          "OBQ",
+          "OBB"
+        ],
+        "sigla": "Unicamp",
+        "uf": "SP",
+        "url_oficial": "https://www.comvest.unicamp.br/"
+      },
+      {
+        "areas": [
+          "Exatas e Engenharia",
+          "Computação",
+          "Ciências Biológicas",
+          "Ciências Agrárias"
+        ],
+        "criterio": "Vagas adicionais em cursos participantes conforme tabela de equivalência e pontuação VUNESP.",
+        "id": "unesp",
+        "medalhas_aceitas": [
+          "ouro",
+          "prata",
+          "bronze"
+        ],
+        "nome": "Universidade Estadual Paulista — Olimpíadas Científicas (VUNESP)",
+        "olimpiadas": [
+          "OBMEP",
+          "OBF",
+          "OBI",
+          "OBM",
+          "OBA",
+          "OBQ",
+          "OBB"
+        ],
+        "sigla": "Unesp",
+        "uf": "SP",
+        "url_oficial": "https://vestibular.unesp.br/"
+      },
+      {
+        "areas": [
+          "Exatas e Engenharia",
+          "Computação",
+          "Física e Matemática"
+        ],
+        "criterio": "Ingresso por edital próprio considerando medalhas nacionais nos últimos 3 anos e ordem de pontuação.",
+        "id": "unifei",
+        "medalhas_aceitas": [
+          "ouro",
+          "prata",
+          "bronze",
+          "mencao_honrosa"
+        ],
+        "nome": "Universidade Federal de Itajubá — Vagas Olímpicas",
+        "olimpiadas": [
+          "OBMEP",
+          "OBF",
+          "OBI",
+          "OBM",
+          "OBA",
+          "OBQ"
+        ],
+        "sigla": "UNIFEI",
+        "uf": "MG",
+        "url_oficial": "https://unifei.edu.br/"
+      },
+      {
+        "areas": [
+          "Exatas e Engenharia",
+          "Computação",
+          "Ciências da Natureza",
+          "Humanas",
+          "Saúde"
+        ],
+        "criterio": "Edital anual para medalhistas de olimpíadas científicas nacionais/internacionais reconhecidas.",
+        "id": "ufms",
+        "medalhas_aceitas": [
+          "ouro",
+          "prata",
+          "bronze"
+        ],
+        "nome": "Universidade Federal de Mato Grosso do Sul — Ingresso Olímpico",
+        "olimpiadas": [
+          "OBMEP",
+          "OBF",
+          "OBI",
+          "OBM",
+          "ONHB",
+          "OBA",
+          "OBQ",
+          "OBB"
+        ],
+        "sigla": "UFMS",
+        "uf": "MS",
+        "url_oficial": "https://ingresso.ufms.br/"
+      },
+      {
+        "areas": [
+          "Ciência e Tecnologia",
+          "Exatas e Engenharia",
+          "Computação"
+        ],
+        "criterio": "Pontuação em vagas específicas nos Bacharelados Interdisciplinares (BC&T / BC&H conforme edital).",
+        "id": "ufabc",
+        "medalhas_aceitas": [
+          "ouro",
+          "prata",
+          "bronze"
+        ],
+        "nome": "Universidade Federal do ABC — Ingresso por Competições Científicas",
+        "olimpiadas": [
+          "OBMEP",
+          "OBF",
+          "OBI",
+          "OBM",
+          "OBQ",
+          "OBB"
+        ],
+        "sigla": "UFABC",
+        "uf": "SP",
+        "url_oficial": "https://prograd.ufabc.edu.br/"
+      }
+    ],
+    "meta": {
+      "ano_calendario": 2027,
+      "atualizacao": "2026-12",
+      "nota": "Regras resumidas de referência. Verifique o edital específico do ano de ingresso na universidade."
+    }
+  },
   "parametros": {
     "2026-12": {
       "aprendiz": {
@@ -1814,6 +2060,144 @@
         "resumo": "Benefício definido por lei municipal (ex.: Cartão Estudante em Florianópolis com desconto de 50% ou gratuidade social via CadÚnico).",
         "uf": "SC",
         "url_oficial": "https://www.pmf.sc.gov.br/"
+      }
+    ]
+  },
+  "seriados_regras": {
+    "meta": {
+      "atualizacao": "2026-12",
+      "nota": "Pesos e escalas de referência; confira sempre o edital vigente da banca antes da inscrição."
+    },
+    "programas": [
+      {
+        "banca": "Cebraspe",
+        "descricao": "Três etapas ao longo do Ensino Médio com pesos progressivos 1, 2 e 3 (escore bruto padronizado de referência 0 a 100 por etapa).",
+        "escala_tipo": "pontos_etapa",
+        "id": "pas_unb",
+        "max_notas": [
+          "100",
+          "100",
+          "100"
+        ],
+        "min_notas": [
+          "0",
+          "0",
+          "0"
+        ],
+        "nome": "Programa de Avaliação Seriada da UnB",
+        "nota_eliminatoria_redacao": true,
+        "pesos": [
+          "1",
+          "2",
+          "3"
+        ],
+        "sigla": "PAS-UnB",
+        "uf": "DF",
+        "url_oficial": "https://www.cebraspe.org.br/pas/"
+      },
+      {
+        "banca": "COPESE / UFJF",
+        "descricao": "Três módulos com pesos 2, 3 e 5 (Módulos I e II até 120 pts; Módulo III até 140 pts; total máximo ponderado 1.300 pts).",
+        "escala_tipo": "pontos_etapa",
+        "id": "pism_ufjf",
+        "max_notas": [
+          "120",
+          "120",
+          "140"
+        ],
+        "min_notas": [
+          "0",
+          "0",
+          "0"
+        ],
+        "nome": "Programa de Ingresso Seletivo Misto da UFJF",
+        "nota_eliminatoria_redacao": false,
+        "pesos": [
+          "2",
+          "3",
+          "5"
+        ],
+        "sigla": "PISM-UFJF",
+        "uf": "MG",
+        "url_oficial": "https://www2.ufjf.br/copese/pism/"
+      },
+      {
+        "banca": "IAUPE",
+        "descricao": "Três fases com pesos 3, 3 e 4 sobre notas de 0 a 100 (média ponderada final 0 a 100).",
+        "escala_tipo": "media_ponderada",
+        "id": "ssa_upe",
+        "max_notas": [
+          "100",
+          "100",
+          "100"
+        ],
+        "min_notas": [
+          "0",
+          "0",
+          "0"
+        ],
+        "nome": "Sistema Seriado de Avaliação da UPE",
+        "nota_eliminatoria_redacao": true,
+        "pesos": [
+          "0.3",
+          "0.3",
+          "0.4"
+        ],
+        "sigla": "SSA-UPE",
+        "uf": "PE",
+        "url_oficial": "https://processodeingresso.upe.pe.gov.br/"
+      },
+      {
+        "banca": "VUNESP / SEE-SP",
+        "descricao": "Avaliação seriada da rede pública paulista com pesos 15%, 35% e 50% para USP, Unicamp, Unesp, FATECs e UNIVESP.",
+        "escala_tipo": "media_ponderada",
+        "id": "provao_paulista",
+        "max_notas": [
+          "100",
+          "100",
+          "100"
+        ],
+        "min_notas": [
+          "0",
+          "0",
+          "0"
+        ],
+        "nome": "Provão Paulista Seriado (SEE-SP)",
+        "nota_eliminatoria_redacao": true,
+        "pesos": [
+          "0.15",
+          "0.35",
+          "0.50"
+        ],
+        "sigla": "Provão Paulista",
+        "uf": "SP",
+        "url_oficial": "https://provaopaulistaseriado.vunesp.com.br/"
+      },
+      {
+        "banca": "COMPEC / UFAM",
+        "descricao": "Três etapas acumulativas (Etapas 1 e 2 até 162 pts; Etapa 3 até 216 pts com redação; soma direta até 540 pts).",
+        "escala_tipo": "pontos_etapa",
+        "id": "psc_ufam",
+        "max_notas": [
+          "162",
+          "162",
+          "216"
+        ],
+        "min_notas": [
+          "0",
+          "0",
+          "0"
+        ],
+        "nome": "Processo Seletivo Contínuo da UFAM",
+        "nota_eliminatoria_redacao": true,
+        "pesos": [
+          "1",
+          "1",
+          "1"
+        ],
+        "sigla": "PSC-UFAM",
+        "uf": "AM",
+        "url_oficial": "https://compec.ufam.edu.br/"
       }
     ]
   },

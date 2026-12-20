@@ -74,6 +74,15 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
         ),
         "pills": ["Cascata 1º AC", "Teto 1 SM Per Capita", "Checklist por Cota"],
     },
+    "prouni": {
+        "category": "Ensino Superior",
+        "headline": "Simulador ProUni Completo (100% / 50%)",
+        "subtitle": (
+            "Elegibilidade por renda (1,5 SM e 3 SM), ordem legal de prioridade, "
+            "cotas PPI/PcD e dispensa de renda para professores da rede pública."
+        ),
+        "pills": ["Bolsa 100% / 50%", "Lei nº 14.350/2022", "Cotas PPI & PcD"],
+    },
     "fies": {
         "category": "Ensino Superior",
         "headline": "Simulador FIES, FIES Social & ProUni 50%",
@@ -82,6 +91,24 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
             "nº 63/2025, coparticipação mensal e parcela travada em 13% da renda."
         ),
         "pills": ["FIES Social (0,5 SM)", "Res. 63/2025 & Tetos", "Combo ProUni 50%"],
+    },
+    "seriados": {
+        "category": "Ensino Superior",
+        "headline": "Calculadoras de Vestibulares Seriados",
+        "subtitle": (
+            "Escore ponderado acumulado e nota necessária nas etapas restantes para "
+            "PAS-UnB, PISM-UFJF, SSA-UPE, Provão Paulista e PSC-UFAM."
+        ),
+        "pills": ["PAS-UnB & PISM", "SSA-UPE & PSC", "Provão Paulista"],
+    },
+    "olimpiadas": {
+        "category": "Ensino Superior",
+        "headline": "Vagas Olímpicas & Calendário 2027",
+        "subtitle": (
+            "Consulte universidades que aceitam medalhas científicas (USP, Unicamp, "
+            "Unesp, UNIFEI, UFMS e UFABC) e acompanhe as datas das fases 2027."
+        ),
+        "pills": ["OBMEP / OBI / OBF", "6+ Universidades", "Calendário 2027"],
     },
     "bolsas": {
         "category": "Ensino Superior",

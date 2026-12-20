@@ -543,6 +543,100 @@ def load_cnct_eixos() -> CnctEixosData:
     return CnctEixosData.model_validate(tomllib.loads(raw))
 
 
+class SeriadosMetaToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    atualizacao: str
+    nota: str
+
+
+class SeriadoProgramaToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str
+    sigla: str
+    nome: str
+    banca: str
+    uf: str
+    url_oficial: str
+    descricao: str
+    pesos: list[Decimal]
+    max_notas: list[Decimal]
+    min_notas: list[Decimal]
+    nota_eliminatoria_redacao: bool
+    escala_tipo: Literal["pontos_etapa", "media_ponderada"]
+
+
+class SeriadosRegrasData(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    meta: SeriadosMetaToml
+    programas: list[SeriadoProgramaToml]
+
+
+class OlimpiadasMetaToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    atualizacao: str
+    ano_calendario: int
+    nota: str
+
+
+class OlimpiadaInstituicaoToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str
+    sigla: str
+    nome: str
+    uf: str
+    olimpiadas: list[str]
+    medalhas_aceitas: list[str]
+    areas: list[str]
+    criterio: str
+    url_oficial: str
+
+
+class OlimpiadaCalendarioToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    olimpiada: str
+    nome_completo: str
+    inscricao_mes: str
+    fase_1: str
+    fase_2: str
+    url_oficial: str
+
+
+class OlimpiadasVagasData(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    meta: OlimpiadasMetaToml
+    instituicoes: list[OlimpiadaInstituicaoToml]
+    calendario: list[OlimpiadaCalendarioToml]
+
+
+@lru_cache(maxsize=1)
+def load_seriados_regras() -> SeriadosRegrasData:
+    """Carrega regras de vestibulares seriados (PAS-UnB, PISM, SSA, Provão SP, PSC)."""
+    raw = (
+        resources.files("estudante_br.data")
+        .joinpath("seriados_regras.toml")
+        .read_text(encoding="utf-8")
+    )
+    return SeriadosRegrasData.model_validate(tomllib.loads(raw))
+
+
+@lru_cache(maxsize=1)
+def load_olimpiadas_vagas() -> OlimpiadasVagasData:
+    """Carrega catálogo de Vagas Olímpicas e calendário de olimpíadas científicas."""
+    raw = (
+        resources.files("estudante_br.data")
+        .joinpath("olimpiadas_vagas.toml")
+        .read_text(encoding="utf-8")
+    )
+    return OlimpiadasVagasData.model_validate(tomllib.loads(raw))
+
+
 __all__ = [
     "AprendizParams",
     "BasicaParams",
@@ -572,6 +666,10 @@ __all__ = [
     "MaterialGeralToml",
     "MeiaEntradaParams",
     "MetaParams",
+    "OlimpiadaCalendarioToml",
+    "OlimpiadaInstituicaoToml",
+    "OlimpiadasMetaToml",
+    "OlimpiadasVagasData",
     "PadraoAbusivoCdcToml",
     "PasseLivreEstado",
     "PasseLivreGuiaData",
@@ -580,6 +678,9 @@ __all__ = [
     "ProuniParams",
     "RedeTecnicaEstadual",
     "SalarioMinimoParams",
+    "SeriadoProgramaToml",
+    "SeriadosMetaToml",
+    "SeriadosRegrasData",
     "TecnicoParams",
     "VestibulinhosData",
     "list_competencias",
@@ -587,8 +688,10 @@ __all__ = [
     "load_cnct_eixos",
     "load_cotas_checklists",
     "load_material_escolar_regras",
+    "load_olimpiadas_vagas",
     "load_params",
     "load_passe_livre_guia",
+    "load_seriados_regras",
     "load_vestibulinhos_guia",
     "teto_em_sm",
 ]

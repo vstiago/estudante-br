@@ -1,7 +1,4 @@
-/**
- * Orquestrador principal do PWA offline e privado no navegador do estudante-br.
- * Carrega a casca e os 16 módulos, estado compartilhado e relatório sob demanda.
- */
+/** Orquestrador PWA offline do estudante-br (19 módulos sob demanda). */
 
 import { bindHubSearchShortcuts, createCommandPalette, formatShortcutLabel } from "../vendor/ecobr/eco-shell.js";
 import { ECO_FONT_KEY, initEcoPrefs } from "../vendor/ecobr/prefs.js";
@@ -23,19 +20,11 @@ const SUBMODES = {
 };
 
 const SIMPLE_RUNNERS = {
-  cotas: "runCotas",
-  fies: "runFies",
-  bolsas: "runBolsas",
-  estagio: "runEstagio",
-  aprendiz: "runAprendiz",
-  "meia-entrada": "runMeiaEntrada",
-  tecnico: "runTecnico",
-  "catalogo-tecnico": "runCatalogoTecnico",
-  eja: "runEja",
-  frequencia: "runFrequencia",
-  basica: "runBasica",
-  "material-escolar": "runMaterialEscolar",
-  redacao: "runRedacao",
+  cotas: "runCotas", fies: "runFies", prouni: "runProuni", seriados: "runSeriados",
+  olimpiadas: "runOlimpiadas", bolsas: "runBolsas", estagio: "runEstagio", aprendiz: "runAprendiz",
+  "meia-entrada": "runMeiaEntrada", tecnico: "runTecnico", "catalogo-tecnico": "runCatalogoTecnico",
+  eja: "runEja", frequencia: "runFrequencia", basica: "runBasica",
+  "material-escolar": "runMaterialEscolar", redacao: "runRedacao",
 };
 
 const DEFAULT_ENEM_EDITIONS = () => [

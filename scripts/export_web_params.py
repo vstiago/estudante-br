@@ -15,8 +15,10 @@ from estudante_br.core.params import (
     load_cnct_eixos,
     load_cotas_checklists,
     load_material_escolar_regras,
+    load_olimpiadas_vagas,
     load_params,
     load_passe_livre_guia,
+    load_seriados_regras,
     load_vestibulinhos_guia,
 )
 from estudante_br.estudo.packs import build_demo_calibration_pack, serialize_pack_gz
@@ -52,6 +54,8 @@ def build_params_payload(root: Path = ROOT) -> dict[str, Any]:
         "certificadoras_enem": load_certificadoras_enem().model_dump(mode="json"),
         "material_escolar_regras": load_material_escolar_regras().model_dump(mode="json"),
         "cnct_eixos": load_cnct_eixos().model_dump(mode="json"),
+        "seriados_regras": load_seriados_regras().model_dump(mode="json"),
+        "olimpiadas_vagas": load_olimpiadas_vagas().model_dump(mode="json"),
         "catalogo_manifest": catalogo_manifest,
         "tecnico_manifest": tecnico_manifest,
         "escolas_manifest": escolas_manifest,
