@@ -85,6 +85,22 @@ from estudante_br.estudo import (
     calcular_revisao_sm2,
     validate_pack_file,
 )
+from estudante_br.graduacao import (
+    AbntReferenciaInput,
+    CategoriaAcc,
+    CrIraInput,
+    EscalaNota,
+    ExtensaoAccInput,
+    GrupoAccInput,
+    IesPrivadaInput,
+    SituacaoIesPrivada,
+    TipoIes,
+    TipoObraAbnt,
+    auditar_direitos_ies_privada,
+    avaliar_extensao_e_acc,
+    calcular_cr_ira_e_jubilamento,
+    gerar_e_validar_abnt,
+)
 from estudante_br.mcp_server import run_stdio
 from estudante_br.sisu.cotas import CotasInput, classificar_cotas_sisu
 from estudante_br.sisu.engine import (
@@ -2085,6 +2101,234 @@ def cmd_olimpiadas(
     for inst in res.instituicoes:
         lines.append(f"- {inst.sigla} ({inst.uf}): {inst.criterio}")
     lines.append(f"Aviso legal: {res.aviso_legal}")
+    _emit_model(res, as_json, lines)
+
+
+@main.command("cr-ira")
+@click.option(
+    "--escala",
+    type=click.Choice(["nota_10", "nota_100", "mencao_unb", "conceito_af"]),
+    default="nota_10",
+    show_default=True,
+)
+@click.option("--atual", required=True, help="CR/IRA atual.")
+@click.option("--creditos-concluidos", type=int, required=True, help="Créditos concluídos.")
+@click.option("--creditos-restantes", type=int, default=20, show_default=True)
+@click.option("--meta", default=None, help="CR/IRA meta desejada.")
+@click.option("--semestres-cursados", type=int, default=1, show_default=True)
+@click.option("--prazo-maximo", type=int, default=14, show_default=True)
+@click.option("--trancamentos-usados", type=int, default=0, show_default=True)
+@click.option("--limite-trancamentos", type=int, default=4, show_default=True)
+@click.option("--converter", default=None, help="Menção UnB (SS-SR) ou conceito (A-F).")
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_cr_ira(
+    escala: str,
+    atual: str,
+    creditos_concluidos: int,
+    creditos_restantes: int,
+    meta: str | None,
+    semestres_cursados: int,
+    prazo_maximo: int,
+    trancamentos_usados: int,
+    limite_trancamentos: int,
+    converter: str | None,
+    as_json: bool,
+) -> None:
+    """Calcula CR/IRA normalizado, meta para próximos créditos e risco de jubilamento."""
+    try:
+        res = calcular_cr_ira_e_jubilamento(
+            CrIraInput(
+                escala=cast(EscalaNota, escala),
+                cr_atual=_dec_req(atual),
+                creditos_concluidos=creditos_concluidos,
+                creditos_restantes_proximos=creditos_restantes,
+                cr_meta=_dec_opt(meta),
+                semestres_cursados=semestres_cursados,
+                prazo_maximo_semestres=prazo_maximo,
+                trancamentos_usados=trancamentos_usados,
+                limite_trancamentos=limite_trancamentos,
+                mencao_ou_conceito_converter=converter,
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"CR (0-10): {res.cr_escala_10} | GPA 4.0: {res.gpa_4_equivalente} | "
+        f"Risco jubilamento: {res.risco_jubilamento}",
+        f"Média necessária: {res.nota_media_necessaria_proximos} | "
+        f"Semestres restantes: {res.semestres_restantes}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("extensao-acc")
+@click.option("--ch-total", required=True, help="Carga horária total do curso (h).")
+@click.option("--extensao", default="0", show_default=True, help="Horas de extensão realizadas.")
+@click.option("--meta-acc", default="200", show_default=True, help="Meta total de ACC (h).")
+@click.option(
+    "--grupo",
+    "grupos",
+    multiple=True,
+    help="Formato CATEGORIA:REALIZADAS:TETO (ex.: pesquisa:90:80).",
+)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_extensao_acc(
+    ch_total: str,
+    extensao: str,
+    meta_acc: str,
+    grupos: tuple[str, ...],
+    as_json: bool,
+) -> None:
+    """Confere curricularização da extensão (10%) e tetos de horas complementares (ACC)."""
+    grupos_in: list[GrupoAccInput] = []
+    try:
+        for spec in grupos:
+            parts = spec.split(":")
+            if len(parts) != 3:
+                raise click.BadParameter(f"Grupo inválido '{spec}'. Use CATEGORIA:REALIZADAS:TETO.")
+            grupos_in.append(
+                GrupoAccInput(
+                    categoria=cast(CategoriaAcc, parts[0].strip().lower()),
+                    horas_realizadas=_dec_req(parts[1]),
+                    teto_categoria=_dec_req(parts[2]),
+                )
+            )
+        res = avaliar_extensao_e_acc(
+            ExtensaoAccInput(
+                carga_horaria_total_curso=_dec_req(ch_total),
+                horas_extensao_realizadas=_dec_req(extensao),
+                meta_acc_horas=_dec_req(meta_acc),
+                grupos_acc=grupos_in,
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"Extensão: {res.horas_extensao_realizadas}/{res.meta_extensao_10pct}h "
+        f"({res.percentual_extensao_concluido}%)",
+        f"ACC aproveitadas: {res.total_acc_aproveitadas}/{res.meta_acc_horas}h "
+        f"(excedentes: {res.total_acc_excedentes}h)",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("ies-privada")
+@click.option(
+    "--situacao",
+    type=click.Choice(
+        [
+            "retencao_documentos_inadimplencia",
+            "taxa_emissao_diploma",
+            "transferencia_ex_officio",
+            "reajuste_mensalidade",
+            "cancelamento_matricula",
+        ]
+    ),
+    default="retencao_documentos_inadimplencia",
+    show_default=True,
+)
+@click.option("--servidor", is_flag=True, help="Servidor público federal civil/militar.")
+@click.option(
+    "--origem",
+    type=click.Choice(["publica", "privada"]),
+    default="privada",
+    show_default=True,
+)
+@click.option(
+    "--destino",
+    type=click.Choice(["publica", "privada"]),
+    default="privada",
+    show_default=True,
+)
+@click.option("--valor", default=None, help="Valor cobrado (R$).")
+@click.option("--percentual-retido", default=None, help="Percentual retido (%).")
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_ies_privada(
+    situacao: str,
+    servidor: bool,
+    origem: str,
+    destino: str,
+    valor: str | None,
+    percentual_retido: str | None,
+    as_json: bool,
+) -> None:
+    """Audita direitos estudantis em instituições de ensino superior privadas."""
+    try:
+        res = auditar_direitos_ies_privada(
+            IesPrivadaInput(
+                situacao=cast(SituacaoIesPrivada, situacao),
+                servidor_publico_ou_militar=servidor,
+                ies_origem_tipo=cast(TipoIes, origem),
+                ies_destino_tipo=cast(TipoIes, destino),
+                valor_cobrado=_dec_opt(valor),
+                percentual_retido=_dec_opt(percentual_retido),
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"Situação: {res.situacao} | Irregularidade/direito: {res.irregularidade_detectada}",
+        f"Fundamentação: {res.fundamentacao}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("abnt")
+@click.option(
+    "--tipo",
+    type=click.Choice(["livro", "artigo", "legislacao", "tcc", "site"]),
+    default="livro",
+    show_default=True,
+)
+@click.option("--autoria", required=True, help="Ex.: 'SILVA, Maria' ou 'BRASIL'.")
+@click.option("--titulo", required=True, help="Título da obra.")
+@click.option("--subtitulo", default=None)
+@click.option("--local", default=None)
+@click.option("--editora", default=None)
+@click.option("--ano", required=True)
+@click.option("--url", default=None)
+@click.option("--data-acesso", default=None)
+@click.option("--citacao", default=None, help="Trecho analisado em RAM contra NBR 10520:2023.")
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_abnt(
+    tipo: str,
+    autoria: str,
+    titulo: str,
+    subtitulo: str | None,
+    local: str | None,
+    editora: str | None,
+    ano: str,
+    url: str | None,
+    data_acesso: str | None,
+    citacao: str | None,
+    as_json: bool,
+) -> None:
+    """Gera referência ABNT NBR 6023:2018 e valida citação NBR 10520:2023 offline."""
+    try:
+        res = gerar_e_validar_abnt(
+            AbntReferenciaInput(
+                tipo_obra=cast(TipoObraAbnt, tipo),
+                autoria=autoria,
+                titulo_obra=titulo,
+                subtitulo=subtitulo,
+                local_publicacao=local,
+                editora=editora,
+                ano_publicacao=ano,
+                url_acesso=url,
+                data_acesso=data_acesso,
+                citacao_texto=citacao,
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"Referência: {res.referencia_formatada}",
+        f"Citação (NBR 10520:2023): {res.citacao_parenteses_2023}",
+    ]
     _emit_model(res, as_json, lines)
 
 

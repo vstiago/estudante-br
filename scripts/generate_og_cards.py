@@ -119,6 +119,42 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
         ),
         "pills": ["PNAES / PBP MEC", "Matriz de Bolsas", "Alerta CadÚnico/PBF"],
     },
+    "cr-ira": {
+        "category": "Ensino Superior",
+        "headline": "CR / IRA / CRA, Escalas & Jubilamento",
+        "subtitle": (
+            "Conversão entre 0-10, 0-100, UnB (SS-SR), conceitos A-F e GPA 4.0, "
+            "simulação de meta e alerta de prazo máximo de integralização."
+        ),
+        "pills": ["Conversor GPA 4.0", "Simulador de Meta", "Risco de Jubilamento"],
+    },
+    "extensao-acc": {
+        "category": "Ensino Superior",
+        "headline": "Extensão (10%) & Horas Complementares (ACC)",
+        "subtitle": (
+            "Controle offline da curricularização da extensão (Res. CNE/CES nº 7/2018) "
+            "e validação de tetos por categoria de horas complementares."
+        ),
+        "pills": ["Res. CNE/CES 7/2018", "Tetos por Grupo", "Pronto p/ Colação"],
+    },
+    "ies-privada": {
+        "category": "Ensino Superior",
+        "headline": "Escudo do Ensino Superior Privado",
+        "subtitle": (
+            "Retenção de documentos (Lei nº 9.870/1999), taxa de 1ª via de diploma "
+            "(Port. MEC nº 1.095/2018), transferência ex officio e texto p/ protocolo."
+        ),
+        "pills": ["Diploma Gratuito", "Lei nº 9.870/1999", "Transferência Ex Officio"],
+    },
+    "abnt": {
+        "category": "Ensino Superior",
+        "headline": "Gerador & Validador ABNT Offline",
+        "subtitle": (
+            "Referências NBR 6023:2018, linter determinístico de citações "
+            "NBR 10520:2023 em RAM e checklist estrutural de TCC NBR 14724."
+        ),
+        "pills": ["NBR 6023:2018", "NBR 10520:2023", "100% Local / Zero-PII"],
+    },
     "tecnico": {
         "category": "Técnico & EJA",
         "headline": "Ensino Técnico: Cotas IF, Partiu IF & ETEC",

@@ -1,9 +1,9 @@
-/** Orquestrador PWA offline do estudante-br (19 módulos sob demanda). */
+/** Orquestrador PWA offline do estudante-br (23 módulos sob demanda). */
 
 import { bindHubSearchShortcuts, createCommandPalette, formatShortcutLabel } from "../vendor/ecobr/eco-shell.js";
 import { ECO_FONT_KEY, initEcoPrefs } from "../vendor/ecobr/prefs.js";
 import { foldText, formatBRL } from "./money.js";
-import { loadEngine, loadReportActions, loadShareState, loadSharedState, loadUiChunk, loadUiForSlug, loadWebMcp } from "./app/loaders.js";
+import { SIMPLE_RUNNERS, loadEngine, loadReportActions, loadShareState, loadSharedState, loadUiChunk, loadUiForSlug, loadWebMcp } from "./app/loaders.js";
 import { CHECKLIST_KEY, LEGACY_FONT_SCALE_STORAGE_KEY, LEGACY_THEME_KEY, PRESETS, SHARED_CONTROL_IDS, STORAGE_KEY, TAB_SLUGS, TOOL_META, TRIAGE_GUIDES, checkTextFieldPII, esc, getBasePath, loadJsonStorage, saveJsonStorage } from "./app/meta.js";
 
 const SHARED_STORAGE_KEY = "estudante_br_shared_v1";
@@ -17,14 +17,6 @@ const SUBMODES = {
   basica: ["basicaMode", ["corte", "aee", "lei15100"], "corte", "data-basica-mode", "active", "basica-group"],
   mat: ["matMode", ["lista", "privada"], "lista", "data-mat-mode", "active", "mat-group"],
   estudo: ["estudoMode", ["simulado", "sm2", "caderno", "criar", "pacotes"], "simulado", "data-estudo-mode", "is-active", null],
-};
-
-const SIMPLE_RUNNERS = {
-  cotas: "runCotas", fies: "runFies", prouni: "runProuni", seriados: "runSeriados",
-  olimpiadas: "runOlimpiadas", bolsas: "runBolsas", estagio: "runEstagio", aprendiz: "runAprendiz",
-  "meia-entrada": "runMeiaEntrada", tecnico: "runTecnico", "catalogo-tecnico": "runCatalogoTecnico",
-  eja: "runEja", frequencia: "runFrequencia", basica: "runBasica",
-  "material-escolar": "runMaterialEscolar", redacao: "runRedacao",
 };
 
 const DEFAULT_ENEM_EDITIONS = () => [

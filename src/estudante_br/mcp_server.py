@@ -121,6 +121,28 @@ from estudante_br.estudo import (
 from estudante_br.estudo import (
     calcular_revisao_sm2 as _calcular_revisao_sm2,
 )
+from estudante_br.graduacao import (
+    AbntReferenciaInput,
+    AbntResult,
+    CrIraInput,
+    CrIraResult,
+    ExtensaoAccInput,
+    ExtensaoAccResult,
+    IesPrivadaInput,
+    IesPrivadaResult,
+)
+from estudante_br.graduacao import (
+    auditar_direitos_ies_privada as _auditar_direitos_ies_privada,
+)
+from estudante_br.graduacao import (
+    avaliar_extensao_e_acc as _avaliar_extensao_e_acc,
+)
+from estudante_br.graduacao import (
+    calcular_cr_ira_e_jubilamento as _calcular_cr_ira_e_jubilamento,
+)
+from estudante_br.graduacao import (
+    gerar_e_validar_abnt as _gerar_e_validar_abnt,
+)
 from estudante_br.sisu.cotas import CotasInput, CotasResult
 from estudante_br.sisu.cotas import classificar_cotas_sisu as _classificar_cotas_sisu
 from estudante_br.sisu.engine import SisuSimulacaoInput, SisuSimulacaoResult
@@ -684,6 +706,58 @@ def create_mcp_server() -> MCPServer:
     def consultar_vagas_olimpicas(entrada: OlimpiadasInput) -> OlimpiadasResult:
         """Consulta vagas olímpicas por olimpíada, medalha, UF e área."""
         return _consultar_vagas_olimpicas(entrada)
+
+    @server.tool(
+        name="calcular_cr_ira_e_jubilamento",
+        title="Calcular CR/IRA, Escalas e Risco de Jubilamento",
+        description=(
+            "Converte índices entre 0-10, 0-100, menções UnB (SS-SR), conceitos A-F e GPA 4.0, "
+            "estima média necessária nos próximos créditos e avalia risco de jubilamento."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def calcular_cr_ira_e_jubilamento(entrada: CrIraInput) -> CrIraResult:
+        """Calcula CR/IRA normalizado e integralização sem dados pessoais."""
+        return _calcular_cr_ira_e_jubilamento(entrada)
+
+    @server.tool(
+        name="avaliar_extensao_e_acc",
+        title="Avaliar Extensão (10%) e Horas Complementares (ACC)",
+        description=(
+            "Verifica cumprimento do mínimo de 10% de extensão (Res. CNE/CES nº 7/2018) "
+            "e aplica tetos por categoria nas horas complementares (ACC) da graduação."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def avaliar_extensao_e_acc(entrada: ExtensaoAccInput) -> ExtensaoAccResult:
+        """Acompanha requisitos de extensão e ACC para colação de grau."""
+        return _avaliar_extensao_e_acc(entrada)
+
+    @server.tool(
+        name="auditar_direitos_ies_privada",
+        title="Auditar Direitos no Ensino Superior Privado",
+        description=(
+            "Audita retenção de documentos (Lei 9.870/1999), taxa de 1ª via de diploma "
+            "(Port. MEC 1.095/2018), transferência ex officio (Lei 9.536/1997) e gera protocolo."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def auditar_direitos_ies_privada(entrada: IesPrivadaInput) -> IesPrivadaResult:
+        """Verifica direitos estudantis em IES privadas com minuta Zero-PII."""
+        return _auditar_direitos_ies_privada(entrada)
+
+    @server.tool(
+        name="gerar_e_validar_abnt",
+        title="Gerar e Validar ABNT Offline",
+        description=(
+            "Gera referência ABNT NBR 6023:2018, valida citação conforme a atualização "
+            "NBR 10520:2023 apenas em RAM e retorna checklist estrutural NBR 14724."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def gerar_e_validar_abnt(entrada: AbntReferenciaInput) -> AbntResult:
+        """Formata referências e audita citações ABNT sem envio para servidores."""
+        return _gerar_e_validar_abnt(entrada)
 
     return server
 
