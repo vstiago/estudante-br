@@ -23,8 +23,8 @@ export function collectPanelParameters(panelEl) {
   return coreCollectPanelParameters(panelEl);
 }
 
-export function extractResultLines(resultEl) {
-  return coreExtractResultLines(resultEl);
+export function extractResultLines(resultEl, opts = {}) {
+  return coreExtractResultLines(resultEl, opts);
 }
 
 export function buildPlainTextSummary({

@@ -51,7 +51,11 @@ select:focus-visible {
 .site-header {
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-hairline);
-  padding: 0.8rem 0 0.75rem;
+  padding: 0;
+}
+
+.site-header > .wrap {
+  padding-block: 0.85rem;
 }
 
 .header-row {
@@ -64,14 +68,17 @@ select:focus-visible {
 
 .brand-block {
   display: flex;
-  gap: 0.85rem;
+  flex: 1 1 460px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.45rem;
   align-items: flex-start;
-  max-width: 680px;
+  max-width: none;
 }
 
 .brand-mark {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 10px;
   flex: 0 0 auto;
 }
@@ -79,16 +86,41 @@ select:focus-visible {
 .brand-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(1.4rem, 2.4vw, 1.75rem);
+  font-size: clamp(1.38rem, 2.3vw, 1.72rem);
   font-weight: 700;
+  line-height: 1.15;
   letter-spacing: -0.015em;
   color: var(--ink-primary);
 }
 
 .brand-sub {
-  margin: 0.15rem 0 0.45rem;
+  margin: 0.16rem 0 0;
   font-size: 0.9rem;
   color: var(--ink-secondary);
+}
+
+body.is-tool-mode .site-header > .wrap {
+  padding-block: 0.55rem;
+}
+
+body.is-tool-mode .brand-sub,
+body.is-tool-mode .badges-row {
+  display: none;
+}
+
+body.is-tool-mode .brand-mark {
+  width: 34px;
+  height: 34px;
+}
+
+.footer-privacy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
 }
 
 .badges-row {
@@ -692,14 +724,6 @@ details.legal-drawer summary {
   color: var(--ink-muted);
 }
 
-.site-footer {
-  border-top: 1px solid var(--border-hairline);
-  background: var(--bg-surface);
-  padding: 1.25rem 0 2rem;
-  font-size: 0.85rem;
-  color: var(--ink-secondary);
-}
-
 .ecosystem-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -846,96 +870,6 @@ details.legal-drawer summary {
   color: var(--civic-green);
 }
 
-.eco-microbar {
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border-hairline);
-  font-size: 0.78rem;
-}
-
-.eco-microbar-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem 0.75rem;
-  padding: 0.34rem 0;
-}
-
-.eco-nav-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-.eco-nav-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0.16rem 0.56rem;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  color: var(--ink-secondary);
-  font-weight: 600;
-  text-decoration: none;
-  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
-}
-
-.eco-nav-link:hover {
-  border-color: var(--civic-green-border);
-  background: var(--bg-surface);
-  color: var(--civic-green);
-}
-
-.eco-nav-link[aria-current="page"] {
-  background: var(--civic-green-soft);
-  border-color: var(--civic-green-border);
-  color: var(--civic-green-ink);
-  font-weight: 700;
-}
-
-.eco-utils {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.privacy-popover {
-  position: relative;
-}
-
-.privacy-popover summary {
-  list-style: none;
-  cursor: pointer;
-}
-
-.privacy-popover summary::-webkit-details-marker {
-  display: none;
-}
-
-.privacy-popover-card {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  width: min(320px, calc(100vw - 2rem));
-  z-index: 40;
-  padding: 0.85rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-sheet);
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  font-size: 0.82rem;
-  color: var(--ink-secondary);
-}
-
-.privacy-popover-card strong {
-  color: var(--ink-primary);
-}
-
 .font-controls {
   display: inline-flex;
   align-items: center;
@@ -1010,7 +944,8 @@ details.legal-drawer summary {
 }
 
 .hub-search-count {
-  font-size: 0.8rem;
+  margin: 0;
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--ink-muted);
 }
@@ -1531,17 +1466,7 @@ details.legal-drawer summary {
     align-items: stretch;
   }
   .header-controls {
-    position: relative;
     width: 100%;
-  }
-  .privacy-popover {
-    position: static;
-  }
-  .privacy-popover-card {
-    left: 0;
-    right: 0;
-    width: 100%;
-    max-width: 340px;
   }
 }
 

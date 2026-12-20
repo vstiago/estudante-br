@@ -1672,7 +1672,7 @@ for (const slug of ["tecnico", "basica", "redacao", "estudo"]) {
     )
 
     manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
-    assert "16 módulos" in manifest["description"]
+    assert "16 ferramentas" in manifest["description"]
 
     app_js = (WEB_DIR / "js" / "app.js").read_text(encoding="utf-8")
     assert 'updateViaCache: "none"' in app_js
@@ -1681,33 +1681,44 @@ for (const slug of ["tecnico", "basica", "redacao", "estudo"]) {
 def test_eco_wbs_2_4_wave2_regressions() -> None:
     styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     tokens_css = (WEB_DIR / "vendor" / "ecobr" / "tokens.css").read_text(encoding="utf-8")
-    combined_css = f"{tokens_css}\n{styles_css}"
+    components_css = (WEB_DIR / "vendor" / "ecobr" / "components.css").read_text(encoding="utf-8")
+    combined_css = f"{tokens_css}\n{components_css}\n{styles_css}"
     for token_hex in ("#234fa8", "#7db1ff", "#2556b8", "#2e65cf"):
         assert token_hex in combined_css
+    assert ".eco-microbar" in combined_css
+    assert ".eco-microbar {" not in styles_css
     for css_cls in (
-        ".eco-microbar",
-        ".privacy-popover",
         ".triage-disclosure",
         ".advanced-details",
         ".preset-row",
+        ".footer-privacy-row",
     ):
         assert css_cls in styles_css
     assert ':root[data-theme="light"] {\n  color-scheme: light;' in tokens_css
     assert ':root[data-theme="dark"] {\n  color-scheme: dark;' in tokens_css
     assert ':root:not([data-theme="light"])' in tokens_css.split("@media print", 1)[1]
-    assert "max-width: 340px;" in styles_css
 
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     assert 'content="#234fa8"' in index_html
     assert 'src="./vendor/ecobr/theme-init.js"' in index_html
-    assert 'class="eco-microbar no-print"' in index_html
-    assert 'id="privacy-popover"' in index_html
+    header_slice = index_html.split('<header class="site-header eco-site-header no-print">', 1)[1].split("</header>", 1)[0]
+    assert '<div class="eco-microbar">' in header_slice
+    assert "Dev &amp; MCP" in header_slice
+    for badge_txt in (
+        "124 universidades · SISU",
+        "181 mil escolas · IDEB",
+        "7.080 escolas técnicas · CNCT",
+    ):
+        assert badge_txt in header_slice
+    assert 'id="privacy-popover"' not in index_html
     assert 'id="hub-presets"' not in index_html
     assert 'id="active-version-badge"' not in index_html
-    assert '<div class="privacy-popover-card">' in index_html
+    assert 'id="btn-clear-search"' in index_html
+    footer_slice = index_html.split('<footer class="site-footer eco-footer no-print">', 1)[1].split("</footer>", 1)[0]
+    assert 'id="btn-clear-local"' in footer_slice
     assert (
         '<span id="privacy-feedback" class="badge badge-green" '
-        'role="status" aria-live="polite" hidden></span>' in index_html
+        'role="status" aria-live="polite" hidden></span>' in footer_slice
     )
     assert '<details id="hub-triage" class="triage-disclosure"' in index_html
     assert 'class="privacy-banner' not in index_html
@@ -1770,18 +1781,14 @@ def test_eco_wbs_2_4_wave2_regressions() -> None:
     assert "Com nota IDEB" in all_app_js
     assert "advanced-details" in all_app_js
     assert 'id="ics-export-feedback"' in index_html
-    assert (
-        'id="ics-export-feedback"'
-        not in index_html.split('id="privacy-popover"', 1)[1].split("</details>", 1)[0]
-    )
+    assert 'id="ics-export-feedback"' not in footer_slice
     assert "sem PII" not in all_app_js
     assert "${loaded.origem}" not in all_app_js
     assert "updateVersionBadge" not in all_app_js
 
     styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     tokens_css = (WEB_DIR / "vendor" / "ecobr" / "tokens.css").read_text(encoding="utf-8")
-    mob_css = styles_css.split("@media (max-width: 720px)", 1)[1].split("\n}", 1)[0]
-    assert ".privacy-popover" in mob_css and "position: static;" in mob_css
+    assert ".privacy-popover" not in styles_css
     assert ".presets-disclosure" not in styles_css
     print_css = tokens_css.split("@media print", 1)[1]
     assert "--civic-green: #234fa8;" in print_css
@@ -2227,7 +2234,7 @@ def test_eco_wbs_4_2_modular_app_and_lazy_imports() -> None:
 
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     assert "Carregando parâmetros locais…" in index_html
-    assert "16 módulos prontos · Offline" in app_txt
+    assert "16 ferramentas prontas · Offline" in app_txt
     assert "document.modelContext" in app_txt
     show_hub_block = app_txt.split("showHub(", 1)[1].split("async runModule(", 1)[0]
     assert "_tabSeq" in show_hub_block
@@ -2384,3 +2391,114 @@ console.log("MODULAR_APP_OK");
         check=True,
     )
     assert "MODULAR_APP_OK" in proc_mod.stdout
+
+
+def test_estudante_share_card_v020_highlights() -> None:
+    node_script = r"""
+import assert from "node:assert/strict";
+import { buildEstudanteCardData } from "./web/js/app/report-actions.js";
+import { buildSafeCardPayload } from "./web/js/share-card.js";
+
+const makeEl = (props) => ({
+  querySelector: (s) => props.qs?.[s] ?? null,
+  querySelectorAll: (s) => props.qsa?.[s] ?? [],
+  textContent: props.text ?? "",
+});
+
+const catDoc = {
+  getElementById: (id) => ({
+    "cattec-uf": { value: "SP" },
+    "cattec-rede": { value: "todas" },
+    "cattec-curso": { value: "Informática" },
+  })[id] ?? null,
+};
+const catRes = makeEl({
+  qsa: {
+    ".kpi-box": [
+      makeEl({ qs: { ".kpi-label": { textContent: "Ofertas filtradas" }, ".kpi-val, .kpi-value": { textContent: "42" } } }),
+      makeEl({ qs: { ".kpi-label": { textContent: "Exibidas" }, ".kpi-val, .kpi-value": { textContent: "20" } } }),
+      makeEl({ qs: { ".kpi-label": { textContent: "Privacidade" }, ".kpi-val, .kpi-value": { textContent: "Sem cadastro" } } }),
+    ],
+    ".offer-item": [
+      makeEl({
+        qs: {
+          ".offer-title": { textContent: "Técnico em Informática" },
+          ".offer-top .badge": { textContent: "REDE FEDERAL" },
+          ".offer-meta strong": { textContent: "IFSP Campus Campinas" },
+          ".offer-meta": { textContent: "IFSP Campus Campinas · Campinas/SP · Código INEP 35000001" },
+        },
+        qsa: { ".badges-row .badge": [{ textContent: "Informação e Comunicação" }, { textContent: "CNCT 1200h" }] },
+      }),
+    ],
+  },
+});
+const catData = buildEstudanteCardData("catalogo-tecnico", catRes, { doc: catDoc, competencia: "2026-12 (Vigente · SM R$ 1.621,00)" });
+assert.equal(catData.subtitle, "Filtros: SP · Informática");
+assert.equal(catData.competencia, "2026-12");
+assert.ok(catData.highlights.some((h) => h.includes("42 ofertas públicas")));
+assert.ok(catData.highlights.some((h) => h.includes("Técnico em Informática") && h.includes("IFSP Campus Campinas")));
+assert.ok(catData.highlights.every((h) => !/Privacidade|Exibidas/i.test(h)));
+const catBuilt = buildSafeCardPayload({ slug: "catalogo-tecnico", title: "Catálogo Técnico", ...catData });
+assert.equal(catBuilt.ok, true);
+assert.equal(catBuilt.payload.subtitle, "Filtros: SP · Informática");
+
+const cotasRes = makeEl({
+  qs: { ".alert-box": { textContent: "Cascata de concorrência: AC -> LI_EP -> LB_PPI." } },
+  qsa: {
+    ".kpi-box": [
+      makeEl({ qs: { ".kpi-label": { textContent: "Cota mais específica" }, ".kpi-val, .kpi-value": { textContent: "LB_PPI" } } }),
+      makeEl({ qs: { ".kpi-label": { textContent: "Renda per capita" }, ".kpi-val, .kpi-value": { textContent: "R$ 800,00" } } }),
+    ],
+  },
+});
+const cotasData = buildEstudanteCardData("cotas", cotasRes, { doc: { getElementById: () => null }, competencia: "2026-12" });
+assert.ok(cotasData.highlights.some((h) => h.includes("Cota mais específica: LB_PPI")));
+assert.ok(cotasData.highlights.some((h) => h.includes("→") && !h.includes("->")));
+
+const matRes = makeEl({
+  qsa: {
+    ".badges-row .badge": [{ textContent: "2 proibido(s) (Lei 12.886)" }, { textContent: "1 permitido(s)" }],
+    "tbody tr": [
+      makeEl({ qsa: { td: [{ textContent: "2 rolos de papel higiênico" }, { textContent: "Uso coletivo" }, { textContent: "Proibido" }] } }),
+      makeEl({ qsa: { td: [{ textContent: "1 caixa de lápis" }, { textContent: "Individual" }, { textContent: "OK" }] } }),
+    ],
+  },
+});
+const matData = buildEstudanteCardData("material-escolar", matRes, { doc: { getElementById: () => null }, competencia: "2026-12" });
+assert.ok(matData.highlights[0].includes("Resumo:"));
+assert.ok(matData.highlights.some((h) => h.includes("Proibido: 2 rolos de papel higiênico")));
+
+const sisuDoc = {
+  getElementById: (id) => ({ "sisu-uf": { value: "MG" }, "sisu-curso": { value: "Engenharia" } })[id] ?? null,
+};
+const sisuRes = makeEl({
+  qsa: {
+    ".kpi-box": [
+      makeEl({ qs: { ".kpi-label": { textContent: "Ofertas filtradas" }, ".kpi-val, .kpi-value": { textContent: "8" } } }),
+      makeEl({ qs: { ".kpi-label": { textContent: "Edições válidas" }, ".kpi-val, .kpi-value": { textContent: "2026" } } }),
+    ],
+    ".offer-item": [
+      makeEl({
+        qs: {
+          ".offer-title": { textContent: "UFMG (MG) · Engenharia Civil" },
+          ".offer-top .badge-blue": { textContent: "Melhor ENEM 2026: 740.20" },
+          "tbody tr": makeEl({ qsa: { td: [{ textContent: "AC" }, { textContent: "40" }, { textContent: "740.20" }, { textContent: "725.10" }, { textContent: "+15.10" }, { textContent: "Acima" }] } }),
+        },
+      }),
+    ],
+  },
+});
+const sisuData = buildEstudanteCardData("sisu", sisuRes, { doc: sisuDoc, competencia: "2026-12" });
+assert.ok(sisuData.subtitle.includes("MG") && sisuData.subtitle.includes("Engenharia"));
+assert.ok(sisuData.highlights.some((h) => h.includes("UFMG (MG)") && h.includes("740.20")));
+console.log("ESTUDANTE_CARD_V020_OK");
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", node_script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "ESTUDANTE_CARD_V020_OK" in proc.stdout
+

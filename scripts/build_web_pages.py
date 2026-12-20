@@ -907,9 +907,18 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
 
     def _rewrite_body(match: re.Match[str]) -> str:
         attrs = re.sub(r'\s*data-(?:base-path|initial-tab)="[^"]*"', "", match.group(1))
+        if 'class="' in attrs:
+            attrs = re.sub(r'class="([^"]*)"', r'class="\1 is-tool-mode"', attrs, count=1)
+        else:
+            attrs = f'{attrs} class="is-tool-mode"'
         return f'<body{attrs} data-initial-tab="{page.slug}" data-base-path="../">'
 
     out = re.sub(r"<body([^>]*)>", _rewrite_body, out, count=1)
+    out = out.replace(
+        '<h1 class="brand-title">estudante-br</h1>',
+        '<span class="brand-title">estudante-br</span>',
+        1,
+    )
 
     # SSR-ready DOM pré-JS: oculta hub inicial, revela barra ativa + painel da rota + noscript/FAQ
     out = set_element_hidden(out, "active-calc-bar", hidden=False, tag="div")
@@ -934,7 +943,7 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         f"        <p>{esc_desc}</p>\n"
         f"        <p><strong>Base legal:</strong> {html_lib.escape(page.legal_summary)}</p>\n"
         "        <p>Ative o JavaScript para simular offline no navegador ou volte para "
-        '<a href="../">todos os 16 módulos</a>.</p>\n'
+        '<a href="../">todas as 16 ferramentas</a>.</p>\n'
         "      </noscript>"
     )
     out = re.sub(

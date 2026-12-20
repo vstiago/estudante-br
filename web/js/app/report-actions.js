@@ -219,27 +219,232 @@ export async function openShareModal(app, slug) {
   toggleDialog(modal, true);
 }
 
+function normLine(text) {
+  return String(text ?? "")
+    .replace(/->/g, "→")
+    .replace(/<=/g, "≤")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function capText(text, maxLen = 96) {
+  const clean = normLine(text);
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen - 1);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return `${(lastSpace > maxLen * 0.6 ? sliced.slice(0, lastSpace) : sliced).trimEnd()}…`;
+}
+
+function compactEstudanteCompetencia(raw) {
+  const s = normLine(raw);
+  if (!s) return "";
+  const ym = s.match(/20\d{2}-\d{2}/)?.[0] || s.match(/20\d{2}/)?.[0] || "";
+  if (ym && /Provis[oó]rio/i.test(s)) return `${ym} [Provisório]`;
+  return ym || s.split(" (")[0].trim().slice(0, 24);
+}
+
+function readKpiMap(resultEl) {
+  const map = new Map();
+  if (!resultEl || typeof resultEl.querySelectorAll !== "function") return map;
+  for (const box of resultEl.querySelectorAll(".kpi-box")) {
+    const lbl = normLine(box.querySelector?.(".kpi-label")?.textContent);
+    const val = normLine(box.querySelector?.(".kpi-val, .kpi-value")?.textContent);
+    if (lbl && val) map.set(lbl.toLowerCase(), { label: lbl, value: val });
+  }
+  return map;
+}
+
+const REDE_SHORT = {
+  federal: "Rede Federal",
+  etec: "ETEC-SP",
+  estadual: "Estadual",
+  municipal: "Municipal",
+};
+
+export function buildEstudanteCardData(
+  slug,
+  resultEl,
+  { doc = typeof document !== "undefined" ? document : null, competencia = "", extractLines = null } = {},
+) {
+  const val = (id) => normLine(doc?.getElementById?.(id)?.value || "");
+  const kpis = readKpiMap(resultEl);
+  const firstCite = normLine(resultEl?.querySelector?.(".citation-list li strong")?.textContent || "");
+  const defaultComp = compactEstudanteCompetencia(competencia);
+  const offerItems =
+    typeof resultEl?.querySelectorAll === "function" ? [...resultEl.querySelectorAll(".offer-item")] : [];
+
+  let subtitle = "";
+  let highlights = [];
+  let legalBasis = firstCite ? capText(firstCite, 92) : "Base normativa oficial atualizada · estudante-br";
+
+  if (slug === "catalogo-tecnico") {
+    const uf = val("cattec-uf") || "Brasil";
+    const rede = val("cattec-rede");
+    const curso = val("cattec-curso");
+    const eixo = val("cattec-eixo");
+    const mun = val("cattec-municipio");
+    const inst = val("cattec-instituicao");
+    const filterParts = [uf];
+    if (rede && rede !== "todas") filterParts.push(REDE_SHORT[rede] || rede);
+    if (curso) filterParts.push(curso);
+    if (mun) filterParts.push(mun);
+    if (inst) filterParts.push(inst);
+    if (eixo) filterParts.push(eixo);
+    if (filterParts.length === 1) filterParts.push("Todas as redes");
+    subtitle = capText(`Filtros: ${filterParts.join(" · ")}`, 84);
+
+    const total = kpis.get("ofertas filtradas")?.value || String(offerItems.length);
+    if (Number(String(total).replace(/\D/g, "")) > 0 || offerItems.length > 0) {
+      highlights.push(
+        capText(`Encontradas: ${total} ofertas públicas (${uf}${curso ? ` · ${curso}` : ""})`, 96),
+      );
+      for (const item of offerItems.slice(0, 3)) {
+        const courseTitle = normLine(item.querySelector?.(".offer-title")?.textContent);
+        const redeBadge = normLine(item.querySelector?.(".offer-top .badge")?.textContent);
+        const school = normLine(item.querySelector?.(".offer-meta strong")?.textContent);
+        const metaParts = normLine(item.querySelector?.(".offer-meta")?.textContent).split("·").map((p) => p.trim());
+        const city = metaParts[1] || "";
+        const badges = typeof item.querySelectorAll === "function" ? [...item.querySelectorAll(".badges-row .badge")] : [];
+        const ch = badges.map((b) => normLine(b.textContent)).find((t) => /CNCT\s+\d/i.test(t)) || "";
+        const details = [city, redeBadge, ch].filter(Boolean).join(" · ");
+        highlights.push(
+          capText(`${courseTitle || "Curso técnico"}: ${school || "Unidade pública"}${details ? ` (${details})` : ""}`, 96),
+        );
+      }
+    } else {
+      highlights.push("Nenhuma oferta encontrada para os filtros selecionados.");
+    }
+    legalBasis = "CNCT 5ª ed. (MEC/CNE) · Lei nº 11.892/2008 · Censo Escolar INEP";
+  } else if (slug === "sisu") {
+    const curso = val("sisu-curso");
+    const uf = val("sisu-uf");
+    const ies = val("sisu-ies");
+    const edicoes = kpis.get("edições válidas")?.value || "";
+    const parts = [];
+    if (uf) parts.push(uf);
+    if (curso) parts.push(curso);
+    if (ies) parts.push(ies);
+    if (edicoes && edicoes !== "Nenhuma") parts.push(`ENEM ${edicoes}`);
+    subtitle = parts.length > 0 ? capText(`Filtros: ${parts.join(" · ")}`, 84) : "Multi-ENEM 2024–2026";
+
+    const total = kpis.get("ofertas filtradas")?.value || "";
+    if (offerItems.length > 0) {
+      if (total) highlights.push(capText(`Ofertas filtradas: ${total}`, 96));
+      for (const item of offerItems.slice(0, total ? 3 : 4)) {
+        const title = normLine(item.querySelector?.(".offer-title")?.textContent);
+        const nota = normLine(item.querySelector?.(".offer-top .badge-blue")?.textContent).replace(/^Melhor\s+/i, "");
+        const firstRow = item.querySelector?.("tbody tr");
+        const cells = firstRow && typeof firstRow.querySelectorAll === "function"
+          ? [...firstRow.querySelectorAll("td")].map((td) => normLine(td.textContent))
+          : [];
+        const mod = cells[0] || "";
+        const corte = cells[3] || "";
+        const sit = cells[5] || "";
+        const extra = [mod && corte ? `${mod} corte ${corte}` : "", sit].filter(Boolean).join(" · ");
+        highlights.push(capText(`${title}: ${nota || "Simulação"}${extra ? ` (${extra})` : ""}`, 96));
+      }
+    }
+  } else if (slug === "escolas") {
+    const uf = val("esc-uf") || "UF";
+    const mun = val("esc-municipio");
+    const nome = val("esc-nome");
+    const parts = [uf];
+    if (mun) parts.push(mun);
+    if (nome) parts.push(nome);
+    subtitle = capText(`Filtros: ${parts.join(" · ")}`, 84);
+
+    const total = kpis.get("encontradas")?.value || String(offerItems.length);
+    const comIdeb = kpis.get("com nota ideb")?.value || "";
+    highlights.push(
+      capText(`Escolas filtradas: ${total} em ${uf}${comIdeb ? ` (${comIdeb} com IDEB)` : ""}`, 96),
+    );
+    for (const item of offerItems.slice(0, 3)) {
+      const school = normLine(item.querySelector?.(".offer-title")?.textContent);
+      const redeBadge = normLine(item.querySelector?.(".offer-top .badge")?.textContent);
+      const metaParts = normLine(item.querySelector?.(".offer-meta")?.textContent).split("·").map((p) => p.trim());
+      const city = metaParts[0] || "";
+      const idebPills = typeof item.querySelectorAll === "function" ? [...item.querySelectorAll(".ideb-pill")] : [];
+      const ideb = idebPills
+        .map((pill) => {
+          const lbl = normLine(pill.querySelector?.("span")?.textContent);
+          const v = normLine(pill.querySelector?.("strong")?.textContent);
+          return lbl && v && v !== "—" ? `${lbl} ${v}` : "";
+        })
+        .find(Boolean) || "";
+      const details = [redeBadge, ideb].filter(Boolean).join(" · ");
+      highlights.push(capText(`${school}: ${city}${details ? ` (${details})` : ""}`, 96));
+    }
+  } else if (slug === "cotas") {
+    for (const key of ["cota mais específica", "renda per capita", "teto baixa renda (1 sm)"]) {
+      const entry = kpis.get(key);
+      if (entry) highlights.push(capText(`${entry.label}: ${entry.value}`, 96));
+    }
+    const alertText = normLine(resultEl?.querySelector?.(".alert-box")?.textContent || "");
+    const cascataMatch = alertText.match(/Cascata de concorrência:\s*([A-Z0-9_]+(?:\s*(?:→|->)\s*[A-Z0-9_]+)*)/i);
+    if (cascataMatch) {
+      highlights.push(capText(`Cascata: ${cascataMatch[1].trim()}`, 96));
+    } else if (alertText) {
+      highlights.push(capText(alertText, 96));
+    }
+  } else if (slug === "material-escolar") {
+    const badges =
+      typeof resultEl?.querySelectorAll === "function"
+        ? [...resultEl.querySelectorAll(".badges-row .badge")].map((b) => normLine(b.textContent)).filter(Boolean)
+        : [];
+    if (badges.length > 0) {
+      highlights.push(capText(`Resumo: ${badges.slice(0, 3).join(" · ")}`, 96));
+    }
+    const rows =
+      typeof resultEl?.querySelectorAll === "function" ? [...resultEl.querySelectorAll("tbody tr")] : [];
+    for (const tr of rows) {
+      if (highlights.length >= 4) break;
+      const cells = typeof tr.querySelectorAll === "function" ? [...tr.querySelectorAll("td")] : [];
+      if (cells.length < 3) continue;
+      const status = normLine(cells[2].textContent);
+      if (!/proibido|alerta/i.test(status)) continue;
+      const itemName = normLine(cells[0].textContent);
+      if (itemName) highlights.push(capText(`${status}: ${itemName}`, 96));
+    }
+  }
+
+  if (highlights.length === 0 && resultEl && typeof extractLines === "function") {
+    highlights = extractLines(resultEl, { maxLines: 4, skipBoilerplate: true }).map((l) => capText(l, 96));
+  }
+
+  return {
+    subtitle,
+    competencia: defaultComp,
+    highlights: highlights.slice(0, 4),
+    legalBasis,
+  };
+}
+
 export async function exportShareCard(app, format = "square") {
   const slug = app.lastShareSlug || app.activeTab || "sisu";
   const resultEl = document.getElementById(`${slug}-result`);
   const meta = TOOL_META[slug] || { title: slug, category: "Simulador Cívico" };
-  const comp = document.getElementById("competencia-select")?.value || "";
+  const compSel = document.getElementById("competencia-select");
+  const comp = compSel?.selectedOptions?.[0]?.textContent?.trim() || compSel?.value || "";
   const cardFb = document.getElementById("share-card-feedback");
 
   try {
     const [{ extractResultLines }, { buildSafeCardPayload, downloadResultCardPng }] =
       await Promise.all([loadReportTools(), loadShareCard()]);
-    const highlights = resultEl ? extractResultLines(resultEl) : [];
-    const firstCite = resultEl?.querySelector(".citation-list li strong")?.textContent || "";
+    const cardData = buildEstudanteCardData(slug, resultEl, {
+      doc: document,
+      competencia: comp,
+      extractLines: extractResultLines,
+    });
     const shareUrl = await buildCurrentShareUrl(app, slug);
 
     const built = buildSafeCardPayload({
       slug,
       title: meta.title,
+      subtitle: cardData.subtitle,
       category: meta.category,
-      competencia: comp,
-      highlights,
-      legalBasis: firstCite,
+      competencia: cardData.competencia,
+      highlights: cardData.highlights,
+      legalBasis: cardData.legalBasis,
       shareUrl: shareUrl || `https://vstiago.github.io/estudante-br/${slug}/`,
     });
 

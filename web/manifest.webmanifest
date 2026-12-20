@@ -2,7 +2,7 @@
   "id": "/estudante-br/",
   "name": "estudante-br — Simuladores e Guia Gratuito para Estudantes",
   "short_name": "estudante-br",
-  "description": "Portal 100% offline e privado com 16 módulos para estudantes (SISU, Cotas, FIES, IF/ETEC/CNCT, EJA, Educação Básica/IDEB, Redação ENEM, Simulados e Revisão, Estágio e Meia-Entrada), Dossiê A4, Protocolo e QR.",
+  "description": "Portal 100% offline e privado com 16 ferramentas para estudantes (SISU, Cotas, FIES, IF/ETEC/CNCT, EJA, Educação Básica/IDEB, Redação ENEM, Simulados e Revisão, Estágio e Meia-Entrada), Dossiê A4, Protocolo e QR.",
   "categories": ["education", "utilities"],
   "start_url": "./",
   "scope": "./",

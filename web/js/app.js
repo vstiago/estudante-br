@@ -3,34 +3,11 @@
  * Carrega a casca e os 16 módulos, estado compartilhado e relatório sob demanda.
  */
 
-import { createCommandPalette } from "../vendor/ecobr/eco-shell.js";
+import { bindHubSearchShortcuts, createCommandPalette, formatShortcutLabel } from "../vendor/ecobr/eco-shell.js";
 import { ECO_FONT_KEY, initEcoPrefs } from "../vendor/ecobr/prefs.js";
 import { foldText, formatBRL } from "./money.js";
-import {
-  loadEngine,
-  loadReportActions,
-  loadShareState,
-  loadSharedState,
-  loadUiChunk,
-  loadUiForSlug,
-  loadWebMcp,
-} from "./app/loaders.js";
-import {
-  CHECKLIST_KEY,
-  LEGACY_FONT_SCALE_STORAGE_KEY,
-  LEGACY_THEME_KEY,
-  PRESETS,
-  SHARED_CONTROL_IDS,
-  STORAGE_KEY,
-  TAB_SLUGS,
-  TOOL_META,
-  TRIAGE_GUIDES,
-  checkTextFieldPII,
-  esc,
-  getBasePath,
-  loadJsonStorage,
-  saveJsonStorage,
-} from "./app/meta.js";
+import { loadEngine, loadReportActions, loadShareState, loadSharedState, loadUiChunk, loadUiForSlug, loadWebMcp } from "./app/loaders.js";
+import { CHECKLIST_KEY, LEGACY_FONT_SCALE_STORAGE_KEY, LEGACY_THEME_KEY, PRESETS, SHARED_CONTROL_IDS, STORAGE_KEY, TAB_SLUGS, TOOL_META, TRIAGE_GUIDES, checkTextFieldPII, esc, getBasePath, loadJsonStorage, saveJsonStorage } from "./app/meta.js";
 
 const SHARED_STORAGE_KEY = "estudante_br_shared_v1";
 const SELF_FINALIZING = new Set(["sisu", "catalogo-tecnico", "escolas", "estudo"]);
@@ -122,20 +99,21 @@ class EstudanteApp {
       fontResetBtn: $("btn-font-reset"),
       fontIncBtn: $("btn-font-inc"),
     });
+    const cmdBtn = $("btn-cmd-palette");
+    const sc = formatShortcutLabel();
+    if (cmdBtn) {
+      cmdBtn.textContent = `Buscar (${sc})`;
+      cmdBtn.setAttribute("aria-label", `Buscar ferramenta (${sc})`);
+      cmdBtn.setAttribute("title", `Busca rápida (${sc})`);
+    }
     this.commandPalette = createCommandPalette({
-      items: TAB_SLUGS.map((slug) => ({
-        id: slug,
-        title: TOOL_META[slug]?.title || slug,
-        category: TOOL_META[slug]?.category || "",
-        keywords: [slug, ...(TOOL_META[slug]?.keywords || [])],
-      })),
-      triggerEl: $("btn-cmd-palette"),
-      onSelect: (item) => {
-        if (item?.id) void this.selectTab(item.id, true, { scrollTop: true });
-      },
+      items: TAB_SLUGS.map((slug) => ({ id: slug, title: TOOL_META[slug]?.title || slug, category: TOOL_META[slug]?.category || "", keywords: [slug, ...(TOOL_META[slug]?.keywords || [])] })),
+      triggerEl: cmdBtn,
+      onSelect: (item) => { if (item?.id) void this.selectTab(item.id, true, { scrollTop: true }); },
     });
     this.bindHeaderControls();
     this.bindHubControls();
+    this.filterHubCards();
     this.bindTabs();
     this._revealInitialRouteSync();
 
@@ -144,16 +122,10 @@ class EstudanteApp {
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       this.paramsData = await resp.json();
       const banner = $("catalog-status-badge");
-      if (banner) {
-        banner.textContent = "16 módulos prontos · Offline";
-        banner.className = "badge badge-green";
-      }
+      if (banner) { banner.textContent = "16 ferramentas prontas · Offline"; banner.className = "sr-only"; }
     } catch {
       const banner = $("catalog-status-badge");
-      if (banner) {
-        banner.textContent = "Erro ao carregar parâmetros locais";
-        banner.className = "badge badge-red";
-      }
+      if (banner) { banner.textContent = "Erro ao carregar parâmetros locais"; banner.className = "sr-only"; }
       return;
     }
 
@@ -232,12 +204,6 @@ class EstudanteApp {
   }
 
   bindHeaderControls() {
-    const pop = $("privacy-popover");
-    if (pop) {
-      document.addEventListener("click", (ev) => { if (pop.open && !pop.contains(ev.target)) pop.open = false; });
-      document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && pop.open) pop.open = false; });
-    }
-
     $("competencia-select")?.addEventListener("change", () => {
       this.saveState();
       if (this.viewMode === "tool") void this.runActiveTool();
@@ -248,30 +214,11 @@ class EstudanteApp {
         for (const k of [STORAGE_KEY, CHECKLIST_KEY, ECO_FONT_KEY, LEGACY_FONT_SCALE_STORAGE_KEY]) {
           window.localStorage.removeItem(k);
         }
-      } catch {
-        // ignore
-      }
-      try {
-        window.sessionStorage.removeItem(SHARED_STORAGE_KEY);
-      } catch {
-        // ignore
-      }
-      try {
-        const { clearSharedProfile } = await loadSharedState();
-        clearSharedProfile();
-      } catch {
-        // ignore
-      }
-      try {
-        const { wipeEstudoLocalData } = await loadUiChunk("redacao-estudo");
-        await wipeEstudoLocalData(this);
-      } catch {
-        // ignore
-      }
-      for (const id of ["redacao-rascunho", "estudo-byo-json"]) {
-        const el = $(id);
-        if (el) el.value = "";
-      }
+      } catch {}
+      try { window.sessionStorage.removeItem(SHARED_STORAGE_KEY); } catch {}
+      try { const { clearSharedProfile } = await loadSharedState(); clearSharedProfile(); } catch {}
+      try { const { wipeEstudoLocalData } = await loadUiChunk("redacao-estudo"); await wipeEstudoLocalData(this); } catch {}
+      for (const id of ["redacao-rascunho", "estudo-byo-json"]) { const el = $(id); if (el) el.value = ""; }
       this.prefs?.setFontScale("md", { persist: false });
       this.checklistState = {};
       this.sisuPinned = { opt1: null, opt2: null };
@@ -286,16 +233,10 @@ class EstudanteApp {
       this.setMatMode("lista");
       this.setEstudoMode("simulado");
       const badge = $("estudo-status-badge");
-      if (badge) {
-        badge.textContent = "Dados locais apagados";
-        badge.className = "badge badge-blue";
-      }
+      if (badge) { badge.textContent = "Dados locais apagados"; badge.className = "badge badge-blue"; }
       if (window.location.hash.includes("&s=")) history.replaceState(null, "", window.location.pathname);
       if (this.viewMode === "tool" && this.paramsData) {
-        await this.runActiveTool({
-          init: this.activeTab === "estudo",
-          updateStatus: this.activeTab === "escolas",
-        });
+        await this.runActiveTool({ init: this.activeTab === "estudo", updateStatus: this.activeTab === "escolas" });
       }
       this._flashEl($("privacy-feedback"), "Dados locais e perfil de sessão apagados deste navegador.", 4000);
     });
@@ -303,9 +244,17 @@ class EstudanteApp {
 
   bindHubControls() {
     const searchInput = $("hub-search");
+    const clearSearchBtn = $("btn-clear-search");
     searchInput?.addEventListener("input", () => {
       this.hubSearchQuery = searchInput.value || "";
       this.filterHubCards();
+    });
+    bindHubSearchShortcuts(searchInput, {
+      clearBtn: clearSearchBtn,
+      onClear: () => {
+        this.hubSearchQuery = "";
+        this.filterHubCards();
+      },
     });
     $("btn-hub-clear-search")?.addEventListener("click", () => {
       if (searchInput) searchInput.value = "";
@@ -380,12 +329,18 @@ class EstudanteApp {
   }
 
   filterHubCards() {
-    const q = foldText(this.hubSearchQuery || "");
+    const rawQ = foldText(this.hubSearchQuery || "");
+    const tokens = rawQ.split(/\s+/).filter(Boolean);
     const gf = this.activeHubGroup || "all";
+    const clearBtn = $("btn-clear-search");
+    if (clearBtn) clearBtn.hidden = rawQ.length === 0;
+    const allCards = [...document.querySelectorAll(".hub-card[data-tool]")];
+    const totalCount = allCards.length || 16;
     let visibleCount = 0;
-    document.querySelectorAll(".hub-card[data-tool]").forEach((card) => {
+    allCards.forEach((card) => {
       const groupOk = gf === "all" || (card.getAttribute("data-group") || "") === gf;
-      const textOk = !q || foldText(`${card.textContent || ""} ${card.getAttribute("data-keywords") || ""}`).includes(q);
+      const haystack = foldText(`${card.textContent || ""} ${card.getAttribute("data-keywords") || ""}`);
+      const textOk = tokens.length === 0 || tokens.every((tok) => haystack.includes(tok));
       const visible = groupOk && textOk;
       card.hidden = !visible;
       if (visible) visibleCount += 1;
@@ -394,7 +349,7 @@ class EstudanteApp {
       sec.hidden = ![...sec.querySelectorAll(".hub-card")].some((c) => !c.hidden);
     });
     const countEl = $("hub-search-count");
-    if (countEl) countEl.textContent = visibleCount === 1 ? "1 módulo encontrado" : `${visibleCount} módulos disponíveis`;
+    if (countEl) countEl.textContent = `Exibindo ${visibleCount} de ${totalCount} ferramentas`;
     if ($("hub-empty")) $("hub-empty").hidden = visibleCount > 0;
   }
 
@@ -457,6 +412,11 @@ class EstudanteApp {
   }
 
   async _handleHashChange() {
+    for (const id of ["share-modal", "protocol-modal"]) {
+      const d = $(id);
+      if (d?.open && typeof d.close === "function") d.close();
+      else d?.removeAttribute?.("open");
+    }
     const decoded = await this._parseHash(window.location.hash);
     if (decoded?.shared) {
       if (this.paramsData) this.applySharedFragmentState(decoded.slug, decoded.shared);
@@ -493,6 +453,7 @@ class EstudanteApp {
   showHub({ updateHash = true, scrollTop = true } = {}) {
     this._tabSeq += 1;
     this.viewMode = "hub";
+    document.body?.classList?.toggle("is-tool-mode", false);
     if ($("hub-view")) $("hub-view").hidden = false;
     if ($("active-calc-bar")) $("active-calc-bar").hidden = true;
     if ($("companion-links-slot")) $("companion-links-slot").hidden = true;
@@ -559,6 +520,7 @@ class EstudanteApp {
     const runCatalogs = opts.runCatalogs !== false;
     this.viewMode = "tool";
     this.activeTab = slug;
+    document.body?.classList?.toggle("is-tool-mode", true);
 
     if ($("hub-view")) $("hub-view").hidden = true;
     if ($("active-calc-bar")) $("active-calc-bar").hidden = false;

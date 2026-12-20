@@ -116,7 +116,7 @@ export async function ensureSisuCatalog(app) {
   const badge = document.getElementById("catalog-status-badge");
   if (badge) {
     badge.textContent = "Carregando catálogo SISU…";
-    badge.className = "badge badge-amber";
+    badge.className = "sr-only";
   }
   const promise = (async () => {
     const { loadSisuCatalog } = await loadEngine("sisu");
@@ -125,7 +125,7 @@ export async function ensureSisuCatalog(app) {
     app.catalogError = null;
     if (badge) {
       badge.textContent = `Catálogo SISU: ${data.ofertas.length.toLocaleString("pt-BR")} ofertas · Offline pronto`;
-      badge.className = "badge badge-green";
+      badge.className = "sr-only";
     }
     return data;
   })().catch((err) => {
@@ -133,7 +133,7 @@ export async function ensureSisuCatalog(app) {
     app.catalogError = err instanceof Error ? err.message : String(err);
     if (badge) {
       badge.textContent = "Falha no catálogo SISU";
-      badge.className = "badge badge-red";
+      badge.className = "sr-only";
     }
     throw err;
   });
@@ -477,7 +477,7 @@ export async function runSisu(app) {
       <div class="kpi-strip">
         <div class="kpi-box"><div class="kpi-label">Ofertas filtradas</div><div class="kpi-val">${res.total_ofertas_filtradas}</div></div>
         <div class="kpi-box"><div class="kpi-label">Edições válidas</div><div class="kpi-val">${res.edicoes_validas.join(", ") || "Nenhuma"}</div></div>
-        <div class="kpi-box"><div class="kpi-label">Modalidades avaliadas</div><div class="kpi-val" style="font-size:0.95rem">${esc(res.modalidades_consideradas.join(" -> "))}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Modalidades avaliadas</div><div class="kpi-val" style="font-size:0.95rem">${esc(res.modalidades_consideradas.join(" → "))}</div></div>
       </div>
       ${renderAlerts(res.alertas, "alert-amber")}
       ${nonSisuHtml}
@@ -588,12 +588,12 @@ export async function runCotas(app) {
       <div class="kpi-box"><div class="kpi-label">Teto baixa renda (1 SM)</div><div class="kpi-val">${esc(formatBRL(res.teto_baixa_renda))}</div></div>
     </div>
     <div class="alert-box alert-blue">
-      <strong>Cascata de concorrência:</strong> ${esc(res.modalidades_elegiveis_em_cascata.join(" -> "))}<br />
-      <span>${esc(res.explicacao_cascata)}</span>
+      <strong>Cascata de concorrência:</strong> ${esc(res.modalidades_elegiveis_em_cascata.join(" → "))}<br />
+      <span>${esc(String(res.explicacao_cascata || "").replace(/->/g, "→"))}</span>
     </div>
     ${
       res.ordem_remanejamento_sugerida.length > 0
-        ? `<p style="font-size:0.85rem;color:var(--ink-secondary)"><strong>Remanejamento de ociosas (Port. 704/2025):</strong> ${esc(res.ordem_remanejamento_sugerida.join(" -> "))}</p>`
+        ? `<p style="font-size:0.85rem;color:var(--ink-secondary)"><strong>Remanejamento de ociosas (Port. 704/2025):</strong> ${esc(res.ordem_remanejamento_sugerida.join(" → "))}</p>`
         : ""
     }
     ${renderAlerts(res.alertas, "alert-amber")}

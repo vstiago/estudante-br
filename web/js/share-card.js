@@ -19,6 +19,7 @@ const ESTUDANTE_PALETTE = Object.freeze({
 export function buildSafeCardPayload({
   slug = "sisu",
   title = "estudante-br",
+  subtitle = "",
   category = "Simulador Cívico Offline",
   competencia = "",
   highlights = [],
@@ -28,6 +29,7 @@ export function buildSafeCardPayload({
   const safeSlug = String(slug || "sisu").replace(/[^a-z0-9-]/gi, "") || "sisu";
   if (
     detectPII(title).length > 0 ||
+    detectPII(subtitle).length > 0 ||
     detectPII(category).length > 0 ||
     detectPII(legalBasis).length > 0 ||
     detectPII(stripOpaqueShareFragmentToken(shareUrl)).length > 0
@@ -47,6 +49,7 @@ export function buildSafeCardPayload({
     appName: "estudante-br",
     slug: safeSlug,
     title,
+    subtitle,
     category,
     competencia,
     highlights: preFiltered,

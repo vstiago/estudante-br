@@ -138,61 +138,52 @@
   <body data-base-path="./">
     <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
 
-    <div class="eco-microbar no-print">
-      <div class="eco-microbar-inner">
-        <nav class="eco-microbar-nav" aria-label="Portais do Ecossistema Aberto BR">
-          <a class="eco-pill" href="https://vstiago.github.io/">Início</a>
-          <a class="eco-pill" href="https://vstiago.github.io/direitos-br/">Direitos</a>
-          <a class="eco-pill" href="https://vstiago.github.io/mei-br/">MEI &amp; ME</a>
-          <a class="eco-pill" href="./" aria-current="page">Estudante</a>
-          <a class="eco-pill" href="https://vstiago.github.io/atlas-risco-br/">Atlas Risco</a>
-        </nav>
-        <div class="eco-microbar-utils">
-          <button type="button" class="eco-util-btn" id="btn-font-dec" aria-label="Diminuir tamanho da letra" title="Diminuir fonte">A−</button>
-          <button type="button" class="eco-util-btn is-active" id="btn-font-reset" aria-label="Tamanho padrão da letra" aria-pressed="true" title="Fonte padrão">A</button>
-          <button type="button" class="eco-util-btn" id="btn-font-inc" aria-label="Aumentar tamanho da letra" title="Aumentar fonte">A+</button>
-          <button type="button" class="eco-util-btn" id="btn-theme-toggle" title="Alternar tema claro ou escuro">Tema: Auto</button>
+    <header class="site-header eco-site-header no-print">
+      <div class="eco-microbar">
+        <div class="eco-microbar-inner">
+          <nav class="eco-microbar-nav" aria-label="Portais do Ecossistema Aberto BR">
+            <a class="eco-pill" href="https://vstiago.github.io/">Início</a>
+            <a class="eco-pill" href="https://vstiago.github.io/direitos-br/">Direitos</a>
+            <a class="eco-pill" href="https://vstiago.github.io/mei-br/">MEI &amp; ME</a>
+            <a class="eco-pill" href="./" aria-current="page">Estudante</a>
+            <a class="eco-pill" href="https://vstiago.github.io/atlas-risco-br/">Atlas Risco</a>
+            <a class="eco-pill" href="https://vstiago.github.io/dev/">Dev &amp; MCP</a>
+          </nav>
+          <div class="eco-microbar-utils">
+            <button type="button" class="eco-util-btn" id="btn-font-dec" aria-label="Diminuir tamanho da letra" title="Diminuir fonte">A−</button>
+            <button type="button" class="eco-util-btn is-active" id="btn-font-reset" aria-label="Tamanho padrão da letra" aria-pressed="true" title="Fonte padrão">A</button>
+            <button type="button" class="eco-util-btn" id="btn-font-inc" aria-label="Aumentar tamanho da letra" title="Aumentar fonte">A+</button>
+            <button type="button" class="eco-util-btn" id="btn-theme-toggle" title="Alternar tema claro ou escuro">Tema: Auto</button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <header class="site-header no-print">
-      <div class="wrap">
-        <div class="header-row">
-          <div class="brand-block">
-            <div>
-              <a href="./" id="btn-brand-home" class="brand-home-link" aria-label="Voltar ao Hub do estudante-br">
-                <img class="brand-mark" src="./icons/icon.svg" alt="" width="44" height="44" />
-                <div>
-                  <h1 class="brand-title">estudante-br</h1>
-                  <p class="brand-sub">
-                    Ferramentas gratuitas, offline e sem cadastro para estudantes — sem pedir CPF,
-                    NIS ou inscrição do ENEM.
-                  </p>
-                </div>
-              </a>
-              <span class="sr-only" id="catalog-status-badge">Carregando parâmetros locais…</span>
+      <div class="wrap eco-header-inner">
+        <div class="header-row eco-header-row">
+          <div class="brand-block eco-brand-block">
+            <a href="./" id="btn-brand-home" class="brand-home-link eco-brand-link" aria-label="Voltar ao Hub do estudante-br">
+              <img class="brand-mark eco-brand-mark" src="./icons/icon.svg" alt="" width="44" height="44" />
+              <div>
+                <h1 class="brand-title">estudante-br</h1>
+                <p class="brand-sub">
+                  Ferramentas gratuitas, offline e sem cadastro para estudantes — sem pedir CPF,
+                  NIS ou inscrição do ENEM.
+                </p>
+              </div>
+            </a>
+            <div class="badges-row" aria-label="Destaques do portal">
+              <span class="badge badge-blue">124 universidades · SISU</span>
+              <span class="badge badge-green">181 mil escolas · IDEB</span>
+              <span class="badge">7.080 escolas técnicas · CNCT</span>
             </div>
+            <span class="sr-only" id="catalog-status-badge">Carregando parâmetros locais…</span>
           </div>
 
-          <div class="header-controls">
+          <div class="header-controls eco-header-controls">
             <div class="control-group">
               <label for="competencia-select">Ano das regras</label>
               <select id="competencia-select"></select>
             </div>
-            <details class="privacy-popover" id="privacy-popover">
-              <summary class="btn btn-sm">Privacidade</summary>
-              <div class="privacy-popover-card">
-                <strong>Seus dados ficam só neste aparelho</strong>
-                <span>
-                  Nenhum valor digitado é enviado pela internet e não há cadastro nem cookies de rastreio.
-                </span>
-                <button type="button" class="btn btn-sm btn-danger-ghost" id="btn-clear-local">
-                  Apagar meus dados locais
-                </button>
-                <span id="privacy-feedback" class="badge badge-green" role="status" aria-live="polite" hidden></span>
-              </div>
-            </details>
             <span id="ics-export-feedback" class="badge badge-green" role="status" aria-live="polite" hidden></span>
           </div>
         </div>
@@ -256,14 +247,17 @@
       </noscript>
 
       <section id="hub-view" class="hub-view no-print" aria-label="Catálogo de ferramentas estudante-br">
-        <div class="hub-header">
-          <h2>Escolha a ferramenta para o seu momento</h2>
-          <p class="hub-subtitle">
-            Comece pela sua situação abaixo ou pesquise por assunto — tudo roda direto no seu aparelho.
-          </p>
+        <div class="hub-header eco-section-head">
+          <div class="hub-header-copy">
+            <h2>Escolha a ferramenta para o seu momento</h2>
+            <p class="hub-subtitle">
+              Comece pela sua situação abaixo ou pesquise por assunto — tudo roda direto no seu aparelho.
+            </p>
+          </div>
+          <p id="hub-search-count" class="hub-search-count eco-section-status" aria-live="polite">Exibindo 16 de 16 ferramentas</p>
         </div>
 
-        <div class="hub-search-wrap">
+        <div class="hub-search-wrap eco-search-wrap">
           <label for="hub-search" class="sr-only">Buscar ferramenta, direito ou catálogo</label>
           <input
             id="hub-search"
@@ -271,7 +265,7 @@
             autocomplete="off"
             placeholder="Buscar por SISU, ENEM, redação, simulado, revisão, cotas, FIES, ETEC, AEE, material, frequência…"
           />
-          <span id="hub-search-count" class="hub-search-count">16 ferramentas disponíveis</span>
+          <button type="button" id="btn-clear-search" class="btn btn-sm" hidden>Limpar</button>
         </div>
 
         <div id="hub-empty" class="hub-empty" hidden>
@@ -455,7 +449,7 @@
               <span class="hub-card-kicker">SIMULADO &amp; REVISÃO</span>
               <span class="hub-card-title">Simulado Offline, Caderno de Erros &amp; Revisão</span>
               <span class="hub-card-desc">Pratique offline com o simulado de exemplo (12 itens), importe pacotes de questões e agende revisões inteligentes.</span>
-              <span class="hub-card-cta">Abrir módulo de estudo →</span>
+              <span class="hub-card-cta">Abrir ferramenta de estudo →</span>
             </button>
           </div>
         </div>
@@ -2034,7 +2028,8 @@
       <div id="print-dossier-footer" class="print-only print-dossier-footer"></div>
     </main>
 
-    <footer class="site-footer eco-footer wrap no-print">
+    <footer class="site-footer eco-footer no-print">
+      <div class="wrap">
       <nav class="tool-directory" aria-label="Mapa das 16 ferramentas">
         <div class="tool-directory-grid">
           <div class="tool-directory-group">
@@ -2083,6 +2078,13 @@
       <div>
         <strong>estudante-br</strong> — Projeto aberto (Licença MIT) • Ferramentas executadas direto no seu aparelho • Nenhum CPF, NIS ou dado pessoal é enviado.
       </div>
+      <div class="footer-privacy-row">
+        <span>Seus rascunhos e simulados ficam salvos apenas neste navegador.</span>
+        <button type="button" class="btn btn-sm btn-danger-ghost" id="btn-clear-local">
+          Apagar meus dados locais
+        </button>
+        <span id="privacy-feedback" class="badge badge-green" role="status" aria-live="polite" hidden></span>
+      </div>
       <div class="eco-footer-links">
         <a href="https://vstiago.github.io/">Início</a>
         <a href="https://vstiago.github.io/direitos-br/">Direitos</a>
@@ -2092,6 +2094,7 @@
         <a href="https://vstiago.github.io/dev/">Dev &amp; MCP</a>
         <a href="https://github.com/vstiago/estudante-br" target="_blank" rel="noopener">GitHub</a>
         <a href="llms.txt">llms.txt</a>
+      </div>
       </div>
     </footer>
 

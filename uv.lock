@@ -295,8 +295,8 @@ wheels = [
 
 [[package]]
 name = "ecobr-kit"
-version = "0.1.4"
-source = { git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.1.4#8a566925617a2da89c91872cfe81aa40775202c0" }
+version = "0.2.0"
+source = { git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.2.0#3aa5122c4fafca68f3f14967d41b59579e9a60bf" }
 
 [package.optional-dependencies]
 graphics = [
@@ -342,12 +342,12 @@ provides-extras = ["etl"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "ecobr-kit", extras = ["graphics"], git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.1.4" },
+    { name = "ecobr-kit", extras = ["graphics"], git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.2.0" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.8" },
 ]
-web = [{ name = "ecobr-kit", extras = ["graphics"], git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.1.4" }]
+web = [{ name = "ecobr-kit", extras = ["graphics"], git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.2.0" }]
 
 [[package]]
 name = "et-xmlfile"
