@@ -174,6 +174,70 @@ def test_cli_all_subcommands_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert olimp.exit_code == 0
     assert json.loads(olimp.output)["total_elegiveis"] >= 3
 
+    cr_ira = runner.invoke(
+        cli.main,
+        [
+            "cr-ira",
+            "--atual",
+            "6.8",
+            "--creditos-concluidos",
+            "80",
+            "--creditos-restantes",
+            "20",
+            "--meta",
+            "7.0",
+            "--json",
+        ],
+    )
+    assert cr_ira.exit_code == 0
+    assert json.loads(cr_ira.output)["meta_viavel"] is True
+
+    acc = runner.invoke(
+        cli.main,
+        [
+            "extensao-acc",
+            "--ch-total",
+            "3000",
+            "--extensao",
+            "180",
+            "--grupo",
+            "pesquisa:90:80",
+            "--json",
+        ],
+    )
+    assert acc.exit_code == 0
+    assert json.loads(acc.output)["total_acc_excedentes"] == "10.00"
+
+    ies_p = runner.invoke(
+        cli.main,
+        [
+            "ies-privada",
+            "--situacao",
+            "taxa_emissao_diploma",
+            "--valor",
+            "250",
+            "--json",
+        ],
+    )
+    assert ies_p.exit_code == 0
+    assert json.loads(ies_p.output)["irregularidade_detectada"] is True
+
+    abnt = runner.invoke(
+        cli.main,
+        [
+            "abnt",
+            "--autoria",
+            "SILVA, Maria",
+            "--titulo",
+            "Ciência aberta",
+            "--ano",
+            "2024",
+            "--json",
+        ],
+    )
+    assert abnt.exit_code == 0
+    assert json.loads(abnt.output)["citacao_parenteses_2023"] == "(Silva, 2024)"
+
     bolsas = runner.invoke(
         cli.main,
         [
@@ -631,12 +695,16 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
 
     async def _run() -> dict[str, Any]:
         tools = await server.list_tools()
-        assert len(tools) == 27
+        assert len(tools) == 31
         names = {t.name for t in tools}
         assert {
             "simular_prouni_elegibilidade",
             "calcular_vestibular_seriado",
             "consultar_vagas_olimpicas",
+            "calcular_cr_ira_e_jubilamento",
+            "avaliar_extensao_e_acc",
+            "auditar_direitos_ies_privada",
+            "gerar_e_validar_abnt",
         }.issubset(names)
         for tool in tools:
             assert tool.annotations is not None
@@ -797,12 +865,15 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
 
     out = asyncio.run(_run())
     assert out["tool_names"] == [
+        "auditar_direitos_ies_privada",
         "auditar_lista_material",
         "avaliar_certificacao_eja",
+        "avaliar_extensao_e_acc",
         "avaliar_frequencia_multi_regra",
         "avaliar_rubrica_redacao_enem",
         "buscar_escolas_educacao_basica",
         "calcular_corte_etario_e_vaga",
+        "calcular_cr_ira_e_jubilamento",
         "calcular_direitos_aprendiz",
         "calcular_direitos_estagio",
         "calcular_revisao_sm2",
@@ -814,6 +885,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
         "consultar_catalogo_tecnico",
         "consultar_meia_entrada_e_passe_livre",
         "consultar_vagas_olimpicas",
+        "gerar_e_validar_abnt",
         "orientar_rotas_eja",
         "simular_fies_financeiro",
         "simular_prouni_elegibilidade",
@@ -846,7 +918,7 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert init_res.server_info.name == "estudante-br"
 
             tools_res = await session.list_tools()
-            assert len(tools_res.tools) == 27
+            assert len(tools_res.tools) == 31
 
             prompts_res = await session.list_prompts()
             assert len(prompts_res.prompts) == 7

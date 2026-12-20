@@ -208,7 +208,7 @@
           <label class="quick-switch-wrap">
             <span class="sr-only">Trocar de ferramenta</span>
             <select id="quick-calc-select" class="quick-calc-select" aria-label="Trocar de ferramenta">
-              <optgroup label="Ensino Superior (7)">
+              <optgroup label="Ensino Superior (11)">
                 <option value="sisu">SISU Multi-ENEM (2024–2026) &amp; e-MEC</option>
                 <option value="cotas">Nova Lei de Cotas (14.723) &amp; Checklist</option>
                 <option value="prouni">Simulador ProUni Completo (100% / 50%)</option>
@@ -216,6 +216,10 @@
                 <option value="seriados">Vestibulares Seriados (PAS, PISM, SSA, Provão SP)</option>
                 <option value="olimpiadas">Vagas Olímpicas &amp; Calendário Científico</option>
                 <option value="bolsas">PNAES (14.914) &amp; Acúmulo de Bolsas</option>
+                <option value="cr-ira">CR / IRA / CRA, Escalas &amp; Jubilamento</option>
+                <option value="extensao-acc">Extensão (10%) &amp; Horas Complementares (ACC)</option>
+                <option value="ies-privada">Escudo Ensino Superior Privado</option>
+                <option value="abnt">Gerador &amp; Validador ABNT (NBR 10520:2023)</option>
               </optgroup>
               <optgroup label="Ensino Técnico &amp; EJA (3)">
                 <option value="tecnico">Técnico · IFs · ETEC &amp; Partiu IF</option>
@@ -363,6 +367,30 @@
               <span class="hub-card-title">PNAES &amp; Acúmulo de Bolsas</span>
               <span class="hub-card-desc">Checa prioridade no PNAES (Lei 14.914), Bolsa Permanência, compatibilidade entre bolsas e impacto no CadÚnico.</span>
               <span class="hub-card-cta">Consultar bolsas →</span>
+            </button>
+            <button type="button" id="tab-cr-ira" class="hub-card" data-tool="cr-ira" data-group="superior" data-keywords="cr ira cra gpa mencao unb conceito jubilamento trancamento integralizacao">
+              <span class="hub-card-kicker">GRADUAÇÃO</span>
+              <span class="hub-card-title">CR / IRA, Escalas &amp; Jubilamento</span>
+              <span class="hub-card-desc">Converte 0–10, 0–100, UnB e GPA 4.0, projeta meta nos próximos créditos e sinaliza risco de integralização.</span>
+              <span class="hub-card-cta">Calcular índice →</span>
+            </button>
+            <button type="button" id="tab-extensao-acc" class="hub-card" data-tool="extensao-acc" data-group="superior" data-keywords="acc aacc horas complementares extensao 10% curricularizacao res 7 2018 colacao">
+              <span class="hub-card-kicker">COLAÇÃO DE GRAU</span>
+              <span class="hub-card-title">Extensão (10%) &amp; ACC</span>
+              <span class="hub-card-desc">Acompanha a curricularização obrigatória de 10% de extensão e valida tetos de horas complementares por grupo.</span>
+              <span class="hub-card-cta">Controlar horas →</span>
+            </button>
+            <button type="button" id="tab-ies-privada" class="hub-card" data-tool="ies-privada" data-group="superior" data-keywords="faculdade privada diploma taxa retencao inadimplencia transferencia ex officio reajuste 9870 1095">
+              <span class="hub-card-kicker">LEI 9.870 · PORT. 1.095</span>
+              <span class="hub-card-title">Escudo IES Privada</span>
+              <span class="hub-card-desc">Audita retenção de documentos, taxa de diploma, transferência ex officio e gera minuta pronta para protocolo.</span>
+              <span class="hub-card-cta">Auditar direitos →</span>
+            </button>
+            <button type="button" id="tab-abnt" class="hub-card" data-tool="abnt" data-group="superior" data-keywords="abnt nbr 6023 10520 2023 14724 tcc referencias citacao caixa alta">
+              <span class="hub-card-kicker">PESQUISA &amp; TCC</span>
+              <span class="hub-card-title">Gerador &amp; Validador ABNT</span>
+              <span class="hub-card-desc">Formata referências NBR 6023:2018, checa citações NBR 10520:2023 só no navegador e exibe checklist NBR 14724.</span>
+              <span class="hub-card-cta">Abrir ABNT →</span>
             </button>
           </div>
         </div>
@@ -901,6 +929,137 @@
             </div>
           </form>
           <div id="bolsas-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 4b. CR / IRA / CRA & Jubilamento -->
+      <section id="panel-cr-ira" role="tabpanel" aria-labelledby="tab-cr-ira" hidden>
+        <div class="panel-grid">
+          <form id="form-cr-ira" class="sheet calc-form">
+            <h2>Calculadora de CR / IRA / CRA &amp; Risco de Jubilamento</h2>
+            <p class="sheet-lead">
+              Normalize índices entre 0–10, 0–100, UnB (SS–SR), conceitos A–F e GPA 4.0,
+              simule a média necessária nos próximos créditos e monitore o prazo máximo de integralização.
+            </p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cr-escala">Escala de origem</label>
+                <select id="cr-escala">
+                  <option value="nota_10" selected>0 a 10</option>
+                  <option value="nota_100">0 a 100</option>
+                  <option value="mencao_unb">Equivalente UnB (0–10)</option>
+                  <option value="conceito_af">Equivalente A–F (0–10)</option>
+                </select>
+              </div>
+              <div class="field"><label for="cr-atual">CR / IRA atual</label><input id="cr-atual" class="num-input" type="number" min="0" max="100" step="0.01" value="6.8" /></div>
+              <div class="field"><label for="cr-cred-conc">Créditos concluídos</label><input id="cr-cred-conc" class="num-input" type="number" min="0" max="1000" value="80" /></div>
+              <div class="field"><label for="cr-cred-rest">Próximos créditos</label><input id="cr-cred-rest" class="num-input" type="number" min="0" max="500" value="20" /></div>
+              <div class="field"><label for="cr-meta">CR / IRA meta (opcional)</label><input id="cr-meta" class="num-input" type="number" min="0" max="100" step="0.01" value="7.0" /></div>
+              <div class="field"><label for="cr-mencao">Converter menção/conceito (ex.: SS, B)</label><input id="cr-mencao" type="text" maxlength="4" placeholder="SS, MS, A, B..." /></div>
+              <div class="field"><label for="cr-sem-cursados">Semestres cursados</label><input id="cr-sem-cursados" class="num-input" type="number" min="0" max="40" value="5" /></div>
+              <div class="field"><label for="cr-prazo-max">Prazo máximo (semestres)</label><input id="cr-prazo-max" class="num-input" type="number" min="1" max="40" value="14" /></div>
+              <div class="field"><label for="cr-tranc-usados">Trancamentos usados</label><input id="cr-tranc-usados" class="num-input" type="number" min="0" max="20" value="0" /></div>
+              <div class="field"><label for="cr-tranc-lim">Limite de trancamentos</label><input id="cr-tranc-lim" class="num-input" type="number" min="0" max="20" value="4" /></div>
+            </div>
+          </form>
+          <div id="cr-ira-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 4c. Extensão 10% & ACC -->
+      <section id="panel-extensao-acc" role="tabpanel" aria-labelledby="tab-extensao-acc" hidden>
+        <div class="panel-grid">
+          <form id="form-extensao-acc" class="sheet calc-form">
+            <h2>Extensão (10%) &amp; Horas Complementares (ACC)</h2>
+            <p class="sheet-lead">
+              Acompanhe o mínimo obrigatório de 10% de extensão (Res. CNE/CES nº 7/2018) e
+              valide tetos por grupo de horas complementares antes da colação de grau.
+            </p>
+            <div class="form-grid">
+              <div class="field"><label for="acc-ch-total">Carga horária total do curso (h)</label><input id="acc-ch-total" class="num-input" type="number" min="100" step="10" value="3000" /></div>
+              <div class="field"><label for="acc-ext-real">Horas de extensão realizadas (h)</label><input id="acc-ext-real" class="num-input" type="number" min="0" step="1" value="180" /></div>
+              <div class="field"><label for="acc-meta">Meta total de ACC no PPC (h)</label><input id="acc-meta" class="num-input" type="number" min="0" step="1" value="200" /></div>
+              <div class="field"><label for="acc-ensino">ACC Ensino realizadas (h)</label><input id="acc-ensino" class="num-input" type="number" min="0" step="1" value="40" /></div>
+              <div class="field"><label for="acc-teto-ensino">Teto Ensino (h)</label><input id="acc-teto-ensino" class="num-input" type="number" min="0" step="1" value="60" /></div>
+              <div class="field"><label for="acc-pesquisa">ACC Pesquisa realizadas (h)</label><input id="acc-pesquisa" class="num-input" type="number" min="0" step="1" value="90" /></div>
+              <div class="field"><label for="acc-teto-pesquisa">Teto Pesquisa (h)</label><input id="acc-teto-pesquisa" class="num-input" type="number" min="0" step="1" value="80" /></div>
+              <div class="field"><label for="acc-eventos">ACC Eventos realizadas (h)</label><input id="acc-eventos" class="num-input" type="number" min="0" step="1" value="60" /></div>
+              <div class="field"><label for="acc-teto-eventos">Teto Eventos (h)</label><input id="acc-teto-eventos" class="num-input" type="number" min="0" step="1" value="80" /></div>
+            </div>
+          </form>
+          <div id="extensao-acc-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 4d. Escudo IES Privada -->
+      <section id="panel-ies-privada" role="tabpanel" aria-labelledby="tab-ies-privada" hidden>
+        <div class="panel-grid">
+          <form id="form-ies-privada" class="sheet calc-form">
+            <h2>Escudo do Ensino Superior Privado</h2>
+            <p class="sheet-lead">
+              Audite retenção de documentos (Lei nº 9.870/1999), taxa de 1ª via de diploma
+              (Port. MEC nº 1.095/2018), transferência ex officio (Lei nº 9.536/1997) e gere
+              texto formal sem dados pessoais pronto para protocolo.
+            </p>
+            <div class="form-grid">
+              <div class="field full">
+                <label for="ies-situacao">Situação enfrentada</label>
+                <select id="ies-situacao">
+                  <option value="retencao_documentos_inadimplencia" selected>Retenção de diploma/histórico/provas por inadimplência</option>
+                  <option value="taxa_emissao_diploma">Cobrança de taxa para 1ª via de diploma padrão</option>
+                  <option value="transferencia_ex_officio">Transferência ex officio (servidor público/militar)</option>
+                  <option value="reajuste_mensalidade">Reajuste de mensalidade sem planilha de custos</option>
+                  <option value="cancelamento_matricula">Retenção/multa no cancelamento de matrícula</option>
+                </select>
+              </div>
+              <div class="field"><label for="ies-origem">IES de origem</label><select id="ies-origem"><option value="privada" selected>Privada</option><option value="publica">Pública</option></select></div>
+              <div class="field"><label for="ies-destino">IES de destino</label><select id="ies-destino"><option value="privada" selected>Privada</option><option value="publica">Pública</option></select></div>
+              <div class="field"><label for="ies-valor">Valor cobrado (R$, opcional)</label><input id="ies-valor" class="num-input" type="number" min="0" step="0.01" placeholder="Ex.: 250" /></div>
+              <div class="field"><label for="ies-pct-retido">Percentual retido (%, opcional)</label><input id="ies-pct-retido" class="num-input" type="number" min="0" max="100" step="0.1" placeholder="Ex.: 30" /></div>
+              <div class="field full checkbox-stack">
+                <label class="check-row"><input id="ies-servidor" type="checkbox" /><span>Servidor público federal civil/militar ou dependente (remoção de ofício)</span></label>
+              </div>
+            </div>
+          </form>
+          <div id="ies-privada-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 4e. Gerador & Validador ABNT -->
+      <section id="panel-abnt" role="tabpanel" aria-labelledby="tab-abnt" hidden>
+        <div class="panel-grid">
+          <form id="form-abnt" class="sheet calc-form">
+            <h2>Gerador &amp; Validador ABNT Offline (NBR 6023 / 10520:2023)</h2>
+            <p class="sheet-lead">
+              Formate referências bibliográficas e valide citações segundo a NBR 10520:2023
+              inteiramente em memória RAM (nenhum texto sai do seu dispositivo).
+            </p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="abnt-tipo">Tipo de obra</label>
+                <select id="abnt-tipo">
+                  <option value="livro" selected>Livro</option>
+                  <option value="artigo">Artigo de periódico</option>
+                  <option value="legislacao">Legislação / Norma</option>
+                  <option value="tcc">TCC / Dissertação / Tese</option>
+                  <option value="site">Página web / Site</option>
+                </select>
+              </div>
+              <div class="field"><label for="abnt-ano">Ano de publicação</label><input id="abnt-ano" type="text" maxlength="10" value="2024" /></div>
+              <div class="field full"><label for="abnt-autoria">Autoria (ex.: SILVA, Maria ou BRASIL)</label><input id="abnt-autoria" type="text" maxlength="200" value="SILVA, Maria" /></div>
+              <div class="field full"><label for="abnt-titulo">Título da obra</label><input id="abnt-titulo" type="text" maxlength="250" value="Educação aberta no Brasil" /></div>
+              <div class="field full"><label for="abnt-subtitulo">Subtítulo (opcional)</label><input id="abnt-subtitulo" type="text" maxlength="250" placeholder="Opcional" /></div>
+              <div class="field"><label for="abnt-local">Local (cidade)</label><input id="abnt-local" type="text" maxlength="120" value="São Paulo" /></div>
+              <div class="field"><label for="abnt-editora">Editora / Revista / IES</label><input id="abnt-editora" type="text" maxlength="160" value="Editora Aberta" /></div>
+              <div class="field"><label for="abnt-url">URL (opcional)</label><input id="abnt-url" type="text" maxlength="300" placeholder="https://..." /></div>
+              <div class="field"><label for="abnt-data-acesso">Data de acesso (opcional)</label><input id="abnt-data-acesso" type="text" maxlength="40" placeholder="Ex.: 20 dez. 2026" /></div>
+              <div class="field full">
+                <label for="abnt-citacao">Validar citação (só no navegador, não fica salvo — NBR 10520:2023)</label>
+                <textarea id="abnt-citacao" rows="3" data-no-persist="true" placeholder='Ex.: Segundo (SILVA, 2024), "a ciência aberta amplia o acesso ao conhecimento".'></textarea>
+              </div>
+            </div>
+          </form>
+          <div id="abnt-result" class="sheet" aria-live="polite"></div>
         </div>
       </section>
 
@@ -2160,10 +2319,10 @@
 
     <footer class="site-footer eco-footer no-print">
       <div class="wrap">
-      <nav class="tool-directory" aria-label="Mapa das 19 ferramentas">
+      <nav class="tool-directory" aria-label="Mapa das 23 ferramentas">
         <div class="tool-directory-grid">
           <div class="tool-directory-group">
-            <h3>Ensino Superior (7)</h3>
+            <h3>Ensino Superior (11)</h3>
             <ul class="tool-directory-list">
               <li><a href="./sisu/">SISU Multi-ENEM &amp; e-MEC</a></li>
               <li><a href="./cotas/">Nova Lei de Cotas (14.723)</a></li>
@@ -2172,6 +2331,10 @@
               <li><a href="./seriados/">Vestibulares Seriados</a></li>
               <li><a href="./olimpiadas/">Vagas Olímpicas</a></li>
               <li><a href="./bolsas/">PNAES &amp; Acúmulo de Bolsas</a></li>
+              <li><a href="./cr-ira/">CR / IRA &amp; Jubilamento</a></li>
+              <li><a href="./extensao-acc/">Extensão (10%) &amp; ACC</a></li>
+              <li><a href="./ies-privada/">Escudo IES Privada</a></li>
+              <li><a href="./abnt/">Gerador &amp; Validador ABNT</a></li>
             </ul>
           </div>
           <div class="tool-directory-group">

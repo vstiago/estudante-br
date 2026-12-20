@@ -6,6 +6,18 @@
 const DEC_SCALE = 8;
 const DEC_MULT = 10n ** BigInt(DEC_SCALE);
 
+export const AVISO_LEGAL =
+  "Resultado informativo baseado exclusivamente na legislação educacional, trabalhista e " +
+  "assistencial vigente e nos dados anônimos declarados. Não substitui editais oficiais das " +
+  "instituições de ensino (IES), Termo de Adesão do MEC, análise da CPSA/CRAS, fiscalização " +
+  "do MTE ou Defensoria Pública, nem constitui parecer jurídico.";
+
+export const AVISO_LEGAL_ESTUDO =
+  "Módulo estático, determinístico, Zero-AI e Zero-PII baseado na Grade Específica do INEP " +
+  "(Cartilha do Participante do ENEM), algoritmo SM-2 e auditoria LDA (Lei nº 9.610/1998). " +
+  "O linter estrutural opcional opera apenas em memória RAM sem persistir rascunhos e não " +
+  "avalia profundidade argumentativa, pertinência temática nem desvios sutis de norma culta.";
+
 export const AVISO_LEGAL_ACESSO =
   "Resultado informativo baseado exclusivamente nas normas federais do SISU, Lei de Cotas, " +
   "ProUni, FIES e Pé-de-Meia Licenciaturas aplicáveis aos dados anônimos declarados. " +

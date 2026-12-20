@@ -272,6 +272,89 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         ),
     ),
     ToolPageSpec(
+        slug="cr-ira",
+        short_title="CR / IRA / CRA, Escalas & Jubilamento",
+        category="Ensino Superior",
+        title="Calculadora de CR/IRA, Conversor de Escalas e Jubilamento — estudante-br",
+        description=(
+            "Converta notas entre 0-10, 0-100, menções UnB, conceitos A-F e GPA 4.0, "
+            "calcule a média necessária nos próximos créditos e cheque o risco de jubilamento."
+        ),
+        og_alt="Calculadora de CR/IRA/CRA e Risco de Jubilamento — estudante-br",
+        legal_summary=(
+            "LDB (Lei nº 9.394/1996, arts. 47 e 53): autonomia didática e integralização."
+        ),
+        faqs=(
+            (
+                "Como calcular a média necessária para subir meu CR?",
+                "A ferramenta multiplica a meta pelos créditos totais (atuais + próximos), "
+                "subtrai a pontuação acumulada e divide pelos próximos créditos.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="extensao-acc",
+        short_title="Extensão (10%) & Horas Complementares (ACC)",
+        category="Ensino Superior",
+        title="Controle de Extensão (10%) e Horas Complementares (ACC) — estudante-br",
+        description=(
+            "Calcule a meta obrigatória de 10% de extensão (Res. CNE/CES nº 7/2018) e valide "
+            "tetos por categoria de horas complementares (ACC) antes da colação de grau."
+        ),
+        og_alt="Extensão 10% e Controle de ACC — estudante-br",
+        legal_summary="Resolução CNE/CES nº 7/2018: mínimo de 10% da carga horária em extensão.",
+        faqs=(
+            (
+                "O que acontece se eu ultrapassar o teto de uma categoria de ACC?",
+                "As horas acima do teto definido no PPC são descartadas e não abatem a meta "
+                "total exigida para a colação de grau.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="ies-privada",
+        short_title="Escudo do Ensino Superior Privado",
+        category="Ensino Superior",
+        title="Escudo de Direitos no Ensino Superior Privado — estudante-br",
+        description=(
+            "Verifique ilegalidade em retenção de documentos (Lei nº 9.870/1999), taxa de 1ª via "
+            "de diploma (Port. MEC nº 1.095/2018), transferência ex officio e reajustes."
+        ),
+        og_alt="Escudo do Ensino Superior Privado — estudante-br",
+        legal_summary=(
+            "Lei nº 9.870/1999, Portaria MEC nº 1.095/2018, Lei nº 9.536/1997 (STF ADI 3324) "
+            "e Código de Defesa do Consumidor."
+        ),
+        faqs=(
+            (
+                "A faculdade pode cobrar taxa para emitir a 1ª via do diploma?",
+                "Não. A Portaria Normativa MEC nº 1.095/2018 proíbe cobrança adicional para "
+                "expedição e registro da 1ª via do diploma em modelo padrão.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="abnt",
+        short_title="Gerador & Validador ABNT (NBR 6023 / 10520:2023)",
+        category="Ensino Superior",
+        title="Gerador e Validador ABNT Offline (NBR 10520:2023) — estudante-br",
+        description=(
+            "Gere referências NBR 6023:2018, valide citações conforme a atualização "
+            "NBR 10520:2023 só no seu navegador (não fica salvo) e confira o checklist NBR 14724."
+        ),
+        og_alt="Gerador e Validador ABNT Offline — estudante-br",
+        legal_summary=(
+            "ABNT NBR 6023:2018 (referências), NBR 10520:2023 (citações) e NBR 14724 (TCC)."
+        ),
+        faqs=(
+            (
+                "O que mudou nas citações com a ABNT NBR 10520:2023?",
+                "Os sobrenomes de autores entre parênteses deixaram de exigir caixa alta "
+                "obrigatória: usa-se apenas a inicial maiúscula, ex.: (Silva, 2024).",
+            ),
+        ),
+    ),
+    ToolPageSpec(
         slug="tecnico",
         short_title="Ensino Técnico: IFs, Cotas, Partiu IF & ETEC",
         category="Técnico & EJA",

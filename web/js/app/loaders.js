@@ -24,6 +24,10 @@ export const ENGINE_LOADERS = {
   prouni: () => import("../prouni.js"),
   seriados: () => import("../seriados.js"),
   olimpiadas: () => import("../olimpiadas.js"),
+  "cr-ira": () => import("../cr-ira.js"),
+  "extensao-acc": () => import("../extensao-acc.js"),
+  "ies-privada": () => import("../ies-privada.js"),
+  abnt: () => import("../abnt.js"),
   bolsas: () => import("../bolsas.js"),
   tecnico: () => import("../tecnico.js"),
   "catalogo-tecnico": () => import("../tecnico-catalogo.js"),
@@ -42,6 +46,7 @@ export const ENGINE_LOADERS = {
 
 export const UI_LOADERS = {
   "acesso-superior": () => import("./ui-acesso-superior.js"),
+  graduacao: () => import("./ui-graduacao.js"),
   "trabalho-direitos": () => import("./ui-trabalho-direitos.js"),
   "tecnico-eja": () => import("./ui-tecnico-eja.js"),
   "educacao-basica": () => import("./ui-educacao-basica.js"),
@@ -55,6 +60,10 @@ export const SLUG_TO_UI_GROUP = {
   prouni: "acesso-superior",
   seriados: "acesso-superior",
   olimpiadas: "acesso-superior",
+  "cr-ira": "graduacao",
+  "extensao-acc": "graduacao",
+  "ies-privada": "graduacao",
+  abnt: "graduacao",
   bolsas: "acesso-superior",
   estagio: "trabalho-direitos",
   aprendiz: "trabalho-direitos",
@@ -68,6 +77,29 @@ export const SLUG_TO_UI_GROUP = {
   "material-escolar": "educacao-basica",
   redacao: "redacao-estudo",
   estudo: "redacao-estudo",
+};
+
+export const SIMPLE_RUNNERS = {
+  cotas: "runCotas",
+  fies: "runFies",
+  prouni: "runProuni",
+  seriados: "runSeriados",
+  olimpiadas: "runOlimpiadas",
+  "cr-ira": "runCrIra",
+  "extensao-acc": "runExtensaoAcc",
+  "ies-privada": "runIesPrivada",
+  abnt: "runAbnt",
+  bolsas: "runBolsas",
+  estagio: "runEstagio",
+  aprendiz: "runAprendiz",
+  "meia-entrada": "runMeiaEntrada",
+  tecnico: "runTecnico",
+  "catalogo-tecnico": "runCatalogoTecnico",
+  eja: "runEja",
+  frequencia: "runFrequencia",
+  basica: "runBasica",
+  "material-escolar": "runMaterialEscolar",
+  redacao: "runRedacao",
 };
 
 export async function loadEngine(key) {

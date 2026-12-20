@@ -22,7 +22,11 @@ import { avaliarCertificacaoEja, orientarRotasEja } from "./eja.js";
 import { buscarEscolasBasica } from "./escolas.js";
 import { calcularDireitosEstagio } from "./estagio.js";
 import { calcularRevisaoSm2 } from "./estudo-sm2.js";
+import { gerarEValidarAbnt } from "./abnt.js";
+import { calcularCrIraEJubilamento } from "./cr-ira.js";
+import { avaliarExtensaoEAcc } from "./extensao-acc.js";
 import { simularFiesFinanceiro } from "./fies.js";
+import { auditarDireitosIesPrivada } from "./ies-privada.js";
 import { consultarVagasOlimpicas } from "./olimpiadas.js";
 import { simularProuniElegibilidade } from "./prouni.js";
 import { calcularVestibularSeriado } from "./seriados.js";
@@ -691,6 +695,93 @@ export function buildWebMcpTools(runtime) {
         const pd = getParamsData();
         return consultarVagasOlimpicas(inp, pd.olimpiadas_vagas);
       },
+    },
+    {
+      name: "calcular_cr_ira_e_jubilamento",
+      description:
+        "Converte índices entre 0–10, 0–100, menções UnB (SS–SR), conceitos A–F e GPA 4.0, estima média necessária nos próximos créditos e avalia risco de jubilamento.",
+      inputSchema: {
+        type: "object",
+        required: ["cr_atual", "creditos_concluidos"],
+        properties: {
+          escala: { type: "string", enum: ["nota_10", "nota_100", "mencao_unb", "conceito_af"] },
+          cr_atual: { type: "number", minimum: 0, maximum: 100 },
+          creditos_concluidos: { type: "integer", minimum: 0 },
+          creditos_restantes_proximos: { type: "integer", minimum: 0 },
+          cr_meta: { type: "number", minimum: 0, maximum: 100 },
+          semestres_cursados: { type: "integer", minimum: 0 },
+          prazo_maximo_semestres: { type: "integer", minimum: 1 },
+          trancamentos_usados: { type: "integer", minimum: 0 },
+          limite_trancamentos: { type: "integer", minimum: 0 },
+          mencao_ou_conceito_converter: { type: "string" },
+        },
+      },
+      run: (inp) => calcularCrIraEJubilamento(inp),
+    },
+    {
+      name: "avaliar_extensao_e_acc",
+      description:
+        "Verifica cumprimento do mínimo obrigatório de 10% de extensão (Res. CNE/CES nº 7/2018) e aplica tetos por categoria nas horas complementares (ACC) da graduação.",
+      inputSchema: {
+        type: "object",
+        required: ["carga_horaria_total_curso"],
+        properties: {
+          carga_horaria_total_curso: { type: "number", minimum: 1 },
+          horas_extensao_realizadas: { type: "number", minimum: 0 },
+          meta_acc_horas: { type: "number", minimum: 0 },
+          grupos_acc: { type: "array" },
+        },
+      },
+      run: (inp) => avaliarExtensaoEAcc(inp),
+    },
+    {
+      name: "auditar_direitos_ies_privada",
+      description:
+        "Audita retenção de documentos (Lei 9.870/1999), taxa de 1ª via de diploma (Port. MEC 1.095/2018), transferência ex officio (Lei 9.536/1997) e gera minuta Zero-PII.",
+      inputSchema: {
+        type: "object",
+        required: ["situacao"],
+        properties: {
+          situacao: {
+            type: "string",
+            enum: [
+              "retencao_documentos_inadimplencia",
+              "taxa_emissao_diploma",
+              "transferencia_ex_officio",
+              "reajuste_mensalidade",
+              "cancelamento_matricula",
+            ],
+          },
+          servidor_publico_ou_militar: { type: "boolean" },
+          ies_origem_tipo: { type: "string", enum: ["publica", "privada"] },
+          ies_destino_tipo: { type: "string", enum: ["publica", "privada"] },
+          valor_cobrado: { type: "number", minimum: 0 },
+          percentual_retido: { type: "number", minimum: 0, maximum: 100 },
+        },
+      },
+      run: (inp) => auditarDireitosIesPrivada(inp),
+    },
+    {
+      name: "gerar_e_validar_abnt",
+      description:
+        "Gera referência bibliográfica ABNT NBR 6023:2018, valida citação conforme a atualização NBR 10520:2023 apenas em RAM e retorna checklist estrutural NBR 14724.",
+      inputSchema: {
+        type: "object",
+        required: ["autoria", "titulo_obra", "ano_publicacao"],
+        properties: {
+          tipo_obra: { type: "string", enum: ["livro", "artigo", "legislacao", "tcc", "site"] },
+          autoria: { type: "string" },
+          titulo_obra: { type: "string" },
+          subtitulo: { type: "string" },
+          local_publicacao: { type: "string" },
+          editora: { type: "string" },
+          ano_publicacao: { type: "string" },
+          url_acesso: { type: "string" },
+          data_acesso: { type: "string" },
+          citacao_texto: { type: "string" },
+        },
+      },
+      run: (inp) => gerarEValidarAbnt(inp),
     },
   ];
 
