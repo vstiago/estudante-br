@@ -143,6 +143,18 @@ from estudante_br.graduacao import (
 from estudante_br.graduacao import (
     gerar_e_validar_abnt as _gerar_e_validar_abnt,
 )
+from estudante_br.pos_graduacao import (
+    PosBolsasInput,
+    PosBolsasResult,
+    SucupiraConsultaInput,
+    SucupiraConsultaResult,
+)
+from estudante_br.pos_graduacao import (
+    avaliar_pos_graduacao_bolsas as _avaliar_pos_graduacao_bolsas,
+)
+from estudante_br.pos_graduacao import (
+    consultar_catalogo_sucupira as _consultar_catalogo_sucupira,
+)
 from estudante_br.sisu.cotas import CotasInput, CotasResult
 from estudante_br.sisu.cotas import classificar_cotas_sisu as _classificar_cotas_sisu
 from estudante_br.sisu.engine import SisuSimulacaoInput, SisuSimulacaoResult
@@ -758,6 +770,32 @@ def create_mcp_server() -> MCPServer:
     def gerar_e_validar_abnt(entrada: AbntReferenciaInput) -> AbntResult:
         """Formata referências e audita citações ABNT sem envio para servidores."""
         return _gerar_e_validar_abnt(entrada)
+
+    @server.tool(
+        name="avaliar_pos_graduacao_bolsas",
+        title="Avaliar Bolsas de Pós-Graduação (CAPES/CNPq)",
+        description=(
+            "Avalia acúmulo de bolsa com atividade remunerada (Portaria CAPES nº 133/2023), "
+            "valores vigentes e prorrogação mínima de 180 dias (Lei nº 14.925/2024)."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def avaliar_pos_graduacao_bolsas(entrada: PosBolsasInput) -> PosBolsasResult:
+        """Consulta regras de pós-graduação sem dados pessoais."""
+        return _avaliar_pos_graduacao_bolsas(entrada)
+
+    @server.tool(
+        name="consultar_catalogo_sucupira",
+        title="Consultar Catálogo Sucupira / CAPES",
+        description=(
+            "Filtra PPGs de referência da Plataforma Sucupira/CAPES por UF, área de "
+            "conhecimento, modalidade (acadêmico/profissional) e conceito CAPES (3 a 7)."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def consultar_catalogo_sucupira(entrada: SucupiraConsultaInput) -> SucupiraConsultaResult:
+        """Consulta offline o catálogo curado de PPGs da CAPES."""
+        return _consultar_catalogo_sucupira(entrada)
 
     return server
 

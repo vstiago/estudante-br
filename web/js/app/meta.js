@@ -20,6 +20,7 @@ export const TAB_SLUGS = [
   "extensao-acc",
   "ies-privada",
   "abnt",
+  "pos-graduacao",
   "bolsas",
   "tecnico",
   "catalogo-tecnico",
@@ -46,6 +47,7 @@ export const TOOL_META = {
   "extensao-acc": { title: "Horas Complementares (ACC) & Extensão 10% (Res. 7/2018)", category: "Ensino Superior", showIcs: false, keywords: ["acc", "aacc", "extensao", "curricularizacao", "horas complementares", "tcc"] },
   "ies-privada": { title: "Escudo do Ensino Superior Privado (Diploma, Retenção & Ex Officio)", category: "Ensino Superior", showIcs: false, keywords: ["faculdade privada", "diploma", "retencao", "inadimplencia", "ex officio", "reajuste"] },
   abnt: { title: "Gerador & Validador ABNT Offline (NBR 6023 / 10520:2023)", category: "Ensino Superior", showIcs: false, keywords: ["abnt", "nbr 6023", "nbr 10520", "nbr 14724", "tcc", "referencias", "citacao"] },
+  "pos-graduacao": { title: "Pós-Graduação: Bolsas CAPES/CNPq, Lei 14.925 & Sucupira", category: "Ensino Superior", showIcs: false, keywords: ["mestrado", "doutorado", "capes", "cnpq", "sucupira", "ppg", "maternidade", "14925", "133"] },
   bolsas: { title: "PNAES (Lei nº 14.914/2024) & Acúmulo de Bolsas", category: "Ensino Superior", showIcs: false, keywords: ["pibic", "pibid", "permanencia", "moradia", "auxilio"] },
   tecnico: { title: "Ensino Técnico: IFs, Cotas, Partiu IF & ETEC", category: "Técnico & EJA", showIcs: true, keywords: ["instituto federal", "cefet", "etec", "vestibulinho", "partiu if"] },
   "catalogo-tecnico": { title: "Catálogo Técnico Público (Rede Federal, ETEC & CNCT)", category: "Técnico & EJA", showIcs: false, keywords: ["cursos", "cnct", "if", "etec", "catalogo"] },
@@ -76,6 +78,7 @@ export const TRIAGE_GUIDES = {
       { slug: "extensao-acc", label: "9. Controlar Extensão (10%) & ACC" },
       { slug: "ies-privada", label: "10. Escudo IES Privada" },
       { slug: "abnt", label: "11. Formatar/Validar ABNT" },
+      { slug: "pos-graduacao", label: "12. Pós-Graduação & Sucupira" },
     ],
   },
   tecnico: {

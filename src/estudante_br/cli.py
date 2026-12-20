@@ -102,6 +102,16 @@ from estudante_br.graduacao import (
     gerar_e_validar_abnt,
 )
 from estudante_br.mcp_server import run_stdio
+from estudante_br.pos_graduacao import (
+    AgenciaPos,
+    AtividadeRemuneradaPos,
+    ModalidadePpgFiltro,
+    NivelBolsaPos,
+    PosBolsasInput,
+    SucupiraConsultaInput,
+    avaliar_pos_graduacao_bolsas,
+    consultar_catalogo_sucupira,
+)
 from estudante_br.sisu.cotas import CotasInput, classificar_cotas_sisu
 from estudante_br.sisu.engine import (
     NotasEnemEdicao,
@@ -2329,6 +2339,126 @@ def cmd_abnt(
         f"Referência: {res.referencia_formatada}",
         f"Citação (NBR 10520:2023): {res.citacao_parenteses_2023}",
     ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("pos-bolsas")
+@click.option(
+    "--nivel",
+    type=click.Choice(["ic", "mestrado", "doutorado", "pos_doc"]),
+    default="mestrado",
+    show_default=True,
+)
+@click.option(
+    "--orgao-fomento",
+    type=click.Choice(["capes_ds", "capes_proex", "capes_prosup", "cnpq", "fap_estadual"]),
+    default="capes_ds",
+    show_default=True,
+)
+@click.option(
+    "--atividade",
+    type=click.Choice(
+        [
+            "nenhuma",
+            "clt_ou_servidor",
+            "autonomo_mei",
+            "docencia_ou_pesquisa",
+            "outra_bolsa_publica",
+        ]
+    ),
+    default="nenhuma",
+    show_default=True,
+)
+@click.option("--sem-anuencia", is_flag=True, help="Indica ausência de anuência do orientador/PPG.")
+@click.option("--parental", is_flag=True, help="Maternidade/paternidade/adoção (Lei 14.925/2024).")
+@click.option("--fim-bolsa", default=None, help="Data fim atual da bolsa (YYYY-MM-DD).")
+@click.option("--fim-defesa", default=None, help="Data limite atual de defesa (YYYY-MM-DD).")
+@click.option("--competencia", default="2026-12", show_default=True)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_pos_bolsas(
+    nivel: str,
+    orgao_fomento: str,
+    atividade: str,
+    sem_anuencia: bool,
+    parental: bool,
+    fim_bolsa: str | None,
+    fim_defesa: str | None,
+    competencia: str,
+    as_json: bool,
+) -> None:
+    """Avalia acúmulo de bolsas CAPES/CNPq e prorrogação parental (+180 dias)."""
+    from datetime import date
+
+    try:
+        res = avaliar_pos_graduacao_bolsas(
+            PosBolsasInput(
+                nivel=cast(NivelBolsaPos, nivel),
+                orgao_fomento=cast(AgenciaPos, orgao_fomento),
+                atividade_remunerada=cast(AtividadeRemuneradaPos, atividade),
+                anuencia_orientador_ppg=not sem_anuencia,
+                maternidade_paternidade_adocao=parental,
+                data_fim_bolsa_atual=date.fromisoformat(fim_bolsa) if fim_bolsa else None,
+                data_limite_defesa_atual=date.fromisoformat(fim_defesa) if fim_defesa else None,
+                competencia=competencia,
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"Bolsa ({res.nivel}/{res.orgao_fomento}): {format_brl(res.valor_bolsa_mensal)} | "
+        f"Acúmulo permitido: {res.acumulo_permitido}",
+        f"Prorrogação parental: +{res.prorrogacao_parental_dias} dias | "
+        f"Nova defesa: {res.nova_data_limite_defesa}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("sucupira")
+@click.option("--uf", default=None, help="Filtrar por UF.")
+@click.option("--area", default=None, help="Filtrar por área de conhecimento.")
+@click.option("--termo", default=None, help="Filtrar por IES, PPG ou município.")
+@click.option(
+    "--modalidade",
+    type=click.Choice(
+        [
+            "todas",
+            "mestrado_academico",
+            "mestrado_profissional",
+            "doutorado_academico",
+            "doutorado_profissional",
+        ]
+    ),
+    default="todas",
+    show_default=True,
+)
+@click.option("--conceito-min", type=int, default=3, show_default=True)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_sucupira(
+    uf: str | None,
+    area: str | None,
+    termo: str | None,
+    modalidade: str,
+    conceito_min: int,
+    as_json: bool,
+) -> None:
+    """Consulta PPGs de referência da Plataforma Sucupira / CAPES."""
+    try:
+        res = consultar_catalogo_sucupira(
+            SucupiraConsultaInput(
+                uf=uf,
+                area_busca=area,
+                termo_busca=termo,
+                modalidade=cast(ModalidadePpgFiltro, modalidade),
+                conceito_minimo=conceito_min,
+            )
+        )
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [f"Sucupira/CAPES: {res.total_encontrados} PPG(s) encontrado(s)"]
+    for p in res.ppgs:
+        lines.append(f"- [{p.conceito_capes}] {p.ies_sigla} ({p.uf}) — {p.nome_ppg}")
     _emit_model(res, as_json, lines)
 
 

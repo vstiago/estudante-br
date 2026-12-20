@@ -100,6 +100,8 @@ class BolsasParams(BaseModel):
     pibid_mensal: Decimal
     capes_mestrado_mensal: Decimal
     capes_doutorado_mensal: Decimal
+    capes_posdoc_mensal: Decimal
+    prorrogacao_parental_dias: int
 
 
 class BolsaFamiliaParams(BaseModel):
@@ -637,6 +639,53 @@ def load_olimpiadas_vagas() -> OlimpiadasVagasData:
     return OlimpiadasVagasData.model_validate(tomllib.loads(raw))
 
 
+class SucupiraMetaToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    atualizacao: str
+    nota: str
+
+
+class SucupiraPpgToml(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: str
+    nome_ppg: str
+    ies_sigla: str
+    uf: str
+    municipio: str
+    grande_area: str
+    area_avaliacao: str
+    modalidades: list[
+        Literal[
+            "mestrado_academico",
+            "mestrado_profissional",
+            "doutorado_academico",
+            "doutorado_profissional",
+        ]
+    ]
+    conceito_capes: int
+    url_oficial: str
+
+
+class SucupiraPpgsData(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    meta: SucupiraMetaToml
+    ppgs: list[SucupiraPpgToml]
+
+
+@lru_cache(maxsize=1)
+def load_sucupira_ppgs() -> SucupiraPpgsData:
+    """Carrega catálogo curado de referência da Plataforma Sucupira / CAPES."""
+    raw = (
+        resources.files("estudante_br.data")
+        .joinpath("sucupira_ppgs.toml")
+        .read_text(encoding="utf-8")
+    )
+    return SucupiraPpgsData.model_validate(tomllib.loads(raw))
+
+
 __all__ = [
     "AprendizParams",
     "BasicaParams",
@@ -681,6 +730,9 @@ __all__ = [
     "SeriadoProgramaToml",
     "SeriadosMetaToml",
     "SeriadosRegrasData",
+    "SucupiraMetaToml",
+    "SucupiraPpgToml",
+    "SucupiraPpgsData",
     "TecnicoParams",
     "VestibulinhosData",
     "list_competencias",
@@ -692,6 +744,7 @@ __all__ = [
     "load_params",
     "load_passe_livre_guia",
     "load_seriados_regras",
+    "load_sucupira_ppgs",
     "load_vestibulinhos_guia",
     "teto_em_sm",
 ]

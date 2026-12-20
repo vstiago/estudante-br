@@ -208,7 +208,7 @@
           <label class="quick-switch-wrap">
             <span class="sr-only">Trocar de ferramenta</span>
             <select id="quick-calc-select" class="quick-calc-select" aria-label="Trocar de ferramenta">
-              <optgroup label="Ensino Superior (11)">
+              <optgroup label="Ensino Superior (12)">
                 <option value="sisu">SISU Multi-ENEM (2024–2026) &amp; e-MEC</option>
                 <option value="cotas">Nova Lei de Cotas (14.723) &amp; Checklist</option>
                 <option value="prouni">Simulador ProUni Completo (100% / 50%)</option>
@@ -220,6 +220,7 @@
                 <option value="extensao-acc">Extensão (10%) &amp; Horas Complementares (ACC)</option>
                 <option value="ies-privada">Escudo Ensino Superior Privado</option>
                 <option value="abnt">Gerador &amp; Validador ABNT (NBR 10520:2023)</option>
+                <option value="pos-graduacao">Pós-Graduação, CAPES/CNPq &amp; Sucupira</option>
               </optgroup>
               <optgroup label="Ensino Técnico &amp; EJA (3)">
                 <option value="tecnico">Técnico · IFs · ETEC &amp; Partiu IF</option>
@@ -391,6 +392,12 @@
               <span class="hub-card-title">Gerador &amp; Validador ABNT</span>
               <span class="hub-card-desc">Formata referências NBR 6023:2018, checa citações NBR 10520:2023 só no navegador e exibe checklist NBR 14724.</span>
               <span class="hub-card-cta">Abrir ABNT →</span>
+            </button>
+            <button type="button" id="tab-pos-graduacao" class="hub-card" data-tool="pos-graduacao" data-group="superior" data-keywords="pos graduacao mestrado doutorado capes cnpq sucupira ppg maternidade 14925 133">
+              <span class="hub-card-kicker">PÓS-GRADUAÇÃO</span>
+              <span class="hub-card-title">Bolsas CAPES/CNPq &amp; Sucupira</span>
+              <span class="hub-card-desc">Acúmulo de bolsas (Port. 133/2023), prorrogação parental de 180 dias (Lei 14.925) e busca de PPGs.</span>
+              <span class="hub-card-cta">Consultar pós →</span>
             </button>
           </div>
         </div>
@@ -1060,6 +1067,71 @@
             </div>
           </form>
           <div id="abnt-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 4f. Pós-Graduação & Catálogo Sucupira -->
+      <section id="panel-pos-graduacao" role="tabpanel" aria-labelledby="tab-pos-graduacao" hidden>
+        <div class="panel-grid">
+          <form id="form-pos-graduacao" class="sheet calc-form">
+            <h2>Pós-Graduação: Bolsas CAPES/CNPq &amp; Catálogo Sucupira</h2>
+            <p class="sheet-lead">
+              Verifique regras de acúmulo (Port. CAPES nº 133/2023), calcule a prorrogação mínima
+              de 180 dias (Lei nº 14.925/2024) e pesquise PPGs de referência da Plataforma Sucupira.
+            </p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="pos-nivel">Nível da bolsa</label>
+                <select id="pos-nivel">
+                  <option value="ic">Iniciação Científica (IC)</option>
+                  <option value="mestrado" selected>Mestrado</option>
+                  <option value="doutorado">Doutorado</option>
+                  <option value="pos_doc">Pós-Doutorado</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="pos-orgao-fomento">Órgão de fomento / Modalidade</label>
+                <select id="pos-orgao-fomento">
+                  <option value="capes_ds" selected>CAPES DS</option>
+                  <option value="capes_proex">CAPES PROEX</option>
+                  <option value="capes_prosup">CAPES PROSUP</option>
+                  <option value="cnpq">CNPq</option>
+                  <option value="fap_estadual">FAP Estadual</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label for="pos-atividade">Atividade remunerada simultânea</label>
+                <select id="pos-atividade">
+                  <option value="nenhuma" selected>Nenhuma (dedicação exclusiva)</option>
+                  <option value="clt_ou_servidor">Vínculo CLT ou servidor público</option>
+                  <option value="autonomo_mei">Autônomo / MEI</option>
+                  <option value="docencia_ou_pesquisa">Docência ou pesquisa remunerada</option>
+                  <option value="outra_bolsa_publica">Outra bolsa pública federal</option>
+                </select>
+              </div>
+              <div class="field"><label for="pos-fim-bolsa">Fim atual da bolsa (opcional)</label><input id="pos-fim-bolsa" type="date" /></div>
+              <div class="field"><label for="pos-fim-defesa">Prazo atual de defesa (opcional)</label><input id="pos-fim-defesa" type="date" /></div>
+              <div class="field full checkbox-stack">
+                <label class="check-row"><input id="pos-anuencia" type="checkbox" checked /><span>Anuência formal do orientador e da coordenação do PPG</span></label>
+                <label class="check-row"><input id="pos-parental" type="checkbox" /><span>Prorrogação por maternidade, paternidade ou adoção (+180 dias — Lei 14.925/2024)</span></label>
+              </div>
+              <div class="field"><label for="pos-suc-uf">Sucupira — UF</label><input id="pos-suc-uf" type="text" maxlength="2" placeholder="Ex.: SP" /></div>
+              <div class="field"><label for="pos-suc-conc">Conceito CAPES mínimo</label><select id="pos-suc-conc"><option value="3" selected>3+</option><option value="4">4+</option><option value="5">5+</option><option value="6">6+</option><option value="7">7</option></select></div>
+              <div class="field"><label for="pos-suc-area">Área de conhecimento</label><input id="pos-suc-area" type="text" maxlength="60" placeholder="Ex.: Computação" /></div>
+              <div class="field"><label for="pos-suc-termo">Buscar IES/PPG/Cidade</label><input id="pos-suc-termo" type="text" maxlength="60" placeholder="Ex.: UFMG" /></div>
+              <div class="field full">
+                <label for="pos-suc-mod">Modalidade do PPG</label>
+                <select id="pos-suc-mod">
+                  <option value="todas" selected>Todas</option>
+                  <option value="mestrado_academico">Mestrado Acadêmico</option>
+                  <option value="mestrado_profissional">Mestrado Profissional</option>
+                  <option value="doutorado_academico">Doutorado Acadêmico</option>
+                  <option value="doutorado_profissional">Doutorado Profissional</option>
+                </select>
+              </div>
+            </div>
+          </form>
+          <div id="pos-graduacao-result" class="sheet" aria-live="polite"></div>
         </div>
       </section>
 
@@ -2319,10 +2391,10 @@
 
     <footer class="site-footer eco-footer no-print">
       <div class="wrap">
-      <nav class="tool-directory" aria-label="Mapa das 23 ferramentas">
+      <nav class="tool-directory" aria-label="Mapa das 24 ferramentas">
         <div class="tool-directory-grid">
           <div class="tool-directory-group">
-            <h3>Ensino Superior (11)</h3>
+            <h3>Ensino Superior (12)</h3>
             <ul class="tool-directory-list">
               <li><a href="./sisu/">SISU Multi-ENEM &amp; e-MEC</a></li>
               <li><a href="./cotas/">Nova Lei de Cotas (14.723)</a></li>
@@ -2335,6 +2407,7 @@
               <li><a href="./extensao-acc/">Extensão (10%) &amp; ACC</a></li>
               <li><a href="./ies-privada/">Escudo IES Privada</a></li>
               <li><a href="./abnt/">Gerador &amp; Validador ABNT</a></li>
+              <li><a href="./pos-graduacao/">Pós-Graduação &amp; Sucupira</a></li>
             </ul>
           </div>
           <div class="tool-directory-group">
