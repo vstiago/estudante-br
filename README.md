@@ -133,7 +133,7 @@ uv run pytest -v
 |---|---|---|
 | [`vstiago/direitos-br`](https://github.com/vstiago/direitos-br) | Benefícios sociais gerais, Bolsa Família, BPC/LOAS, CLT/IRPF, Pé-de-Meia EM/EJA e Isenção ENEM/ENCCEJA | **Cross-link:** `estudante-br` foca na camada educacional/trabalhista estudantil (Educação Básica/Frequência/AEE/Lei 15.100/Material, SISU, cotas, FIES, Técnico/IF/ETEC, Partiu IF, EJA/ENCCEJA, PNAES, Estágio, Aprendiz e CIE/DNE). |
 | [`vstiago/mei-br`](https://github.com/vstiago/mei-br) | Microempreendedor Individual e ME (Anexo XI, DASN, NFS-e, LC 238/2026) | Referência irmã de PWA modular offline Zero-PII e paridade Python/JS. |
-| [`vstiago/saude-br`](https://github.com/vstiago/saude-br) | Saúde pública (SUS), medicamentos (ANVISA/CMED/PFPB), planos ANS (Rol TUSS/DUT), vacinas PNI 2026 e direitos do paciente | Referência irmã de PWA offline Zero-PII (`v0.3.0`, 7 áreas, 13 tools MCP, shards por UF com SHA-256). |
+| [`vstiago/saude-br`](https://github.com/vstiago/saude-br) | Saúde pública (SUS), medicamentos (ANVISA/CMED/PFPB/RENAME/receitas), TFD, OPM/SIGTAP, planos ANS (Rol TUSS/DUT e operadoras), vacinas PNI 2026 e direitos do paciente | Referência irmã de PWA offline Zero-PII (`v0.9.0`, 32 módulos PWA em 5 categorias, 30 tools MCP, shards por UF com SHA-256). |
 | [`vstiago/atlas-risco-br`](https://github.com/vstiago/atlas-risco-br) | Motor local de risco climático e desastres (GeoParquet / DuckDB / MCP v2) | Referência irmã de pipeline ETL separado em GitHub Releases. |
 
 ---
