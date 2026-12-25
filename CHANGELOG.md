@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes deste projeto seguem [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e Versionamento Semântico (`SemVer`).
 
+## [0.12.1] - 2026-12-25
+
+### Alterado & Adicionado
+- **Salário Mínimo 2027 definitivo (PR `#79`, `Refs #14`):** `src/estudante_br/data/2027-01.toml` atualizado (`provisional = false`) conforme **Decreto nº 13.219, de 23 de dezembro de 2026** (EC nº 141/2026): **R$ 1.743,00/mês**, **R$ 58,10/dia** e **R$ 8,30/hora** no divisor `210` a partir de 01/01/2027 (`R$ 8,72` no divisor `200` a partir de 16/12/2027); `scripts/bump_normative_2027.py` ganhou `--divisor-horario` e `--horario`. `default_competencia` permanece `"2026-12"` até 01/01/2027.
+- **Virada 2027 — Onda 1 (`#77`, fecha `#74`) & Calendário SISU (PR `#70`):** referências oficiais ao **Edital MEC/SESu nº 98/2026** (SISU 2027: resultado ENEM 2026 em 18/01, inscrições 19–23/01, chamada regular 29/01, Lista de Espera 29/01–02/02), **Portaria MEC nº 169/2026** (Pé-de-Meia regular: 9ª/10ª parcelas e bônus de R$ 1.000 em 22/02–01/03/2027), **Editais MEC/SESu nº 88/2026 (ProUni)** e **nº 92/2026 (FIES)** e 2ª via Caixa (`sifesweb.caixa.gov.br`).
+- **Virada 2027 — Onda 3 SEO/FAQ (PR `#80`, fecha `#76`):** `SITEMAP_LASTMOD` atualizado para `2026-12-25` e metadados/FAQ otimizados em `/sisu/`, `/cotas/`, `/fies/`, `/prouni/`, `/frequencia/` e `/tri-cronograma/` com datas 2027, documentação ProUni, 2ª via FIES Caixa, bônus Pé-de-Meia e limiares de renda pelo Decreto nº 13.219/2026.
+- **Hub `ENEM & Vestibular` e rodapé (PRs `#71` e `#73`):** separação entre `ENEM & Vestibular (6)` e `Ensino Superior & Pós (6)` no hub e no rodapé, contadores dinâmicos (`Todas (27)`) e `syncHubFilterCounts()` em `web/js/app/meta.js`.
+- **Boot modular (PR `#72`):** lazy-load de `hub-presets.js` e `state-forms.js` (`app.js` reduzido e fechamento estático reduzido em ~26 KB) com auto-wiring de todos os 24 formulários padrão.
+- **Tipagem JS & ecossistema (`#78`, `e29aadf`, `35f2205`):** anotações JSDoc com `strictNullChecks`, checagem `tsc` no CI, atualização para `ecobr-kit v0.2.5` e links/navegação para `saude-br`.
+- **Release & Service Worker:** bump sincronizado para `0.12.1` (`pyproject.toml`, `src/estudante_br/__init__.py`, `server.json`, `uv.lock`, `web/data/params.json`, `README.md`) e `CACHE_NAME` atualizado para `estudante-br-v0.12.1-eco1`.
+
 ## [0.12.0] - 2026-12-20
 
 ### Adicionado
