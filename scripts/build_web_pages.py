@@ -40,7 +40,7 @@ from ecobr_kit.web_builder import (
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 BASE_URL: Final[str] = "https://vstiago.github.io/estudante-br"
-SITEMAP_LASTMOD: Final[str] = "2026-12-15"
+SITEMAP_LASTMOD: Final[str] = "2026-12-25"
 OG_PNG_MAX_BYTES: Final[int] = 120_000
 
 
@@ -66,7 +66,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         title="Simulador SISU Multi-ENEM 2027 (2024-2026) — estudante-br",
         description=(
             "Simule gratuitamente e 100% offline sua melhor média ponderada entre ENEM 2024, "
-            "2025 e 2026 por curso, turno, UF, cotas e cortes históricos do SISU."
+            "2025 e 2026 por curso, turno, UF e cotas (inscrições SISU 2027: 19 a 23/01/2027)."
         ),
         og_alt="Simulador SISU Multi-ENEM 2027, Cortes e Indicadores e-MEC — estudante-br",
         legal_summary=(
@@ -75,6 +75,14 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             "conceitos INEP/SINAES."
         ),
         faqs=(
+            (
+                "Quais são as datas do SISU 2027 e onde fazer a inscrição?",
+                "Pelo Edital MEC/SESu nº 98/2026, o resultado do ENEM 2026 sai em 18/01/2027, "
+                "as inscrições do SISU 2027 vão de 19 a 23/01/2027 (até 23h59, horário de "
+                "Brasília) em acessounico.mec.gov.br/sisu com conta Gov.br, a chamada regular "
+                "sai em 29/01/2027 e a manifestação na Lista de Espera ocorre de 29/01 a "
+                "02/02/2027.",
+            ),
             (
                 "Como o SISU 2027 escolhe entre as notas do ENEM 2024, 2025 e 2026?",
                 "Para cada curso e instituição, o sistema calcula a média ponderada de todas as "
@@ -119,7 +127,8 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             (
                 "Qual é o limite de renda das cotas LB_* na Nova Lei de Cotas?",
                 "A Lei nº 14.723/2023 reduziu o teto de baixa renda para 1 salário mínimo bruto "
-                "per capita familiar (R$ 1.621,00 na tabela 2026-12).",
+                "per capita familiar (R$ 1.621,00 na tabela 2026-12 e R$ 1.743,00 a partir de "
+                "01/01/2027, pelo Decreto nº 13.219/2026).",
             ),
             (
                 "O candidato cotista ainda pode perder vaga se tirar nota alta?",
@@ -145,10 +154,19 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         ),
         og_alt="Simulador FIES Social, FIES Regular e ProUni 50% — estudante-br",
         legal_summary=(
-            "Lei nº 10.260/2001 (Novo FIES), Resolução CG-Fies nº 58/2024 (FIES Social) e "
-            "Resolução CG-Fies nº 63/2025 (tetos e Compromisso FIES)."
+            "Lei nº 10.260/2001 (Novo FIES), Resolução CG-Fies nº 58/2024 (FIES Social), "
+            "Resolução CG-Fies nº 63/2025 (tetos e Compromisso FIES) e Edital MEC/SESu nº "
+            "92/2026 (adesão IES 2027/1)."
         ),
         faqs=(
+            (
+                "Como emitir 2ª via de boleto do FIES na Caixa (sifesweb.caixa.gov.br)?",
+                "Para contratos operados pela Caixa, a 2ª via de boleto, aditamentos e "
+                "renegociações ficam disponíveis no portal sifesweb.caixa.gov.br ou no "
+                "aplicativo FIES Caixa. Contratos antigos ou privados seguem no banco agente "
+                "indicado no contrato. No FIES 2027/1, o Edital MEC/SESu nº 92/2026 trata da "
+                "adesão das IES; o edital estudantil é esperado para janeiro de 2027.",
+            ),
             (
                 "Quem tem direito ao FIES Social com até 100% de financiamento?",
                 "Estudantes inscritos no CadÚnico com renda familiar mensal bruta per capita de "
@@ -178,13 +196,23 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         og_alt="Simulador ProUni Completo (Leis 11.096 e 14.350) — estudante-br",
         legal_summary=(
             "Lei nº 11.096/2005 e Lei nº 14.350/2022: bolsas integrais e parciais, ordem de "
-            "prioridade, cotas proporcionais ao IBGE e exceção para docentes da rede pública."
+            "prioridade, cotas proporcionais ao IBGE, exceção para docentes e Edital MEC/SESu "
+            "nº 88/2026 (adesão IES 2027/1)."
         ),
         faqs=(
             (
                 "Qual a renda máxima para bolsa integral e parcial do ProUni?",
                 "Bolsa integral (100%) exige renda familiar bruta per capita de até 1,5 salário "
-                "mínimo; bolsa parcial (50%) admite até 3 salários mínimos per capita.",
+                "mínimo (R$ 2.614,50 a partir de 01/01/2027 pelo Decreto nº 13.219/2026); bolsa "
+                "parcial (50%) admite até 3 salários mínimos per capita (R$ 5.229,00 em 2027).",
+            ),
+            (
+                "Qual documentação é exigida para comprovar informações no ProUni 2027/1?",
+                "Em geral, a IES solicita RG ou CNH do candidato e do grupo familiar, "
+                "comprovante de residência, comprovantes de renda bruta familiar, histórico "
+                "escolar ou declaração de bolsista no ensino médio e, se aplicável, vínculo "
+                "docente ou documento/laudo PcD. O Edital MEC/SESu nº 88/2026 trata da adesão "
+                "das IES; o edital estudantil 2027/1 é esperado para janeiro de 2027.",
             ),
             (
                 "Professores da rede pública têm exceção no ProUni?",
@@ -485,10 +513,19 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         ),
         og_alt="Frequência Escolar 60%/75%/80%, Afastamentos e Novo EM — estudante-br",
         legal_summary=(
-            "LDB art. 24 e 31, Lei nº 14.818/2024 (Pé-de-Meia), Decreto-Lei nº 1.044/1969, "
-            "Lei nº 6.202/1975 (gestante), Lei nº 13.796/2019 e Lei nº 14.945/2024."
+            "LDB art. 24 e 31, Lei nº 14.818/2024 e Portaria MEC nº 169/2026 (Pé-de-Meia), "
+            "Decreto-Lei nº 1.044/1969, Lei nº 6.202/1975 (gestante), Lei nº 13.796/2019 e "
+            "Lei nº 14.945/2024."
         ),
         faqs=(
+            (
+                "Quando cai o bônus de R$ 1.000 do Pé-de-Meia (e a 9ª/10ª parcela)?",
+                "Para o ensino médio regular (Portaria MEC nº 169/2026), a 9ª parcela foi "
+                "escalonada entre 21 e 28/12/2026, a 10ª parcela vai de 25/01 a 01/02/2027 e o "
+                "incentivo-conclusão de R$ 1.000 (+ bônus ENEM de R$ 200) cai de 22/02 a "
+                "01/03/2027, com saque liberado para concluintes do 3º ano após o certificado. "
+                "A modalidade EJA segue calendário próprio.",
+            ),
             (
                 "Por que existe zona crítica entre 75% e 79,9% de presença?",
                 "Com 75% a escola aprova pela LDB, mas a parcela de R$ 200 do Pé-de-Meia exige "
@@ -835,6 +872,13 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
             "Faixas históricas interpoladas com base nos Microdados Públicos do ENEM (INEP)."
         ),
         faqs=(
+            (
+                "Quando sai a nota do ENEM 2026 e como usar a faixa TRI no SISU 2027?",
+                "O resultado do ENEM 2026 está previsto para 18 de janeiro de 2027 na Página do "
+                "Participante do INEP. Antes da abertura do SISU (19 a 23/01/2027, pelo Edital "
+                "MEC/SESu nº 98/2026), use a faixa TRI e os pesos por área para comparar cursos "
+                "e organizar revisões semanais exportadas em .ics com revisão espaçada.",
+            ),
             (
                 "A estimativa TRI garante minha nota exata no ENEM?",
                 "Não. A TRI depende da coerência pedagógica e dificuldade dos itens de cada "
