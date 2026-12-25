@@ -190,3 +190,28 @@ console.log("OK");
     )
     assert proc.returncode == 0, f"node failed: {proc.stderr}\n{proc.stdout}"
     assert proc.stdout.strip() == "OK"
+
+
+def test_seo_faq_virada_2027_subpaginas(tmp_path: Path) -> None:
+    from scripts.build_web_pages import build_site, validate_web_integrity
+
+    assert validate_web_integrity() == []
+
+    site_dir = tmp_path / "site"
+    count, errors = build_site(output_dir=site_dir)
+    assert errors == []
+    assert count >= 27
+
+    checks: dict[str, tuple[str, ...]] = {
+        "sisu": ("acessounico.mec.gov.br/sisu", "19 a 23/01/2027", "98/2026"),
+        "cotas": ("1.621,00", "1.743,00", "13.219/2026"),
+        "fies": ("sifesweb.caixa.gov.br", "2ª via de boleto", "92/2026"),
+        "prouni": ("documentação", "2.614,50", "5.229,00", "88/2026"),
+        "frequencia": ("1.000", "22/02", "169/2026"),
+        "tri-cronograma": ("18 de janeiro de 2027", "19 a 23/01/2027", "98/2026"),
+    }
+    for slug, needles in checks.items():
+        html = (site_dir / slug / "index.html").read_text(encoding="utf-8")
+        assert "zero-pii" not in html.lower(), f"Forbidden zero-PII in /{slug}/"
+        for needle in needles:
+            assert needle in html, f"Missing '{needle}' in /{slug}/index.html"
