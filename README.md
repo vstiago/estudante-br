@@ -1,6 +1,6 @@
 # estudante-br
 
-> **v0.12.0** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`) + WebMCP** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (educação básica/escolar, ensino superior, pós-graduação, ensino técnico/IFs/ETEC, EJA/ENCCEJA, ProUni, seriados, olimpíadas, redação ENEM, TRI/cronograma `.ics`, revisão SM-2, ABNT, estágio e aprendizagem).  
+> **v0.12.1** — Plataforma **open-source (MIT)**, **100% offline no navegador (PWA)**, **biblioteca/CLI Python** e **servidor MCP v2 (`stdio`) + WebMCP** com política **Zero-PII (LGPD-by-design)** para estudantes brasileiros (educação básica/escolar, ensino superior, pós-graduação, ensino técnico/IFs/ETEC, EJA/ENCCEJA, ProUni, seriados, olimpíadas, redação ENEM, TRI/cronograma `.ics`, revisão SM-2, ABNT, estágio e aprendizagem).  
 > Acesse o Web App offline: **https://vstiago.github.io/estudante-br/** · Planejamento: [docs/WBS.md](docs/WBS.md) · [Issues](https://github.com/vstiago/estudante-br/issues)
 
 ---
