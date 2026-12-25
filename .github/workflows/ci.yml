@@ -22,6 +22,11 @@ jobs:
           python-version: "3.12"
           enable-cache: true
 
+      - name: Setup Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
       - name: Install dependencies
         run: uv sync --frozen
 
@@ -40,6 +45,12 @@ jobs:
 
       - name: Mypy strict type check
         run: uv run mypy --strict src tests scripts etl
+
+      - name: Check JS syntax with Node
+        run: find web -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: JS type check (tsc)
+        run: npx --yes -p typescript@5.8.3 tsc -p jsconfig.json --noEmit
 
       - name: Pytest suite
         run: uv run pytest -v

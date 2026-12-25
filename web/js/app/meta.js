@@ -1,5 +1,22 @@
+// @ts-check
 /**
  * Metadados, presets, guias de triagem e utilitários compartilhados de UI do estudante-br.
+ */
+
+/**
+ * @typedef {object} ToolMetaEntry
+ * @property {string} title
+ * @property {string} category
+ * @property {boolean} showIcs
+ * @property {string[]} keywords
+ */
+
+/**
+ * @typedef {object} LegalCitation
+ * @property {string} norma
+ * @property {string} dispositivo
+ * @property {string | null} [url_oficial]
+ * @property {string | null} [resumo]
  */
 
 export const STORAGE_KEY = "estudante_br_state_v1";
@@ -37,6 +54,7 @@ export const TAB_SLUGS = [
   "tri-cronograma",
 ];
 
+/** @type {Record<string, ToolMetaEntry>} */
 export const TOOL_META = {
   sisu: { title: "Simulador SISU Multi-ENEM (2024–2026) & e-MEC", category: "ENEM & Vestibular", showIcs: true, keywords: ["enem", "nota corte", "emec", "universidade", "faculdade"] },
   cotas: { title: "Nova Lei de Cotas (Lei nº 14.723/2023) & Checklist", category: "ENEM & Vestibular", showIcs: true, keywords: ["ppi", "renda", "cadunico", "pcd", "escola publica"] },
@@ -67,6 +85,7 @@ export const TOOL_META = {
   "tri-cronograma": { title: "Estimador TRI (Acertos -> Faixa) & Cronograma .ics", category: "Estudo & Redação", showIcs: true, keywords: ["tri", "acertos", "enem", "cronograma", "ics", "plano de estudo", "sm2"] },
 };
 
+/** @type {Record<string, readonly [string, string]>} */
 export const SITUACAO_LABELS = {
   acima_do_corte: ["Acima do corte", "badge-green"],
   proximo_ao_corte: ["Próximo (<= 15)", "badge-amber"],
@@ -75,6 +94,7 @@ export const SITUACAO_LABELS = {
   inelegivel_minimo: ["Abaixo mínimo", "badge-red"],
 };
 
+/** @type {Record<string, readonly [string, string]>} */
 export const PAE_LABELS = {
   prioridade_maxima: ["Prioridade Máxima (<= 0,5 SM)", "badge-green"],
   prioridade: ["Prioridade PAE/PNAES", "badge-green"],
@@ -82,6 +102,7 @@ export const PAE_LABELS = {
   nao_se_aplica_privada: ["IES privada (ver ProUni/IES)", "badge-blue"],
 };
 
+/** @type {Record<string, readonly [string, string]>} */
 export const ACUMULO_LABELS = {
   permitido: ["Permitido", "badge-green"],
   permitido_com_condicao: ["Permitido com condição", "badge-amber"],
@@ -89,6 +110,7 @@ export const ACUMULO_LABELS = {
   programa_encerrado: ["Programa encerrado", "badge-blue"],
 };
 
+/** @type {Record<string, string>} */
 export const BOLSAS_LABELS = {
   pbp: "Bolsa Permanência (PBP MEC)",
   auxilio_pnaes: "Auxílio PNAES / PAE",
@@ -102,6 +124,10 @@ export const BOLSAS_LABELS = {
   clt_ies_ou_escola_parceira: "CLT na IES/Escola Parceira",
 };
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 export function esc(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -111,19 +137,31 @@ export function esc(value) {
     .replace(/'/g, "&#39;");
 }
 
+/** @returns {string} */
 export function getBasePath() {
   return document.body?.dataset?.basePath || "./";
 }
 
+/**
+ * @template T
+ * @param {string} key
+ * @param {T} fallback
+ * @returns {T}
+ */
 export function loadJsonStorage(key, fallback) {
   try {
     const raw = window.localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    return raw ? /** @type {T} */ (JSON.parse(raw)) : fallback;
   } catch {
     return fallback;
   }
 }
 
+/**
+ * @param {string} key
+ * @param {unknown} val
+ * @returns {void}
+ */
 export function saveJsonStorage(key, val) {
   try {
     window.localStorage.setItem(key, JSON.stringify(val));
@@ -132,6 +170,11 @@ export function saveJsonStorage(key, val) {
   }
 }
 
+/**
+ * @param {readonly LegalCitation[] | null | undefined} citations
+ * @param {string} aviso
+ * @returns {string}
+ */
 export function renderCitations(citations, aviso) {
   const items = (citations || [])
     .map((c) => {
@@ -150,12 +193,21 @@ export function renderCitations(citations, aviso) {
   `;
 }
 
+/**
+ * @param {readonly string[] | null | undefined} alertas
+ * @param {string} [type]
+ * @returns {string}
+ */
 export function renderAlerts(alertas, type = "alert-amber") {
   return (alertas || [])
     .map((msg) => `<div class="alert-box ${type}">${esc(msg)}</div>`)
     .join("");
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 export function foldText(value) {
   return String(value || "")
     .trim()
@@ -165,6 +217,10 @@ export function foldText(value) {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
+/**
+ * @param {number | string | null | undefined} value
+ * @returns {string}
+ */
 export function formatBrlShort(value) {
   const num = Number(value || 0);
   const [intPart, decPart] = num.toFixed(2).split(".");
@@ -219,8 +275,13 @@ export const SHARED_CONTROL_IDS = new Set([
   "eja-rotas-idade",
 ]);
 
+/**
+ * @param {Document} [doc]
+ * @returns {void}
+ */
 export function syncHubFilterCounts(doc = document) {
   const allCards = [...doc.querySelectorAll(".hub-card[data-tool]")];
+  /** @type {Record<string, number>} */
   const counts = { all: allCards.length };
   allCards.forEach((card) => {
     const g = card.getAttribute("data-group") || "";

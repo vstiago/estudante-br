@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Reexportação fina do encoder QR Code ISO/IEC 18004 compartilhado pelo ecobr-kit.
  */

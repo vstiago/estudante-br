@@ -1,7 +1,11 @@
+// @ts-check
 /**
  * Utilitários monetários exatos (BigInt + ROUND_HALF_UP), dobra de texto e guarda Zero-PII.
  * Garante paridade exata com Python Decimal(ROUND_HALF_UP) sem erro de ponto flutuante IEEE-754.
  */
+
+/** @typedef {string | number | bigint | null | undefined} DecimalInput */
+/** @typedef {{ salario_minimo: { mensal: DecimalInput } }} SalarioMinimoParams */
 
 const DEC_SCALE = 8;
 const DEC_MULT = 10n ** BigInt(DEC_SCALE);
@@ -115,6 +119,7 @@ export const FORBIDDEN_PII_KEYS = new Set([
   "token",
 ]);
 
+/** @type {ReadonlyArray<readonly [string, RegExp]>} */
 const PII_PATTERNS = [
   ["CPF formatado", /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/],
   ["CPF numérico (11 dígitos)", /\b\d{11}\b/],
@@ -126,6 +131,11 @@ const PII_PATTERNS = [
   ["código CID", /\bCID[-\s]?(?:10|11)?\s*:?\s*[A-Z]\d{2}(?:\.\d)?\b/i],
 ];
 
+/**
+ * @param {DecimalInput} val
+ * @param {number} [targetScale]
+ * @returns {bigint}
+ */
 export function parseBigScaled(val, targetScale = DEC_SCALE) {
   if (val === null || val === undefined || val === "") return 0n;
   const s = String(val).trim().replace(",", ".");
@@ -144,6 +154,12 @@ export function parseBigScaled(val, targetScale = DEC_SCALE) {
   return neg ? -raw : raw;
 }
 
+/**
+ * @param {bigint} scaledVal
+ * @param {number} currentScale
+ * @param {number} decimals
+ * @returns {number}
+ */
 function roundBigScaledToNumber(scaledVal, currentScale, decimals) {
   const diff = currentScale - decimals;
   const neg = scaledVal < 0n;
@@ -163,33 +179,65 @@ function roundBigScaledToNumber(scaledVal, currentScale, decimals) {
   return Number(signed) / 10 ** decimals;
 }
 
+/**
+ * @param {DecimalInput} value
+ * @param {number} [decimals]
+ * @returns {number}
+ */
 export function roundHalfUp(value, decimals = 2) {
   const scaled = parseBigScaled(value, decimals + 4);
   return roundBigScaledToNumber(scaled, decimals + 4, decimals);
 }
 
+/**
+ * @param {DecimalInput} value
+ * @returns {number}
+ */
 export function quantizeBRL(value) {
   return roundHalfUp(value, 2);
 }
 
+/**
+ * @param {DecimalInput} a
+ * @param {DecimalInput} b
+ * @returns {number}
+ */
 export function addBRL(a, b) {
   const sa = parseBigScaled(a, 2);
   const sb = parseBigScaled(b, 2);
   return Number(sa + sb) / 100;
 }
 
+/**
+ * @param {DecimalInput} a
+ * @param {DecimalInput} b
+ * @returns {number}
+ */
 export function subBRL(a, b) {
   const sa = parseBigScaled(a, 2);
   const sb = parseBigScaled(b, 2);
   return Number(sa - sb) / 100;
 }
 
+/**
+ * @param {DecimalInput} a
+ * @param {DecimalInput} b
+ * @param {number} [decimals]
+ * @returns {number}
+ */
 export function mulRoundHalfUp(a, b, decimals = 2) {
   const sa = parseBigScaled(a, DEC_SCALE);
   const sb = parseBigScaled(b, DEC_SCALE);
   return roundBigScaledToNumber(sa * sb, DEC_SCALE * 2, decimals);
 }
 
+/**
+ * @param {DecimalInput} a
+ * @param {DecimalInput} b
+ * @param {DecimalInput} c
+ * @param {number} [decimals]
+ * @returns {number}
+ */
 export function mul3RoundHalfUp(a, b, c, decimals = 2) {
   const sa = parseBigScaled(a, DEC_SCALE);
   const sb = parseBigScaled(b, DEC_SCALE);
@@ -197,6 +245,12 @@ export function mul3RoundHalfUp(a, b, c, decimals = 2) {
   return roundBigScaledToNumber(sa * sb * sc, DEC_SCALE * 3, decimals);
 }
 
+/**
+ * @param {DecimalInput} num
+ * @param {DecimalInput} den
+ * @param {number} [decimals]
+ * @returns {number}
+ */
 export function divRoundHalfUp(num, den, decimals = 2) {
   const a = parseBigScaled(num, DEC_SCALE);
   const b = parseBigScaled(den, DEC_SCALE);
@@ -213,6 +267,11 @@ export function divRoundHalfUp(num, den, decimals = 2) {
   return Number(signed) / 10 ** decimals;
 }
 
+/**
+ * @param {DecimalInput} num
+ * @param {DecimalInput} den
+ * @returns {number}
+ */
 export function ceilDiv(num, den) {
   const a = parseBigScaled(num, DEC_SCALE);
   const b = parseBigScaled(den, DEC_SCALE);
@@ -220,6 +279,10 @@ export function ceilDiv(num, den) {
   return Number((a + b - 1n) / b);
 }
 
+/**
+ * @param {DecimalInput} value
+ * @returns {string}
+ */
 export function formatBRL(value) {
   const num = quantizeBRL(value);
   const [intPart, decPart] = num.toFixed(2).split(".");
@@ -229,10 +292,19 @@ export function formatBRL(value) {
   return `R$ ${sign}${grouped},${decPart}`;
 }
 
+/**
+ * @param {SalarioMinimoParams} params
+ * @param {DecimalInput} fator
+ * @returns {number}
+ */
 export function tetoEmSM(params, fator) {
   return mulRoundHalfUp(params.salario_minimo.mensal, fator, 2);
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 export function foldText(value) {
   return String(value || "")
     .trim()
@@ -242,7 +314,12 @@ export function foldText(value) {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string[]}
+ */
 export function detectPII(value) {
+  /** @type {string[]} */
   const hits = [];
   if (value === null || value === undefined) return hits;
   const text = String(value);
@@ -254,6 +331,10 @@ export function detectPII(value) {
   return hits;
 }
 
+/**
+ * @param {ReadonlyArray<readonly [string, unknown]>} fields
+ * @returns {string | null}
+ */
 export function checkTextFieldPII(fields) {
   for (const [label, value] of fields) {
     if (!value) continue;
@@ -265,6 +346,11 @@ export function checkTextFieldPII(fields) {
   return null;
 }
 
+/**
+ * @param {DecimalInput} value
+ * @param {number} [decimals]
+ * @returns {string}
+ */
 export function toFixedStr(value, decimals = 2) {
   return roundHalfUp(value, decimals).toFixed(decimals);
 }

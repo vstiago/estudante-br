@@ -1,22 +1,35 @@
+// @ts-check
 /**
  * Carregadores dinâmicos memoizados sob demanda para os 27 módulos, UI por domínio e ferramentas auxiliares.
  */
 
+/** @typedef {Record<string, unknown>} DynamicModule */
+
+/** @type {Map<string, Promise<unknown>>} */
 const cache = new Map();
 
+/**
+ * @template T
+ * @param {string} key
+ * @param {() => Promise<T>} loaderFn
+ * @returns {Promise<T>}
+ */
 function memoize(key, loaderFn) {
-  if (!cache.has(key)) {
-    const promise = Promise.resolve()
-      .then(loaderFn)
-      .catch((err) => {
-        if (cache.get(key) === promise) cache.delete(key);
-        throw err;
-      });
-    cache.set(key, promise);
+  const existing = cache.get(key);
+  if (existing) {
+    return /** @type {Promise<T>} */ (existing);
   }
-  return cache.get(key);
+  const promise = Promise.resolve()
+    .then(loaderFn)
+    .catch((err) => {
+      if (cache.get(key) === promise) cache.delete(key);
+      throw err;
+    });
+  cache.set(key, promise);
+  return promise;
 }
 
+/** @type {Record<string, () => Promise<DynamicModule>>} */
 export const ENGINE_LOADERS = {
   sisu: () => import("../sisu-simulador.js"),
   cotas: () => import("../cotas.js"),
@@ -48,6 +61,7 @@ export const ENGINE_LOADERS = {
   "pack-builder": () => import("../pack-builder.js"),
 };
 
+/** @type {Record<string, () => Promise<DynamicModule>>} */
 export const UI_LOADERS = {
   "acesso-superior": () => import("./ui-acesso-superior.js"),
   graduacao: () => import("./ui-graduacao.js"),
@@ -57,6 +71,7 @@ export const UI_LOADERS = {
   "redacao-estudo": () => import("./ui-redacao-estudo.js"),
 };
 
+/** @type {Record<string, string>} */
 export const SLUG_TO_UI_GROUP = {
   sisu: "acesso-superior",
   cotas: "acesso-superior",
@@ -87,6 +102,7 @@ export const SLUG_TO_UI_GROUP = {
   "tri-cronograma": "redacao-estudo",
 };
 
+/** @type {Record<string, string>} */
 export const SIMPLE_RUNNERS = {
   cotas: "runCotas",
   fies: "runFies",
@@ -114,6 +130,10 @@ export const SIMPLE_RUNNERS = {
   "tri-cronograma": "runTriCronograma",
 };
 
+/**
+ * @param {string} key
+ * @returns {Promise<DynamicModule>}
+ */
 export async function loadEngine(key) {
   const loader = ENGINE_LOADERS[key];
   if (!loader) {
@@ -122,6 +142,10 @@ export async function loadEngine(key) {
   return memoize(`engine:${key}`, loader);
 }
 
+/**
+ * @param {string} groupKey
+ * @returns {Promise<DynamicModule>}
+ */
 export async function loadUiChunk(groupKey) {
   const loader = UI_LOADERS[groupKey];
   if (!loader) {
@@ -130,6 +154,10 @@ export async function loadUiChunk(groupKey) {
   return memoize(`ui:${groupKey}`, loader);
 }
 
+/**
+ * @param {string} slug
+ * @returns {Promise<DynamicModule>}
+ */
 export async function loadUiForSlug(slug) {
   const groupKey = SLUG_TO_UI_GROUP[slug];
   if (!groupKey) {
@@ -138,38 +166,47 @@ export async function loadUiForSlug(slug) {
   return loadUiChunk(groupKey);
 }
 
+/** @returns {Promise<DynamicModule>} */
 export function loadReportTools() {
   return memoize("mod:report-tools", () => import("../report-tools.js"));
 }
 
+/** @returns {Promise<typeof import("../share-card.js")>} */
 export function loadShareCard() {
   return memoize("mod:share-card", () => import("../share-card.js"));
 }
 
+/** @returns {Promise<typeof import("../share-state.js")>} */
 export function loadShareState() {
   return memoize("mod:share-state", () => import("../share-state.js"));
 }
 
+/** @returns {Promise<typeof import("../shared-state.js")>} */
 export function loadSharedState() {
   return memoize("mod:shared-state", () => import("../shared-state.js"));
 }
 
+/** @returns {Promise<DynamicModule>} */
 export function loadReportActions() {
   return memoize("app:report-actions", () => import("./report-actions.js"));
 }
 
+/** @returns {Promise<DynamicModule>} */
 export function loadHubPresets() {
   return memoize("app:hub-presets", () => import("./hub-presets.js"));
 }
 
+/** @returns {Promise<DynamicModule>} */
 export function loadStateForms() {
   return memoize("app:state-forms", () => import("./state-forms.js"));
 }
 
+/** @returns {Promise<DynamicModule>} */
 export function loadWebMcp() {
   return memoize("mod:webmcp", () => import("../webmcp.js"));
 }
 
+/** @returns {void} */
 export function clearLoaderCacheForTests() {
   cache.clear();
 }

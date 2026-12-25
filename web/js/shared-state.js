@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Perfil compartilhado de sessão em sessionStorage para reaproveitar campos comuns
  * entre os módulos do estudante-br sem digitação repetida nem envio a servidores.
@@ -5,8 +6,25 @@
 
 import { createSharedStateStore } from "../vendor/ecobr/shared-state-core.js";
 
+/**
+ * @typedef {object} SharedStorageLike
+ * @property {(key: string) => string | null} getItem
+ * @property {(key: string, value: string) => void} setItem
+ * @property {(key: string) => void} removeItem
+ */
+
+/**
+ * @typedef {object} SharedFieldLink
+ * @property {string} label
+ * @property {"uf" | "money" | "int" | "bool" | "text"} type
+ * @property {readonly string[]} controls
+ */
+
+/** @typedef {Record<string, string | boolean>} SharedProfile */
+
 export const SHARED_STORAGE_KEY = "estudante_br_shared_v1";
 
+/** @type {Readonly<Record<string, SharedFieldLink>>} */
 export const SHARED_FIELD_LINKS = Object.freeze({
   uf: {
     label: "UF",
@@ -99,6 +117,9 @@ const defaultStore = createSharedStateStore({
   fieldLinks: SHARED_FIELD_LINKS,
 });
 
+/**
+ * @param {SharedStorageLike | null | undefined} storage
+ */
 function resolveStore(storage) {
   return storage
     ? createSharedStateStore({
@@ -109,22 +130,47 @@ function resolveStore(storage) {
     : defaultStore;
 }
 
+/**
+ * @param {string} key
+ * @param {unknown} rawValue
+ * @returns {string | boolean | null}
+ */
 export function normalizeSharedValue(key, rawValue) {
   return defaultStore.normalizeValue(key, rawValue);
 }
 
+/**
+ * @param {SharedStorageLike | null} [storage]
+ * @returns {SharedProfile}
+ */
 export function loadSharedProfile(storage = null) {
   return resolveStore(storage).load();
 }
 
+/**
+ * @param {SharedProfile} profile
+ * @param {SharedStorageLike | null} [storage]
+ * @returns {void}
+ */
 export function saveSharedProfile(profile, storage = null) {
   resolveStore(storage).save(profile);
 }
 
+/**
+ * @param {SharedStorageLike | null} [storage]
+ * @returns {void}
+ */
 export function clearSharedProfile(storage = null) {
   resolveStore(storage).clear();
 }
 
+/**
+ * @param {Document | null | undefined} doc
+ * @param {string} controlId
+ * @param {unknown} rawValue
+ * @param {SharedStorageLike | null} [storage]
+ * @returns {string[]}
+ */
 export function syncControlToShared(doc, controlId, rawValue, storage = null) {
   const store = resolveStore(storage);
   const captured = store.capture(controlId, rawValue);
@@ -132,10 +178,18 @@ export function syncControlToShared(doc, controlId, rawValue, storage = null) {
   return store.applyToDocument(doc, { sourceControlId: controlId });
 }
 
+/**
+ * @param {Document | null | undefined} doc
+ * @param {SharedProfile | null} [profile]
+ * @param {SharedStorageLike | null} [storage]
+ * @returns {string[]}
+ */
 export function applySharedProfileToDoc(doc, profile = null, storage = null) {
   if (!doc) return [];
   if (profile) {
+    /** @type {string | null} */
     let raw = null;
+    /** @type {SharedStorageLike} */
     const tempStorage = {
       getItem: () => raw,
       setItem: (_k, v) => {
@@ -152,6 +206,10 @@ export function applySharedProfileToDoc(doc, profile = null, storage = null) {
   return resolveStore(storage).applyToDocument(doc);
 }
 
+/**
+ * @param {string} controlId
+ * @returns {string | null}
+ */
 export function findSharedKeyForControl(controlId) {
   return defaultStore.findKeyForControl(controlId);
 }
