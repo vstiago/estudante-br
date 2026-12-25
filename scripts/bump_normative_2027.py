@@ -32,6 +32,8 @@ def bump_normative_toml(
     decreto: str,
     *,
     competencia: str = "2027-01",
+    divisor_horario: int = 210,
+    horario_override: str | Decimal | None = None,
     data_dir: Path | None = None,
     dry_run: bool = False,
 ) -> dict[str, str]:
@@ -43,13 +45,26 @@ def bump_normative_toml(
 
     if sm_raw <= Decimal("0"):
         raise ValueError("O salário mínimo deve ser maior que zero.")
+    if divisor_horario <= 0:
+        raise ValueError("O divisor horário deve ser maior que zero.")
     decreto_clean = " ".join(str(decreto).split()).strip()
     if len(decreto_clean) < 4:
         raise ValueError("Informe o número oficial e referência do Decreto no DOU.")
 
     mensal = sm_raw.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     diario = (mensal / Decimal("30")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    horario = (mensal / Decimal("220")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    if horario_override is not None:
+        try:
+            horario_raw = Decimal(str(horario_override).replace(",", "."))
+        except InvalidOperation as exc:
+            raise ValueError(f"Valor-hora inválido: {horario_override!r}") from exc
+        if horario_raw <= Decimal("0"):
+            raise ValueError("O valor-hora deve ser maior que zero.")
+        horario = horario_raw.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    else:
+        horario = (mensal / Decimal(divisor_horario)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
 
     target_dir = data_dir if data_dir is not None else ROOT / "src" / "estudante_br" / "data"
     toml_path = target_dir / f"{competencia}.toml"
@@ -111,6 +126,17 @@ def main(argv: list[str] | None = None) -> int:
         help="Competência TOML alvo (padrão: 2027-01).",
     )
     parser.add_argument(
+        "--divisor-horario",
+        type=int,
+        default=210,
+        help="Divisor mensal para cálculo do valor-hora (padrão: 210 pela EC nº 141/2026).",
+    )
+    parser.add_argument(
+        "--horario",
+        default=None,
+        help="Valor-hora explícito em R$ (sobrescreve --divisor-horario).",
+    )
+    parser.add_argument(
         "--data-dir",
         type=Path,
         default=None,
@@ -132,6 +158,8 @@ def main(argv: list[str] | None = None) -> int:
         args.salario_minimo,
         args.decreto,
         competencia=args.competencia,
+        divisor_horario=args.divisor_horario,
+        horario_override=args.horario,
         data_dir=args.data_dir,
         dry_run=args.dry_run,
     )

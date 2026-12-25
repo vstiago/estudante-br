@@ -72,3 +72,20 @@ def test_aprendiz_inelegivel_e_salario_abaixo_piso() -> None:
     assert res.jornada_conforme is False
     assert res.duracao_conforme is False
     assert res.salario_conforme is False
+
+
+def test_aprendiz_2027_valor_hora_decreto_13219() -> None:
+    res = calcular_direitos_aprendiz(
+        AprendizInput(
+            idade=17,
+            concluiu_ensino_fundamental=False,
+            horas_dia=Decimal("6"),
+            horas_semana=Decimal("30"),
+            meses_contrato=12,
+            competencia="2027-01",
+        )
+    )
+    assert res.parametros_provisorios is False
+    assert res.salario_hora_minimo == Decimal("8.30")
+    assert res.salario_mensal_piso_estimado == Decimal("1245.00")
+    assert res.fgts_mensal_estimado == Decimal("24.90")

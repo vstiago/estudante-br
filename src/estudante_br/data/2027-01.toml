@@ -1,14 +1,14 @@
 [meta]
 competencia = "2027-01"
 vigencia_inicio = "2027-01-01"
-provisional = true
-base_legal_sm = "Projeção MPO (12/12/2026) — aguardando Decreto Presidencial no DOU"
-nota_provisoria = "Salário mínimo de R$ 1.743,00 é provisório até publicação do Decreto Presidencial no DOU; sincronizar com vstiago/direitos-br."
+provisional = false
+base_legal_sm = "Decreto nº 13.219, de 23 de dezembro de 2026 (DOU — EC nº 141/2026; valor-hora R$ 8,30 no divisor 210 a partir de 01/01/2027 e R$ 8,72 no divisor 200 a partir de 16/12/2027)"
+nota_provisoria = ""
 
 [salario_minimo]
 mensal = "1743.00"
 diario = "58.10"
-horario = "7.92"
+horario = "8.30"
 
 [cotas]
 teto_baixa_renda_sm = "1.0"

@@ -88,7 +88,7 @@ def test_cotas_tecnico_bloqueio_privada_encceja_e_proeja() -> None:
             competencia="2027-01",
         )
     )
-    assert proeja_16_prov.parametros_provisorios is True
+    assert proeja_16_prov.parametros_provisorios is False
     assert proeja_16_prov.atende_criterio_escola is True
     assert any("PROEJA" in a for a in proeja_16_prov.alertas)
 

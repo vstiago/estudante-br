@@ -80,9 +80,11 @@ def test_params_loader_and_competencias() -> None:
     assert teto_em_sm(p26, Decimal("3.0")) == Decimal("4863.00")
 
     p27 = load_params("2027-01")
-    assert p27.meta.provisional is True
+    assert p27.meta.provisional is False
     assert p27.salario_minimo.mensal == Decimal("1743.00")
-    assert p27.salario_minimo.horario == Decimal("7.92")
+    assert p27.salario_minimo.diario == Decimal("58.10")
+    assert p27.salario_minimo.horario == Decimal("8.30")
+    assert "13.219" in p27.meta.base_legal_sm
 
     with pytest.raises(ValueError, match="indisponível"):
         load_params("2025-01")

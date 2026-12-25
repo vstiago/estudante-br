@@ -114,7 +114,7 @@ def test_cotas_escola_campo_e_encceja() -> None:
 
 
 def test_cotas_2027_provisional_threshold() -> None:
-    # R$ 1.700,00 per capita: fora em 2026-12 (1.621), dentro em 2027-01 provisório (1.743)
+    # R$ 1.700,00 per capita: fora em 2026-12 (1.621), dentro em 2027-01 (1.743, Dec. 13.219/2026)
     res_26 = classificar_cotas_sisu(
         CotasInput(
             escola_publica_integral=True,
@@ -136,6 +136,6 @@ def test_cotas_2027_provisional_threshold() -> None:
             competencia="2027-01",
         )
     )
-    assert res_27.parametros_provisorios is True
+    assert res_27.parametros_provisorios is False
     assert res_27.atende_baixa_renda is True
     assert res_27.modalidade_mais_especifica == "LB_PCD"
