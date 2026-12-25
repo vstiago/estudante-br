@@ -41,7 +41,7 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 
 ## 3. Catálogos Offline & Recursos MCP (`@server.resource`)
 
-- `estudante-br://parametros/{competencia}` — Parâmetros normativos TOML serializados (`2026-12` vigente com SM `R$ 1.621,00`; `2027-01` provisório até Decreto Presidencial).
+- `estudante-br://parametros/{competencia}` — Parâmetros normativos TOML serializados (`2026-12` vigente com SM `R$ 1.621,00`; `2027-01` definitivo a partir de `01/01/2027` com SM `R$ 1.743,00` / `R$ 8,30` hora pelo Decreto nº 13.219/2026).
 - `estudante-br://catalogo-sisu/manifesto` — Catálogo nacional SISU compacto (`6.863` ofertas, `124` IES, `26` UFs, cortes `2024–2025`, conceitos trienais SINAES/e-MEC e documentação de matrícula por IES).
 - `estudante-br://catalogo-tecnico/manifesto` — Catálogo público técnico (`~17,5 mil` ofertas da Rede Federal/ETEC/Redes Públicas com CNCT 5ª ed. e demanda ETEC).
 - `estudante-br://catalogo-escolas/manifesto` — Índice SHA-256 das `27` partições estaduais de Educação Básica (`Censo Escolar + IDEB`, ~181 mil escolas; baixar por UF via `estudante-br update-data --catalog escolas --uf <UF>`).

@@ -366,7 +366,12 @@ def test_bump_normative_2027_helper_isolated(tmp_path: Path) -> None:
     from estudante_br.core.params import EstudanteParams
 
     src_toml = _REPO_ROOT / "src" / "estudante_br" / "data" / "2027-01.toml"
-    shutil.copy2(src_toml, tmp_path / "2027-01.toml")
+    tmp_toml = tmp_path / "2027-01.toml"
+    shutil.copy2(src_toml, tmp_toml)
+    tmp_toml.write_text(
+        tmp_toml.read_text(encoding="utf-8").replace("provisional = false", "provisional = true"),
+        encoding="utf-8",
+    )
 
     dry = bump_normative_toml(
         "1750.00",
@@ -375,28 +380,32 @@ def test_bump_normative_2027_helper_isolated(tmp_path: Path) -> None:
         dry_run=True,
     )
     assert dry["dry_run"] == "True"
-    assert (
-        tomllib.loads((tmp_path / "2027-01.toml").read_text(encoding="utf-8"))["meta"][
-            "provisional"
-        ]
-        is True
-    )
+    assert dry["horario"] == "8.33"
+    assert tomllib.loads(tmp_toml.read_text(encoding="utf-8"))["meta"]["provisional"] is True
 
-    applied = bump_normative_toml(
+    applied_220 = bump_normative_toml(
         "1750.00",
         "Decreto nº 12.999/2026 (DOU 30/12/2026)",
+        divisor_horario=220,
         data_dir=tmp_path,
         dry_run=False,
     )
-    assert applied["mensal"] == "1750.00"
-    assert applied["diario"] == "58.33"
-    assert applied["horario"] == "7.95"
+    assert applied_220["mensal"] == "1750.00"
+    assert applied_220["diario"] == "58.33"
+    assert applied_220["horario"] == "7.95"
 
-    parsed = EstudanteParams.model_validate(
-        tomllib.loads((tmp_path / "2027-01.toml").read_text(encoding="utf-8"))
-    )
+    parsed = EstudanteParams.model_validate(tomllib.loads(tmp_toml.read_text(encoding="utf-8")))
     assert parsed.meta.provisional is False
     assert parsed.salario_minimo.mensal == Decimal("1750.00")
     assert parsed.salario_minimo.diario == Decimal("58.33")
     assert parsed.salario_minimo.horario == Decimal("7.95")
     assert "12.999/2026" in parsed.meta.base_legal_sm
+
+    overridden = bump_normative_toml(
+        "1743.00",
+        "Decreto nº 13.219/2026",
+        horario_override="8.72",
+        data_dir=tmp_path,
+        dry_run=True,
+    )
+    assert overridden["horario"] == "8.72"

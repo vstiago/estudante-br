@@ -109,7 +109,7 @@ Expõe **36 ferramentas `read_only` Zero-PII** (`simular_sisu_multi_enem`, `clas
 - **Zero-Copyright no Core (LDA / Lei nº 9.610/1998):** o wheel PyPI e o repositório principal não embarcam questões nem imagens de terceiros; bancos públicos compatíveis podem ser compilados externamente via [`etl/packs/`](etl/packs/compile_pack.py) em pacotes `.estudante-pack.json.gz` validados por SHA-256 e audiodescrição WCAG (`docs/PACK_SPEC.md`).
 - **Catálogos Compactos & *Shards* por UF (`gzip` + *string interning*):** o catálogo SISU enriquecido com e-MEC/INEP (`6.863` ofertas, `437 KB`) e o catálogo Técnico/CNCT (`17.461` ofertas, `269 KB`) vêm embutidos no wheel PyPI e descomprimidos nativamente via `DecompressionStream` (sem DuckDB-Wasm); já as `181.065` escolas de educação básica (Censo 2024 + IDEB 2025) ficam em **27 *shards* estaduais** publicados separadamente na release `data-escolas-2025` e baixados sob demanda via SHA-256.
 - **Separação ETL vs. Core CI:** `duckdb` e `openpyxl` ficam isolados no extra `[etl]` e nos workflows `.github/workflows/etl-sisu-snapshot.yml` e `.github/workflows/etl-catalogs.yml`; a instalação padrão roda apenas com `pydantic`, `mcp` e `click`.
-- **Competências Versionadas em TOML:** tabelas `2026-12.toml` (vigente) e `2027-01.toml` (provisória) compartilhadas por `scripts/export_web_params.py` com o PWA.
+- **Competências Versionadas em TOML:** tabelas `2026-12.toml` (vigente) e `2027-01.toml` (definitiva a partir de 01/01/2027 — Decreto nº 13.219/2026) compartilhadas por `scripts/export_web_params.py` com o PWA.
 
 ---
 

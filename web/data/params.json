@@ -1898,10 +1898,10 @@
         "id_jovem_teto_renda_familiar_sm": "2.0"
       },
       "meta": {
-        "base_legal_sm": "Projeção MPO (12/12/2026) — aguardando Decreto Presidencial no DOU",
+        "base_legal_sm": "Decreto nº 13.219, de 23 de dezembro de 2026 (DOU — EC nº 141/2026; valor-hora R$ 8,30 no divisor 210 a partir de 01/01/2027 e R$ 8,72 no divisor 200 a partir de 16/12/2027)",
         "competencia": "2027-01",
-        "nota_provisoria": "Salário mínimo de R$ 1.743,00 é provisório até publicação do Decreto Presidencial no DOU; sincronizar com vstiago/direitos-br.",
-        "provisional": true,
+        "nota_provisoria": "",
+        "provisional": false,
         "vigencia_inicio": "2027-01-01"
       },
       "pe_de_meia_licenciaturas": {
@@ -1928,7 +1928,7 @@
       },
       "salario_minimo": {
         "diario": "58.10",
-        "horario": "7.92",
+        "horario": "8.30",
         "mensal": "1743.00"
       },
       "tecnico": {
