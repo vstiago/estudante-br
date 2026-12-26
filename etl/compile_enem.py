@@ -12,13 +12,20 @@ Gera artefatos determinísticos, Zero-PII e Zero-Copyright sem depender de
 
 from __future__ import annotations
 
+import argparse
 import csv
+import gzip
+import hashlib
 import json
+import math
+import sys
+from array import array
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from etl.schema import parse_int
+from etl.schema import parse_int, write_manifest
 
 ENEM_SCHEMA_VERSION = "1.0"
 AREAS: tuple[str, ...] = ("LC", "CH", "CN", "MT")
@@ -491,6 +498,1465 @@ def score_valid_hits(
     return hits
 
 
+# ---------------------------------------------------------------------------
+# Histogramas inteiros exatos (array('I')) e utilitários de faixa/quantil
+# ---------------------------------------------------------------------------
+
+
+def _new_score_hist() -> array[int]:
+    return array("I", [0] * (SCORE_HIST_MAX_BIN + 1))
+
+
+def parse_enem_score_tenths(raw: str) -> int | None:
+    """Converte nota ENEM (0.0..1000.0) em décimos inteiros (0..10000)."""
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        val = float(text.replace(",", "."))
+    except ValueError:
+        return None
+    if math.isnan(val) or math.isinf(val) or val < 0.0 or val > 1000.0:
+        return None
+    tenths = round(val * SCORE_HIST_SCALE)
+    if tenths < 0 or tenths > SCORE_HIST_MAX_BIN:
+        return None
+    return tenths
+
+
+def score_band_index(score_tenths: int) -> int:
+    """Índice da faixa ``<500, 500-600, 600-700, 700-800, 800+``."""
+    if score_tenths < 5000:
+        return 0
+    if score_tenths < 6000:
+        return 1
+    if score_tenths < 7000:
+        return 2
+    if score_tenths < 8000:
+        return 3
+    return 4
+
+
+def score_band(score_tenths: int) -> str:
+    """Rótulo textual da faixa de nota ENEM."""
+    return SCORE_BANDS[score_band_index(score_tenths)]
+
+
+def _hist_value_at_rank(hist: array[int], rank: int) -> int:
+    """Valor do bin na ordem estatística 0-indexada ``rank``."""
+    acc = 0
+    for score_bin, count in enumerate(hist):
+        if count:
+            acc += count
+            if acc > rank:
+                return score_bin
+    return SCORE_HIST_MAX_BIN
+
+
+def histogram_min_max(
+    hist: array[int],
+    *,
+    scale: float = float(SCORE_HIST_SCALE),
+) -> tuple[float, float] | None:
+    """Retorna ``(min, max)`` exatos do histograma ou ``None`` se vazio."""
+    min_bin: int | None = None
+    max_bin: int | None = None
+    for score_bin, count in enumerate(hist):
+        if count:
+            if min_bin is None:
+                min_bin = score_bin
+            max_bin = score_bin
+    if min_bin is None or max_bin is None:
+        return None
+    return (round(min_bin / scale, 1), round(max_bin / scale, 1))
+
+
+def histogram_quantile(
+    hist: array[int],
+    total: int,
+    q: float,
+    *,
+    scale: float = float(SCORE_HIST_SCALE),
+) -> float | None:
+    """Quantil exato por interpolação linear em histograma inteiro (0 <= q <= 1)."""
+    if total <= 0:
+        return None
+    if q <= 0.0:
+        mm = histogram_min_max(hist, scale=scale)
+        return mm[0] if mm is not None else None
+    if q >= 1.0:
+        mm = histogram_min_max(hist, scale=scale)
+        return mm[1] if mm is not None else None
+    pos = q * (total - 1)
+    lo = math.floor(pos)
+    hi = math.ceil(pos)
+    v_lo = _hist_value_at_rank(hist, lo)
+    if lo == hi:
+        return round(v_lo / scale, 1)
+    v_hi = _hist_value_at_rank(hist, hi)
+    interp = v_lo + (v_hi - v_lo) * (pos - lo)
+    return round(interp / scale, 1)
+
+
+def histogram_quantiles_batch(
+    hist: array[int],
+    total: int,
+    quantiles: Iterable[float],
+    *,
+    scale: float = float(SCORE_HIST_SCALE),
+) -> list[float]:
+    """Calcula vários quantis em **uma única varredura** do histograma."""
+    if total <= 0:
+        return []
+    q_list = list(quantiles)
+    if not q_list:
+        return []
+    order = sorted(range(len(q_list)), key=lambda i: q_list[i])
+    targets: list[tuple[int, int, float]] = []
+    for orig_idx in order:
+        q = min(1.0, max(0.0, q_list[orig_idx]))
+        pos = q * (total - 1)
+        targets.append((orig_idx, math.floor(pos), pos))
+
+    # Mapeia cada rank inteiro necessário -> valor bin em uma única passagem.
+    needed_ranks = sorted({r for _, lo, pos in targets for r in (lo, math.ceil(pos))})
+    rank_vals: dict[int, int] = {}
+    t_idx = 0
+    acc = 0
+    n_ranks = len(needed_ranks)
+    for score_bin, count in enumerate(hist):
+        if count == 0:
+            continue
+        acc += count
+        while t_idx < n_ranks and acc > needed_ranks[t_idx]:
+            rank_vals[needed_ranks[t_idx]] = score_bin
+            t_idx += 1
+        if t_idx >= n_ranks:
+            break
+
+    out = [0.0] * len(q_list)
+    for orig_idx, lo, pos in targets:
+        hi = math.ceil(pos)
+        v_lo = rank_vals[lo]
+        if lo == hi:
+            out[orig_idx] = round(v_lo / scale, 1)
+        else:
+            v_hi = rank_vals[hi]
+            out[orig_idx] = round((v_lo + (v_hi - v_lo) * (pos - lo)) / scale, 1)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Acumulador em streaming (single pass, Zero-PII)
+# ---------------------------------------------------------------------------
+
+
+PERCENTILE_METRICS: tuple[str, ...] = ("LC", "CH", "CN", "MT", "RED", "MEDIA_5")
+REDACAO_STATUS_LABELS: dict[str, str] = {
+    "1": "Sem problemas",
+    "2": "Anulada",
+    "3": "Cópia texto motivador",
+    "4": "Em branco",
+    "6": "Fuga ao tema",
+    "7": "Não atendimento ao tipo textual",
+    "8": "Texto insuficiente",
+    "9": "Parte desconectada",
+    "ausente": "Ausente/sem status",
+}
+REDACAO_BAND_LABELS: tuple[str, ...] = ("<500", "500-600", "600-700", "700-800", "800+")
+
+
+@dataclass
+class _ItemBandStats:
+    """Contagens exatas de marcações ``A, B, C, D, E, ., *`` por faixa de nota."""
+
+    counts: list[list[int]] = field(default_factory=lambda: [[0] * 7 for _ in SCORE_BANDS])
+
+    def add(self, band_idx: int, char: str) -> None:
+        m_idx = MARK_CHAR_INDEX.get(char)
+        if m_idx is not None:
+            self.counts[band_idx][m_idx] += 1
+
+
+@dataclass
+class _LanguageStats:
+    """Acumulador comparativo Inglês (0) vs Espanhol (1) em LC."""
+
+    n: int = 0
+    score_sum_tenths: int = 0
+    hits_sum: int = 0
+    score_hist: array[int] = field(default_factory=_new_score_hist)
+    hits_hist: list[int] = field(default_factory=lambda: [0] * (AREA_NUM_ITEMS + 1))
+
+
+@dataclass
+class _RedacaoStats:
+    """Estatísticas agregadas de Redação (C1-C5, status, AV1..AV4)."""
+
+    has_av_columns: bool = False
+    total_rows: int = 0
+    status_counts: dict[str, int] = field(default_factory=dict)
+    valid_n: int = 0
+    total_sum: int = 0
+    comp_sums: list[int] = field(default_factory=lambda: [0] * 5)
+    comp_bins: list[list[int]] = field(
+        default_factory=lambda: [[0] * REDACAO_COMP_BINS for _ in range(5)]
+    )
+    band_n: list[int] = field(default_factory=lambda: [0] * len(REDACAO_BAND_LABELS))
+    band_comp_sums: list[list[int]] = field(
+        default_factory=lambda: [[0] * 5 for _ in REDACAO_BAND_LABELS]
+    )
+    av_evaluated_n: int = 0
+    av3_n: int = 0
+    av4_n: int = 0
+    av1_sum: int = 0
+    av1_n: int = 0
+    av2_sum: int = 0
+    av2_n: int = 0
+    av3_sum: int = 0
+    av4_sum: int = 0
+    div_total_n: int = 0
+    div_status_n: int = 0
+    div_comp_n: list[int] = field(default_factory=lambda: [0] * 5)
+
+
+class YearAccumulator:
+    """Acumula estatísticas ENEM de uma edição em memória mínima."""
+
+    def __init__(
+        self,
+        year: int,
+        itens_map: ItensProvaMap,
+        *,
+        enabled: frozenset[str],
+    ) -> None:
+        self.year = year
+        self.itens_map = itens_map
+        self.enabled = enabled
+        self.alignment = AlignmentReport(year=year)
+        self.rows_processed = 0
+
+        self.want_curves = "curves" in enabled
+        self.want_percentiles = "percentiles" in enabled
+        self.want_items = "items" in enabled or "skills" in enabled
+        self.want_skills = "skills" in enabled
+        self.want_redacao = "redacao" in enabled
+
+        # curves: (area, acertos) -> hist
+        self.curve_hists: dict[tuple[str, int], array[int]] = {}
+        self.curve_counts: dict[tuple[str, int], int] = {}
+
+        # percentiles: (metric, scope) -> hist (scope = "BR" ou UF)
+        self.pct_hists: dict[tuple[str, str], array[int]] = {}
+        self.pct_counts: dict[tuple[str, str], int] = {}
+
+        # items: (area, co_item) -> _ItemBandStats + metadados canônicos
+        self.item_stats: dict[tuple[str, int], _ItemBandStats] = {}
+        self.item_meta: dict[tuple[str, int], ItemMeta] = {}
+
+        # fatigue: area -> 3 blocos [n, dot, star]
+        self.fatigue: dict[str, list[list[int]]] = {
+            area: [[0, 0, 0] for _ in FATIGUE_BLOCKS] for area in AREAS
+        }
+
+        # LC comparativo Inglês ("0") vs Espanhol ("1")
+        self.lc_lang: dict[str, _LanguageStats] = {
+            "0": _LanguageStats(),
+            "1": _LanguageStats(),
+        }
+
+        # Redação
+        self.redacao = _RedacaoStats()
+
+    def _add_curve(self, area: str, hits: int, score_tenths: int) -> None:
+        key = (area, hits)
+        hist = self.curve_hists.get(key)
+        if hist is None:
+            hist = _new_score_hist()
+            self.curve_hists[key] = hist
+            self.curve_counts[key] = 0
+        hist[score_tenths] += 1
+        self.curve_counts[key] += 1
+
+    def _add_pct(self, metric: str, scope: str, score_tenths: int) -> None:
+        key = (metric, scope)
+        hist = self.pct_hists.get(key)
+        if hist is None:
+            hist = _new_score_hist()
+            self.pct_hists[key] = hist
+            self.pct_counts[key] = 0
+        hist[score_tenths] += 1
+        self.pct_counts[key] += 1
+
+    def _add_item_mark(self, meta: ItemMeta, band_idx: int, mark: str) -> None:
+        key = (meta.area, meta.co_item)
+        stats = self.item_stats.get(key)
+        if stats is None:
+            stats = _ItemBandStats()
+            self.item_stats[key] = stats
+            self.item_meta[key] = meta
+        stats.add(band_idx, mark)
+
+
+def _col_index(headers: list[str], name: str) -> int:
+    try:
+        return headers.index(name)
+    except ValueError:
+        return -1
+
+
+def _parse_comp_bin(raw: str) -> tuple[int, int] | None:
+    """Converte nota de competência (0..200, passo 20) em ``(nota_int, bin_0_10)``."""
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        val = round(float(text.replace(",", ".")))
+    except ValueError:
+        return None
+    if val < 0 or val > 200:
+        return None
+    b = min(REDACAO_COMP_BINS - 1, max(0, round(val / 20)))
+    return (val, b)
+
+
+def _parse_redacao_total_int(raw: str) -> int | None:
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        val = round(float(text.replace(",", ".")))
+    except ValueError:
+        return None
+    if val < 0 or val > 1000:
+        return None
+    return val
+
+
+def _process_redacao_row(
+    acc: YearAccumulator,
+    row: list[str],
+    idx_map: dict[str, int],
+) -> None:
+    rd = acc.redacao
+    rd.total_rows += 1
+    st_idx = idx_map["TP_STATUS_REDACAO"]
+    st_raw = row[st_idx].strip() if 0 <= st_idx < len(row) else ""
+    st_key = st_raw if st_raw else "ausente"
+    rd.status_counts[st_key] = rd.status_counts.get(st_key, 0) + 1
+
+    if st_raw == "1":
+        tot_idx = idx_map["NU_NOTA_REDACAO"]
+        tot = _parse_redacao_total_int(row[tot_idx]) if 0 <= tot_idx < len(row) else None
+        if tot is not None:
+            rd.valid_n += 1
+            rd.total_sum += tot
+            comp_vals: list[int] = []
+            for c_i in range(5):
+                ci_idx = idx_map[f"NU_NOTA_COMP{c_i + 1}"]
+                parsed = _parse_comp_bin(row[ci_idx]) if 0 <= ci_idx < len(row) else None
+                if parsed is not None:
+                    val, b = parsed
+                    rd.comp_sums[c_i] += val
+                    rd.comp_bins[c_i][b] += 1
+                    comp_vals.append(val)
+                else:
+                    comp_vals.append(-1)
+            if tot > 0:
+                b_idx = score_band_index(tot * SCORE_HIST_SCALE)
+                rd.band_n[b_idx] += 1
+                for c_i, cv in enumerate(comp_vals):
+                    if cv >= 0:
+                        rd.band_comp_sums[b_idx][c_i] += cv
+
+    if not rd.has_av_columns:
+        return
+
+    av1_s_idx = idx_map["TP_STATUS_REDACAO_AV1"]
+    av2_s_idx = idx_map["TP_STATUS_REDACAO_AV2"]
+    av3_s_idx = idx_map["TP_STATUS_REDACAO_AV3"]
+    av4_s_idx = idx_map["TP_STATUS_REDACAO_AV4"]
+    av1_s = row[av1_s_idx].strip() if 0 <= av1_s_idx < len(row) else ""
+    av2_s = row[av2_s_idx].strip() if 0 <= av2_s_idx < len(row) else ""
+    av3_s = row[av3_s_idx].strip() if 0 <= av3_s_idx < len(row) else ""
+    av4_s = row[av4_s_idx].strip() if 0 <= av4_s_idx < len(row) else ""
+
+    if not av1_s and not av2_s:
+        return
+    rd.av_evaluated_n += 1
+    if av1_s and av2_s and av1_s != av2_s:
+        rd.div_status_n += 1
+
+    av1_n_idx = idx_map["NU_NOTA_AV1"]
+    av2_n_idx = idx_map["NU_NOTA_AV2"]
+    av3_n_idx = idx_map["NU_NOTA_AV3"]
+    av4_n_idx = idx_map["NU_NOTA_AV4"]
+    av1_val = _parse_redacao_total_int(row[av1_n_idx]) if 0 <= av1_n_idx < len(row) else None
+    av2_val = _parse_redacao_total_int(row[av2_n_idx]) if 0 <= av2_n_idx < len(row) else None
+    av3_val = _parse_redacao_total_int(row[av3_n_idx]) if 0 <= av3_n_idx < len(row) else None
+    av4_val = _parse_redacao_total_int(row[av4_n_idx]) if 0 <= av4_n_idx < len(row) else None
+
+    if av1_val is not None:
+        rd.av1_n += 1
+        rd.av1_sum += av1_val
+    if av2_val is not None:
+        rd.av2_n += 1
+        rd.av2_sum += av2_val
+    if av1_val is not None and av2_val is not None and abs(av1_val - av2_val) > 100:
+        rd.div_total_n += 1
+
+    for c_i in range(5):
+        c1_idx = idx_map[f"NU_NOTA_COMP{c_i + 1}_AV1"]
+        c2_idx = idx_map[f"NU_NOTA_COMP{c_i + 1}_AV2"]
+        c1 = _parse_comp_bin(row[c1_idx]) if 0 <= c1_idx < len(row) else None
+        c2 = _parse_comp_bin(row[c2_idx]) if 0 <= c2_idx < len(row) else None
+        if c1 is not None and c2 is not None and abs(c1[0] - c2[0]) > 80:
+            rd.div_comp_n[c_i] += 1
+
+    if av3_s or av3_val is not None:
+        rd.av3_n += 1
+        if av3_val is not None:
+            rd.av3_sum += av3_val
+    if av4_s or av4_val is not None:
+        rd.av4_n += 1
+        if av4_val is not None:
+            rd.av4_sum += av4_val
+
+
+def stream_year_results(
+    year_files: YearInputFiles,
+    *,
+    enabled: frozenset[str],
+    sample_limit: int = 0,
+    strict_alignment: bool = True,
+    known_mismatches: frozenset[KnownMismatchKey] = frozenset(),
+    skip_data: bool = False,
+) -> YearAccumulator:
+    """Executa passagem única em streaming sobre ``MICRODADOS_2023`` ou ``RESULTADOS_2024+``."""
+    itens_map = load_itens_prova(year_files.itens_prova_path)
+    effective_enabled = frozenset() if skip_data else enabled
+    acc = YearAccumulator(year_files.year, itens_map, enabled=effective_enabled)
+
+    with year_files.results_path.open("r", encoding="latin-1", newline="") as fh:
+        reader = csv.reader(fh, delimiter=";")
+        headers = [h.strip() for h in next(reader, [])]
+        if not headers:
+            raise ValueError(f"Arquivo vazio ou sem cabeçalho: {year_files.results_path}")
+
+        col_names = [
+            "SG_UF_PROVA",
+            "TP_LINGUA",
+            "TP_STATUS_REDACAO",
+            "NU_NOTA_REDACAO",
+            "NU_NOTA_COMP1",
+            "NU_NOTA_COMP2",
+            "NU_NOTA_COMP3",
+            "NU_NOTA_COMP4",
+            "NU_NOTA_COMP5",
+            "TP_STATUS_REDACAO_AV1",
+            "TP_STATUS_REDACAO_AV2",
+            "TP_STATUS_REDACAO_AV3",
+            "TP_STATUS_REDACAO_AV4",
+            "NU_NOTA_AV1",
+            "NU_NOTA_AV2",
+            "NU_NOTA_AV3",
+            "NU_NOTA_AV4",
+            *[f"NU_NOTA_COMP{i}_AV1" for i in range(1, 6)],
+            *[f"NU_NOTA_COMP{i}_AV2" for i in range(1, 6)],
+        ]
+        for area in AREAS:
+            col_names.extend(
+                [
+                    f"TP_PRESENCA_{area}",
+                    f"CO_PROVA_{area}",
+                    f"NU_NOTA_{area}",
+                    f"TX_RESPOSTAS_{area}",
+                    f"TX_GABARITO_{area}",
+                ]
+            )
+        idx_map = {name: _col_index(headers, name) for name in col_names}
+        acc.redacao.has_av_columns = (
+            idx_map["TP_STATUS_REDACAO_AV3"] >= 0 and idx_map["NU_NOTA_AV3"] >= 0
+        )
+
+        uf_idx = idx_map["SG_UF_PROVA"]
+        ling_idx = idx_map["TP_LINGUA"]
+        red_st_idx = idx_map["TP_STATUS_REDACAO"]
+        red_nota_idx = idx_map["NU_NOTA_REDACAO"]
+        area_idx = [
+            (
+                area,
+                idx_map[f"TP_PRESENCA_{area}"],
+                idx_map[f"CO_PROVA_{area}"],
+                idx_map[f"NU_NOTA_{area}"],
+                idx_map[f"TX_RESPOSTAS_{area}"],
+                idx_map[f"TX_GABARITO_{area}"],
+            )
+            for area in AREAS
+        ]
+
+        for row in reader:
+            if sample_limit > 0 and acc.rows_processed >= sample_limit:
+                break
+            acc.rows_processed += 1
+
+            uf = row[uf_idx].strip().upper() if 0 <= uf_idx < len(row) else ""
+            has_uf = uf in UFS_BR_SET
+            tp_lingua = row[ling_idx].strip() if 0 <= ling_idx < len(row) else ""
+
+            area_scores_ok: dict[str, int] = {}
+
+            for area, pres_i, cp_i, nota_i, resp_i, gab_i in area_idx:
+                pres = row[pres_i].strip() if 0 <= pres_i < len(row) else ""
+                if pres != "1":
+                    continue
+                co_prova = row[cp_i].strip() if 0 <= cp_i < len(row) else ""
+                gab_raw = row[gab_i].strip().upper() if 0 <= gab_i < len(row) else ""
+                resp = row[resp_i].strip().upper() if 0 <= resp_i < len(row) else ""
+                score_t = parse_enem_score_tenths(row[nota_i]) if 0 <= nota_i < len(row) else None
+
+                prova_items = itens_map.get((area, co_prova)) if co_prova else None
+                gab45 = ""
+                if gab_raw:
+                    try:
+                        gab45 = trim_lc_gabarito(gab_raw, tp_lingua) if area == "LC" else gab_raw
+                    except ValueError:
+                        acc.alignment.real_mismatches += 1
+                        if len(acc.alignment.samples) < 20:
+                            acc.alignment.samples.append(
+                                {
+                                    "year": acc.year,
+                                    "area": area,
+                                    "co_prova": co_prova,
+                                    "reason": "trim_lc_error",
+                                }
+                            )
+                        continue
+                    check_row_alignment(
+                        report=acc.alignment,
+                        area=area,
+                        co_prova=co_prova,
+                        gab45=gab45,
+                        tp_lingua=tp_lingua,
+                        prova_items=prova_items,
+                        known_mismatches=known_mismatches,
+                    )
+
+                if skip_data or score_t is None:
+                    continue
+
+                area_scores_ok[area] = score_t
+
+                if acc.want_percentiles:
+                    acc._add_pct(area, "BR", score_t)
+                    if has_uf:
+                        acc._add_pct(area, uf, score_t)
+
+                if not (
+                    prova_items and len(resp) == AREA_NUM_ITEMS and len(gab45) == AREA_NUM_ITEMS
+                ):
+                    continue
+
+                hits = 0
+                band_idx = score_band_index(score_t)
+                fat_blocks = acc.fatigue[area]
+                for rel_idx in range(AREA_NUM_ITEMS):
+                    mark = resp[rel_idx]
+                    gg = gab45[rel_idx]
+                    meta = prova_items.get(item_lookup_key(area, rel_idx, tp_lingua))
+                    if acc.want_skills:
+                        b_i = 0 if rel_idx < 15 else (1 if rel_idx < 30 else 2)
+                        blk = fat_blocks[b_i]
+                        blk[0] += 1
+                        if mark == ".":
+                            blk[1] += 1
+                        elif mark == "*":
+                            blk[2] += 1
+                    if meta is None:
+                        continue
+                    if acc.want_items:
+                        acc._add_item_mark(meta, band_idx, mark)
+                    if is_item_annulled(meta.in_item_aban, meta.tx_gabarito, gg):
+                        continue
+                    if mark == gg:
+                        hits += 1
+
+                if acc.want_curves:
+                    acc._add_curve(area, hits, score_t)
+
+                if acc.want_skills and area == "LC" and tp_lingua in acc.lc_lang:
+                    lang_st = acc.lc_lang[tp_lingua]
+                    lang_st.n += 1
+                    lang_st.score_sum_tenths += score_t
+                    lang_st.hits_sum += hits
+                    lang_st.score_hist[score_t] += 1
+                    lang_st.hits_hist[hits] += 1
+
+            if skip_data:
+                continue
+
+            if acc.want_redacao:
+                _process_redacao_row(acc, row, idx_map)
+
+            if acc.want_percentiles:
+                red_st = row[red_st_idx].strip() if 0 <= red_st_idx < len(row) else ""
+                red_t = (
+                    parse_enem_score_tenths(row[red_nota_idx])
+                    if red_st == "1" and 0 <= red_nota_idx < len(row)
+                    else None
+                )
+                if red_t is not None:
+                    acc._add_pct("RED", "BR", red_t)
+                    if has_uf:
+                        acc._add_pct("RED", uf, red_t)
+                    if len(area_scores_ok) == 4:
+                        media_t = round((sum(area_scores_ok.values()) + red_t) / 5.0)
+                        acc._add_pct("MEDIA_5", "BR", media_t)
+                        if has_uf:
+                            acc._add_pct("MEDIA_5", uf, media_t)
+
+    assert_alignment(acc.alignment, strict=strict_alignment)
+    return acc
+
+
+# ---------------------------------------------------------------------------
+# Construtores determinísticos de artefatos (Zero-PII & Zero-Copyright)
+# ---------------------------------------------------------------------------
+
+
+def _round_opt(val: float | None, digits: int = 5) -> float | None:
+    return round(val, digits) if val is not None else None
+
+
+def _pct(num: int, den: int, digits: int = 4) -> float | None:
+    if den <= 0:
+        return None
+    return round((num / den) * 100.0, digits)
+
+
+def build_tri_curves_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
+    """Constrói curvas exatas ``(ano, area, acertos) -> n, min, p10..p90, max``."""
+    faixas: list[dict[str, Any]] = []
+    agg_hists: dict[tuple[str, int], array[int]] = {}
+    agg_counts: dict[tuple[str, int], int] = {}
+
+    for acc in sorted(accs, key=lambda a: a.year):
+        for area in AREAS:
+            for hits in range(AREA_NUM_ITEMS + 1):
+                key = (area, hits)
+                n = acc.curve_counts.get(key, 0)
+                if n <= 0:
+                    continue
+                hist = acc.curve_hists[key]
+                mm = histogram_min_max(hist)
+                assert mm is not None
+                qs = histogram_quantiles_batch(hist, n, [q for _, q in TRI_QUANTILES])
+                faixas.append(
+                    {
+                        "ano": acc.year,
+                        "area": area,
+                        "acertos": hits,
+                        "n": n,
+                        "min": mm[0],
+                        "p10": qs[0],
+                        "p25": qs[1],
+                        "p50": qs[2],
+                        "p75": qs[3],
+                        "p90": qs[4],
+                        "max": mm[1],
+                    }
+                )
+                ah = agg_hists.get(key)
+                if ah is None:
+                    ah = _new_score_hist()
+                    agg_hists[key] = ah
+                    agg_counts[key] = 0
+                for b, c in enumerate(hist):
+                    if c:
+                        ah[b] += c
+                agg_counts[key] += n
+
+    pontos: list[dict[str, Any]] = []
+    for hits in range(AREA_NUM_ITEMS + 1):
+        entry: dict[str, Any] = {"acertos": hits}
+        has_any = False
+        for area in AREAS:
+            key = (area, hits)
+            n = agg_counts.get(key, 0)
+            if n > 0:
+                has_any = True
+                ah = agg_hists[key]
+                mm = histogram_min_max(ah)
+                assert mm is not None
+                med = histogram_quantile(ah, n, 0.50)
+                assert med is not None
+                entry[area.lower()] = [f"{mm[0]:.1f}", f"{med:.1f}", f"{mm[1]:.1f}"]
+            else:
+                entry[area.lower()] = ["0.0", "0.0", "0.0"]
+        if has_any or hits == 0:
+            pontos.append(entry)
+
+    years = sorted(a.year for a in accs)
+    ed_ref = f"ENEM {years[0]}-{years[-1]} (INEP)" if len(years) > 1 else f"ENEM {years[0]} (INEP)"
+    return {
+        "meta": {
+            "schema_version": ENEM_SCHEMA_VERSION,
+            "edicoes_referencia": ed_ref,
+            "nota": (
+                "Distribuição estatística real compilada de microdados públicos INEP "
+                "(filtro duplo de itens anulados). A nota TRI oficial depende da coerência "
+                "pedagógica."
+            ),
+        },
+        "pontos": pontos,
+        "faixas": faixas,
+    }
+
+
+def _toml_escape(value: str) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+def render_tri_faixas_toml(payload: dict[str, Any]) -> str:
+    """Serializa curvas TRI em TOML determinístico UTF-8 sem BOM."""
+    meta = payload["meta"]
+    lines: list[str] = [
+        "# Curvas exatas Acertos -> Faixa TRI (ENEM / INEP) — compilado via etl/compile_enem.py",
+        "# Zero-PII: agregados nacionais por (ano, area, acertos).",
+        "",
+        "[meta]",
+        f"schema_version = {_toml_escape(str(meta['schema_version']))}",
+        f"edicoes_referencia = {_toml_escape(str(meta['edicoes_referencia']))}",
+        f"nota = {_toml_escape(str(meta['nota']))}",
+        "",
+    ]
+    for pt in payload["pontos"]:
+        lines.append("[[pontos]]")
+        lines.append(f"acertos = {pt['acertos']}")
+        for area in ("lc", "ch", "cn", "mt"):
+            vals = ", ".join(_toml_escape(str(v)) for v in pt[area])
+            lines.append(f"{area} = [{vals}]")
+        lines.append("")
+
+    for fx in payload["faixas"]:
+        lines.append("[[faixas]]")
+        lines.append(f"ano = {fx['ano']}")
+        lines.append(f"area = {_toml_escape(str(fx['area']))}")
+        lines.append(f"acertos = {fx['acertos']}")
+        lines.append(f"n = {fx['n']}")
+        lines.append(f"min = {fx['min']:.1f}")
+        lines.append(f"p10 = {fx['p10']:.1f}")
+        lines.append(f"p25 = {fx['p25']:.1f}")
+        lines.append(f"p50 = {fx['p50']:.1f}")
+        lines.append(f"p75 = {fx['p75']:.1f}")
+        lines.append(f"p90 = {fx['p90']:.1f}")
+        lines.append(f"max = {fx['max']:.1f}")
+        lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def build_percentiles_payload(
+    accs: list[YearAccumulator],
+    *,
+    min_group_n: int = MIN_AGG_COUNT,
+) -> dict[str, Any]:
+    """Constrói ECDF ``P1..P99, P99.5`` nacional (``BR``) + 27 UFs com corte ``n >= 10``."""
+    qs_norm = [p / 100.0 for p in DEFAULT_PERCENTILES]
+    anos_out: dict[str, Any] = {}
+    for acc in sorted(accs, key=lambda a: a.year):
+        metrics_out: dict[str, Any] = {}
+        for metric in PERCENTILE_METRICS:
+            scopes_out: dict[str, Any] = {}
+            br_key = (metric, "BR")
+            br_n = acc.pct_counts.get(br_key, 0)
+            if br_n > 0:
+                scopes_out["BR"] = {
+                    "n": br_n,
+                    "q": histogram_quantiles_batch(acc.pct_hists[br_key], br_n, qs_norm),
+                }
+            for uf in UFS_BR:
+                uf_key = (metric, uf)
+                uf_n = acc.pct_counts.get(uf_key, 0)
+                if uf_n == 0:
+                    continue
+                if uf_n < min_group_n:
+                    scopes_out[uf] = {"n": None, "suppressed": True, "q": None}
+                else:
+                    scopes_out[uf] = {
+                        "n": uf_n,
+                        "q": histogram_quantiles_batch(acc.pct_hists[uf_key], uf_n, qs_norm),
+                    }
+            metrics_out[metric] = scopes_out
+        anos_out[str(acc.year)] = metrics_out
+
+    return {
+        "schema_version": ENEM_SCHEMA_VERSION,
+        "percentis": [int(p) if p.is_integer() else p for p in DEFAULT_PERCENTILES],
+        "metricas": list(PERCENTILE_METRICS),
+        "min_group_n": min_group_n,
+        "nota_zero_pii": (
+            f"Agregados estaduais com n < {min_group_n} são suprimidos "
+            "(sem contagem exata nem quantis)."
+        ),
+        "anos": anos_out,
+    }
+
+
+def build_items_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
+    """Constrói catálogo Zero-Copyright de itens, cores de caderno, TRI e marcações ``%``."""
+    anos_out: dict[str, Any] = {}
+    for acc in sorted(accs, key=lambda a: a.year):
+        provas = extract_prova_colors(acc.itens_map)
+        itens_list: list[dict[str, Any]] = []
+
+        # Garante inclusão de todos os itens únicos de ITENS_PROVA (mesmo anulados).
+        unique_meta: dict[tuple[str, int], ItemMeta] = dict(acc.item_meta)
+        for (_, _), pos_map in acc.itens_map.items():
+            for meta in pos_map.values():
+                unique_meta.setdefault((meta.area, meta.co_item), meta)
+
+        for (area, co_item), meta in sorted(unique_meta.items()):
+            band_stats = acc.item_stats.get((area, co_item))
+            faixas_pct: dict[str, Any] = {}
+            total_resp = 0
+            if band_stats is not None:
+                for b_i, band_name in enumerate(SCORE_BANDS):
+                    row_c = band_stats.counts[b_i]
+                    band_tot = sum(row_c)
+                    total_resp += band_tot
+                    if band_tot == 0:
+                        continue
+                    faixas_pct[band_name] = {
+                        "n": band_tot,
+                        "pct": {
+                            ch: round((row_c[m_i] / band_tot) * 100.0, 2)
+                            for m_i, ch in enumerate(MARK_CHARS)
+                        },
+                    }
+
+            itens_list.append(
+                {
+                    "area": area,
+                    "co_item": co_item,
+                    "gabarito": meta.tx_gabarito,
+                    "co_habilidade": meta.co_habilidade,
+                    "tp_lingua": meta.tp_lingua or None,
+                    "in_item_aban": meta.in_item_aban,
+                    "motivo_aban": meta.tx_motivo_aban or None,
+                    "a": _round_opt(meta.param_a, 5),
+                    "b": _round_opt(meta.param_b, 5),
+                    "c": _round_opt(meta.param_c, 5),
+                    "n_respostas": total_resp,
+                    "faixas": faixas_pct,
+                }
+            )
+
+        anos_out[str(acc.year)] = {
+            "provas": provas,
+            "itens": itens_list,
+        }
+
+    return {
+        "schema_version": ENEM_SCHEMA_VERSION,
+        "marcas": list(MARK_CHARS),
+        "faixas": list(SCORE_BANDS),
+        "nota_zero_copyright": (
+            "Contém exclusivamente metadados psicométricos públicos INEP "
+            "(parâmetros TRI, gabarito, habilidade e distribuição % de marcações). "
+            "Zero enunciados ou textos de alternativas."
+        ),
+        "anos": anos_out,
+    }
+
+
+def build_skills_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
+    """Constrói mapa de habilidades, curva de fadiga e comparativo Inglês vs. Espanhol."""
+    skill_items_seen: dict[tuple[str, int], set[tuple[int, int]]] = {}
+    skill_years: dict[tuple[str, int], dict[str, int]] = {}
+    skill_params: dict[tuple[str, int], list[tuple[float | None, float | None, float | None]]] = {}
+    skill_band_hits: dict[tuple[str, int], list[list[int]]] = {}  # [band] -> [hits, total]
+
+    fatigue_by_year: dict[str, Any] = {}
+    lc_lang_by_year: dict[str, Any] = {}
+
+    for acc in sorted(accs, key=lambda a: a.year):
+        yr_str = str(acc.year)
+        # Dedup itens válidos por (year, area, co_item)
+        seen_year_items: dict[tuple[str, int], ItemMeta] = {}
+        for (_, _), pos_map in acc.itens_map.items():
+            for meta in pos_map.values():
+                if meta.is_annulled or meta.co_habilidade is None:
+                    continue
+                seen_year_items.setdefault((meta.area, meta.co_item), meta)
+
+        for (area, co_item), meta in sorted(seen_year_items.items()):
+            assert meta.co_habilidade is not None
+            sk = (area, meta.co_habilidade)
+            item_key = (acc.year, co_item)
+            if item_key not in skill_items_seen.setdefault(sk, set()):
+                skill_items_seen[sk].add(item_key)
+                yr_map = skill_years.setdefault(sk, {})
+                yr_map[yr_str] = yr_map.get(yr_str, 0) + 1
+                skill_params.setdefault(sk, []).append((meta.param_a, meta.param_b, meta.param_c))
+
+            band_stats = acc.item_stats.get((area, co_item))
+            gab_idx = MARK_CHAR_INDEX.get(meta.tx_gabarito)
+            if band_stats is None or gab_idx is None:
+                continue
+            bh = skill_band_hits.setdefault(sk, [[0, 0] for _ in SCORE_BANDS])
+            for b_i in range(len(SCORE_BANDS)):
+                row_c = band_stats.counts[b_i]
+                tot = sum(row_c)
+                if tot > 0:
+                    bh[b_i][0] += row_c[gab_idx]
+                    bh[b_i][1] += tot
+
+        fat_yr: dict[str, list[dict[str, Any]]] = {}
+        for area in AREAS:
+            blocks_out: list[dict[str, Any]] = []
+            for b_i, (start, end) in enumerate(FATIGUE_BLOCKS):
+                tot, dot, star = acc.fatigue[area][b_i]
+                blocks_out.append(
+                    {
+                        "bloco": f"{start}-{end}",
+                        "n": tot,
+                        "pct_branco": _pct(dot, tot),
+                        "pct_dupla": _pct(star, tot),
+                    }
+                )
+            fat_yr[area] = blocks_out
+        fatigue_by_year[yr_str] = fat_yr
+
+        # Comparativo Inglês vs Espanhol em LC (parâmetro b médio dos itens de língua)
+        lang_b: dict[str, list[float]] = {"0": [], "1": []}
+        seen_lang_items: set[tuple[str, int]] = set()
+        for (area, _), pos_map in acc.itens_map.items():
+            if area != "LC":
+                continue
+            for meta in pos_map.values():
+                if meta.tp_lingua in lang_b and not meta.is_annulled and meta.param_b is not None:
+                    lk = (meta.tp_lingua, meta.co_item)
+                    if lk not in seen_lang_items:
+                        seen_lang_items.add(lk)
+                        lang_b[meta.tp_lingua].append(meta.param_b)
+
+        lang_out: dict[str, Any] = {}
+        for code, label in (("0", "Inglês"), ("1", "Espanhol")):
+            st = acc.lc_lang[code]
+            b_vals = lang_b[code]
+            p50_score = histogram_quantile(st.score_hist, st.n, 0.50) if st.n > 0 else None
+            p90_score = histogram_quantile(st.score_hist, st.n, 0.90) if st.n > 0 else None
+            lang_out[label] = {
+                "tp_lingua": code,
+                "n": st.n,
+                "media_nota_lc": (
+                    round((st.score_sum_tenths / st.n) / SCORE_HIST_SCALE, 1) if st.n > 0 else None
+                ),
+                "p50_nota_lc": p50_score,
+                "p90_nota_lc": p90_score,
+                "media_acertos": round(st.hits_sum / st.n, 2) if st.n > 0 else None,
+                "param_b_medio_lingua": (round(sum(b_vals) / len(b_vals), 5) if b_vals else None),
+            }
+        lc_lang_by_year[yr_str] = lang_out
+
+    habilidades: list[dict[str, Any]] = []
+    for area, co_hab in sorted(skill_items_seen):
+        params = skill_params[(area, co_hab)]
+        a_vals = [p[0] for p in params if p[0] is not None]
+        b_vals = [p[1] for p in params if p[1] is not None]
+        c_vals = [p[2] for p in params if p[2] is not None]
+        bh = skill_band_hits.get((area, co_hab), [[0, 0] for _ in SCORE_BANDS])
+        taxa_faixa = {
+            SCORE_BANDS[b_i]: _pct(bh[b_i][0], bh[b_i][1], 2)
+            for b_i in range(len(SCORE_BANDS))
+            if bh[b_i][1] > 0
+        }
+        habilidades.append(
+            {
+                "area": area,
+                "co_habilidade": co_hab,
+                "frequencia_total": len(skill_items_seen[(area, co_hab)]),
+                "frequencia_por_ano": dict(sorted(skill_years[(area, co_hab)].items())),
+                "a_medio": round(sum(a_vals) / len(a_vals), 5) if a_vals else None,
+                "b_medio": round(sum(b_vals) / len(b_vals), 5) if b_vals else None,
+                "c_medio": round(sum(c_vals) / len(c_vals), 5) if c_vals else None,
+                "taxa_acerto_por_faixa": taxa_faixa,
+            }
+        )
+
+    return {
+        "schema_version": ENEM_SCHEMA_VERSION,
+        "anos": [a.year for a in sorted(accs, key=lambda a: a.year)],
+        "habilidades": habilidades,
+        "fadiga_por_ano": fatigue_by_year,
+        "comparativo_lingua_lc": {
+            "nota_metodologica": (
+                "Diferenças de nota e acerto entre Inglês e Espanhol refletem viés de "
+                "autosseleção (perfil socioeconômico e escolar), e não vantagem causal da "
+                "língua na escala TRI."
+            ),
+            "por_ano": lc_lang_by_year,
+        },
+    }
+
+
+def build_redacao_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
+    """Constrói estatísticas de Redação (foco 2025: AV3, AV4, C1-C5, gargalos e status)."""
+    sorted_accs = sorted(accs, key=lambda a: a.year)
+    primary = next((a for a in reversed(sorted_accs) if a.redacao.has_av_columns), sorted_accs[-1])
+    rd = primary.redacao
+
+    status_out: dict[str, dict[str, Any]] = {}
+    for code, count in sorted(rd.status_counts.items()):
+        status_out[code] = {
+            "descricao": REDACAO_STATUS_LABELS.get(code, f"Status {code}"),
+            "n": count,
+            "pct": _pct(count, rd.total_rows, 4) or 0.0,
+        }
+
+    competencias_out: dict[str, dict[str, Any]] = {}
+    for c_i in range(5):
+        bins = rd.comp_bins[c_i]
+        tot_c = sum(bins)
+        mean_c = round(rd.comp_sums[c_i] / tot_c, 2) if tot_c > 0 else 0.0
+        competencias_out[f"C{c_i + 1}"] = {
+            "media": mean_c,
+            "pct_200": _pct(bins[-1], tot_c, 4) or 0.0,
+            "pct_0": _pct(bins[0], tot_c, 4) or 0.0,
+            "div_av1_av2_n": rd.div_comp_n[c_i] if rd.has_av_columns else 0,
+            "div_av1_av2_pct": (
+                _pct(rd.div_comp_n[c_i], rd.av_evaluated_n, 4) or 0.0 if rd.has_av_columns else 0.0
+            ),
+            "distribuicao_0_200": list(bins),
+        }
+
+    gargalos_out: list[dict[str, Any]] = []
+    for b_i, label in enumerate(REDACAO_BAND_LABELS):
+        bn = rd.band_n[b_i]
+        if bn <= 0:
+            continue
+        medias = {f"C{c_i + 1}": round(rd.band_comp_sums[b_i][c_i] / bn, 2) for c_i in range(5)}
+        gargalo = min(medias, key=lambda k: medias[k])
+        gargalos_out.append(
+            {
+                "faixa": label,
+                "n": bn,
+                "gargalo": gargalo,
+                "medias": medias,
+            }
+        )
+
+    avaliadores_out: dict[str, Any] = {
+        "disponivel": rd.has_av_columns,
+        "avaliadas_n": rd.av_evaluated_n,
+        "av3_n": rd.av3_n,
+        "av3_pct": _pct(rd.av3_n, rd.av_evaluated_n, 4) or 0.0,
+        "av4_n": rd.av4_n,
+        "av4_pct": _pct(rd.av4_n, rd.av_evaluated_n, 4) or 0.0,
+        "div_total_gt_100_n": rd.div_total_n,
+        "div_total_gt_100_pct": _pct(rd.div_total_n, rd.av_evaluated_n, 4) or 0.0,
+        "div_status_n": rd.div_status_n,
+        "div_status_pct": _pct(rd.div_status_n, rd.av_evaluated_n, 4) or 0.0,
+        "media_av1": round(rd.av1_sum / rd.av1_n, 2) if rd.av1_n > 0 else 0.0,
+        "media_av2": round(rd.av2_sum / rd.av2_n, 2) if rd.av2_n > 0 else 0.0,
+        "media_av3": round(rd.av3_sum / rd.av3_n, 2) if rd.av3_n > 0 else 0.0,
+        "media_av4": round(rd.av4_sum / rd.av4_n, 2) if rd.av4_n > 0 else 0.0,
+    }
+
+    return {
+        "meta": {
+            "schema_version": ENEM_SCHEMA_VERSION,
+            "ano_referencia": primary.year,
+            "total_registros": rd.total_rows,
+            "redacoes_validas_n": rd.valid_n,
+            "media_geral": round(rd.total_sum / rd.valid_n, 2) if rd.valid_n > 0 else 0.0,
+            "nota_zero_pii": (
+                "Estatísticas agregadas de Redação (INEP). Zero textos ou identificadores."
+            ),
+        },
+        "avaliadores": avaliadores_out,
+        "status": status_out,
+        "competencias": competencias_out,
+        "gargalos_por_faixa": gargalos_out,
+    }
+
+
+def render_redacao_toml(payload: dict[str, Any]) -> str:
+    """Serializa estatísticas de Redação em TOML determinístico UTF-8 sem BOM."""
+    meta = payload["meta"]
+    av = payload["avaliadores"]
+    lines: list[str] = [
+        "# Estatísticas agregadas de Redação ENEM (compilado via etl/compile_enem.py)",
+        "",
+        "[meta]",
+        f"schema_version = {_toml_escape(str(meta['schema_version']))}",
+        f"ano_referencia = {meta['ano_referencia']}",
+        f"total_registros = {meta['total_registros']}",
+        f"redacoes_validas_n = {meta['redacoes_validas_n']}",
+        f"media_geral = {meta['media_geral']:.2f}",
+        f"nota_zero_pii = {_toml_escape(str(meta['nota_zero_pii']))}",
+        "",
+        "[avaliadores]",
+        f"disponivel = {'true' if av['disponivel'] else 'false'}",
+        f"avaliadas_n = {av['avaliadas_n']}",
+        f"av3_n = {av['av3_n']}",
+        f"av3_pct = {av['av3_pct']:.4f}",
+        f"av4_n = {av['av4_n']}",
+        f"av4_pct = {av['av4_pct']:.4f}",
+        f"div_total_gt_100_n = {av['div_total_gt_100_n']}",
+        f"div_total_gt_100_pct = {av['div_total_gt_100_pct']:.4f}",
+        f"div_status_n = {av['div_status_n']}",
+        f"div_status_pct = {av['div_status_pct']:.4f}",
+        f"media_av1 = {av['media_av1']:.2f}",
+        f"media_av2 = {av['media_av2']:.2f}",
+        f"media_av3 = {av['media_av3']:.2f}",
+        f"media_av4 = {av['media_av4']:.2f}",
+        "",
+    ]
+    for code, st in payload["status"].items():
+        lines.append(f"[status.{_toml_escape(code)}]")
+        lines.append(f"descricao = {_toml_escape(str(st['descricao']))}")
+        lines.append(f"n = {st['n']}")
+        lines.append(f"pct = {st['pct']:.4f}")
+        lines.append("")
+
+    for comp, cs in payload["competencias"].items():
+        lines.append(f"[competencias.{comp}]")
+        lines.append(f"media = {cs['media']:.2f}")
+        lines.append(f"pct_200 = {cs['pct_200']:.4f}")
+        lines.append(f"pct_0 = {cs['pct_0']:.4f}")
+        lines.append(f"div_av1_av2_n = {cs['div_av1_av2_n']}")
+        lines.append(f"div_av1_av2_pct = {cs['div_av1_av2_pct']:.4f}")
+        bins_str = ", ".join(str(x) for x in cs["distribuicao_0_200"])
+        lines.append(f"distribuicao_0_200 = [{bins_str}]")
+        lines.append("")
+
+    for g in payload["gargalos_por_faixa"]:
+        lines.append("[[gargalos_por_faixa]]")
+        lines.append(f"faixa = {_toml_escape(str(g['faixa']))}")
+        lines.append(f"n = {g['n']}")
+        lines.append(f"gargalo = {_toml_escape(str(g['gargalo']))}")
+        for comp in ("C1", "C2", "C3", "C4", "C5"):
+            lines.append(f"media_{comp.lower()} = {g['medias'][comp]:.2f}")
+        lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _serialize_json_gz(payload: dict[str, Any]) -> tuple[bytes, bytes]:
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    gz = gzip.compress(raw, compresslevel=9, mtime=0)
+    return raw, gz
+
+
+def build_enem_manifest(
+    *,
+    years: list[int],
+    artifacts_meta: dict[str, dict[str, Any]],
+    accs: list[YearAccumulator],
+    min_group_n: int = MIN_AGG_COUNT,
+    generated_at: str | None = None,
+) -> dict[str, Any]:
+    """Constrói ``web/data/enem-manifest.json`` com hashes SHA-256 e auditoria Zero-PII."""
+    manifest: dict[str, Any] = {
+        "schema_version": ENEM_SCHEMA_VERSION,
+        "edicoes": list(sorted(years)),
+        "generated_at": generated_at or None,
+        "min_group_n": min_group_n,
+        "fonte": "INEP - Microdados ENEM (edições oficiais públicas)",
+        "notas": {
+            "zero_pii": (
+                "Nenhuma chave de identificação individual (NU_INSCRICAO, NU_SEQUENCIAL, "
+                "CO_ESCOLA, CO_MUNICIPIO) ou questionário Q001-Q025 é exportada. "
+                f"Agregados estaduais respeitam n >= {min_group_n}."
+            ),
+            "zero_copyright": (
+                "Zero enunciados, textos-base ou alternativas de questões. Apenas metadados "
+                "psicométricos públicos (TRI, gabarito, habilidade e distribuição %)."
+            ),
+            "schema_change": (
+                "Trata MICRODADOS_ENEM_2023.csv e o schema particionado "
+                "PARTICIPANTES_2024/2025.csv + RESULTADOS_2024/2025.csv sem join."
+            ),
+            "filtro_anuladas": (
+                "Filtro duplo: exclui posições com IN_ITEM_ABAN == 1 em ITENS_PROVA e "
+                "posições com 'X' em TX_GABARITO_*."
+            ),
+        },
+        "linhas_processadas": {
+            str(a.year): a.rows_processed for a in sorted(accs, key=lambda x: x.year)
+        },
+        "alinhamento": {
+            str(a.year): a.alignment.to_dict() for a in sorted(accs, key=lambda x: x.year)
+        },
+        "artefatos": artifacts_meta,
+    }
+    return manifest
+
+
+def parse_only_selection(raw: str) -> frozenset[str]:
+    """Analisa ``--only`` (``all`` ou lista separada por vírgula)."""
+    cleaned = raw.strip().lower()
+    if not cleaned or cleaned == "all":
+        return frozenset(ONLY_CHOICES)
+    parts = [p.strip() for p in cleaned.split(",") if p.strip()]
+    unknown = sorted(set(parts) - set(ONLY_CHOICES))
+    if unknown:
+        raise ValueError(f"Valores inválidos em --only: {unknown}. Opções: {list(ONLY_CHOICES)}")
+    return frozenset(parts)
+
+
+def parse_years_arg(raw: str) -> list[int]:
+    """Analisa ``--years`` (ex.: ``2023,2024,2025``)."""
+    years = sorted({int(p.strip()) for p in raw.split(",") if p.strip()})
+    if not years:
+        raise ValueError("Informe ao menos um ano em --years.")
+    return years
+
+
+def run_compile_enem(
+    *,
+    input_dir: Path,
+    out_dir: Path,
+    years: list[int] | None = None,
+    only: frozenset[str] = frozenset(ONLY_CHOICES),
+    skip_data: bool = False,
+    sample_tri: int = 0,
+    strict_alignment: bool = True,
+    known_mismatches: frozenset[KnownMismatchKey] = frozenset(),
+    min_group_n: int = MIN_AGG_COUNT,
+    generated_at: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Executa pipeline completo ENEM 2023-2025 e retorna o manifesto/resumo."""
+    if years is None:
+        years = list(DEFAULT_YEARS)
+    if min_group_n < 1:
+        raise ValueError("min_group_n deve ser >= 1.")
+
+    year_files_list = [discover_year_files(input_dir, yr) for yr in sorted(years)]
+    accs = [
+        stream_year_results(
+            yf,
+            enabled=only,
+            sample_limit=sample_tri,
+            strict_alignment=strict_alignment,
+            known_mismatches=known_mismatches,
+            skip_data=skip_data,
+        )
+        for yf in year_files_list
+    ]
+
+    artifacts_meta: dict[str, dict[str, Any]] = {}
+    data_dir = out_dir / "src" / "estudante_br" / "data"
+    web_data_dir = out_dir / "web" / "data"
+
+    if not skip_data:
+        if "curves" in only:
+            curves_payload = build_tri_curves_payload(accs)
+            curves_bytes = render_tri_faixas_toml(curves_payload).encode("utf-8")
+            rel = "src/estudante_br/data/tri_enem_faixas.toml"
+            if not dry_run:
+                data_dir.mkdir(parents=True, exist_ok=True)
+                (data_dir / "tri_enem_faixas.toml").write_bytes(curves_bytes)
+            artifacts_meta["curves"] = {
+                "filename": rel,
+                "sha256": _sha256_bytes(curves_bytes),
+                "size_bytes_raw": len(curves_bytes),
+                "size_bytes_gzip": None,
+                "count": len(curves_payload["faixas"]),
+            }
+
+        if "percentiles" in only:
+            pct_payload = build_percentiles_payload(accs, min_group_n=min_group_n)
+            raw_b, gz_b = _serialize_json_gz(pct_payload)
+            rel = "web/data/enem-percentis.json.gz"
+            if not dry_run:
+                web_data_dir.mkdir(parents=True, exist_ok=True)
+                (web_data_dir / "enem-percentis.json.gz").write_bytes(gz_b)
+            n_series = sum(
+                len(scopes)
+                for metrics in pct_payload["anos"].values()
+                for scopes in metrics.values()
+            )
+            artifacts_meta["percentiles"] = {
+                "filename": rel,
+                "sha256": _sha256_bytes(gz_b),
+                "size_bytes_raw": len(raw_b),
+                "size_bytes_gzip": len(gz_b),
+                "count": n_series,
+            }
+
+        if "items" in only:
+            items_payload = build_items_payload(accs)
+            raw_b, gz_b = _serialize_json_gz(items_payload)
+            rel = "web/data/enem-itens-2023-2025.json.gz"
+            if not dry_run:
+                web_data_dir.mkdir(parents=True, exist_ok=True)
+                (web_data_dir / "enem-itens-2023-2025.json.gz").write_bytes(gz_b)
+            n_items = sum(len(yr["itens"]) for yr in items_payload["anos"].values())
+            artifacts_meta["items"] = {
+                "filename": rel,
+                "sha256": _sha256_bytes(gz_b),
+                "size_bytes_raw": len(raw_b),
+                "size_bytes_gzip": len(gz_b),
+                "count": n_items,
+            }
+
+        if "skills" in only:
+            skills_payload = build_skills_payload(accs)
+            raw_b, gz_b = _serialize_json_gz(skills_payload)
+            rel = "web/data/enem-habilidades.json.gz"
+            if not dry_run:
+                web_data_dir.mkdir(parents=True, exist_ok=True)
+                (web_data_dir / "enem-habilidades.json.gz").write_bytes(gz_b)
+            artifacts_meta["skills"] = {
+                "filename": rel,
+                "sha256": _sha256_bytes(gz_b),
+                "size_bytes_raw": len(raw_b),
+                "size_bytes_gzip": len(gz_b),
+                "count": len(skills_payload["habilidades"]),
+            }
+
+        if "redacao" in only:
+            red_payload = build_redacao_payload(accs)
+            red_bytes = render_redacao_toml(red_payload).encode("utf-8")
+            rel = "src/estudante_br/data/redacao_2025_estatisticas.toml"
+            if not dry_run:
+                data_dir.mkdir(parents=True, exist_ok=True)
+                (data_dir / "redacao_2025_estatisticas.toml").write_bytes(red_bytes)
+            artifacts_meta["redacao"] = {
+                "filename": rel,
+                "sha256": _sha256_bytes(red_bytes),
+                "size_bytes_raw": len(red_bytes),
+                "size_bytes_gzip": None,
+                "count": red_payload["meta"]["redacoes_validas_n"],
+            }
+
+    manifest = build_enem_manifest(
+        years=years,
+        artifacts_meta=artifacts_meta,
+        accs=accs,
+        min_group_n=min_group_n,
+        generated_at=generated_at,
+    )
+
+    if not skip_data and not dry_run and "manifest" in only:
+        web_data_dir.mkdir(parents=True, exist_ok=True)
+        write_manifest(web_data_dir / "enem-manifest.json", manifest)
+
+    return manifest
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    """Constrói parser CLI ``argparse`` para ``etl/compile_enem.py``."""
+    parser = argparse.ArgumentParser(
+        description=(
+            "Compilador ETL puro (Python 3.12 stdlib) dos microdados ENEM 2023-2025 "
+            "(Zero-PII, Zero-Copyright, manifestos SHA-256)."
+        )
+    )
+    parser.add_argument(
+        "--input-dir",
+        type=Path,
+        required=True,
+        help="Pasta contendo microdados_enem_2023, microdados_enem_2024 e microdados_enem_2025.",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=Path("."),
+        help="Diretório raiz de saída (default: raiz do repositório).",
+    )
+    parser.add_argument(
+        "--years",
+        type=str,
+        default=",".join(str(y) for y in DEFAULT_YEARS),
+        help="Anos separados por vírgula (ex.: 2023,2024,2025).",
+    )
+    parser.add_argument(
+        "--only",
+        type=str,
+        default="all",
+        help=(
+            "Subconjunto de artefatos: all ou lista de "
+            "curves,percentiles,items,skills,redacao,manifest."
+        ),
+    )
+    parser.add_argument(
+        "--skip-data",
+        action="store_true",
+        help="Executa apenas descoberta de schema e validação de alinhamento, sem gravar dados.",
+    )
+    parser.add_argument(
+        "--sample-tri",
+        type=int,
+        default=0,
+        help="Limita linhas lidas por ano (0 = arquivo completo) para golden tests.",
+    )
+    parser.add_argument(
+        "--allow-non-strict-alignment",
+        action="store_true",
+        help="Registra divergências reais sem interromper a execução (apenas auditoria).",
+    )
+    parser.add_argument(
+        "--known-mismatches",
+        type=Path,
+        default=None,
+        help=(
+            "JSON opcional com erratas INEP auditadas "
+            "[{'year': 2025, 'area': 'LC', 'co_item': ...}]."
+        ),
+    )
+    parser.add_argument(
+        "--min-group-n",
+        type=int,
+        default=MIN_AGG_COUNT,
+        help="Corte mínimo para agregados estaduais Zero-PII (default: 10).",
+    )
+    parser.add_argument(
+        "--generated-at",
+        type=str,
+        default=None,
+        help="Timestamp ISO opcional no manifesto (omitir para build 100%% determinístico).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Executa o pipeline completo em memória sem gravar arquivos em disco.",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+    years = parse_years_arg(args.years)
+    only = parse_only_selection(args.only)
+    known = load_known_mismatches(args.known_mismatches) if args.known_mismatches else frozenset()
+
+    manifest = run_compile_enem(
+        input_dir=args.input_dir,
+        out_dir=args.out_dir,
+        years=years,
+        only=only,
+        skip_data=bool(args.skip_data),
+        sample_tri=int(args.sample_tri),
+        strict_alignment=not bool(args.allow_non_strict_alignment),
+        known_mismatches=known,
+        min_group_n=int(args.min_group_n),
+        generated_at=args.generated_at,
+        dry_run=bool(args.dry_run),
+    )
+    print(json.dumps(manifest, ensure_ascii=False, indent=2))
+    return 0
+
+
 __all__ = [
     "AREAS",
     "AREA_NUM_ITEMS",
@@ -506,7 +1972,10 @@ __all__ = [
     "MARK_CHAR_INDEX",
     "MIN_AGG_COUNT",
     "ONLY_CHOICES",
+    "PERCENTILE_METRICS",
+    "REDACAO_BAND_LABELS",
     "REDACAO_COMP_BINS",
+    "REDACAO_STATUS_LABELS",
     "SCORE_BANDS",
     "SCORE_HIST_MAX_BIN",
     "SCORE_HIST_SCALE",
@@ -518,15 +1987,40 @@ __all__ = [
     "ItemMeta",
     "ItensProvaMap",
     "KnownMismatchKey",
+    "YearAccumulator",
     "YearInputFiles",
     "assert_alignment",
+    "build_arg_parser",
+    "build_enem_manifest",
+    "build_items_payload",
+    "build_percentiles_payload",
+    "build_redacao_payload",
+    "build_skills_payload",
+    "build_tri_curves_payload",
     "check_row_alignment",
     "discover_year_files",
     "extract_prova_colors",
+    "histogram_min_max",
+    "histogram_quantile",
+    "histogram_quantiles_batch",
     "is_item_annulled",
     "item_lookup_key",
     "load_itens_prova",
     "load_known_mismatches",
+    "main",
+    "parse_enem_score_tenths",
+    "parse_only_selection",
+    "parse_years_arg",
+    "render_redacao_toml",
+    "render_tri_faixas_toml",
+    "run_compile_enem",
+    "score_band",
+    "score_band_index",
     "score_valid_hits",
+    "stream_year_results",
     "trim_lc_gabarito",
 ]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
