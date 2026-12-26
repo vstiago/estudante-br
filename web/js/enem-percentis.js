@@ -33,7 +33,9 @@ export async function decompressEnemPercentisBytes(uint8Array) {
         "Seu navegador não suporta DecompressionStream('gzip') para ler os percentis ENEM offline.",
       );
     }
-    const stream = new Blob([uint8Array]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const stream = new Blob([/** @type {BlobPart} */ (uint8Array)])
+      .stream()
+      .pipeThrough(new DecompressionStream("gzip"));
     const jsonText = await new Response(stream).text();
     return JSON.parse(jsonText);
   }
@@ -108,6 +110,8 @@ function divScaledToQ2(num, den) {
 }
 
 /**
+ * Converte número finito para BigInt escalado por 10^SCALE (SCALE = 8 casas decimais).
+ * Valores em notação científica são normalizados com toFixed(SCALE + 2) antes do parse.
  * @param {unknown} val
  * @param {string} label
  * @returns {bigint}
@@ -184,7 +188,7 @@ function validateUf(uf) {
  * @returns {{ gridScaled: bigint[], minN: number }}
  */
 function extractGridAndMinN(payload) {
-  if (!payload || typeof payload !== "object") {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new Error("Payload de percentis ENEM inválido.");
   }
   const rawMinN = payload.min_group_n === undefined ? MIN_GROUP_N : payload.min_group_n;
@@ -322,15 +326,15 @@ export function consultarPercentilEnem(nota, prova, ano, uf, data) {
   }
 
   const yearBlock = data.anos[String(anoInt)];
-  if (!yearBlock || typeof yearBlock !== "object") {
+  if (!yearBlock || typeof yearBlock !== "object" || Array.isArray(yearBlock)) {
     return suppressedResult(notaQ2, provaCode, anoInt, escopo);
   }
   const provaBlock = yearBlock[provaCode];
-  if (!provaBlock || typeof provaBlock !== "object") {
+  if (!provaBlock || typeof provaBlock !== "object" || Array.isArray(provaBlock)) {
     return suppressedResult(notaQ2, provaCode, anoInt, escopo);
   }
   const entry = provaBlock[escopo];
-  if (!entry || typeof entry !== "object") {
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
     return suppressedResult(notaQ2, provaCode, anoInt, escopo);
   }
 
@@ -351,6 +355,11 @@ export function consultarPercentilEnem(nota, prova, ano, uf, data) {
   /** @type {number | null} */
   let nVal;
   if (rawDiff) {
+    if (entry.n !== null && entry.n !== undefined) {
+      throw new Error(
+        `n deve ser null quando n_omitted_differencing=true em ${anoInt}.${provaCode}.${escopo}.`,
+      );
+    }
     nVal = null;
   } else {
     if (typeof entry.n !== "number" || !Number.isInteger(entry.n) || entry.n < minN) {
@@ -373,7 +382,11 @@ export function consultarPercentilEnem(nota, prova, ano, uf, data) {
     if (rawQ < 0 || rawQ > 1000) {
       throw new Error(`Quantil fora de [0, 1000] em ${anoInt}.${provaCode}.${escopo}.q[${i}].`);
     }
-    quantisScaled.push(toFiniteScaled(rawQ, `${anoInt}.${provaCode}.${escopo}.q[${i}]`));
+    const qScaled = toFiniteScaled(rawQ, `${anoInt}.${provaCode}.${escopo}.q[${i}]`);
+    if (quantisScaled.length > 0 && qScaled < quantisScaled[quantisScaled.length - 1]) {
+      throw new Error(`Vetor 'q' não monotônico em ${anoInt}.${provaCode}.${escopo}.q[${i}].`);
+    }
+    quantisScaled.push(qScaled);
   }
 
   const { percentilQ2, posicaoFaixa } = interpolarPercentil(notaScaled, gridScaled, quantisScaled);

@@ -235,6 +235,7 @@ def consultar_curva_empirica(
         if (
             entry.get("area") != area_code
             or isinstance(entry_acertos, bool)
+            or not isinstance(entry_acertos, int)
             or entry_acertos != acertos
         ):
             continue

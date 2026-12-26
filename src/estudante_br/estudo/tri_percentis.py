@@ -302,6 +302,11 @@ def consultar_percentil_enem(
 
     n_val: int | None
     if raw_diff:
+        if entry.get("n") is not None:
+            raise ValueError(
+                f"n deve ser None quando n_omitted_differencing=True em "
+                f"{ano_int}.{prova_code}.{escopo}."
+            )
         n_val = None
     else:
         raw_n = entry.get("n")
@@ -319,6 +324,10 @@ def consultar_percentil_enem(
         if q_dec < _ZERO or q_dec > _THOUSAND:
             raise ValueError(
                 f"Quantil fora de [0, 1000] em {ano_int}.{prova_code}.{escopo}.q[{idx}]."
+            )
+        if quantis and q_dec < quantis[-1]:
+            raise ValueError(
+                f"Vetor 'q' não monotônico em {ano_int}.{prova_code}.{escopo}.q[{idx}]."
             )
         quantis.append(q_dec)
 
