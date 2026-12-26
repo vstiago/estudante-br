@@ -183,6 +183,66 @@ def test_consultar_percentil_supressao_e_differencing() -> None:
     with pytest.raises(ValueError):
         consultar_percentil_enem(500, "MT", 2025, "SP", data=synthetic)
 
+    # n exposto junto de n_omitted_differencing=True deve falhar (fail-closed)
+    bad_diff_with_n: dict[str, Any] = {
+        "min_group_n": 10,
+        "percentis": [1, 50, 99.5],
+        "anos": {
+            "2025": {
+                "MT": {
+                    "BR": {
+                        "n": 1000,
+                        "n_omitted_differencing": True,
+                        "q": [400.0, 500.0, 800.0],
+                    }
+                }
+            }
+        },
+    }
+    with pytest.raises(ValueError):
+        consultar_percentil_enem(500, "MT", 2025, "BR", data=bad_diff_with_n)
+
+    # n_omitted_differencing não-booleano deve falhar
+    bad_diff_type: dict[str, Any] = {
+        "min_group_n": 10,
+        "percentis": [1, 50, 99.5],
+        "anos": {
+            "2025": {
+                "MT": {
+                    "BR": {
+                        "n": None,
+                        "n_omitted_differencing": "true",
+                        "q": [400.0, 500.0, 800.0],
+                    }
+                }
+            }
+        },
+    }
+    with pytest.raises(ValueError):
+        consultar_percentil_enem(500, "MT", 2025, "BR", data=bad_diff_type)
+
+    # q não monotônico deve falhar
+    non_mono_q: dict[str, Any] = {
+        "min_group_n": 10,
+        "percentis": [1, 50, 99.5],
+        "anos": {
+            "2025": {
+                "MT": {
+                    "BR": {
+                        "n": 100,
+                        "q": [400.0, 520.0, 500.0],
+                    }
+                }
+            }
+        },
+    }
+    with pytest.raises(ValueError):
+        consultar_percentil_enem(500, "MT", 2025, "BR", data=non_mono_q)
+
+    # Payload não-dict deve falhar
+    with pytest.raises(ValueError):
+        consultar_percentil_enem(500, "MT", 2025, "BR", data=[])  # type: ignore[arg-type]
+
 
 def test_consultar_percentil_validacoes_estritas() -> None:
     for bad_nota in (
@@ -242,18 +302,51 @@ def test_comparar_forca_relativa_multi_enem() -> None:
 def test_enem_percentis_python_js_exact_parity() -> None:
     data = load_enem_percentis()
     cases = [
+        (0.0, "MEDIA_5", 2025, None),
         (300.0, "MEDIA_5", 2025, None),
         (533.6, "MEDIA_5", 2025, "BR"),
         (534.7, "MEDIA_5", 2025, ""),
         (900.0, "MEDIA_5", 2025, "BR"),
+        (1000.0, "MEDIA_5", 2025, "BR"),
         (600.0, "RED", 2025, "BR"),
         (610.0, "RED", 2025, "BR"),
         (553.4, "MT", 2025, "SP"),
         (1e-7, "LC", 2023, "MG"),
     ]
+    synthetic: dict[str, Any] = {
+        "min_group_n": 10,
+        "percentis": [1, 50, 99.5],
+        "anos": {
+            "2025": {
+                "MT": {
+                    "BR": {
+                        "n": None,
+                        "n_omitted_differencing": True,
+                        "q": [400.0, 500.0, 800.0],
+                    },
+                    "RR": {"suppressed": True, "n": None, "q": None},
+                    "AC": {"n": 9, "q": [400.0, 500.0, 800.0]},
+                    "SP": {
+                        "n": None,
+                        "n_omitted_differencing": True,
+                        "q": [400.0, 500.0, 800.0],
+                    },
+                }
+            }
+        },
+    }
+    synth_cases = [
+        (500.0, "MT", 2025, "BR"),
+        (500.0, "MT", 2025, "RR"),
+        (500.0, "MT", 2025, "AC"),
+    ]
     py_results = [
         consultar_percentil_enem(n, p, a, u, data=data).model_dump(mode="json")
         for n, p, a, u in cases
+    ]
+    py_synth_results = [
+        consultar_percentil_enem(n, p, a, u, data=synthetic).model_dump(mode="json")
+        for n, p, a, u in synth_cases
     ]
     py_comp_br = comparar_forca_relativa_multi_enem(539.8, "MEDIA_5", None, data=data).model_dump(
         mode="json"
@@ -262,7 +355,12 @@ def test_enem_percentis_python_js_exact_parity() -> None:
         mode="json"
     )
 
-    payload = {"data": data, "cases": cases}
+    payload = {
+        "data": data,
+        "cases": cases,
+        "synthetic": synthetic,
+        "synth_cases": synth_cases,
+    }
     js_out = _run_node_json(
         """
 import assert from "node:assert/strict";
@@ -274,6 +372,7 @@ import {
 
 const payload = JSON.parse(fs.readFileSync(0, "utf8"));
 const d = payload.data;
+const s = payload.synthetic;
 
 const badNotas = [
   true, false, "533.6", null, undefined,
@@ -287,12 +386,36 @@ assert.throws(() => consultarPercentilEnem(500, "MEDIA_5", 2026, "BR", d));
 assert.throws(() => consultarPercentilEnem(500, "MEDIA_5", true, "BR", d));
 assert.throws(() => consultarPercentilEnem(500, "MEDIA_5", 2025, "XX", d));
 assert.throws(() => consultarPercentilEnem(500, "MEDIA_5", 2025, true, d));
+assert.throws(() => consultarPercentilEnem(500, "MT", 2025, "SP", s));
+assert.throws(() => consultarPercentilEnem(500, "MEDIA_5", 2025, "BR", []));
 const badMinN = { min_group_n: true, percentis: [1, 50, 99.5], anos: {} };
 assert.throws(() => consultarPercentilEnem(500, "MEDIA_5", 2025, "BR", badMinN));
+const badDiffN = {
+  min_group_n: 10,
+  percentis: [1, 50, 99.5],
+  anos: { "2025": { MT: { BR: { n: 1000, n_omitted_differencing: true, q: [400, 500, 800] } } } },
+};
+assert.throws(() => consultarPercentilEnem(500, "MT", 2025, "BR", badDiffN));
+const badDiffBool = {
+  min_group_n: 10,
+  percentis: [1, 50, 99.5],
+  anos: { "2025": { MT: { BR: { n: null, n_omitted_differencing: "true", q: [400, 500, 800] } } } },
+};
+assert.throws(() => consultarPercentilEnem(500, "MT", 2025, "BR", badDiffBool));
+const nonMonoQ = {
+  min_group_n: 10,
+  percentis: [1, 50, 99.5],
+  anos: { "2025": { MT: { BR: { n: 100, q: [400, 520, 500] } } } },
+};
+assert.throws(() => consultarPercentilEnem(500, "MT", 2025, "BR", nonMonoQ));
 
 const results = payload.cases.map(([n, p, a, u]) => consultarPercentilEnem(n, p, a, u, d));
+const synthResults = payload.synth_cases.map(([n, p, a, u]) =>
+  consultarPercentilEnem(n, p, a, u, s),
+);
 console.log(JSON.stringify({
   results,
+  synth_results: synthResults,
   comp_br: compararForcaRelativaMultiEnem(539.8, "MEDIA_5", null, d),
   comp_sp: compararForcaRelativaMultiEnem(650.0, "MT", "SP", d),
 }));
@@ -300,7 +423,14 @@ console.log(JSON.stringify({
         payload,
     )
 
-    for py_r, js_r in zip(py_results, js_out["results"], strict=True):
+    for py_r, js_r in zip(
+        py_results + py_synth_results,
+        js_out["results"] + js_out["synth_results"],
+        strict=True,
+    ):
+        assert js_r["nota"] == float(Decimal(py_r["nota"]))
+        assert js_r["prova"] == py_r["prova"]
+        assert js_r["ano"] == py_r["ano"]
         assert js_r["escopo"] == py_r["escopo"]
         assert js_r["suppressed"] == py_r["suppressed"]
         assert js_r["n"] == py_r["n"]
@@ -314,6 +444,9 @@ console.log(JSON.stringify({
         )
 
     for py_c, js_c in ((py_comp_br, js_out["comp_br"]), (py_comp_sp, js_out["comp_sp"])):
+        assert js_c["nota"] == float(Decimal(py_c["nota"]))
+        assert js_c["prova"] == py_c["prova"]
+        assert js_c["escopo"] == py_c["escopo"]
         assert js_c["melhor_ano"] == py_c["melhor_ano"]
         assert js_c["delta_percentil_25_minus_23"] == (
             float(Decimal(py_c["delta_percentil_25_minus_23"]))
@@ -327,6 +460,10 @@ console.log(JSON.stringify({
         )
         for yr, py_yr in py_c["por_ano"].items():
             js_yr = js_c["por_ano"][yr]
+            assert js_yr["suppressed"] == py_yr["suppressed"]
+            assert js_yr["n"] == py_yr["n"]
+            assert js_yr["n_omitted_differencing"] == py_yr["n_omitted_differencing"]
+            assert js_yr["posicao_faixa"] == py_yr["posicao_faixa"]
             assert js_yr["percentil"] == (
                 float(Decimal(py_yr["percentil"])) if py_yr["percentil"] is not None else None
             )
