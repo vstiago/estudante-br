@@ -271,11 +271,11 @@ console.log(JSON.stringify({
         assert js_f["amplitude_p90_p10"] is None
 
 
-def test_enem_manifest_somente_curves_detail_e_valido() -> None:
+def test_enem_manifest_artefatos_promovidos_e_validos() -> None:
     manifest = json.loads(ENEM_MANIFEST.read_text(encoding="utf-8"))
-    assert list(manifest["artefatos"].keys()) == ["curves_detail"]
+    assert list(manifest["artefatos"].keys()) == ["curves_detail", "percentiles"]
     summary = validate_enem_artifacts(ENEM_MANIFEST, root_dir=ROOT)
-    assert summary["verified_artifacts"] == 1
+    assert summary["verified_artifacts"] == 2
     assert summary["total_gzip_bytes"] < 409_600
     assert summary["suppressed_cells"] == 2
     assert summary["tri_toml_validated"] is True
