@@ -1557,7 +1557,7 @@ def build_skills_payload(
             for b_i in range(len(SCORE_BANDS)):
                 row_c = band_stats.counts[b_i]
                 tot = sum(row_c)
-                if tot > 0:
+                if tot >= min_group_n:
                     bh[b_i][0] += row_c[gab_idx]
                     bh[b_i][1] += tot
 
