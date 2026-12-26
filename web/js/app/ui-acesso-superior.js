@@ -228,6 +228,126 @@ export function renderSisuStrategyBox(app, avaliarEstrategiaDuasOpcoes) {
   `;
 }
 
+function renderSisuPercentisSection(edicoes, ufRaw, percentisMod, percentisData) {
+  if (!percentisMod || !percentisData || !Array.isArray(edicoes)) return "";
+  const ufCode = String(ufRaw || "").trim().toUpperCase();
+  const hasUf = Boolean(ufCode && ufCode !== "BR");
+  const fmtTop = (val) => `${val.toFixed(1).replace(".", ",")}%`;
+
+  const validEditions = edicoes.filter((ed) => {
+    if (!ed || ed.treineiro) return false;
+    return ["linguagens", "humanas", "natureza", "matematica", "redacao"].every((k) => {
+      const n = ed[k];
+      return typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1000;
+    });
+  });
+  if (validEditions.length === 0) return "";
+
+  const provas = [
+    ["LC", "Linguagens (LC)", "linguagens"],
+    ["CH", "Humanas (CH)", "humanas"],
+    ["CN", "Natureza (CN)", "natureza"],
+    ["MT", "Matemática (MT)", "matematica"],
+    ["RED", "Redação", "redacao"],
+  ];
+
+  const blocks = validEditions
+    .map((ed) => {
+      try {
+        const anoEd = Number(ed.ano);
+        const refAno = [2023, 2024, 2025].includes(anoEd) ? anoEd : 2025;
+        const refNote = refAno !== anoEd ? ` (ref. ${refAno})` : "";
+        const mediaSimples =
+          Math.round(
+            ((ed.linguagens + ed.humanas + ed.natureza + ed.matematica + ed.redacao) / 5) * 100,
+          ) / 100;
+
+        const rowsData = [
+          ...provas.map(([code, label, key]) => [code, label, ed[key]]),
+          ["MEDIA_5", "Média simples (5 notas)", mediaSimples],
+        ];
+
+        const rowsHtml = rowsData
+          .map(([code, label, nota]) => {
+            const br = percentisMod.consultarPercentilEnem(
+              nota,
+              code,
+              refAno,
+              "BR",
+              percentisData,
+            );
+            const brTxt =
+              !br.suppressed && br.top_pct !== null ? `Top ${fmtTop(br.top_pct)} Brasil` : "—";
+            let ufTd = "";
+            if (hasUf) {
+              const ufRes = percentisMod.consultarPercentilEnem(
+                nota,
+                code,
+                refAno,
+                ufCode,
+                percentisData,
+              );
+              const ufTxt =
+                !ufRes.suppressed && ufRes.top_pct !== null
+                  ? `Top ${fmtTop(ufRes.top_pct)} ${ufCode}`
+                  : "—";
+              ufTd = `<td class="num">${esc(ufTxt)}</td>`;
+            }
+            const isMedia = code === "MEDIA_5";
+            const labelHtml = isMedia ? `<strong>${esc(label)}</strong>` : esc(label);
+            const notaHtml = isMedia ? `<strong>${nota.toFixed(2)}</strong>` : nota.toFixed(2);
+            return `<tr><th scope="row">${labelHtml}</th><td class="num">${notaHtml}</td><td class="num">${esc(brTxt)}</td>${ufTd}</tr>`;
+          })
+          .join("");
+
+        const comp = percentisMod.compararForcaRelativaMultiEnem(
+          mediaSimples,
+          "MEDIA_5",
+          hasUf ? ufCode : "BR",
+          percentisData,
+        );
+        const escopoLabel = hasUf ? ufCode : "Brasil";
+        const compParts = [2023, 2024, 2025]
+          .map((yr) => {
+            const item = comp.por_ano?.[String(yr)];
+            if (!item || item.suppressed || item.top_pct === null) return null;
+            const mark = comp.melhor_ano === yr ? "★ " : "";
+            return `${mark}${yr}: Top ${fmtTop(item.top_pct)}`;
+          })
+          .filter(Boolean);
+        const compHint =
+          compParts.length > 0
+            ? `<p class="field-hint" style="margin:0.45rem 0 0">Força relativa da média ${mediaSimples.toFixed(2)} (${esc(escopoLabel)}): ${esc(compParts.join(" · "))}${comp.melhor_ano ? ` — melhor posição relativa em ${comp.melhor_ano}.` : "."}</p>`
+            : "";
+
+        return `
+          <div style="margin-top:0.55rem">
+            <div style="font-size:0.86rem;font-weight:600;margin-bottom:0.35rem">ENEM ${esc(String(anoEd))}${esc(refNote)}</div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <caption class="sr-only">Posição percentual real das notas do ENEM ${esc(String(anoEd))} no Brasil${hasUf ? ` e em ${esc(ufCode)}` : ""}</caption>
+                <thead><tr><th scope="col">Prova</th><th scope="col" class="num">Nota</th><th scope="col" class="num">Brasil</th>${hasUf ? `<th scope="col" class="num">${esc(ufCode)}</th>` : ""}</tr></thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+            ${compHint}
+          </div>`;
+      } catch {
+        return "";
+      }
+    })
+    .filter(Boolean)
+    .join("");
+
+  if (!blocks) return "";
+  return `
+    <details class="details-box" style="margin:0.75rem 0">
+      <summary>Posição relativa nas provas (percentis reais ENEM 2023–2025)</summary>
+      <p class="field-hint" style="margin:0.4rem 0 0">Comparação empírica sobre os microdados públicos do INEP (n ≥ 10). Para edições sem tabela publicada (ex.: 2026), usa-se a referência mais recente (2025).</p>
+      ${blocks}
+    </details>`;
+}
+
 export async function runSisu(app) {
   const out = document.getElementById("sisu-result");
   if (!out || !app.paramsData) return;
@@ -242,6 +362,19 @@ export async function runSisu(app) {
 
   const { avaliarEstrategiaDuasOpcoes, detectarIesForaDoSisu, simularSisuMultiEnem } =
     await loadEngine("sisu");
+  if (isStale()) return;
+
+  let percentisMod = null;
+  let percentisData = null;
+  try {
+    percentisMod = await loadEngine("enem-percentis");
+    percentisData = await percentisMod.loadEnemPercentis(
+      `${app.basePath}data/enem-percentis.json.gz`,
+    );
+  } catch {
+    percentisMod = null;
+    percentisData = null;
+  }
   if (isStale()) return;
 
   if (!app.catalogData) {
@@ -471,6 +604,12 @@ export async function runSisu(app) {
         : "";
 
     const strategyHtml = renderSisuStrategyBox(app, avaliarEstrategiaDuasOpcoes);
+    const percentisHtml = renderSisuPercentisSection(
+      entrada.edicoes_enem,
+      uf,
+      percentisMod,
+      percentisData,
+    );
 
     out.innerHTML = `
       <div class="kpi-strip">
@@ -479,6 +618,7 @@ export async function runSisu(app) {
         <div class="kpi-box"><div class="kpi-label">Modalidades avaliadas</div><div class="kpi-val" style="font-size:0.95rem">${esc(res.modalidades_consideradas.join(" → "))}</div></div>
       </div>
       ${renderAlerts(res.alertas, "alert-amber")}
+      ${percentisHtml}
       ${nonSisuHtml}
       ${strategyHtml}
       ${emptyMsg}

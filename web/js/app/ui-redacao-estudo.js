@@ -1192,7 +1192,54 @@ export async function runTriCronograma(app) {
     } catch {
       curvasDetail = null;
     }
+    let percentisMod = null;
+    let percentisData = null;
+    try {
+      percentisMod = await loadEngine("enem-percentis");
+      percentisData = await percentisMod.loadEnemPercentis(
+        `${app.basePath}data/enem-percentis.json.gz`,
+      );
+    } catch {
+      percentisMod = null;
+      percentisData = null;
+    }
     if (app._tabSeq !== tabSeq) return;
+
+    const triUf = String(document.getElementById("tri-uf")?.value || "").trim().toUpperCase();
+    const fmtTopPct = (val) => `${val.toFixed(1).replace(".", ",")}%`;
+    const areaToCode = {
+      "Linguagens (LC)": "LC",
+      "Humanas (CH)": "CH",
+      "Natureza (CN)": "CN",
+      "Matemática (MT)": "MT",
+    };
+    const resolveTopHint = (nota, provaCode, anoRef) => {
+      if (!percentisMod || !percentisData || !Number.isFinite(nota)) return "";
+      const refAno = [2023, 2024, 2025].includes(anoRef) ? anoRef : 2025;
+      /** @type {string[]} */
+      const parts = [];
+      try {
+        const br = percentisMod.consultarPercentilEnem(nota, provaCode, refAno, "BR", percentisData);
+        if (!br.suppressed && br.top_pct !== null) {
+          parts.push(`Top ${fmtTopPct(br.top_pct)} Brasil`);
+        }
+        if (triUf && triUf !== "BR") {
+          const ufRes = percentisMod.consultarPercentilEnem(
+            nota,
+            provaCode,
+            refAno,
+            triUf,
+            percentisData,
+          );
+          if (!ufRes.suppressed && ufRes.top_pct !== null) {
+            parts.push(`Top ${fmtTopPct(ufRes.top_pct)} ${triUf}`);
+          }
+        }
+      } catch {
+        return "";
+      }
+      return parts.join(" · ");
+    };
 
     const res = estimarTriECronograma(
       {
@@ -1223,6 +1270,7 @@ export async function runTriCronograma(app) {
 
     const areaRows = res.faixas_areas
       .map((a) => {
+        const provaCode = areaToCode[a.area] || "";
         if (hasCurvas) {
           const hasAreaCurve =
             a.tri_p10 !== null &&
@@ -1235,11 +1283,19 @@ export async function runTriCronograma(app) {
           const p50Txt = hasAreaCurve ? `${a.tri_p50_ref.toFixed(1)}${anoSuffix}` : "—";
           const p90Txt = hasAreaCurve ? a.tri_p90.toFixed(1) : "—";
           const ampTxt = hasAreaCurve ? `${a.amplitude_p90_p10.toFixed(1)} pts` : "—";
-          return `<tr><th scope="row">${esc(a.area)}</th><td>${a.acertos}/45</td><td>${p10Txt}</td><td><strong>${p50Txt}</strong></td><td>${p90Txt}</td><td>${ampTxt}</td><td>${a.tri_min.toFixed(1)}–${a.tri_max.toFixed(1)}</td></tr>`;
+          const topHint =
+            hasAreaCurve && provaCode
+              ? resolveTopHint(a.tri_p50_ref, provaCode, a.tri_faixa_ano ?? 2025)
+              : "";
+          const topHtml = topHint ? `<div class="field-hint">${esc(topHint)}</div>` : "";
+          return `<tr><th scope="row">${esc(a.area)}</th><td>${a.acertos}/45</td><td>${p10Txt}</td><td><strong>${p50Txt}</strong>${topHtml}</td><td>${p90Txt}</td><td>${ampTxt}</td><td>${a.tri_min.toFixed(1)}–${a.tri_max.toFixed(1)}</td></tr>`;
         }
-        return `<tr><th scope="row">${esc(a.area)}</th><td>${a.acertos}/45</td><td>${a.tri_min.toFixed(2)}</td><td><strong>${a.tri_mediana.toFixed(2)}</strong></td><td>${a.tri_max.toFixed(2)}</td></tr>`;
+        const topHint = provaCode ? resolveTopHint(a.tri_mediana, provaCode, 2025) : "";
+        const topHtml = topHint ? `<div class="field-hint">${esc(topHint)}</div>` : "";
+        return `<tr><th scope="row">${esc(a.area)}</th><td>${a.acertos}/45</td><td>${a.tri_min.toFixed(2)}</td><td><strong>${a.tri_mediana.toFixed(2)}</strong>${topHtml}</td><td>${a.tri_max.toFixed(2)}</td></tr>`;
       })
       .join("");
+    const mediaTopHint = resolveTopHint(res.media_ponderada_mediana, "MEDIA_5", 2025);
 
     const areaTableHead = hasCurvas
       ? `<thead><tr><th scope="col">Área</th><th scope="col">Acertos</th><th scope="col">P10</th><th scope="col">Mediana (P50)</th><th scope="col">P90</th><th scope="col">Amplitude (P90−P10)</th><th scope="col">Mín.–Máx. (2023–25)</th></tr></thead>`
@@ -1299,6 +1355,7 @@ export async function runTriCronograma(app) {
       <div style="margin-bottom:0.75rem;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
         <button type="button" id="btn-download-tri-ics" class="btn btn-sm">Baixar cronograma (.ics)</button>
         <span class="badge ${hasCurvas ? "badge-green" : "badge-blue"}">${hasCurvas ? "Curvas reais 2023–2025 (P10–P90)" : "Fallback: marcos agregados"}</span>
+        ${mediaTopHint ? `<span class="badge badge-blue">Média: ${esc(mediaTopHint)} (2025)</span>` : ""}
         <span id="tri-ics-status" class="badge badge-green" role="status" aria-live="polite" hidden></span>
       </div>
       <p style="margin:0 0 0.6rem;font-size:0.82rem;color:var(--ink-muted)">${hasCurvas ? "P10/P50/P90 referem-se à edição mais recente disponível (ano indicado entre parênteses quando anterior a 2025). " : ""}Agenda recorrente gerada a partir de 01/03/2027 (editável no seu calendário).</p>

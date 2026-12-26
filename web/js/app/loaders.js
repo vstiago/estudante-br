@@ -56,6 +56,7 @@ export const ENGINE_LOADERS = {
   redacao: () => import("../redacao.js"),
   estudo: () => import("../estudo-sm2.js"),
   "tri-cronograma": () => import("../tri-cronograma.js"),
+  "enem-percentis": () => import("../enem-percentis.js"),
   "acessibilidade-provas": () => import("../acessibilidade-provas.js"),
   "creche-transporte": () => import("../creche-transporte.js"),
   "pack-builder": () => import("../pack-builder.js"),
