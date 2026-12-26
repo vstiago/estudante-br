@@ -231,7 +231,13 @@ def consultar_curva_empirica(
     for entry in faixas:
         if not isinstance(entry, dict):
             continue
-        if entry.get("area") != area_code or entry.get("acertos") != acertos:
+        entry_acertos = entry.get("acertos")
+        if (
+            entry.get("area") != area_code
+            or isinstance(entry_acertos, bool)
+            or not isinstance(entry_acertos, int)
+            or entry_acertos != acertos
+        ):
             continue
         if entry.get("suppressed") is True:
             continue

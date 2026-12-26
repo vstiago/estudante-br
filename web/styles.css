@@ -420,6 +420,14 @@ main {
   color: var(--ink-muted);
 }
 
+.field-hint {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
 .checkbox-stack {
   display: flex;
   flex-direction: column;

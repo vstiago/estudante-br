@@ -43,14 +43,29 @@ from estudante_br.estudo.tri_cronograma import (
     estimar_tri_e_cronograma,
     load_enem_tri_curvas_detail,
 )
+from estudante_br.estudo.tri_percentis import VALID_ANOS as VALID_PERCENTIS_ANOS
+from estudante_br.estudo.tri_percentis import VALID_PROVAS as VALID_PERCENTIS_PROVAS
+from estudante_br.estudo.tri_percentis import VALID_UFS as VALID_PERCENTIS_UFS
+from estudante_br.estudo.tri_percentis import (
+    ComparativoPercentilMultiEnem,
+    ForcaRelativaEdicao,
+    PercentilEnemResult,
+    comparar_forca_relativa_multi_enem,
+    consultar_percentil_enem,
+    load_enem_percentis,
+)
 
 __all__ = [
     "AVISO_LEGAL_REDACAO",
     "AVISO_LIMITE_LINTER",
     "PACK_SCHEMA_VERSION",
+    "VALID_PERCENTIS_ANOS",
+    "VALID_PERCENTIS_PROVAS",
+    "VALID_PERCENTIS_UFS",
     "AllowedLicense",
     "BlocoCronograma",
     "ComparativoAreaTri",
+    "ComparativoPercentilMultiEnem",
     "CompetenciaNivel",
     "CompetenciaResumo",
     "CurvaEmpiricaAno",
@@ -58,9 +73,11 @@ __all__ = [
     "EstudantePackManifest",
     "ExamType",
     "FaixaAreaTri",
+    "ForcaRelativaEdicao",
     "LinterEstruturalRedacao",
     "PackQuestion",
     "PackValidationResult",
+    "PercentilEnemResult",
     "QuestionKind",
     "RedacaoEnemInput",
     "RedacaoEnemResult",
@@ -72,9 +89,12 @@ __all__ = [
     "avaliar_rubrica_redacao_enem",
     "build_demo_calibration_pack",
     "calcular_revisao_sm2",
+    "comparar_forca_relativa_multi_enem",
     "consultar_curva_empirica",
+    "consultar_percentil_enem",
     "decode_pack_bytes",
     "estimar_tri_e_cronograma",
+    "load_enem_percentis",
     "load_enem_tri_curvas_detail",
     "serialize_pack_gz",
     "sha256_hex",
