@@ -6,6 +6,7 @@ import gzip
 import json
 from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -17,9 +18,7 @@ from estudante_br.core.zero_pii import StrictZeroPIIModel
 
 _TWO_DEC = Decimal("0.01")
 _VALID_AREAS: tuple[str, ...] = ("LC", "CH", "CN", "MT")
-_DEFAULT_CURVAS_PATH = (
-    Path(__file__).resolve().parents[3] / "web" / "data" / "enem-tri-curvas.json.gz"
-)
+_CURVAS_CATALOG_FILENAME = "enem-tri-curvas.json.gz"
 _MIN_GROUP_N = 10
 
 
@@ -31,22 +30,33 @@ def _dec(val: Any) -> Decimal:
     return _q2(Decimal(str(val)))
 
 
-@lru_cache(maxsize=4)
-def _load_curvas_cached(path_str: str) -> dict[str, Any]:
-    raw_gz = Path(path_str).read_bytes()
+def _decode_curvas_bytes(raw_gz: bytes, source_label: str) -> dict[str, Any]:
     raw_bytes = gzip.decompress(raw_gz) if raw_gz[:2] == b"\x1f\x8b" else raw_gz
     parsed = json.loads(raw_bytes.decode("utf-8"))
     if not isinstance(parsed, dict):
-        raise ValueError(f"Payload de curvas TRI inválido (esperado objeto JSON): {path_str}")
+        raise ValueError(f"Payload de curvas TRI inválido (esperado objeto JSON): {source_label}")
     return parsed
 
 
+@lru_cache(maxsize=1)
+def _load_packaged_curvas_cached() -> dict[str, Any]:
+    resource = resources.files("estudante_br.data.catalogs").joinpath(_CURVAS_CATALOG_FILENAME)
+    return _decode_curvas_bytes(resource.read_bytes(), f"package:{_CURVAS_CATALOG_FILENAME}")
+
+
+@lru_cache(maxsize=4)
+def _load_curvas_path_cached(path_str: str) -> dict[str, Any]:
+    return _decode_curvas_bytes(Path(path_str).read_bytes(), path_str)
+
+
 def load_enem_tri_curvas_detail(path: Path | None = None) -> dict[str, Any]:
-    """Carrega ``web/data/enem-tri-curvas.json.gz`` (stdlib ``gzip`` + ``json``)."""
-    target = (path or _DEFAULT_CURVAS_PATH).resolve()
+    """Carrega ``enem-tri-curvas.json.gz`` empacotado no wheel ou a partir de ``path``."""
+    if path is None:
+        return _load_packaged_curvas_cached()
+    target = path.resolve()
     if not target.exists():
         raise FileNotFoundError(f"Curvas empíricas ENEM não encontradas: {target}")
-    return _load_curvas_cached(str(target))
+    return _load_curvas_path_cached(str(target))
 
 
 class TriCronogramaInput(StrictZeroPIIModel):
@@ -106,7 +116,9 @@ class FaixaAreaTri(BaseModel):
     tri_mediana: Decimal
     tri_max: Decimal
     tri_p10: Decimal | None = None
+    tri_p50_ref: Decimal | None = None
     tri_p90: Decimal | None = None
+    tri_faixa_ano: int | None = None
     amplitude_p90_p10: Decimal | None = None
 
 
@@ -207,7 +219,10 @@ def consultar_curva_empirica(
         raise ValueError(f"Acertos deve ser inteiro entre 0 e 45 (recebido: {acertos!r}).")
 
     payload = curvas_data if curvas_data is not None else load_enem_tri_curvas_detail(path)
-    min_n = max(_MIN_GROUP_N, int(payload.get("min_group_n", _MIN_GROUP_N)))
+    raw_min_n = payload.get("min_group_n", _MIN_GROUP_N)
+    if isinstance(raw_min_n, bool) or not isinstance(raw_min_n, int):
+        raise ValueError(f"min_group_n inválido em curvas empíricas ENEM: {raw_min_n!r}.")
+    min_n = max(_MIN_GROUP_N, raw_min_n)
     faixas = payload.get("faixas", [])
     if not isinstance(faixas, list):
         raise ValueError("Campo 'faixas' inválido em curvas empíricas ENEM.")
@@ -306,7 +321,9 @@ def estimar_tri_e_cronograma(
         med_vals[code] = md
         max_vals[code] = hi
         tri_p10: Decimal | None = None
+        tri_p50_ref: Decimal | None = None
         tri_p90: Decimal | None = None
+        tri_faixa_ano: int | None = None
         amp_p90_p10: Decimal | None = None
         if curvas_payload is not None:
             comp = consultar_curva_empirica(
@@ -317,7 +334,9 @@ def estimar_tri_e_cronograma(
                 latest_key = max(comp.por_ano, key=lambda y: int(y))
                 latest = comp.por_ano[latest_key]
                 tri_p10 = latest.p10
+                tri_p50_ref = latest.p50
                 tri_p90 = latest.p90
+                tri_faixa_ano = latest.ano
                 amp_p90_p10 = latest.amplitude_p90_p10
         faixas.append(
             FaixaAreaTri(
@@ -327,7 +346,9 @@ def estimar_tri_e_cronograma(
                 tri_mediana=md,
                 tri_max=hi,
                 tri_p10=tri_p10,
+                tri_p50_ref=tri_p50_ref,
                 tri_p90=tri_p90,
+                tri_faixa_ano=tri_faixa_ano,
                 amplitude_p90_p10=amp_p90_p10,
             )
         )
