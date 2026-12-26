@@ -11,7 +11,7 @@ from typing import Any
 
 SCHEMA_VERSION = "1.0"
 
-# Colunas de identificação / questionário socioeconômico proibidas em qualquer saída ENEM.
+# Colunas de identificação / socioeconômico / respostas brutas proibidas em saídas ENEM.
 FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
     {
         "NU_INSCRICAO",
@@ -20,6 +20,7 @@ FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
         "NO_ESCOLA",
         "CO_MUNICIPIO_ESC",
         "NO_MUNICIPIO_ESC",
+        "CO_UF_ESC",
         "SG_UF_ESC",
         "CO_MUNICIPIO_PROVA",
         "NO_MUNICIPIO_PROVA",
@@ -30,9 +31,26 @@ FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
         "IN_TREINEIRO",
         "CPF",
         "NOME",
+        "TX_RESPOSTAS_LC",
+        "TX_RESPOSTAS_CH",
+        "TX_RESPOSTAS_CN",
+        "TX_RESPOSTAS_MT",
         *[f"Q{i:03d}" for i in range(1, 26)],
     }
 )
+
+
+def assert_zero_pii(obj: Any, *, context: str = "payload") -> None:
+    """Guarda de runtime que bloqueia recursivamente qualquer chave PII proibida."""
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if str(key).upper() in FORBIDDEN_PII_KEYS:
+                raise ValueError(f"Violação Zero-PII em {context}: chave proibida {key!r}.")
+            assert_zero_pii(value, context=context)
+    elif isinstance(obj, (list, tuple)):
+        for item in obj:
+            assert_zero_pii(item, context=context)
+
 
 _KNOWN_FEDERAL_MODS: frozenset[str] = frozenset(
     {
@@ -189,6 +207,7 @@ def write_manifest(manifest_path: Path, manifest: dict[str, Any]) -> None:
 __all__ = [
     "FORBIDDEN_PII_KEYS",
     "SCHEMA_VERSION",
+    "assert_zero_pii",
     "build_manifest",
     "compute_sha256",
     "fold_text",
