@@ -10,8 +10,8 @@ const SCALE_MULT = 10n ** BigInt(SCALE);
 const VALID_AREAS = ["LC", "CH", "CN", "MT"];
 const MIN_GROUP_N = 10;
 
-/** @type {Promise<any> | null} */
-let _cachedCurvasPromise = null;
+/** @type {Map<string, Promise<any>>} */
+const _cachedCurvasByUrl = new Map();
 
 /**
  * Descomprime bytes gzip (ou JSON UTF-8 puro) das curvas empíricas ENEM.
@@ -25,7 +25,7 @@ export async function decompressTriCurvasBytes(uint8Array) {
         "Seu navegador não suporta DecompressionStream('gzip') para ler as curvas ENEM offline.",
       );
     }
-    const stream = new Response(uint8Array).body.pipeThrough(new DecompressionStream("gzip"));
+    const stream = new Blob([uint8Array]).stream().pipeThrough(new DecompressionStream("gzip"));
     const jsonText = await new Response(stream).text();
     return JSON.parse(jsonText);
   }
@@ -34,13 +34,14 @@ export async function decompressTriCurvasBytes(uint8Array) {
 }
 
 /**
- * Carrega e memoriza `./data/enem-tri-curvas.json.gz` usando DecompressionStream nativo.
+ * Carrega e memoriza `./data/enem-tri-curvas.json.gz` por URL usando DecompressionStream nativo.
  * @param {string} [url]
  * @returns {Promise<any>}
  */
 export async function loadEnemTriCurvas(url = "./data/enem-tri-curvas.json.gz") {
-  if (!_cachedCurvasPromise) {
-    _cachedCurvasPromise = (async () => {
+  let promise = _cachedCurvasByUrl.get(url);
+  if (!promise) {
+    promise = (async () => {
       const resp = await fetch(url);
       if (!resp.ok) {
         throw new Error(`Falha ao carregar curvas TRI ENEM (${resp.status}).`);
@@ -48,11 +49,14 @@ export async function loadEnemTriCurvas(url = "./data/enem-tri-curvas.json.gz") 
       const buf = await resp.arrayBuffer();
       return decompressTriCurvasBytes(new Uint8Array(buf));
     })().catch((err) => {
-      _cachedCurvasPromise = null;
+      if (_cachedCurvasByUrl.get(url) === promise) {
+        _cachedCurvasByUrl.delete(url);
+      }
       throw err;
     });
+    _cachedCurvasByUrl.set(url, promise);
   }
-  return _cachedCurvasPromise;
+  return promise;
 }
 
 function roundScaledToQ2(val, currentScale) {
@@ -122,16 +126,19 @@ export function consultarCurvaEmpirica(area, acertos, curvasData) {
   if (!VALID_AREAS.includes(areaCode)) {
     throw new Error(`Área inválida: '${areaCode}'. Use LC, CH, CN ou MT.`);
   }
-  const acertosInt = Number(acertos);
-  if (typeof acertos === "boolean" || !Number.isInteger(acertosInt) || acertosInt < 0 || acertosInt > 45) {
+  if (typeof acertos !== "number" || !Number.isInteger(acertos) || acertos < 0 || acertos > 45) {
     throw new Error("Acertos deve ser um número inteiro entre 0 e 45.");
   }
+  const acertosInt = acertos;
   if (!curvasData || !Array.isArray(curvasData.faixas)) {
     throw new Error("Payload de curvas empíricas ENEM inválido.");
   }
 
-  const rawMinN = Number(curvasData.min_group_n ?? MIN_GROUP_N);
-  const minN = Math.max(MIN_GROUP_N, Number.isFinite(rawMinN) ? rawMinN : MIN_GROUP_N);
+  const rawMinN = curvasData.min_group_n === undefined ? MIN_GROUP_N : curvasData.min_group_n;
+  if (typeof rawMinN !== "number" || !Number.isInteger(rawMinN)) {
+    throw new Error("min_group_n inválido em curvas empíricas ENEM.");
+  }
+  const minN = Math.max(MIN_GROUP_N, rawMinN);
 
   /** @type {Array<{ano: number, n: number, min: number, p10: number, p25: number, p50: number, p75: number, p90: number, max: number, amplitude_p90_p10: number}>} */
   const rows = [];
@@ -154,7 +161,7 @@ export function consultarCurvaEmpirica(area, acertos, curvasData) {
       p75: q2Num(entry.p75),
       p90,
       max: q2Num(entry.max),
-      amplitude_p90_p10: subToQ2(entry.p90, entry.p10),
+      amplitude_p90_p10: subToQ2(p90, p10),
     });
   }
 
@@ -303,7 +310,9 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
     meds[code] = parseBigScaled(md, SCALE);
     maxs[code] = parseBigScaled(hi, SCALE);
     let triP10 = null;
+    let triP50Ref = null;
     let triP90 = null;
+    let triFaixaAno = null;
     let ampP90P10 = null;
     if (hasCurvas) {
       const comp = consultarCurvaEmpirica(code.toUpperCase(), acertos[code], curvasDetail);
@@ -314,7 +323,9 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
         const latest = comp.por_ano[latestKey];
         if (latest) {
           triP10 = latest.p10;
+          triP50Ref = latest.p50;
           triP90 = latest.p90;
+          triFaixaAno = latest.ano;
           ampP90P10 = latest.amplitude_p90_p10;
         }
       }
@@ -326,7 +337,9 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
       tri_mediana: md,
       tri_max: hi,
       tri_p10: triP10,
+      tri_p50_ref: triP50Ref,
       tri_p90: triP90,
+      tri_faixa_ano: triFaixaAno,
       amplitude_p90_p10: ampP90P10,
     });
   }
