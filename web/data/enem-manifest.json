@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0",
+  "edicoes": [
+    2023,
+    2024,
+    2025
+  ],
+  "generated_at": null,
+  "min_group_n": 10,
+  "fonte": "INEP - Microdados ENEM (edições oficiais públicas)",
+  "notas": {
+    "zero_pii": "Nenhuma chave de identificação individual (NU_INSCRICAO, NU_SEQUENCIAL, CO_ESCOLA, NO_ESCOLA, CO_MUNICIPIO, CO_UF_PROVA, SG_UF_ESC, NU_IDADE, TP_FAIXA_ETARIA, TP_SEXO, IN_TREINEIRO, CPF, NOME) ou questionário Q001-Q025 é exportada. Guarda de runtime ativa em todos os artefatos. Supressão global n >= 10 em curvas, percentis (BR e UF, com proteção contra subtração quando 1 UF é suprimida), itens, habilidades e redação.",
+    "zero_copyright": "Zero enunciados, textos-base ou alternativas de questões. Apenas metadados psicométricos públicos (TRI, gabarito, habilidade e distribuição %).",
+    "schema_change": "Trata MICRODADOS_ENEM_2023.csv e o schema particionado PARTICIPANTES_2024/2025.csv + RESULTADOS_2024/2025.csv sem join.",
+    "filtro_anuladas": "Filtro duplo: exclui posições com IN_ITEM_ABAN == 1 em ITENS_PROVA e posições com 'X' em TX_GABARITO_*."
+  },
+  "linhas_processadas": {
+    "2023": 3933955,
+    "2024": 4332944,
+    "2025": 4810772
+  },
+  "alinhamento": {
+    "2023": {
+      "year": 2023,
+      "checked_rows": 11030140,
+      "checked_positions": 496356300,
+      "abandoned_mismatches": 2687223,
+      "known_override_mismatches": 0,
+      "real_mismatches": 0,
+      "missing_prova_lookups": 0,
+      "samples": []
+    },
+    "2024": {
+      "year": 2024,
+      "checked_rows": 12345872,
+      "checked_positions": 555564240,
+      "abandoned_mismatches": 0,
+      "known_override_mismatches": 0,
+      "real_mismatches": 0,
+      "missing_prova_lookups": 0,
+      "samples": []
+    },
+    "2025": {
+      "year": 2025,
+      "checked_rows": 13178216,
+      "checked_positions": 593019720,
+      "abandoned_mismatches": 19234,
+      "known_override_mismatches": 312,
+      "real_mismatches": 0,
+      "missing_prova_lookups": 257566,
+      "samples": []
+    }
+  },
+  "artefatos": {
+    "curves_detail": {
+      "filename": "web/data/enem-tri-curvas.json.gz",
+      "sha256": "b5bda36f722422f6d0e3afb4958b072b2bfd0b106e9d8fa1daec51175ea3152e",
+      "size_bytes_raw": 71805,
+      "size_bytes_gzip": 16679,
+      "count": 545
+    }
+  }
+}

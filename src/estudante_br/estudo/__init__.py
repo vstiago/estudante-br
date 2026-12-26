@@ -34,10 +34,14 @@ from estudante_br.estudo.sm2 import (
 )
 from estudante_br.estudo.tri_cronograma import (
     BlocoCronograma,
+    ComparativoAreaTri,
+    CurvaEmpiricaAno,
     FaixaAreaTri,
     TriCronogramaInput,
     TriCronogramaResult,
+    consultar_curva_empirica,
     estimar_tri_e_cronograma,
+    load_enem_tri_curvas_detail,
 )
 
 __all__ = [
@@ -46,8 +50,10 @@ __all__ = [
     "PACK_SCHEMA_VERSION",
     "AllowedLicense",
     "BlocoCronograma",
+    "ComparativoAreaTri",
     "CompetenciaNivel",
     "CompetenciaResumo",
+    "CurvaEmpiricaAno",
     "EstudantePack",
     "EstudantePackManifest",
     "ExamType",
@@ -66,8 +72,10 @@ __all__ = [
     "avaliar_rubrica_redacao_enem",
     "build_demo_calibration_pack",
     "calcular_revisao_sm2",
+    "consultar_curva_empirica",
     "decode_pack_bytes",
     "estimar_tri_e_cronograma",
+    "load_enem_tri_curvas_detail",
     "serialize_pack_gz",
     "sha256_hex",
     "validate_pack_bytes",
