@@ -102,13 +102,35 @@ FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
         "NU_INSCRICAO",
         "NU_SEQUENCIAL",
         "CO_ESCOLA",
+        "NO_ESCOLA",
         "CO_MUNICIPIO_ESC",
         "NO_MUNICIPIO_ESC",
+        "SG_UF_ESC",
         "CO_MUNICIPIO_PROVA",
         "NO_MUNICIPIO_PROVA",
+        "CO_UF_PROVA",
+        "NU_IDADE",
+        "TP_FAIXA_ETARIA",
+        "TP_SEXO",
+        "IN_TREINEIRO",
+        "CPF",
+        "NOME",
         *[f"Q{i:03d}" for i in range(1, 26)],
     }
 )
+
+
+def _assert_zero_pii(obj: Any, *, context: str = "payload") -> None:
+    """Guarda de runtime que bloqueia qualquer chave PII proibida antes da serialização."""
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if str(key).upper() in FORBIDDEN_PII_KEYS:
+                raise ValueError(f"Violação Zero-PII em {context}: chave proibida {key!r}.")
+            _assert_zero_pii(value, context=context)
+    elif isinstance(obj, (list, tuple)):
+        for item in obj:
+            _assert_zero_pii(item, context=context)
+
 
 KnownMismatchKey = tuple[int, str, int]  # (year, area, co_item)
 
@@ -184,7 +206,9 @@ class AlignmentMismatchError(ValueError):
         preview = json.dumps(report.samples[:5], ensure_ascii=False)
         super().__init__(
             f"Alinhamento falhou em ENEM {report.year}: "
-            f"real_mismatches={report.real_mismatches} "
+            f"real_mismatches={report.real_mismatches}, "
+            f"missing_prova_lookups={report.missing_prova_lookups}, "
+            f"checked_rows={report.checked_rows} "
             f"(abandoned_mismatches={report.abandoned_mismatches}, "
             f"known_overrides={report.known_override_mismatches}). "
             f"Amostras={preview}"
@@ -198,6 +222,8 @@ def _parse_optional_float(raw: str) -> float | None:
     try:
         val = float(text.replace(",", "."))
     except ValueError:
+        return None
+    if not math.isfinite(val):
         return None
     return val
 
@@ -472,8 +498,12 @@ def check_row_alignment(
 
 
 def assert_alignment(report: AlignmentReport, *, strict: bool = True) -> None:
-    """Falha explicitamente quando houver ``real_mismatch`` em modo estrito."""
-    if strict and report.real_mismatches > 0:
+    """Falha em modo estrito se houver ``real_mismatch`` ou lookup totalmente ausente."""
+    if not strict:
+        return
+    if report.real_mismatches > 0 or (
+        report.missing_prova_lookups > 0 and report.checked_rows == 0
+    ):
         raise AlignmentMismatchError(report)
 
 
@@ -686,7 +716,6 @@ class _LanguageStats:
     score_sum_tenths: int = 0
     hits_sum: int = 0
     score_hist: array[int] = field(default_factory=_new_score_hist)
-    hits_hist: list[int] = field(default_factory=lambda: [0] * (AREA_NUM_ITEMS + 1))
 
 
 @dataclass
@@ -706,9 +735,14 @@ class _RedacaoStats:
     band_comp_sums: list[list[int]] = field(
         default_factory=lambda: [[0] * 5 for _ in REDACAO_BAND_LABELS]
     )
+    band_comp_n: list[list[int]] = field(
+        default_factory=lambda: [[0] * 5 for _ in REDACAO_BAND_LABELS]
+    )
     av_evaluated_n: int = 0
     av3_n: int = 0
+    av3_val_n: int = 0
     av4_n: int = 0
+    av4_val_n: int = 0
     av1_sum: int = 0
     av1_n: int = 0
     av2_sum: int = 0
@@ -716,8 +750,11 @@ class _RedacaoStats:
     av3_sum: int = 0
     av4_sum: int = 0
     div_total_n: int = 0
+    div_total_pairs_n: int = 0
     div_status_n: int = 0
+    div_status_pairs_n: int = 0
     div_comp_n: list[int] = field(default_factory=lambda: [0] * 5)
+    div_comp_pairs_n: list[int] = field(default_factory=lambda: [0] * 5)
 
 
 class YearAccumulator:
@@ -753,6 +790,10 @@ class YearAccumulator:
         # items: (area, co_item) -> _ItemBandStats + metadados canônicos
         self.item_stats: dict[tuple[str, int], _ItemBandStats] = {}
         self.item_meta: dict[tuple[str, int], ItemMeta] = {}
+        # Itens marcados como anulados ('X') no gabarito da linha (mesmo se IN_ITEM_ABAN == 0)
+        self.row_annulled_items: set[tuple[str, int]] = set()
+        # Erratas conhecidas auditadas aplicadas neste ano
+        self.known_mismatches: frozenset[KnownMismatchKey] = frozenset()
 
         # fatigue: area -> 3 blocos [n, dot, star]
         self.fatigue: dict[str, list[list[int]]] = {
@@ -868,6 +909,7 @@ def _process_redacao_row(
                 for c_i, cv in enumerate(comp_vals):
                     if cv >= 0:
                         rd.band_comp_sums[b_idx][c_i] += cv
+                        rd.band_comp_n[b_idx][c_i] += 1
 
     if not rd.has_av_columns:
         return
@@ -884,8 +926,10 @@ def _process_redacao_row(
     if not av1_s and not av2_s:
         return
     rd.av_evaluated_n += 1
-    if av1_s and av2_s and av1_s != av2_s:
-        rd.div_status_n += 1
+    if av1_s and av2_s:
+        rd.div_status_pairs_n += 1
+        if av1_s != av2_s:
+            rd.div_status_n += 1
 
     av1_n_idx = idx_map["NU_NOTA_AV1"]
     av2_n_idx = idx_map["NU_NOTA_AV2"]
@@ -902,24 +946,30 @@ def _process_redacao_row(
     if av2_val is not None:
         rd.av2_n += 1
         rd.av2_sum += av2_val
-    if av1_val is not None and av2_val is not None and abs(av1_val - av2_val) > 100:
-        rd.div_total_n += 1
+    if av1_val is not None and av2_val is not None:
+        rd.div_total_pairs_n += 1
+        if abs(av1_val - av2_val) > 100:
+            rd.div_total_n += 1
 
     for c_i in range(5):
         c1_idx = idx_map[f"NU_NOTA_COMP{c_i + 1}_AV1"]
         c2_idx = idx_map[f"NU_NOTA_COMP{c_i + 1}_AV2"]
         c1 = _parse_comp_bin(row[c1_idx]) if 0 <= c1_idx < len(row) else None
         c2 = _parse_comp_bin(row[c2_idx]) if 0 <= c2_idx < len(row) else None
-        if c1 is not None and c2 is not None and abs(c1[0] - c2[0]) > 80:
-            rd.div_comp_n[c_i] += 1
+        if c1 is not None and c2 is not None:
+            rd.div_comp_pairs_n[c_i] += 1
+            if abs(c1[0] - c2[0]) > 80:
+                rd.div_comp_n[c_i] += 1
 
     if av3_s or av3_val is not None:
         rd.av3_n += 1
         if av3_val is not None:
+            rd.av3_val_n += 1
             rd.av3_sum += av3_val
     if av4_s or av4_val is not None:
         rd.av4_n += 1
         if av4_val is not None:
+            rd.av4_val_n += 1
             rd.av4_sum += av4_val
 
 
@@ -936,6 +986,7 @@ def stream_year_results(
     itens_map = load_itens_prova(year_files.itens_prova_path)
     effective_enabled = frozenset() if skip_data else enabled
     acc = YearAccumulator(year_files.year, itens_map, enabled=effective_enabled)
+    acc.known_mismatches = known_mismatches
 
     with year_files.results_path.open("r", encoding="latin-1", newline="") as fh:
         reader = csv.reader(fh, delimiter=";")
@@ -975,9 +1026,19 @@ def stream_year_results(
                 ]
             )
         idx_map = {name: _col_index(headers, name) for name in col_names}
-        acc.redacao.has_av_columns = (
-            idx_map["TP_STATUS_REDACAO_AV3"] >= 0 and idx_map["NU_NOTA_AV3"] >= 0
+        required_av_cols = (
+            "TP_STATUS_REDACAO_AV1",
+            "TP_STATUS_REDACAO_AV2",
+            "TP_STATUS_REDACAO_AV3",
+            "TP_STATUS_REDACAO_AV4",
+            "NU_NOTA_AV1",
+            "NU_NOTA_AV2",
+            "NU_NOTA_AV3",
+            "NU_NOTA_AV4",
+            *[f"NU_NOTA_COMP{i}_AV1" for i in range(1, 6)],
+            *[f"NU_NOTA_COMP{i}_AV2" for i in range(1, 6)],
         )
+        acc.redacao.has_av_columns = all(idx_map[c] >= 0 for c in required_av_cols)
 
         uf_idx = idx_map["SG_UF_PROVA"]
         ling_idx = idx_map["TP_LINGUA"]
@@ -1017,10 +1078,22 @@ def stream_year_results(
 
                 prova_items = itens_map.get((area, co_prova)) if co_prova else None
                 gab45 = ""
-                if gab_raw:
+                if not gab_raw:
+                    acc.alignment.real_mismatches += 1
+                    if len(acc.alignment.samples) < 20:
+                        acc.alignment.samples.append(
+                            {
+                                "year": acc.year,
+                                "area": area,
+                                "co_prova": co_prova,
+                                "reason": "empty_tx_gabarito_for_present",
+                            }
+                        )
+                else:
                     try:
                         gab45 = trim_lc_gabarito(gab_raw, tp_lingua) if area == "LC" else gab_raw
                     except ValueError:
+                        gab45 = ""
                         acc.alignment.real_mismatches += 1
                         if len(acc.alignment.samples) < 20:
                             acc.alignment.samples.append(
@@ -1031,16 +1104,16 @@ def stream_year_results(
                                     "reason": "trim_lc_error",
                                 }
                             )
-                        continue
-                    check_row_alignment(
-                        report=acc.alignment,
-                        area=area,
-                        co_prova=co_prova,
-                        gab45=gab45,
-                        tp_lingua=tp_lingua,
-                        prova_items=prova_items,
-                        known_mismatches=known_mismatches,
-                    )
+                    else:
+                        check_row_alignment(
+                            report=acc.alignment,
+                            area=area,
+                            co_prova=co_prova,
+                            gab45=gab45,
+                            tp_lingua=tp_lingua,
+                            prova_items=prova_items,
+                            known_mismatches=known_mismatches,
+                        )
 
                 if skip_data or score_t is None:
                     continue
@@ -1064,6 +1137,15 @@ def stream_year_results(
                     mark = resp[rel_idx]
                     gg = gab45[rel_idx]
                     meta = prova_items.get(item_lookup_key(area, rel_idx, tp_lingua))
+                    if meta is None:
+                        continue
+                    annulled = is_item_annulled(meta.in_item_aban, meta.tx_gabarito, gg)
+                    if gg == "X":
+                        acc.row_annulled_items.add((area, meta.co_item))
+                    if acc.want_items:
+                        acc._add_item_mark(meta, band_idx, mark)
+                    if annulled:
+                        continue
                     if acc.want_skills:
                         b_i = 0 if rel_idx < 15 else (1 if rel_idx < 30 else 2)
                         blk = fat_blocks[b_i]
@@ -1072,12 +1154,6 @@ def stream_year_results(
                             blk[1] += 1
                         elif mark == "*":
                             blk[2] += 1
-                    if meta is None:
-                        continue
-                    if acc.want_items:
-                        acc._add_item_mark(meta, band_idx, mark)
-                    if is_item_annulled(meta.in_item_aban, meta.tx_gabarito, gg):
-                        continue
                     if mark == gg:
                         hits += 1
 
@@ -1090,7 +1166,6 @@ def stream_year_results(
                     lang_st.score_sum_tenths += score_t
                     lang_st.hits_sum += hits
                     lang_st.score_hist[score_t] += 1
-                    lang_st.hits_hist[hits] += 1
 
             if skip_data:
                 continue
@@ -1134,8 +1209,13 @@ def _pct(num: int, den: int, digits: int = 4) -> float | None:
     return round((num / den) * 100.0, digits)
 
 
-def build_tri_curves_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
-    """Constrói curvas exatas ``(ano, area, acertos) -> n, min, p10..p90, max``."""
+def build_tri_curves_payload(
+    accs: list[YearAccumulator],
+    *,
+    min_group_n: int = MIN_AGG_COUNT,
+    atualizacao: str | None = None,
+) -> dict[str, Any]:
+    """Constrói curvas detalhadas (JSON) e marcos ``[[pontos]]`` compatíveis com TOML."""
     faixas: list[dict[str, Any]] = []
     agg_hists: dict[tuple[str, int], array[int]] = {}
     agg_counts: dict[tuple[str, int], int] = {}
@@ -1146,6 +1226,17 @@ def build_tri_curves_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
                 key = (area, hits)
                 n = acc.curve_counts.get(key, 0)
                 if n <= 0:
+                    continue
+                if n < min_group_n:
+                    faixas.append(
+                        {
+                            "ano": acc.year,
+                            "area": area,
+                            "acertos": hits,
+                            "n": None,
+                            "suppressed": True,
+                        }
+                    )
                     continue
                 hist = acc.curve_hists[key]
                 mm = histogram_min_max(hist)
@@ -1176,36 +1267,55 @@ def build_tri_curves_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
                         ah[b] += c
                 agg_counts[key] += n
 
+    # Para compatibilidade estrita com TriEnemFaixasData (extra="forbid"):
+    # - acertos == 0 usa ["0.0", "0.0", "0.0"] quando não há amostra agregada suficiente.
+    # - acertos > 0 só é emitido se TODAS as 4 áreas tiverem n >= min_group_n (sem fallback "0.0").
     pontos: list[dict[str, Any]] = []
     for hits in range(AREA_NUM_ITEMS + 1):
+        if hits == 0:
+            entry_zero: dict[str, Any] = {"acertos": 0}
+            for area in AREAS:
+                key = (area, 0)
+                n = agg_counts.get(key, 0)
+                if n >= min_group_n:
+                    ah = agg_hists[key]
+                    mm = histogram_min_max(ah)
+                    assert mm is not None
+                    med = histogram_quantile(ah, n, 0.50)
+                    assert med is not None
+                    entry_zero[area.lower()] = [f"{mm[0]:.1f}", f"{med:.1f}", f"{mm[1]:.1f}"]
+                else:
+                    entry_zero[area.lower()] = ["0.0", "0.0", "0.0"]
+            pontos.append(entry_zero)
+            continue
+
+        if not all(agg_counts.get((area, hits), 0) >= min_group_n for area in AREAS):
+            continue
         entry: dict[str, Any] = {"acertos": hits}
-        has_any = False
         for area in AREAS:
             key = (area, hits)
-            n = agg_counts.get(key, 0)
-            if n > 0:
-                has_any = True
-                ah = agg_hists[key]
-                mm = histogram_min_max(ah)
-                assert mm is not None
-                med = histogram_quantile(ah, n, 0.50)
-                assert med is not None
-                entry[area.lower()] = [f"{mm[0]:.1f}", f"{med:.1f}", f"{mm[1]:.1f}"]
-            else:
-                entry[area.lower()] = ["0.0", "0.0", "0.0"]
-        if has_any or hits == 0:
-            pontos.append(entry)
+            n = agg_counts[key]
+            ah = agg_hists[key]
+            mm = histogram_min_max(ah)
+            assert mm is not None
+            med = histogram_quantile(ah, n, 0.50)
+            assert med is not None
+            entry[area.lower()] = [f"{mm[0]:.1f}", f"{med:.1f}", f"{mm[1]:.1f}"]
+        pontos.append(entry)
 
     years = sorted(a.year for a in accs)
     ed_ref = f"ENEM {years[0]}-{years[-1]} (INEP)" if len(years) > 1 else f"ENEM {years[0]} (INEP)"
+    atual = atualizacao or f"{years[-1]}-12"
     return {
+        "schema_version": ENEM_SCHEMA_VERSION,
+        "min_group_n": min_group_n,
         "meta": {
-            "schema_version": ENEM_SCHEMA_VERSION,
+            "atualizacao": atual,
             "edicoes_referencia": ed_ref,
             "nota": (
                 "Distribuição estatística real compilada de microdados públicos INEP "
-                "(filtro duplo de itens anulados). A nota TRI oficial depende da coerência "
-                "pedagógica."
+                f"(filtro duplo de anuladas, corte n >= {min_group_n}). "
+                "A nota TRI oficial depende da coerência pedagógica."
             ),
         },
         "pontos": pontos,
@@ -1218,14 +1328,15 @@ def _toml_escape(value: str) -> str:
 
 
 def render_tri_faixas_toml(payload: dict[str, Any]) -> str:
-    """Serializa curvas TRI em TOML determinístico UTF-8 sem BOM."""
+    """Serializa ``tri_enem_faixas.toml`` 100% compatível com ``TriEnemFaixasData``."""
     meta = payload["meta"]
     lines: list[str] = [
-        "# Curvas exatas Acertos -> Faixa TRI (ENEM / INEP) — compilado via etl/compile_enem.py",
-        "# Zero-PII: agregados nacionais por (ano, area, acertos).",
+        "# Marcos reais Acertos -> Faixa TRI (ENEM / INEP) — compilado via etl/compile_enem.py",
+        "# Compatível com TriEnemFaixasData (extra='forbid'); curvas completas em",
+        "# web/data/enem-tri-curvas.json.gz.",
         "",
         "[meta]",
-        f"schema_version = {_toml_escape(str(meta['schema_version']))}",
+        f"atualizacao = {_toml_escape(str(meta['atualizacao']))}",
         f"edicoes_referencia = {_toml_escape(str(meta['edicoes_referencia']))}",
         f"nota = {_toml_escape(str(meta['nota']))}",
         "",
@@ -1238,22 +1349,17 @@ def render_tri_faixas_toml(payload: dict[str, Any]) -> str:
             lines.append(f"{area} = [{vals}]")
         lines.append("")
 
-    for fx in payload["faixas"]:
-        lines.append("[[faixas]]")
-        lines.append(f"ano = {fx['ano']}")
-        lines.append(f"area = {_toml_escape(str(fx['area']))}")
-        lines.append(f"acertos = {fx['acertos']}")
-        lines.append(f"n = {fx['n']}")
-        lines.append(f"min = {fx['min']:.1f}")
-        lines.append(f"p10 = {fx['p10']:.1f}")
-        lines.append(f"p25 = {fx['p25']:.1f}")
-        lines.append(f"p50 = {fx['p50']:.1f}")
-        lines.append(f"p75 = {fx['p75']:.1f}")
-        lines.append(f"p90 = {fx['p90']:.1f}")
-        lines.append(f"max = {fx['max']:.1f}")
-        lines.append("")
-
     return "\n".join(lines).rstrip() + "\n"
+
+
+def build_tri_curves_detail_payload(curves_payload: dict[str, Any]) -> dict[str, Any]:
+    """Extrai payload JSON compacto ``web/data/enem-tri-curvas.json.gz``."""
+    return {
+        "schema_version": ENEM_SCHEMA_VERSION,
+        "min_group_n": curves_payload["min_group_n"],
+        "meta": curves_payload["meta"],
+        "faixas": curves_payload["faixas"],
+    }
 
 
 def build_percentiles_payload(
@@ -1261,33 +1367,45 @@ def build_percentiles_payload(
     *,
     min_group_n: int = MIN_AGG_COUNT,
 ) -> dict[str, Any]:
-    """Constrói ECDF ``P1..P99, P99.5`` nacional (``BR``) + 27 UFs com corte ``n >= 10``."""
+    """Constrói ECDF ``P1..P99, P99.5`` nacional (``BR``) + 27 UFs com proteção Zero-PII."""
     qs_norm = [p / 100.0 for p in DEFAULT_PERCENTILES]
     anos_out: dict[str, Any] = {}
     for acc in sorted(accs, key=lambda a: a.year):
         metrics_out: dict[str, Any] = {}
         for metric in PERCENTILE_METRICS:
             scopes_out: dict[str, Any] = {}
-            br_key = (metric, "BR")
-            br_n = acc.pct_counts.get(br_key, 0)
-            if br_n > 0:
-                scopes_out["BR"] = {
-                    "n": br_n,
-                    "q": histogram_quantiles_batch(acc.pct_hists[br_key], br_n, qs_norm),
-                }
+            suppressed_ufs = 0
             for uf in UFS_BR:
                 uf_key = (metric, uf)
                 uf_n = acc.pct_counts.get(uf_key, 0)
                 if uf_n == 0:
                     continue
                 if uf_n < min_group_n:
+                    suppressed_ufs += 1
                     scopes_out[uf] = {"n": None, "suppressed": True, "q": None}
                 else:
                     scopes_out[uf] = {
                         "n": uf_n,
                         "q": histogram_quantiles_batch(acc.pct_hists[uf_key], uf_n, qs_norm),
                     }
-            metrics_out[metric] = scopes_out
+
+            br_key = (metric, "BR")
+            br_n = acc.pct_counts.get(br_key, 0)
+            if br_n > 0:
+                if br_n < min_group_n:
+                    br_entry: dict[str, Any] = {"n": None, "suppressed": True, "q": None}
+                else:
+                    # Proteção contra recuperação por subtração (differencing):
+                    # se exatamente 1 UF for suprimida, omite BR.n.
+                    br_entry = {
+                        "n": None if suppressed_ufs == 1 else br_n,
+                        "q": histogram_quantiles_batch(acc.pct_hists[br_key], br_n, qs_norm),
+                    }
+                    if suppressed_ufs == 1:
+                        br_entry["n_omitted_differencing"] = True
+                metrics_out[metric] = {"BR": br_entry, **scopes_out}
+            else:
+                metrics_out[metric] = scopes_out
         anos_out[str(acc.year)] = metrics_out
 
     return {
@@ -1296,21 +1414,24 @@ def build_percentiles_payload(
         "metricas": list(PERCENTILE_METRICS),
         "min_group_n": min_group_n,
         "nota_zero_pii": (
-            f"Agregados estaduais com n < {min_group_n} são suprimidos "
-            "(sem contagem exata nem quantis)."
+            f"Agregados com n < {min_group_n} (BR ou UF) são suprimidos sem contagem nem quantis. "
+            "Quando exatamente 1 UF é suprimida, BR.n é omitido contra inferência por subtração."
         ),
         "anos": anos_out,
     }
 
 
-def build_items_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
+def build_items_payload(
+    accs: list[YearAccumulator],
+    *,
+    min_group_n: int = MIN_AGG_COUNT,
+) -> dict[str, Any]:
     """Constrói catálogo Zero-Copyright de itens, cores de caderno, TRI e marcações ``%``."""
     anos_out: dict[str, Any] = {}
     for acc in sorted(accs, key=lambda a: a.year):
         provas = extract_prova_colors(acc.itens_map)
         itens_list: list[dict[str, Any]] = []
 
-        # Garante inclusão de todos os itens únicos de ITENS_PROVA (mesmo anulados).
         unique_meta: dict[tuple[str, int], ItemMeta] = dict(acc.item_meta)
         for (_, _), pos_map in acc.itens_map.items():
             for meta in pos_map.values():
@@ -1320,6 +1441,7 @@ def build_items_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
             band_stats = acc.item_stats.get((area, co_item))
             faixas_pct: dict[str, Any] = {}
             total_resp = 0
+            suppressed_bands = 0
             if band_stats is not None:
                 for b_i, band_name in enumerate(SCORE_BANDS):
                     row_c = band_stats.counts[b_i]
@@ -1327,30 +1449,46 @@ def build_items_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
                     total_resp += band_tot
                     if band_tot == 0:
                         continue
-                    faixas_pct[band_name] = {
-                        "n": band_tot,
-                        "pct": {
-                            ch: round((row_c[m_i] / band_tot) * 100.0, 2)
-                            for m_i, ch in enumerate(MARK_CHARS)
-                        },
-                    }
+                    if band_tot < min_group_n:
+                        suppressed_bands += 1
+                        faixas_pct[band_name] = {"n": None, "suppressed": True, "pct": None}
+                    else:
+                        faixas_pct[band_name] = {
+                            "n": band_tot,
+                            "pct": {
+                                ch: round((row_c[m_i] / band_tot) * 100.0, 2)
+                                for m_i, ch in enumerate(MARK_CHARS)
+                            },
+                        }
 
-            itens_list.append(
-                {
-                    "area": area,
-                    "co_item": co_item,
-                    "gabarito": meta.tx_gabarito,
-                    "co_habilidade": meta.co_habilidade,
-                    "tp_lingua": meta.tp_lingua or None,
-                    "in_item_aban": meta.in_item_aban,
-                    "motivo_aban": meta.tx_motivo_aban or None,
-                    "a": _round_opt(meta.param_a, 5),
-                    "b": _round_opt(meta.param_b, 5),
-                    "c": _round_opt(meta.param_c, 5),
-                    "n_respostas": total_resp,
-                    "faixas": faixas_pct,
-                }
-            )
+            item_suppressed = total_resp > 0 and total_resp < min_group_n
+            if item_suppressed:
+                n_out: int | None = None
+                faixas_out: dict[str, Any] = {}
+            elif suppressed_bands == 1:
+                n_out = None
+                faixas_out = faixas_pct
+            else:
+                n_out = total_resp
+                faixas_out = faixas_pct
+
+            item_entry: dict[str, Any] = {
+                "area": area,
+                "co_item": co_item,
+                "gabarito": meta.tx_gabarito,
+                "co_habilidade": meta.co_habilidade,
+                "tp_lingua": meta.tp_lingua or None,
+                "in_item_aban": meta.in_item_aban,
+                "motivo_aban": meta.tx_motivo_aban or None,
+                "a": _round_opt(meta.param_a, 5),
+                "b": _round_opt(meta.param_b, 5),
+                "c": _round_opt(meta.param_c, 5),
+                "n_respostas": n_out,
+                "faixas": faixas_out,
+            }
+            if item_suppressed:
+                item_entry["suppressed"] = True
+            itens_list.append(item_entry)
 
         anos_out[str(acc.year)] = {
             "provas": provas,
@@ -1359,6 +1497,7 @@ def build_items_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
 
     return {
         "schema_version": ENEM_SCHEMA_VERSION,
+        "min_group_n": min_group_n,
         "marcas": list(MARK_CHARS),
         "faixas": list(SCORE_BANDS),
         "nota_zero_copyright": (
@@ -1370,7 +1509,11 @@ def build_items_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
     }
 
 
-def build_skills_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
+def build_skills_payload(
+    accs: list[YearAccumulator],
+    *,
+    min_group_n: int = MIN_AGG_COUNT,
+) -> dict[str, Any]:
     """Constrói mapa de habilidades, curva de fadiga e comparativo Inglês vs. Espanhol."""
     skill_items_seen: dict[tuple[str, int], set[tuple[int, int]]] = {}
     skill_years: dict[tuple[str, int], dict[str, int]] = {}
@@ -1382,11 +1525,15 @@ def build_skills_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
 
     for acc in sorted(accs, key=lambda a: a.year):
         yr_str = str(acc.year)
-        # Dedup itens válidos por (year, area, co_item)
+        # Dedup itens válidos por (year, area, co_item), ignorando anulados e 'X' da linha.
         seen_year_items: dict[tuple[str, int], ItemMeta] = {}
         for (_, _), pos_map in acc.itens_map.items():
             for meta in pos_map.values():
-                if meta.is_annulled or meta.co_habilidade is None:
+                if (
+                    meta.is_annulled
+                    or meta.co_habilidade is None
+                    or (meta.area, meta.co_item) in acc.row_annulled_items
+                ):
                     continue
                 seen_year_items.setdefault((meta.area, meta.co_item), meta)
 
@@ -1400,6 +1547,8 @@ def build_skills_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
                 yr_map[yr_str] = yr_map.get(yr_str, 0) + 1
                 skill_params.setdefault(sk, []).append((meta.param_a, meta.param_b, meta.param_c))
 
+            if (acc.year, area, co_item) in acc.known_mismatches:
+                continue
             band_stats = acc.item_stats.get((area, co_item))
             gab_idx = MARK_CHAR_INDEX.get(meta.tx_gabarito)
             if band_stats is None or gab_idx is None:
@@ -1417,25 +1566,40 @@ def build_skills_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
             blocks_out: list[dict[str, Any]] = []
             for b_i, (start, end) in enumerate(FATIGUE_BLOCKS):
                 tot, dot, star = acc.fatigue[area][b_i]
-                blocks_out.append(
-                    {
-                        "bloco": f"{start}-{end}",
-                        "n": tot,
-                        "pct_branco": _pct(dot, tot),
-                        "pct_dupla": _pct(star, tot),
-                    }
-                )
+                if 0 < tot < min_group_n:
+                    blocks_out.append(
+                        {
+                            "bloco": f"{start}-{end}",
+                            "n": None,
+                            "suppressed": True,
+                            "pct_branco": None,
+                            "pct_dupla": None,
+                        }
+                    )
+                else:
+                    blocks_out.append(
+                        {
+                            "bloco": f"{start}-{end}",
+                            "n": tot,
+                            "pct_branco": _pct(dot, tot),
+                            "pct_dupla": _pct(star, tot),
+                        }
+                    )
             fat_yr[area] = blocks_out
         fatigue_by_year[yr_str] = fat_yr
 
-        # Comparativo Inglês vs Espanhol em LC (parâmetro b médio dos itens de língua)
         lang_b: dict[str, list[float]] = {"0": [], "1": []}
         seen_lang_items: set[tuple[str, int]] = set()
         for (area, _), pos_map in acc.itens_map.items():
             if area != "LC":
                 continue
             for meta in pos_map.values():
-                if meta.tp_lingua in lang_b and not meta.is_annulled and meta.param_b is not None:
+                if (
+                    meta.tp_lingua in lang_b
+                    and not meta.is_annulled
+                    and (area, meta.co_item) not in acc.row_annulled_items
+                    and meta.param_b is not None
+                ):
                     lk = (meta.tp_lingua, meta.co_item)
                     if lk not in seen_lang_items:
                         seen_lang_items.add(lk)
@@ -1445,19 +1609,34 @@ def build_skills_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
         for code, label in (("0", "Inglês"), ("1", "Espanhol")):
             st = acc.lc_lang[code]
             b_vals = lang_b[code]
-            p50_score = histogram_quantile(st.score_hist, st.n, 0.50) if st.n > 0 else None
-            p90_score = histogram_quantile(st.score_hist, st.n, 0.90) if st.n > 0 else None
-            lang_out[label] = {
-                "tp_lingua": code,
-                "n": st.n,
-                "media_nota_lc": (
-                    round((st.score_sum_tenths / st.n) / SCORE_HIST_SCALE, 1) if st.n > 0 else None
-                ),
-                "p50_nota_lc": p50_score,
-                "p90_nota_lc": p90_score,
-                "media_acertos": round(st.hits_sum / st.n, 2) if st.n > 0 else None,
-                "param_b_medio_lingua": (round(sum(b_vals) / len(b_vals), 5) if b_vals else None),
-            }
+            b_med = round(sum(b_vals) / len(b_vals), 5) if b_vals else None
+            if 0 < st.n < min_group_n:
+                lang_out[label] = {
+                    "tp_lingua": code,
+                    "n": None,
+                    "suppressed": True,
+                    "media_nota_lc": None,
+                    "p50_nota_lc": None,
+                    "p90_nota_lc": None,
+                    "media_acertos": None,
+                    "param_b_medio_lingua": b_med,
+                }
+            else:
+                p50_score = histogram_quantile(st.score_hist, st.n, 0.50) if st.n > 0 else None
+                p90_score = histogram_quantile(st.score_hist, st.n, 0.90) if st.n > 0 else None
+                lang_out[label] = {
+                    "tp_lingua": code,
+                    "n": st.n,
+                    "media_nota_lc": (
+                        round((st.score_sum_tenths / st.n) / SCORE_HIST_SCALE, 1)
+                        if st.n > 0
+                        else None
+                    ),
+                    "p50_nota_lc": p50_score,
+                    "p90_nota_lc": p90_score,
+                    "media_acertos": round(st.hits_sum / st.n, 2) if st.n > 0 else None,
+                    "param_b_medio_lingua": b_med,
+                }
         lc_lang_by_year[yr_str] = lang_out
 
     habilidades: list[dict[str, Any]] = []
@@ -1467,11 +1646,10 @@ def build_skills_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
         b_vals = [p[1] for p in params if p[1] is not None]
         c_vals = [p[2] for p in params if p[2] is not None]
         bh = skill_band_hits.get((area, co_hab), [[0, 0] for _ in SCORE_BANDS])
-        taxa_faixa = {
-            SCORE_BANDS[b_i]: _pct(bh[b_i][0], bh[b_i][1], 2)
-            for b_i in range(len(SCORE_BANDS))
-            if bh[b_i][1] > 0
-        }
+        taxa_faixa: dict[str, float | None] = {}
+        for b_i in range(len(SCORE_BANDS)):
+            if bh[b_i][1] >= min_group_n:
+                taxa_faixa[SCORE_BANDS[b_i]] = _pct(bh[b_i][0], bh[b_i][1], 2)
         habilidades.append(
             {
                 "area": area,
@@ -1487,6 +1665,7 @@ def build_skills_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
 
     return {
         "schema_version": ENEM_SCHEMA_VERSION,
+        "min_group_n": min_group_n,
         "anos": [a.year for a in sorted(accs, key=lambda a: a.year)],
         "habilidades": habilidades,
         "fadiga_por_ano": fatigue_by_year,
@@ -1501,42 +1680,92 @@ def build_skills_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
     }
 
 
-def build_redacao_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
-    """Constrói estatísticas de Redação (foco 2025: AV3, AV4, C1-C5, gargalos e status)."""
+def _suppress_count(count: int, min_group_n: int) -> bool:
+    return 0 < count < min_group_n
+
+
+def build_redacao_payload(
+    accs: list[YearAccumulator],
+    *,
+    min_group_n: int = MIN_AGG_COUNT,
+) -> dict[str, Any]:
+    """Constrói estatísticas de Redação com supressão Zero-PII ``n >= min_group_n``."""
     sorted_accs = sorted(accs, key=lambda a: a.year)
     primary = next((a for a in reversed(sorted_accs) if a.redacao.has_av_columns), sorted_accs[-1])
     rd = primary.redacao
 
     status_out: dict[str, dict[str, Any]] = {}
+    suppressed_statuses = 0
     for code, count in sorted(rd.status_counts.items()):
-        status_out[code] = {
-            "descricao": REDACAO_STATUS_LABELS.get(code, f"Status {code}"),
-            "n": count,
-            "pct": _pct(count, rd.total_rows, 4) or 0.0,
-        }
+        if _suppress_count(count, min_group_n):
+            suppressed_statuses += 1
+            status_out[code] = {
+                "descricao": REDACAO_STATUS_LABELS.get(code, f"Status {code}"),
+                "n": None,
+                "pct": None,
+                "suppressed": True,
+            }
+        else:
+            status_out[code] = {
+                "descricao": REDACAO_STATUS_LABELS.get(code, f"Status {code}"),
+                "n": count,
+                "pct": _pct(count, rd.total_rows, 4) or 0.0,
+            }
 
     competencias_out: dict[str, dict[str, Any]] = {}
     for c_i in range(5):
         bins = rd.comp_bins[c_i]
         tot_c = sum(bins)
-        mean_c = round(rd.comp_sums[c_i] / tot_c, 2) if tot_c > 0 else 0.0
+        valid_comp_ok = tot_c >= min_group_n
+        mean_c = round(rd.comp_sums[c_i] / tot_c, 2) if valid_comp_ok else None
+        pct_200 = (
+            _pct(bins[-1], tot_c, 4)
+            if valid_comp_ok and not _suppress_count(bins[-1], min_group_n)
+            else None
+        )
+        pct_0 = (
+            _pct(bins[0], tot_c, 4)
+            if valid_comp_ok and not _suppress_count(bins[0], min_group_n)
+            else None
+        )
+        if valid_comp_ok and not any(_suppress_count(b, min_group_n) for b in bins):
+            dist_out: list[int] | None = list(bins)
+        else:
+            dist_out = None
+
+        div_c = rd.div_comp_n[c_i] if rd.has_av_columns else 0
+        div_pairs = rd.div_comp_pairs_n[c_i] if rd.has_av_columns else 0
+        if rd.has_av_columns and _suppress_count(div_c, min_group_n):
+            div_c_out: int | None = None
+            div_pct_out: float | None = None
+        else:
+            div_c_out = div_c
+            div_pct_out = _pct(div_c, div_pairs, 4) if div_pairs > 0 else 0.0
+
         competencias_out[f"C{c_i + 1}"] = {
             "media": mean_c,
-            "pct_200": _pct(bins[-1], tot_c, 4) or 0.0,
-            "pct_0": _pct(bins[0], tot_c, 4) or 0.0,
-            "div_av1_av2_n": rd.div_comp_n[c_i] if rd.has_av_columns else 0,
-            "div_av1_av2_pct": (
-                _pct(rd.div_comp_n[c_i], rd.av_evaluated_n, 4) or 0.0 if rd.has_av_columns else 0.0
-            ),
-            "distribuicao_0_200": list(bins),
+            "pct_200": pct_200,
+            "pct_0": pct_0,
+            "div_av1_av2_n": div_c_out,
+            "div_av1_av2_pct": div_pct_out,
+            "div_av1_av2_pairs_n": div_pairs
+            if div_pairs >= min_group_n or div_pairs == 0
+            else None,
+            "distribuicao_0_200": dist_out,
         }
 
     gargalos_out: list[dict[str, Any]] = []
     for b_i, label in enumerate(REDACAO_BAND_LABELS):
         bn = rd.band_n[b_i]
-        if bn <= 0:
+        if bn < min_group_n:
             continue
-        medias = {f"C{c_i + 1}": round(rd.band_comp_sums[b_i][c_i] / bn, 2) for c_i in range(5)}
+        medias: dict[str, float] = {}
+        for c_i in range(5):
+            cn = rd.band_comp_n[b_i][c_i]
+            if cn >= min_group_n:
+                medias[f"C{c_i + 1}"] = round(rd.band_comp_sums[b_i][c_i] / cn, 2)
+        if not medias:
+            continue
         gargalo = min(medias, key=lambda k: medias[k])
         gargalos_out.append(
             {
@@ -1547,32 +1776,57 @@ def build_redacao_payload(accs: list[YearAccumulator]) -> dict[str, Any]:
             }
         )
 
+    def _av_metric(count: int, den: int) -> tuple[int | None, float | None]:
+        if _suppress_count(count, min_group_n):
+            return (None, None)
+        return (count, _pct(count, den, 4) if den > 0 else 0.0)
+
+    av3_n_out, av3_pct_out = _av_metric(rd.av3_n, rd.av_evaluated_n)
+    av4_n_out, av4_pct_out = _av_metric(rd.av4_n, rd.av_evaluated_n)
+    div_tot_n_out, div_tot_pct_out = _av_metric(rd.div_total_n, rd.div_total_pairs_n)
+    div_st_n_out, div_st_pct_out = _av_metric(rd.div_status_n, rd.div_status_pairs_n)
+
+    def _av_mean(total_sum: int, count: int) -> float | None:
+        if count <= 0 or _suppress_count(count, min_group_n):
+            return None
+        return round(total_sum / count, 2)
+
+    total_reg_out: int | None
+    if rd.total_rows < min_group_n or suppressed_statuses == 1:
+        total_reg_out = None
+    else:
+        total_reg_out = rd.total_rows
+
     avaliadores_out: dict[str, Any] = {
         "disponivel": rd.has_av_columns,
-        "avaliadas_n": rd.av_evaluated_n,
-        "av3_n": rd.av3_n,
-        "av3_pct": _pct(rd.av3_n, rd.av_evaluated_n, 4) or 0.0,
-        "av4_n": rd.av4_n,
-        "av4_pct": _pct(rd.av4_n, rd.av_evaluated_n, 4) or 0.0,
-        "div_total_gt_100_n": rd.div_total_n,
-        "div_total_gt_100_pct": _pct(rd.div_total_n, rd.av_evaluated_n, 4) or 0.0,
-        "div_status_n": rd.div_status_n,
-        "div_status_pct": _pct(rd.div_status_n, rd.av_evaluated_n, 4) or 0.0,
-        "media_av1": round(rd.av1_sum / rd.av1_n, 2) if rd.av1_n > 0 else 0.0,
-        "media_av2": round(rd.av2_sum / rd.av2_n, 2) if rd.av2_n > 0 else 0.0,
-        "media_av3": round(rd.av3_sum / rd.av3_n, 2) if rd.av3_n > 0 else 0.0,
-        "media_av4": round(rd.av4_sum / rd.av4_n, 2) if rd.av4_n > 0 else 0.0,
+        "avaliadas_n": None
+        if _suppress_count(rd.av_evaluated_n, min_group_n)
+        else rd.av_evaluated_n,
+        "av3_n": av3_n_out,
+        "av3_pct": av3_pct_out,
+        "av4_n": av4_n_out,
+        "av4_pct": av4_pct_out,
+        "div_total_gt_100_n": div_tot_n_out,
+        "div_total_gt_100_pct": div_tot_pct_out,
+        "div_status_n": div_st_n_out,
+        "div_status_pct": div_st_pct_out,
+        "media_av1": _av_mean(rd.av1_sum, rd.av1_n),
+        "media_av2": _av_mean(rd.av2_sum, rd.av2_n),
+        "media_av3": _av_mean(rd.av3_sum, rd.av3_val_n),
+        "media_av4": _av_mean(rd.av4_sum, rd.av4_val_n),
     }
 
     return {
         "meta": {
             "schema_version": ENEM_SCHEMA_VERSION,
+            "min_group_n": min_group_n,
             "ano_referencia": primary.year,
-            "total_registros": rd.total_rows,
-            "redacoes_validas_n": rd.valid_n,
-            "media_geral": round(rd.total_sum / rd.valid_n, 2) if rd.valid_n > 0 else 0.0,
+            "total_registros": total_reg_out,
+            "redacoes_validas_n": None if _suppress_count(rd.valid_n, min_group_n) else rd.valid_n,
+            "media_geral": _av_mean(rd.total_sum, rd.valid_n),
             "nota_zero_pii": (
-                "Estatísticas agregadas de Redação (INEP). Zero textos ou identificadores."
+                "Estatísticas agregadas de Redação (INEP) com supressão "
+                f"n >= {min_group_n}. Zero textos ou identificadores."
             ),
         },
         "avaliadores": avaliadores_out,
@@ -1591,45 +1845,81 @@ def render_redacao_toml(payload: dict[str, Any]) -> str:
         "",
         "[meta]",
         f"schema_version = {_toml_escape(str(meta['schema_version']))}",
+        f"min_group_n = {meta['min_group_n']}",
         f"ano_referencia = {meta['ano_referencia']}",
-        f"total_registros = {meta['total_registros']}",
-        f"redacoes_validas_n = {meta['redacoes_validas_n']}",
-        f"media_geral = {meta['media_geral']:.2f}",
-        f"nota_zero_pii = {_toml_escape(str(meta['nota_zero_pii']))}",
-        "",
-        "[avaliadores]",
-        f"disponivel = {'true' if av['disponivel'] else 'false'}",
-        f"avaliadas_n = {av['avaliadas_n']}",
-        f"av3_n = {av['av3_n']}",
-        f"av3_pct = {av['av3_pct']:.4f}",
-        f"av4_n = {av['av4_n']}",
-        f"av4_pct = {av['av4_pct']:.4f}",
-        f"div_total_gt_100_n = {av['div_total_gt_100_n']}",
-        f"div_total_gt_100_pct = {av['div_total_gt_100_pct']:.4f}",
-        f"div_status_n = {av['div_status_n']}",
-        f"div_status_pct = {av['div_status_pct']:.4f}",
-        f"media_av1 = {av['media_av1']:.2f}",
-        f"media_av2 = {av['media_av2']:.2f}",
-        f"media_av3 = {av['media_av3']:.2f}",
-        f"media_av4 = {av['media_av4']:.2f}",
-        "",
     ]
+    if meta["total_registros"] is not None:
+        lines.append(f"total_registros = {meta['total_registros']}")
+    if meta["redacoes_validas_n"] is not None:
+        lines.append(f"redacoes_validas_n = {meta['redacoes_validas_n']}")
+    if meta["media_geral"] is not None:
+        lines.append(f"media_geral = {meta['media_geral']:.2f}")
+    lines.append(f"nota_zero_pii = {_toml_escape(str(meta['nota_zero_pii']))}")
+    lines.append("")
+
+    lines.append("[avaliadores]")
+    lines.append(f"disponivel = {'true' if av['disponivel'] else 'false'}")
+    suppressed_av: list[str] = []
+    for int_key in (
+        "avaliadas_n",
+        "av3_n",
+        "av4_n",
+        "div_total_gt_100_n",
+        "div_status_n",
+    ):
+        val = av[int_key]
+        if val is not None:
+            lines.append(f"{int_key} = {val}")
+        else:
+            suppressed_av.append(int_key)
+    for pct_key in ("av3_pct", "av4_pct", "div_total_gt_100_pct", "div_status_pct"):
+        val = av[pct_key]
+        if val is not None:
+            lines.append(f"{pct_key} = {val:.4f}")
+        else:
+            suppressed_av.append(pct_key)
+    for mean_key in ("media_av1", "media_av2", "media_av3", "media_av4"):
+        val = av[mean_key]
+        if val is not None:
+            lines.append(f"{mean_key} = {val:.2f}")
+        else:
+            suppressed_av.append(mean_key)
+    if suppressed_av:
+        sup_str = ", ".join(_toml_escape(k) for k in suppressed_av)
+        lines.append(f"suppressed_campos = [{sup_str}]")
+    lines.append("")
+
     for code, st in payload["status"].items():
         lines.append(f"[status.{_toml_escape(code)}]")
         lines.append(f"descricao = {_toml_escape(str(st['descricao']))}")
-        lines.append(f"n = {st['n']}")
-        lines.append(f"pct = {st['pct']:.4f}")
+        if st.get("suppressed"):
+            lines.append("suppressed = true")
+        else:
+            lines.append(f"n = {st['n']}")
+            lines.append(f"pct = {st['pct']:.4f}")
         lines.append("")
 
     for comp, cs in payload["competencias"].items():
         lines.append(f"[competencias.{comp}]")
-        lines.append(f"media = {cs['media']:.2f}")
-        lines.append(f"pct_200 = {cs['pct_200']:.4f}")
-        lines.append(f"pct_0 = {cs['pct_0']:.4f}")
-        lines.append(f"div_av1_av2_n = {cs['div_av1_av2_n']}")
-        lines.append(f"div_av1_av2_pct = {cs['div_av1_av2_pct']:.4f}")
-        bins_str = ", ".join(str(x) for x in cs["distribuicao_0_200"])
-        lines.append(f"distribuicao_0_200 = [{bins_str}]")
+        if cs["media"] is not None:
+            lines.append(f"media = {cs['media']:.2f}")
+        if cs["pct_200"] is not None:
+            lines.append(f"pct_200 = {cs['pct_200']:.4f}")
+        if cs["pct_0"] is not None:
+            lines.append(f"pct_0 = {cs['pct_0']:.4f}")
+        if cs["div_av1_av2_n"] is not None:
+            lines.append(f"div_av1_av2_n = {cs['div_av1_av2_n']}")
+        else:
+            lines.append("div_suppressed = true")
+        if cs["div_av1_av2_pct"] is not None:
+            lines.append(f"div_av1_av2_pct = {cs['div_av1_av2_pct']:.4f}")
+        if cs["div_av1_av2_pairs_n"] is not None:
+            lines.append(f"div_av1_av2_pairs_n = {cs['div_av1_av2_pairs_n']}")
+        if cs["distribuicao_0_200"] is not None:
+            bins_str = ", ".join(str(x) for x in cs["distribuicao_0_200"])
+            lines.append(f"distribuicao_0_200 = [{bins_str}]")
+        else:
+            lines.append("distribuicao_suppressed = true")
         lines.append("")
 
     for g in payload["gargalos_por_faixa"]:
@@ -1638,7 +1928,8 @@ def render_redacao_toml(payload: dict[str, Any]) -> str:
         lines.append(f"n = {g['n']}")
         lines.append(f"gargalo = {_toml_escape(str(g['gargalo']))}")
         for comp in ("C1", "C2", "C3", "C4", "C5"):
-            lines.append(f"media_{comp.lower()} = {g['medias'][comp]:.2f}")
+            if comp in g["medias"]:
+                lines.append(f"media_{comp.lower()} = {g['medias'][comp]:.2f}")
         lines.append("")
 
     return "\n".join(lines).rstrip() + "\n"
@@ -1672,8 +1963,11 @@ def build_enem_manifest(
         "notas": {
             "zero_pii": (
                 "Nenhuma chave de identificação individual (NU_INSCRICAO, NU_SEQUENCIAL, "
-                "CO_ESCOLA, CO_MUNICIPIO) ou questionário Q001-Q025 é exportada. "
-                f"Agregados estaduais respeitam n >= {min_group_n}."
+                "CO_ESCOLA, NO_ESCOLA, CO_MUNICIPIO, CO_UF_PROVA, SG_UF_ESC, NU_IDADE, "
+                "TP_FAIXA_ETARIA, TP_SEXO, IN_TREINEIRO, CPF, NOME) ou questionário Q001-Q025 "
+                "é exportada. Guarda de runtime ativa em todos os artefatos. Supressão global "
+                f"n >= {min_group_n} em curvas, percentis (BR e UF, com proteção contra "
+                "subtração quando 1 UF é suprimida), itens, habilidades e redação."
             ),
             "zero_copyright": (
                 "Zero enunciados, textos-base ou alternativas de questões. Apenas metadados "
@@ -1738,6 +2032,11 @@ def run_compile_enem(
         years = list(DEFAULT_YEARS)
     if min_group_n < 1:
         raise ValueError("min_group_n deve ser >= 1.")
+    if not skip_data and only == frozenset({"manifest"}):
+        raise ValueError(
+            "Uso inválido: --only manifest sem artefatos de dados geraria manifesto vazio. "
+            "Inclua ao menos um artefato ou use --skip-data."
+        )
 
     year_files_list = [discover_year_files(input_dir, yr) for yr in sorted(years)]
     accs = [
@@ -1758,7 +2057,8 @@ def run_compile_enem(
 
     if not skip_data:
         if "curves" in only:
-            curves_payload = build_tri_curves_payload(accs)
+            curves_payload = build_tri_curves_payload(accs, min_group_n=min_group_n)
+            _assert_zero_pii(curves_payload, context="tri_enem_faixas")
             curves_bytes = render_tri_faixas_toml(curves_payload).encode("utf-8")
             rel = "src/estudante_br/data/tri_enem_faixas.toml"
             if not dry_run:
@@ -1769,11 +2069,27 @@ def run_compile_enem(
                 "sha256": _sha256_bytes(curves_bytes),
                 "size_bytes_raw": len(curves_bytes),
                 "size_bytes_gzip": None,
-                "count": len(curves_payload["faixas"]),
+                "count": len(curves_payload["pontos"]),
+            }
+
+            detail_payload = build_tri_curves_detail_payload(curves_payload)
+            _assert_zero_pii(detail_payload, context="enem-tri-curvas")
+            raw_d, gz_d = _serialize_json_gz(detail_payload)
+            rel_d = "web/data/enem-tri-curvas.json.gz"
+            if not dry_run:
+                web_data_dir.mkdir(parents=True, exist_ok=True)
+                (web_data_dir / "enem-tri-curvas.json.gz").write_bytes(gz_d)
+            artifacts_meta["curves_detail"] = {
+                "filename": rel_d,
+                "sha256": _sha256_bytes(gz_d),
+                "size_bytes_raw": len(raw_d),
+                "size_bytes_gzip": len(gz_d),
+                "count": len(detail_payload["faixas"]),
             }
 
         if "percentiles" in only:
             pct_payload = build_percentiles_payload(accs, min_group_n=min_group_n)
+            _assert_zero_pii(pct_payload, context="enem-percentis")
             raw_b, gz_b = _serialize_json_gz(pct_payload)
             rel = "web/data/enem-percentis.json.gz"
             if not dry_run:
@@ -1793,7 +2109,8 @@ def run_compile_enem(
             }
 
         if "items" in only:
-            items_payload = build_items_payload(accs)
+            items_payload = build_items_payload(accs, min_group_n=min_group_n)
+            _assert_zero_pii(items_payload, context="enem-itens")
             raw_b, gz_b = _serialize_json_gz(items_payload)
             rel = "web/data/enem-itens-2023-2025.json.gz"
             if not dry_run:
@@ -1809,7 +2126,8 @@ def run_compile_enem(
             }
 
         if "skills" in only:
-            skills_payload = build_skills_payload(accs)
+            skills_payload = build_skills_payload(accs, min_group_n=min_group_n)
+            _assert_zero_pii(skills_payload, context="enem-habilidades")
             raw_b, gz_b = _serialize_json_gz(skills_payload)
             rel = "web/data/enem-habilidades.json.gz"
             if not dry_run:
@@ -1824,12 +2142,15 @@ def run_compile_enem(
             }
 
         if "redacao" in only:
-            red_payload = build_redacao_payload(accs)
+            red_payload = build_redacao_payload(accs, min_group_n=min_group_n)
+            _assert_zero_pii(red_payload, context="redacao_estatisticas")
+            ano_red = int(red_payload["meta"]["ano_referencia"])
+            red_filename = f"redacao_{ano_red}_estatisticas.toml"
             red_bytes = render_redacao_toml(red_payload).encode("utf-8")
-            rel = "src/estudante_br/data/redacao_2025_estatisticas.toml"
+            rel = f"src/estudante_br/data/{red_filename}"
             if not dry_run:
                 data_dir.mkdir(parents=True, exist_ok=True)
-                (data_dir / "redacao_2025_estatisticas.toml").write_bytes(red_bytes)
+                (data_dir / red_filename).write_bytes(red_bytes)
             artifacts_meta["redacao"] = {
                 "filename": rel,
                 "sha256": _sha256_bytes(red_bytes),
@@ -1845,6 +2166,7 @@ def run_compile_enem(
         min_group_n=min_group_n,
         generated_at=generated_at,
     )
+    _assert_zero_pii(manifest, context="enem-manifest")
 
     if not skip_data and not dry_run and "manifest" in only:
         web_data_dir.mkdir(parents=True, exist_ok=True)
@@ -1939,6 +2261,13 @@ def main(argv: list[str] | None = None) -> int:
     years = parse_years_arg(args.years)
     only = parse_only_selection(args.only)
     known = load_known_mismatches(args.known_mismatches) if args.known_mismatches else frozenset()
+    min_group_n = int(args.min_group_n)
+    if min_group_n < MIN_AGG_COUNT:
+        print(
+            f"AVISO Zero-PII: --min-group-n={min_group_n} abaixo do padrão recomendado "
+            f"({MIN_AGG_COUNT}).",
+            file=sys.stderr,
+        )
 
     manifest = run_compile_enem(
         input_dir=args.input_dir,
@@ -1949,7 +2278,7 @@ def main(argv: list[str] | None = None) -> int:
         sample_tri=int(args.sample_tri),
         strict_alignment=not bool(args.allow_non_strict_alignment),
         known_mismatches=known,
-        min_group_n=int(args.min_group_n),
+        min_group_n=min_group_n,
         generated_at=args.generated_at,
         dry_run=bool(args.dry_run),
     )
@@ -1996,6 +2325,7 @@ __all__ = [
     "build_percentiles_payload",
     "build_redacao_payload",
     "build_skills_payload",
+    "build_tri_curves_detail_payload",
     "build_tri_curves_payload",
     "check_row_alignment",
     "discover_year_files",
