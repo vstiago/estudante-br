@@ -15,12 +15,12 @@ from etl.compile_enem import (
     AREA_NUM_ITEMS,
     AREA_POSITION_OFFSETS,
     AREAS,
-    build_items_payload,
     run_compile_enem,
     trim_lc_gabarito,
 )
 from etl.validate_catalogs import (
     MAX_ENEM_OFFLINE_GZIP_BYTES,
+    EnemArtifactMeta,
     EnemManifest,
     main,
     validate_enem_artifacts,
@@ -340,14 +340,25 @@ def test_build_items_payload_marks_n_omitted_differencing(
     assert sample["n_respostas"] is None
     assert sample["n_omitted_differencing"] is True
     assert sample["faixas"]["700-800"]["suppressed"] is True
-    assert callable(build_items_payload)
 
 
-def test_rejects_nested_pii_in_json_and_toml(compiled_enem: tuple[Path, Path]) -> None:
+def test_rejects_nested_pii_in_json(compiled_enem: tuple[Path, Path]) -> None:
     out_dir, manifest_path = compiled_enem
 
     def inject_pii(payload: dict[str, Any]) -> None:
         payload["meta"]["debug"] = {"nu_inscricao": "123456"}
+
+    _rewrite_gz_artifact(out_dir, manifest_path, "curves_detail", inject_pii)
+    with pytest.raises(ValueError, match="Zero-PII"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+
+@pytest.mark.parametrize("bad_pii", ["CO_UF_ESC", "TX_RESPOSTAS_LC", "TX_RESPOSTAS_MT"])
+def test_rejects_new_forbidden_pii_keys(compiled_enem: tuple[Path, Path], bad_pii: str) -> None:
+    out_dir, manifest_path = compiled_enem
+
+    def inject_pii(payload: dict[str, Any]) -> None:
+        payload["meta"][bad_pii] = "ABC"
 
     _rewrite_gz_artifact(out_dir, manifest_path, "curves_detail", inject_pii)
     with pytest.raises(ValueError, match="Zero-PII"):
@@ -456,7 +467,9 @@ def test_rejects_suppressed_cell_leaking_values(compiled_enem: tuple[Path, Path]
         validate_enem_artifacts(manifest_path, root_dir=out_dir)
 
 
-@pytest.mark.parametrize("bad_key", ["enunciado", "stem", "alternativas_texto", "body"])
+@pytest.mark.parametrize(
+    "bad_key", ["enunciado", "stem", "alternativas_texto", "body", "ALT_A", "alt_e"]
+)
 def test_rejects_copyright_keys(
     compiled_enem: tuple[Path, Path],
     bad_key: str,
@@ -465,6 +478,17 @@ def test_rejects_copyright_keys(
 
     def mutate(payload: dict[str, Any]) -> None:
         payload["anos"]["2024"]["itens"][0][bad_key] = "Texto protegido"
+
+    _rewrite_gz_artifact(out_dir, manifest_path, "items", mutate)
+    with pytest.raises(ValueError, match="Zero-Copyright"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+
+def test_rejects_gabarito_with_trailing_newline(compiled_enem: tuple[Path, Path]) -> None:
+    out_dir, manifest_path = compiled_enem
+
+    def mutate(payload: dict[str, Any]) -> None:
+        payload["anos"]["2024"]["itens"][0]["gabarito"] = "A\n"
 
     _rewrite_gz_artifact(out_dir, manifest_path, "items", mutate)
     with pytest.raises(ValueError, match="Zero-Copyright"):
@@ -482,7 +506,7 @@ def test_rejects_long_text_inside_item(compiled_enem: tuple[Path, Path]) -> None
         validate_enem_artifacts(manifest_path, root_dir=out_dir)
 
 
-def test_rejects_bad_sha256_and_size(compiled_enem: tuple[Path, Path]) -> None:
+def test_rejects_bad_sha256_and_sizes_and_gz_mismatch(compiled_enem: tuple[Path, Path]) -> None:
     out_dir, manifest_path = compiled_enem
     raw = json.loads(manifest_path.read_text(encoding="utf-8"))
     raw["artefatos"]["percentiles"]["sha256"] = "0" * 64
@@ -490,15 +514,228 @@ def test_rejects_bad_sha256_and_size(compiled_enem: tuple[Path, Path]) -> None:
     with pytest.raises(ValueError, match="SHA-256 divergente"):
         validate_enem_artifacts(manifest_path, root_dir=out_dir)
 
-    run_compile_enem(
-        input_dir=out_dir.parent / "in",
-        out_dir=out_dir,
-        years=[2024],
-    )
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
     raw2 = json.loads(manifest_path.read_text(encoding="utf-8"))
     raw2["artefatos"]["percentiles"]["size_bytes_gzip"] += 1
     manifest_path.write_text(json.dumps(raw2, ensure_ascii=False), encoding="utf-8")
     with pytest.raises(ValueError, match="size_bytes_gzip divergente"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+    raw3 = json.loads(manifest_path.read_text(encoding="utf-8"))
+    raw3["artefatos"]["percentiles"]["size_bytes_raw"] += 5
+    manifest_path.write_text(json.dumps(raw3, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(ValueError, match="size_bytes_raw divergente"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+    raw4 = json.loads(manifest_path.read_text(encoding="utf-8"))
+    raw4["artefatos"]["percentiles"]["size_bytes_gzip"] = None
+    manifest_path.write_text(json.dumps(raw4, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(ValueError, match="deve declarar size_bytes_gzip"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+    raw5 = json.loads(manifest_path.read_text(encoding="utf-8"))
+    raw5["artefatos"]["curves"]["size_bytes_gzip"] = 100
+    manifest_path.write_text(json.dumps(raw5, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(ValueError, match="não deve declarar size_bytes_gzip"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+
+@pytest.mark.parametrize(
+    "bad_path",
+    [
+        "../secret.json.gz",
+        "/etc/passwd",
+        "web\\data\\a.json.gz",
+        "C:rel.json.gz",
+        "./web/data/a.json.gz",
+        "web//data/a.json.gz",
+        " web/data/a.json.gz",
+    ],
+)
+def test_rejects_non_canonical_or_traversal_filenames(bad_path: str) -> None:
+    with pytest.raises(ValidationError):
+        EnemArtifactMeta(
+            filename=bad_path,
+            sha256="a" * 64,
+            size_bytes_raw=10,
+            size_bytes_gzip=10,
+        )
+
+
+@pytest.mark.parametrize("bad_sha", ["A" * 64, " " + "a" * 64, "a" * 63, "g" * 64])
+def test_rejects_invalid_sha256_format(bad_sha: str) -> None:
+    with pytest.raises(ValidationError):
+        EnemArtifactMeta(
+            filename="web/data/a.json.gz",
+            sha256=bad_sha,
+            size_bytes_raw=10,
+            size_bytes_gzip=10,
+        )
+
+
+def test_rejects_empty_manifest_collections_and_extra_fields(
+    compiled_enem: tuple[Path, Path],
+) -> None:
+    out_dir, manifest_path = compiled_enem
+    base = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    empty_art = {**base, "artefatos": {}}
+    with pytest.raises(ValidationError):
+        EnemManifest.model_validate(empty_art)
+
+    empty_ed = {**base, "edicoes": []}
+    with pytest.raises(ValidationError):
+        EnemManifest.model_validate(empty_ed)
+
+    neg_linhas = {**base, "linhas_processadas": {"2024": -1}}
+    with pytest.raises(ValidationError):
+        EnemManifest.model_validate(neg_linhas)
+
+    extra_field = {**base, "campo_desconhecido": True}
+    with pytest.raises(ValidationError):
+        EnemManifest.model_validate(extra_field)
+
+    manifest_path.write_text(
+        json.dumps(
+            {
+                **base,
+                "alinhamento": {
+                    "2024": {**base["alinhamento"]["2024"], "real_mismatches": 1},
+                },
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="real_mismatches=1"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+
+def test_bidirectional_differencing_invariants(compiled_enem: tuple[Path, Path]) -> None:
+    out_dir, manifest_path = compiled_enem
+
+    # Percentis: 1 UF suprimida sem flag n_omitted_differencing
+    def pct_missing_flag(payload: dict[str, Any]) -> None:
+        payload["anos"]["2024"]["LC"]["BR"].pop("n_omitted_differencing", None)
+
+    _rewrite_gz_artifact(out_dir, manifest_path, "percentiles", pct_missing_flag)
+    with pytest.raises(ValueError, match="n_omitted_differencing=True"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    # Percentis: flag forjada quando 0 UFs suprimidas
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+
+    def pct_forged_flag(payload: dict[str, Any]) -> None:
+        payload["anos"]["2024"]["LC"].pop("AC", None)
+        payload["anos"]["2024"]["LC"]["BR"]["n"] = None
+        payload["anos"]["2024"]["LC"]["BR"]["n_omitted_differencing"] = True
+
+    _rewrite_gz_artifact(out_dir, manifest_path, "percentiles", pct_forged_flag)
+    with pytest.raises(ValueError, match="suppressed_ufs=0"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    # Percentis: n_omitted_differencing fora de BR e não-bool
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+
+    def pct_uf_flag(payload: dict[str, Any]) -> None:
+        payload["anos"]["2024"]["LC"]["SP"]["n_omitted_differencing"] = True
+
+    _rewrite_gz_artifact(out_dir, manifest_path, "percentiles", pct_uf_flag)
+    with pytest.raises(ValueError, match="só é permitido no escopo BR"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+
+    def pct_non_bool(payload: dict[str, Any]) -> None:
+        payload["anos"]["2024"]["LC"]["BR"]["n_omitted_differencing"] = "true"
+
+    _rewrite_gz_artifact(out_dir, manifest_path, "percentiles", pct_non_bool)
+    with pytest.raises(ValueError, match="deve ser bool"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    # Itens: 1 faixa suprimida sem flag; flag malformada
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+
+    def item_missing_flag(payload: dict[str, Any]) -> None:
+        ch = next(it for it in payload["anos"]["2024"]["itens"] if it["area"] == "CH")
+        ch.pop("n_omitted_differencing", None)
+
+    _rewrite_gz_artifact(out_dir, manifest_path, "items", item_missing_flag)
+    with pytest.raises(ValueError, match="n_omitted_differencing=True"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+
+    def item_bad_flag(payload: dict[str, Any]) -> None:
+        ch = next(it for it in payload["anos"]["2024"]["itens"] if it["area"] == "CH")
+        ch["n_omitted_differencing"] = 1
+
+    _rewrite_gz_artifact(out_dir, manifest_path, "items", item_bad_flag)
+    with pytest.raises(ValueError, match="deve ser bool"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    # Redação: 1 status suprimido com meta.total_registros presente
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+    red_path = out_dir / "src" / "estudante_br" / "data" / "redacao_2024_estatisticas.toml"
+    red_text = red_path.read_text(encoding="utf-8") + (
+        '\n[status."9"]\ndescricao = "Parte desconectada"\nsuppressed = true\n'
+    )
+    _rewrite_text_artifact(out_dir, manifest_path, "redacao", red_text)
+    with pytest.raises(ValueError, match=r"meta\.total_registros"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+
+def test_rejects_leaks_in_suppressed_items_skills_redacao_and_low_header(
+    compiled_enem: tuple[Path, Path],
+) -> None:
+    out_dir, manifest_path = compiled_enem
+
+    def curve_low_header(payload: dict[str, Any]) -> None:
+        payload["min_group_n"] = 5
+
+    _rewrite_gz_artifact(out_dir, manifest_path, "curves_detail", curve_low_header)
+    with pytest.raises(ValueError, match="min_group_n=5"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+
+    def item_leak(payload: dict[str, Any]) -> None:
+        payload["anos"]["2024"]["itens"][0]["suppressed"] = True
+        payload["anos"]["2024"]["itens"][0]["n_respostas"] = 5
+
+    _rewrite_gz_artifact(out_dir, manifest_path, "items", item_leak)
+    with pytest.raises(ValueError, match="Item suprimido expõe dados"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+
+    def skill_leak(payload: dict[str, Any]) -> None:
+        payload["fadiga_por_ano"]["2024"]["LC"][0] = {
+            "bloco": "1-15",
+            "n": None,
+            "suppressed": True,
+            "pct_branco": 1.5,
+            "pct_dupla": None,
+        }
+
+    _rewrite_gz_artifact(out_dir, manifest_path, "skills", skill_leak)
+    with pytest.raises(ValueError, match="Bloco suprimido expõe dados"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+    red_path = out_dir / "src" / "estudante_br" / "data" / "redacao_2024_estatisticas.toml"
+    red_text = red_path.read_text(encoding="utf-8") + '\n[status."8"]\nsuppressed = true\nn = 1\n'
+    _rewrite_text_artifact(out_dir, manifest_path, "redacao", red_text)
+    with pytest.raises(ValueError, match="expõe n/pct"):
+        validate_enem_artifacts(manifest_path, root_dir=out_dir)
+
+    run_compile_enem(input_dir=out_dir.parent / "in", out_dir=out_dir, years=[2024])
+    red_text2 = red_path.read_text(encoding="utf-8").replace("av3_n = 0\n", "", 1)
+    _rewrite_text_artifact(out_dir, manifest_path, "redacao", red_text2)
+    with pytest.raises(ValueError, match="av3_pct"):
         validate_enem_artifacts(manifest_path, root_dir=out_dir)
 
 
@@ -558,8 +795,8 @@ def test_cli_progressive_vs_require_enem(
             ]
         )
 
-    # Presente e válido -> passa com resumo ENEM OK
-    out_dir, _ = compiled_enem
+    # Presente e válido -> passa com resumo ENEM OK (tanto com --root-dir quanto inferindo)
+    out_dir, manifest_path = compiled_enem
     rc_ok = main(
         [
             "--catalogs-dir",
@@ -572,3 +809,16 @@ def test_cli_progressive_vs_require_enem(
     assert rc_ok == 0
     captured_ok = capsys.readouterr()
     assert "ENEM OK (6 artefatos" in captured_ok.out
+
+    rc_infer = main(
+        [
+            "--catalogs-dir",
+            str(catalogs_dir),
+            "--enem-manifest",
+            str(manifest_path),
+            "--require-enem",
+        ]
+    )
+    assert rc_infer == 0
+    captured_infer = capsys.readouterr()
+    assert "ENEM OK (6 artefatos" in captured_infer.out
