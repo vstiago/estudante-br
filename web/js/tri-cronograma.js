@@ -8,7 +8,19 @@ import { AVISO_LEGAL_ESTUDO, parseBigScaled } from "./money.js";
 const SCALE = 8;
 const SCALE_MULT = 10n ** BigInt(SCALE);
 const VALID_AREAS = ["LC", "CH", "CN", "MT"];
+/** @type {Record<string, number>} */
+const AREA_TIE_ORDER = { MT: 0, CN: 1, CH: 2, LC: 3 };
+/** @type {Record<string, string>} */
+const NOMES_AREA_UPPER = {
+  LC: "Linguagens (LC)",
+  CH: "Humanas (CH)",
+  CN: "Natureza (CN)",
+  MT: "Matemática (MT)",
+};
 const MIN_GROUP_N = 10;
+const ALERTA_ROI_SEM_GANHO =
+  "ROI marginal sem ganho positivo nas áreas objetivas (ex.: todas em 45/45); " +
+  "cronograma mantido com pesos do edital.";
 
 /** @type {Map<string, Promise<any>>} */
 const _cachedCurvasByUrl = new Map();
@@ -76,15 +88,31 @@ function roundScaledToQ2(val, currentScale) {
   return { bigQ2: neg ? -q : q, num: Number(neg ? -q : q) / 100 };
 }
 
-function divScaledToQ2(num, den) {
-  if (den === 0n) return 0;
+function divBigToQ2(num, den) {
+  if (den === 0n) return { bigQ2: 0n, num: 0 };
   const neg = (num < 0n) !== (den < 0n);
   const absA = num < 0n ? -num : num;
   const absB = den < 0n ? -den : den;
   const scaled = absA * 100n;
   let q = scaled / absB;
   if ((scaled % absB) * 2n >= absB) q += 1n;
-  return Number(neg ? -q : q) / 100;
+  const signed = neg ? -q : q;
+  return { bigQ2: signed, num: Number(signed) / 100 };
+}
+
+function divScaledToQ2(num, den) {
+  return divBigToQ2(num, den).num;
+}
+
+function parseBigScaledSafe(val) {
+  if (typeof val === "number") {
+    if (!Number.isFinite(val)) {
+      throw new Error(`Valor numérico inválido: '${val}'.`);
+    }
+    const raw = Object.is(val, -0) ? "0" : String(val);
+    return parseBigScaled(/[eE]/.test(raw) ? val.toFixed(SCALE) : raw, SCALE);
+  }
+  return parseBigScaled(val, SCALE);
 }
 
 function q2Num(val) {
@@ -216,7 +244,7 @@ function interpolar(pontos, acertos) {
   return last.vals.map((v) => q2Num(v));
 }
 
-function gerarIcs(blocos, semanas) {
+function gerarIcs(blocos, semanas, modoPriorizacao = "pesos_edital") {
   const linhas = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -225,6 +253,10 @@ function gerarIcs(blocos, semanas) {
   ];
   const diasDt = ["20270301", "20270302", "20270303", "20270304", "20270305", "20270306"];
   const diasEnd = ["20270302", "20270303", "20270304", "20270305", "20270306", "20270307"];
+  const desc =
+    modoPriorizacao === "roi_marginal"
+      ? "DESCRIPTION:Bloco offline estudante-br (ROI marginal +5 acertos x pesos + SM-2)."
+      : "DESCRIPTION:Bloco gerado offline pelo estudante-br (pesos do curso + SM-2).";
   blocos.forEach((b, i) => {
     const dt = diasDt[i % diasDt.length];
     const dtEnd = diasEnd[i % diasEnd.length];
@@ -236,7 +268,7 @@ function gerarIcs(blocos, semanas) {
       `DTEND;VALUE=DATE:${dtEnd}`,
       `RRULE:FREQ=WEEKLY;COUNT=${semanas}`,
       `SUMMARY:Estudo ${b.disciplina} (${b.horas_semana.toFixed(2)}h/semana)`,
-      "DESCRIPTION:Bloco gerado offline pelo estudante-br (pesos do curso + SM-2).",
+      desc,
       "END:VEVENT",
     );
   });
@@ -245,6 +277,9 @@ function gerarIcs(blocos, semanas) {
 }
 
 function checkIntRange(raw, label, min, max) {
+  if (typeof raw === "boolean") {
+    throw new Error(`${label} deve ser um número inteiro entre ${min} e ${max}.`);
+  }
   const n = Number(raw);
   if (!Number.isInteger(n) || n < min || n > max) {
     throw new Error(`${label} deve ser um número inteiro entre ${min} e ${max}.`);
@@ -253,11 +288,305 @@ function checkIntRange(raw, label, min, max) {
 }
 
 function checkNumRange(raw, label, min, max, strictMin = false) {
+  if (typeof raw === "boolean") {
+    throw new Error(`${label} deve estar entre ${min} e ${max}.`);
+  }
   const n = Number(raw);
   if (!Number.isFinite(n) || (strictMin ? n <= min : n < min) || n > max) {
     throw new Error(`${label} deve estar entre ${min} e ${max}.`);
   }
   return n;
+}
+
+function validateStrictAcertosInt(val, label) {
+  if (typeof val !== "number" || !Number.isInteger(val) || val < 0 || val > 45) {
+    throw new Error(`${label} deve ser inteiro entre 0 e 45.`);
+  }
+  return val;
+}
+
+function validateStrictPesoNum(val, label) {
+  if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
+    throw new Error(`${label} deve ser número finito >= 0.`);
+  }
+  return val;
+}
+
+function latestAnoInCurvas(curvasData) {
+  if (!curvasData || !Array.isArray(curvasData.faixas)) return null;
+  /** @type {number | null} */
+  let best = null;
+  for (const entry of curvasData.faixas) {
+    if (!entry || typeof entry !== "object" || entry.suppressed === true) continue;
+    if (typeof entry.ano === "number" && Number.isInteger(entry.ano)) {
+      if (best === null || entry.ano > best) best = entry.ano;
+    }
+  }
+  return best;
+}
+
+function normalizeAcertosMap(acertosPorArea) {
+  if (!acertosPorArea || typeof acertosPorArea !== "object" || Array.isArray(acertosPorArea)) {
+    throw new Error("acertos_por_area deve ser um objeto com chaves LC, CH, CN e MT.");
+  }
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const rawK of Object.keys(acertosPorArea)) {
+    const k = rawK.trim().toUpperCase();
+    if (!VALID_AREAS.includes(k)) {
+      throw new Error(`Área inválida em acertos_por_area: '${rawK}'.`);
+    }
+    if (Object.prototype.hasOwnProperty.call(out, k)) {
+      throw new Error(`Chave de área duplicada em acertos_por_area: '${rawK}'.`);
+    }
+    out[k] = validateStrictAcertosInt(acertosPorArea[rawK], `Acertos ${k}`);
+  }
+  for (const areaKey of VALID_AREAS) {
+    if (!Object.prototype.hasOwnProperty.call(out, areaKey)) {
+      throw new Error(`Área obrigatória ausente em acertos_por_area: '${areaKey}'.`);
+    }
+  }
+  return out;
+}
+
+function normalizePesosMap(pesosCurso) {
+  if (!pesosCurso || typeof pesosCurso !== "object" || Array.isArray(pesosCurso)) {
+    throw new Error("pesos_curso deve ser um objeto com pesos do curso SISU.");
+  }
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const rawK of Object.keys(pesosCurso)) {
+    let k = rawK.trim().toUpperCase();
+    if (k === "REDACAO") k = "RED";
+    if (!VALID_AREAS.includes(k) && k !== "RED") {
+      throw new Error(`Chave inválida em pesos_curso: '${rawK}'.`);
+    }
+    if (Object.prototype.hasOwnProperty.call(out, k)) {
+      throw new Error(`Chave de peso duplicada em pesos_curso: '${rawK}'.`);
+    }
+    out[k] = validateStrictPesoNum(pesosCurso[rawK], `Peso ${k}`);
+  }
+  for (const areaKey of VALID_AREAS) {
+    if (!Object.prototype.hasOwnProperty.call(out, areaKey)) {
+      throw new Error(`Peso obrigatório ausente em pesos_curso: '${areaKey}'.`);
+    }
+  }
+  if (!Object.prototype.hasOwnProperty.call(out, "RED")) {
+    out.RED = 0;
+  }
+  return out;
+}
+
+/**
+ * Calcula o ganho marginal empírico (+passo acertos) ponderado pelos pesos do curso SISU.
+ * Paridade exata com calcular_roi_marginal_sisu() em Python.
+ * @param {Record<string, number>} acertosPorArea
+ * @param {Record<string, number>} pesosCurso
+ * @param {{ ano?: number | null, passo?: number, curvasData?: any, triFaixas?: any }} [options]
+ */
+export function calcularRoiMarginalSisu(acertosPorArea, pesosCurso, options = {}) {
+  const opts = options && typeof options === "object" ? options : {};
+  const acertosNorm = normalizeAcertosMap(acertosPorArea);
+  const pesosNorm = normalizePesosMap(pesosCurso);
+  const passo = opts.passo === undefined ? 5 : opts.passo;
+  const ano = opts.ano === undefined ? null : opts.ano;
+  const curvasData = opts.curvasData === undefined ? null : opts.curvasData;
+  const triFaixas = opts.triFaixas === undefined ? null : opts.triFaixas;
+
+  if (typeof passo !== "number" || !Number.isInteger(passo) || passo < 1 || passo > 45) {
+    throw new Error("passo deve ser inteiro entre 1 e 45.");
+  }
+  if (ano !== null && (typeof ano !== "number" || !Number.isInteger(ano) || ano < 2000 || ano > 2100)) {
+    throw new Error("ano deve ser inteiro entre 2000 e 2100.");
+  }
+
+  /** @type {Record<string, bigint>} */
+  const pesosBig = {
+    LC: parseBigScaledSafe(pesosNorm.LC),
+    CH: parseBigScaledSafe(pesosNorm.CH),
+    CN: parseBigScaledSafe(pesosNorm.CN),
+    MT: parseBigScaledSafe(pesosNorm.MT),
+    RED: parseBigScaledSafe(pesosNorm.RED),
+  };
+  const somaPesosBig = pesosBig.LC + pesosBig.CH + pesosBig.CN + pesosBig.MT + pesosBig.RED;
+  const somaPesosNum = Number(somaPesosBig) / Number(SCALE_MULT);
+  if (somaPesosBig <= 0n || somaPesosNum <= 0) {
+    throw new Error("A soma dos pesos do curso SISU deve ser maior que zero.");
+  }
+
+  const hasCurvasList = Boolean(curvasData && Array.isArray(curvasData.faixas));
+  const defaultAno = hasCurvasList ? latestAnoInCurvas(curvasData) : null;
+  const targetAno = ano !== null ? ano : defaultAno;
+
+  const pontosMap = triFaixas && Array.isArray(triFaixas.pontos) ? {
+    LC: triFaixas.pontos.map((p) => ({ acertos: Number(p.acertos), vals: p.lc })),
+    CH: triFaixas.pontos.map((p) => ({ acertos: Number(p.acertos), vals: p.ch })),
+    CN: triFaixas.pontos.map((p) => ({ acertos: Number(p.acertos), vals: p.cn })),
+    MT: triFaixas.pontos.map((p) => ({ acertos: Number(p.acertos), vals: p.mt })),
+  } : null;
+
+  /** @type {Array<any>} */
+  const itensRaw = [];
+  /** @type {string[]} */
+  const alertas = [];
+  /** @type {Set<string>} */
+  const fontesUsadas = new Set();
+
+  for (const areaCode of VALID_AREAS) {
+    const atual = acertosNorm[areaCode];
+    const alvo = Math.min(45, atual + passo);
+    const deltaAcertos = alvo - atual;
+    const alertaTeto = atual >= 40;
+
+    /** @type {number | null} */
+    let anoUsado = null;
+    let suppressedFallback = false;
+    /** @type {"curvas_reais" | "fallback_agregado"} */
+    let fonte = "fallback_agregado";
+    /** @type {number | null} */
+    let p50Atual = null;
+    /** @type {number | null} */
+    let p50Alvo = null;
+
+    if (hasCurvasList) {
+      const compAtual = consultarCurvaEmpirica(areaCode, atual, curvasData);
+      const compAlvo = consultarCurvaEmpirica(areaCode, alvo, curvasData);
+      const commonYears = Object.keys(compAtual.por_ano)
+        .filter((yr) => Object.prototype.hasOwnProperty.call(compAlvo.por_ano, yr))
+        .sort((a, b) => Number(b) - Number(a));
+      if (commonYears.length > 0) {
+        let chosenAno;
+        if (ano !== null && commonYears.includes(String(ano))) {
+          chosenAno = ano;
+          suppressedFallback = false;
+        } else {
+          chosenAno = Number(commonYears[0]);
+          suppressedFallback = targetAno !== null && chosenAno !== targetAno;
+        }
+        anoUsado = chosenAno;
+        const keyAno = String(chosenAno);
+        p50Atual = compAtual.por_ano[keyAno].p50;
+        p50Alvo = compAlvo.por_ano[keyAno].p50;
+        fonte = "curvas_reais";
+      }
+    }
+
+    if (p50Atual === null || p50Alvo === null) {
+      if (!pontosMap || pontosMap[areaCode].length === 0) {
+        throw new Error(`Curvas empíricas e fallback agregados indisponíveis para ${areaCode}.`);
+      }
+      p50Atual = interpolar(pontosMap[areaCode], atual)[1];
+      p50Alvo = interpolar(pontosMap[areaCode], alvo)[1];
+      anoUsado = null;
+      suppressedFallback = true;
+      fonte = "fallback_agregado";
+    }
+
+    fontesUsadas.add(fonte);
+    const p50AtualQ2 = roundScaledToQ2(parseBigScaledSafe(p50Atual), SCALE).bigQ2;
+    const p50AlvoQ2 = roundScaledToQ2(parseBigScaledSafe(p50Alvo), SCALE).bigQ2;
+    const ganhoBrutoQ2 = p50AlvoQ2 - p50AtualQ2;
+    const ganhoBrutoNum = Number(ganhoBrutoQ2) / 100;
+
+    const pesoAreaBig = pesosBig[areaCode];
+    const ganhoPonderado = divBigToQ2(ganhoBrutoQ2 * pesoAreaBig, somaPesosBig * 100n);
+    const ganhoPorAcerto =
+      deltaAcertos > 0
+        ? divBigToQ2(ganhoPonderado.bigQ2, BigInt(deltaAcertos) * 100n)
+        : { bigQ2: 0n, num: 0 };
+
+    itensRaw.push({
+      posicao: 0,
+      area: areaCode,
+      area_nome: NOMES_AREA_UPPER[areaCode],
+      acertos_atuais: atual,
+      acertos_alvo: alvo,
+      delta_acertos: deltaAcertos,
+      p50_atual: Number(p50AtualQ2) / 100,
+      p50_alvo: Number(p50AlvoQ2) / 100,
+      ganho_p50_bruto: ganhoBrutoNum,
+      peso_area: pesosNorm[areaCode],
+      soma_pesos: somaPesosNum,
+      ganho_ponderado: ganhoPonderado.num,
+      ganho_ponderado_por_acerto: ganhoPorAcerto.num,
+      alerta_teto: alertaTeto,
+      ano_usado: anoUsado,
+      suppressed_fallback: suppressedFallback,
+      fonte,
+      _gpQ2: ganhoPonderado.bigQ2,
+      _gbQ2: ganhoBrutoQ2,
+    });
+  }
+
+  itensRaw.sort((a, b) => {
+    if (b._gpQ2 !== a._gpQ2) return b._gpQ2 > a._gpQ2 ? 1 : -1;
+    if (b._gbQ2 !== a._gbQ2) return b._gbQ2 > a._gbQ2 ? 1 : -1;
+    return AREA_TIE_ORDER[a.area] - AREA_TIE_ORDER[b.area];
+  });
+
+  const ranking = itensRaw.map((item, idx) => ({
+    posicao: idx + 1,
+    area: item.area,
+    area_nome: item.area_nome,
+    acertos_atuais: item.acertos_atuais,
+    acertos_alvo: item.acertos_alvo,
+    delta_acertos: item.delta_acertos,
+    p50_atual: item.p50_atual,
+    p50_alvo: item.p50_alvo,
+    ganho_p50_bruto: item.ganho_p50_bruto,
+    peso_area: item.peso_area,
+    soma_pesos: item.soma_pesos,
+    ganho_ponderado: item.ganho_ponderado,
+    ganho_ponderado_por_acerto: item.ganho_ponderado_por_acerto,
+    alerta_teto: item.alerta_teto,
+    ano_usado: item.ano_usado,
+    suppressed_fallback: item.suppressed_fallback,
+    fonte: item.fonte,
+  }));
+
+  /** @type {"curvas_reais" | "fallback_agregado" | "misto"} */
+  let fonteDados = "curvas_reais";
+  if (fontesUsadas.size === 1 && fontesUsadas.has("fallback_agregado")) {
+    fonteDados = "fallback_agregado";
+    alertas.push(
+      "Curvas empíricas indisponíveis para os extremos informados; " +
+        "ROI marginal calculado com fallback dos marcos agregados (tri_enem_faixas.toml).",
+    );
+  } else if (fontesUsadas.size > 1) {
+    fonteDados = "misto";
+    alertas.push(
+      "Parte das áreas usou fallback dos marcos agregados (tri_enem_faixas.toml) " +
+        "por ausência de células não suprimidas em comum.",
+    );
+  }
+
+  for (const item of ranking) {
+    if (item.fonte === "curvas_reais" && item.suppressed_fallback && item.ano_usado !== null) {
+      const refLbl = targetAno !== null ? String(targetAno) : "mais recente";
+      alertas.push(
+        `${item.area} ${item.acertos_atuais}→${item.acertos_alvo}: ` +
+          `célula suprimida ou indisponível em ${refLbl}; usado ano ${item.ano_usado}.`,
+      );
+    }
+    if (item.alerta_teto) {
+      alertas.push(
+        `${item.area} em ${item.acertos_atuais}/45: proximidade do teto da prova ` +
+          "(ganhos marginais sujeitos a maior variância e menor espaço restante).",
+      );
+    }
+  }
+
+  const melhorArea =
+    ranking.length > 0 && ranking[0].ganho_ponderado > 0 ? ranking[0].area : null;
+  return {
+    passo,
+    ano_solicitado: ano,
+    soma_pesos: somaPesosNum,
+    fonte_dados: fonteDados,
+    ranking,
+    melhor_area: melhorArea,
+    alertas,
+  };
 }
 
 export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
@@ -286,6 +615,10 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
   const horasSemanaNum = checkNumRange(entrada.horas_estudo_semana ?? 15, "Horas de estudo/semana", 1, 70);
   const horasSemanaBig = parseBigScaled(horasSemanaNum, SCALE);
   const semanas = checkIntRange(entrada.semanas_ate_prova ?? 20, "Semanas até a prova", 1, 104);
+  const modoPriorizacao = entrada.modo_priorizacao ?? "pesos_edital";
+  if (modoPriorizacao !== "pesos_edital" && modoPriorizacao !== "roi_marginal") {
+    throw new Error("Modo de priorização inválido. Use 'pesos_edital' ou 'roi_marginal'.");
+  }
 
   const nomesArea = {
     lc: "Linguagens (LC)",
@@ -356,9 +689,43 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
     return divScaledToQ2(num, somaPesosBig * SCALE_MULT);
   };
 
+  const roiRes = calcularRoiMarginalSisu(
+    {
+      LC: acertos.lc,
+      CH: acertos.ch,
+      CN: acertos.cn,
+      MT: acertos.mt,
+    },
+    {
+      LC: pesos.lc,
+      CH: pesos.ch,
+      CN: pesos.cn,
+      MT: pesos.mt,
+      RED: pesos.redacao,
+    },
+    {
+      curvasData: hasCurvas ? curvasDetail : { min_group_n: MIN_GROUP_N, faixas: [] },
+      triFaixas,
+    },
+  );
+
   const horasSm2Rounded = roundScaledToQ2(horasSemanaBig * 15n, SCALE + 2);
   const horasSm2Big = horasSm2Rounded.bigQ2 * 10n ** BigInt(SCALE - 2);
   const horasConteudoBig = horasSemanaBig - horasSm2Big;
+
+  /** @type {Record<string, bigint>} */
+  const roiPorAreaBigQ2 = {};
+  let somaRoiBigQ2 = 0n;
+  for (const item of roiRes.ranking) {
+    const q2 = roundScaledToQ2(parseBigScaledSafe(item.ganho_ponderado), SCALE).bigQ2;
+    const pos = q2 > 0n ? q2 : 0n;
+    roiPorAreaBigQ2[item.area.toLowerCase()] = pos;
+    somaRoiBigQ2 += pos;
+  }
+  const usarRoi = modoPriorizacao === "roi_marginal" && somaRoiBigQ2 > 0n;
+  const horasRedRoi = divBigToQ2(horasConteudoBig * pesosBig.redacao, somaPesosBig * SCALE_MULT);
+  const horasRedRoiBig = horasRedRoi.bigQ2 * 10n ** BigInt(SCALE - 2);
+  const horasObjRoiBig = horasConteudoBig - horasRedRoiBig;
 
   const dias = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
   const rotulos = [
@@ -368,18 +735,34 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
     ["mt", "Matemática (MT)"],
     ["redacao", "Redação"],
   ];
-  const blocos = rotulos.map(([k, label], idx) => ({
-    disciplina: label,
-    horas_semana: divScaledToQ2(horasConteudoBig * pesosBig[k], somaPesosBig * SCALE_MULT),
-    dia_sugerido: dias[idx],
-  }));
+  const blocos = rotulos.map(([k, label], idx) => {
+    let horasSemana;
+    if (usarRoi) {
+      horasSemana =
+        k === "redacao"
+          ? horasRedRoi.num
+          : divBigToQ2(horasObjRoiBig * roiPorAreaBigQ2[k], somaRoiBigQ2 * SCALE_MULT).num;
+    } else {
+      horasSemana = divScaledToQ2(horasConteudoBig * pesosBig[k], somaPesosBig * SCALE_MULT);
+    }
+    return {
+      disciplina: label,
+      horas_semana: horasSemana,
+      dia_sugerido: dias[idx],
+    };
+  });
   blocos.push({
     disciplina: "Revisão Espaçada SM-2",
     horas_semana: horasSm2Rounded.num,
     dia_sugerido: dias[5],
   });
 
-  const ics = gerarIcs(blocos, semanas);
+  const modoEfetivoIcs = usarRoi ? "roi_marginal" : "pesos_edital";
+  const ics = gerarIcs(blocos, semanas, modoEfetivoIcs);
+  const alertas = triFaixas.meta?.nota ? [triFaixas.meta.nota] : [];
+  if (modoPriorizacao === "roi_marginal" && !usarRoi) {
+    alertas.push(ALERTA_ROI_SEM_GANHO);
+  }
   return {
     edicoes_referencia: triFaixas.meta?.edicoes_referencia || "ENEM 2021-2025 (INEP)",
     faixas_areas: faixas,
@@ -389,7 +772,7 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
     horas_revisao_sm2: horasSm2Rounded.num,
     cronograma_semanal: blocos,
     ics_conteudo: ics,
-    alertas: triFaixas.meta?.nota ? [triFaixas.meta.nota] : [],
+    alertas,
     citacoes_legais: [
       {
         norma: "Microdados Públicos do ENEM (INEP)",
@@ -400,5 +783,7 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
     ],
     aviso_legal: AVISO_LEGAL_ESTUDO,
     comparativo_multi_enem: comparativos,
+    modo_priorizacao: modoPriorizacao,
+    roi_marginal_sisu: roiRes,
   };
 }
