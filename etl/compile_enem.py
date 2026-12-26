@@ -1112,7 +1112,7 @@ def stream_year_results(
         ufs_set = UFS_BR_SET
 
         for line in fh:
-            if not line or line == "\n" or line == "\r\n":
+            if not line.rstrip("\r\n"):
                 continue
             if sample_limit > 0 and rows_processed >= sample_limit:
                 break
