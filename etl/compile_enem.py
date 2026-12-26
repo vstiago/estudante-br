@@ -96,6 +96,7 @@ UFS_BR: tuple[str, ...] = (
 )
 UFS_BR_SET: frozenset[str] = frozenset(UFS_BR)
 
+
 def _assert_zero_pii(obj: Any, *, context: str = "payload") -> None:
     """Guarda de runtime que bloqueia qualquer chave PII proibida antes da serialização."""
     if isinstance(obj, dict):

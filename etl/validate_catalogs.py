@@ -779,7 +779,8 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help=(
-            "Caminho opcional para enem-manifest.json (default: <root>/web/data/enem-manifest.json)."
+            "Caminho opcional para enem-manifest.json "
+            "(default: <root>/web/data/enem-manifest.json)."
         ),
     )
     parser.add_argument(
