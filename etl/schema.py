@@ -11,6 +11,29 @@ from typing import Any
 
 SCHEMA_VERSION = "1.0"
 
+# Colunas de identificação / questionário socioeconômico proibidas em qualquer saída ENEM.
+FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
+    {
+        "NU_INSCRICAO",
+        "NU_SEQUENCIAL",
+        "CO_ESCOLA",
+        "NO_ESCOLA",
+        "CO_MUNICIPIO_ESC",
+        "NO_MUNICIPIO_ESC",
+        "SG_UF_ESC",
+        "CO_MUNICIPIO_PROVA",
+        "NO_MUNICIPIO_PROVA",
+        "CO_UF_PROVA",
+        "NU_IDADE",
+        "TP_FAIXA_ETARIA",
+        "TP_SEXO",
+        "IN_TREINEIRO",
+        "CPF",
+        "NOME",
+        *[f"Q{i:03d}" for i in range(1, 26)],
+    }
+)
+
 _KNOWN_FEDERAL_MODS: frozenset[str] = frozenset(
     {
         "AC",
@@ -164,6 +187,7 @@ def write_manifest(manifest_path: Path, manifest: dict[str, Any]) -> None:
 
 
 __all__ = [
+    "FORBIDDEN_PII_KEYS",
     "SCHEMA_VERSION",
     "build_manifest",
     "compute_sha256",
