@@ -20,7 +20,6 @@ from etl.compile_enem import (
     FORBIDDEN_PII_KEYS,
     AlignmentMismatchError,
     AlignmentReport,
-    _assert_zero_pii,
     _parse_optional_float,
     assert_alignment,
     build_items_payload,
@@ -45,6 +44,7 @@ from etl.compile_enem import (
     stream_year_results,
     trim_lc_gabarito,
 )
+from etl.schema import assert_zero_pii as _assert_zero_pii
 
 from estudante_br.core.params import TriEnemFaixasData
 
