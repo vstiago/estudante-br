@@ -2,7 +2,7 @@
  * Controladores de interface para Redação ENEM (Rubrica INEP) e Simulado/SM-2 + Criador de Pacotes.
  */
 
-import { detectPII } from "../money.js";
+import { detectPII, divRoundHalfUp, parseBigScaled, roundHalfUp } from "../money.js";
 import { loadEngine } from "./loaders.js";
 import { esc, renderAlerts, renderCitations } from "./meta.js";
 
@@ -1184,45 +1184,70 @@ export async function runTriCronograma(app) {
   if (!out || !app.paramsData?.tri_enem_faixas) return;
 
   const tabSeq = app._tabSeq;
+  const runSeq = (app._triSeq = (app._triSeq || 0) + 1);
+  const isStale = () =>
+    app._triSeq !== runSeq ||
+    app._tabSeq !== tabSeq ||
+    app.viewMode !== "tool" ||
+    app.activeTab !== "tri-cronograma";
+
   try {
-    const { estimarTriECronograma, loadEnemTriCurvas } = await loadEngine("tri-cronograma");
-    let curvasDetail = null;
-    try {
-      curvasDetail = await loadEnemTriCurvas(`${app.basePath}data/enem-tri-curvas.json.gz`);
-    } catch {
-      curvasDetail = null;
-    }
-    let percentisMod = null;
-    let percentisData = null;
-    try {
-      percentisMod = await loadEngine("enem-percentis");
-      percentisData = await percentisMod.loadEnemPercentis(
-        `${app.basePath}data/enem-percentis.json.gz`,
-      );
-    } catch {
-      percentisMod = null;
-      percentisData = null;
-    }
-    if (app._tabSeq !== tabSeq) return;
+    const [triMod, curvasDetail, pctBundle] = await Promise.all([
+      loadEngine("tri-cronograma"),
+      loadEngine("tri-cronograma")
+        .then((m) => m.loadEnemTriCurvas(`${app.basePath}data/enem-tri-curvas.json.gz`))
+        .catch(() => null),
+      loadEngine("enem-percentis")
+        .then(async (mod) => ({
+          mod,
+          data: await mod.loadEnemPercentis(`${app.basePath}data/enem-percentis.json.gz`),
+        }))
+        .catch(() => null),
+    ]);
+    if (isStale()) return;
+
+    const { estimarTriECronograma } = triMod;
+    const percentisMod = pctBundle?.mod ?? null;
+    const percentisData = pctBundle?.data ?? null;
 
     const triUf = String(document.getElementById("tri-uf")?.value || "").trim().toUpperCase();
     const fmtTopPct = (val) => `${val.toFixed(1).replace(".", ",")}%`;
+    const formatPosicao = (pctRes, escopoLabel) => {
+      if (!pctRes || pctRes.suppressed || pctRes.top_pct === null) return "";
+      if (pctRes.posicao_faixa === "abaixo_p1") return `< P1 ${escopoLabel}`;
+      if (pctRes.posicao_faixa === "acima_p99_5") return `Top ≤ 0,5% ${escopoLabel}`;
+      return `Top ${fmtTopPct(pctRes.top_pct)} ${escopoLabel}`;
+    };
+    const calcMediaSimples5 = (values) => {
+      let sum = 0n;
+      for (const v of values) {
+        const num = Number(v);
+        if (!Number.isFinite(num) || num < 0 || num > 1000) return null;
+        const raw = num === 0 ? "0" : String(num);
+        sum += parseBigScaled(/[eE]/.test(raw) ? num.toFixed(8) : raw, 8);
+      }
+      const scale = 10n ** 8n;
+      const intPart = sum / scale;
+      const fracPart = String(sum % scale).padStart(8, "0");
+      return divRoundHalfUp(`${intPart}.${fracPart}`, 5, 2);
+    };
     const areaToCode = {
       "Linguagens (LC)": "LC",
       "Humanas (CH)": "CH",
       "Natureza (CN)": "CN",
       "Matemática (MT)": "MT",
     };
-    const resolveTopHint = (nota, provaCode, anoRef) => {
-      if (!percentisMod || !percentisData || !Number.isFinite(nota)) return "";
+    const resolveTopHint = (nota, provaCode, anoRef, suffix = "") => {
+      if (!percentisMod || !percentisData || typeof nota !== "number" || !Number.isFinite(nota)) {
+        return "";
+      }
       const refAno = [2023, 2024, 2025].includes(anoRef) ? anoRef : 2025;
       /** @type {string[]} */
       const parts = [];
       try {
         const br = percentisMod.consultarPercentilEnem(nota, provaCode, refAno, "BR", percentisData);
-        if (!br.suppressed && br.top_pct !== null) {
-          parts.push(`Top ${fmtTopPct(br.top_pct)} Brasil`);
-        }
+        const brLabel = formatPosicao(br, "Brasil");
+        if (brLabel) parts.push(brLabel);
         if (triUf && triUf !== "BR") {
           const ufRes = percentisMod.consultarPercentilEnem(
             nota,
@@ -1231,23 +1256,24 @@ export async function runTriCronograma(app) {
             triUf,
             percentisData,
           );
-          if (!ufRes.suppressed && ufRes.top_pct !== null) {
-            parts.push(`Top ${fmtTopPct(ufRes.top_pct)} ${triUf}`);
-          }
+          const ufLabel = formatPosicao(ufRes, triUf);
+          if (ufLabel) parts.push(ufLabel);
         }
       } catch {
         return "";
       }
-      return parts.join(" · ");
+      if (parts.length === 0) return "";
+      return `${parts.join(" · ")}${suffix}`;
     };
 
+    const redacaoInputRaw = document.getElementById("tri-redacao")?.value || "800";
     const res = estimarTriECronograma(
       {
         acertos_lc: document.getElementById("tri-acertos-lc")?.value || "30",
         acertos_ch: document.getElementById("tri-acertos-ch")?.value || "30",
         acertos_cn: document.getElementById("tri-acertos-cn")?.value || "25",
         acertos_mt: document.getElementById("tri-acertos-mt")?.value || "30",
-        nota_redacao_estimada: document.getElementById("tri-redacao")?.value || "800",
+        nota_redacao_estimada: redacaoInputRaw,
         peso_lc: document.getElementById("tri-peso-lc")?.value || "1",
         peso_ch: document.getElementById("tri-peso-ch")?.value || "1",
         peso_cn: document.getElementById("tri-peso-cn")?.value || "1",
@@ -1290,12 +1316,24 @@ export async function runTriCronograma(app) {
           const topHtml = topHint ? `<div class="field-hint">${esc(topHint)}</div>` : "";
           return `<tr><th scope="row">${esc(a.area)}</th><td>${a.acertos}/45</td><td>${p10Txt}</td><td><strong>${p50Txt}</strong>${topHtml}</td><td>${p90Txt}</td><td>${ampTxt}</td><td>${a.tri_min.toFixed(1)}–${a.tri_max.toFixed(1)}</td></tr>`;
         }
-        const topHint = provaCode ? resolveTopHint(a.tri_mediana, provaCode, 2025) : "";
+        const topHint = provaCode
+          ? resolveTopHint(a.tri_mediana, provaCode, 2025, " (ref. 2025)")
+          : "";
         const topHtml = topHint ? `<div class="field-hint">${esc(topHint)}</div>` : "";
         return `<tr><th scope="row">${esc(a.area)}</th><td>${a.acertos}/45</td><td>${a.tri_min.toFixed(2)}</td><td><strong>${a.tri_mediana.toFixed(2)}</strong>${topHtml}</td><td>${a.tri_max.toFixed(2)}</td></tr>`;
       })
       .join("");
-    const mediaTopHint = resolveTopHint(res.media_ponderada_mediana, "MEDIA_5", 2025);
+    const notaRedVal = roundHalfUp(redacaoInputRaw, 2);
+    const notas5Simples = [
+      ...res.faixas_areas.map((a) => (hasCurvas && a.tri_p50_ref !== null ? a.tri_p50_ref : a.tri_mediana)),
+      notaRedVal,
+    ];
+    const mediaSimples5 = calcMediaSimples5(notas5Simples);
+    const allAreas2025 =
+      hasCurvas && res.faixas_areas.every((a) => a.tri_faixa_ano === 2025 && a.tri_p50_ref !== null);
+    const mediaRefLabel = allAreas2025 ? "2025" : "ref. 2025";
+    const mediaTopHint =
+      mediaSimples5 !== null ? resolveTopHint(mediaSimples5, "MEDIA_5", 2025) : "";
 
     const areaTableHead = hasCurvas
       ? `<thead><tr><th scope="col">Área</th><th scope="col">Acertos</th><th scope="col">P10</th><th scope="col">Mediana (P50)</th><th scope="col">P90</th><th scope="col">Amplitude (P90−P10)</th><th scope="col">Mín.–Máx. (2023–25)</th></tr></thead>`
@@ -1355,7 +1393,7 @@ export async function runTriCronograma(app) {
       <div style="margin-bottom:0.75rem;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
         <button type="button" id="btn-download-tri-ics" class="btn btn-sm">Baixar cronograma (.ics)</button>
         <span class="badge ${hasCurvas ? "badge-green" : "badge-blue"}">${hasCurvas ? "Curvas reais 2023–2025 (P10–P90)" : "Fallback: marcos agregados"}</span>
-        ${mediaTopHint ? `<span class="badge badge-blue">Média: ${esc(mediaTopHint)} (2025)</span>` : ""}
+        ${mediaTopHint && mediaSimples5 !== null ? `<span class="badge badge-blue">Média simples (${mediaSimples5.toFixed(2)}): ${esc(mediaTopHint)} (${esc(mediaRefLabel)})</span>` : ""}
         <span id="tri-ics-status" class="badge badge-green" role="status" aria-live="polite" hidden></span>
       </div>
       <p style="margin:0 0 0.6rem;font-size:0.82rem;color:var(--ink-muted)">${hasCurvas ? "P10/P50/P90 referem-se à edição mais recente disponível (ano indicado entre parênteses quando anterior a 2025). " : ""}Agenda recorrente gerada a partir de 01/03/2027 (editável no seu calendário).</p>
@@ -1394,6 +1432,7 @@ export async function runTriCronograma(app) {
       }
     });
   } catch (err) {
+    if (isStale()) return;
     out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
   }
 }

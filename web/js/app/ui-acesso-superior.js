@@ -2,7 +2,7 @@
  * Controladores de interface para Ensino Superior (SISU, Cotas, FIES/ProUni e PNAES/Bolsas).
  */
 
-import { checkTextFieldPII, formatBRL } from "../money.js";
+import { checkTextFieldPII, divRoundHalfUp, formatBRL, parseBigScaled } from "../money.js";
 import { loadEngine } from "./loaders.js";
 import {
   ACUMULO_LABELS,
@@ -228,11 +228,31 @@ export function renderSisuStrategyBox(app, avaliarEstrategiaDuasOpcoes) {
   `;
 }
 
+function calcMediaSimples5(values) {
+  let sum = 0n;
+  for (const v of values) {
+    const num = Number(v);
+    if (!Number.isFinite(num) || num < 0 || num > 1000) return null;
+    const raw = num === 0 ? "0" : String(num);
+    sum += parseBigScaled(/[eE]/.test(raw) ? num.toFixed(8) : raw, 8);
+  }
+  const scale = 10n ** 8n;
+  const intPart = sum / scale;
+  const fracPart = String(sum % scale).padStart(8, "0");
+  return divRoundHalfUp(`${intPart}.${fracPart}`, 5, 2);
+}
+
 function renderSisuPercentisSection(edicoes, ufRaw, percentisMod, percentisData) {
   if (!percentisMod || !percentisData || !Array.isArray(edicoes)) return "";
   const ufCode = String(ufRaw || "").trim().toUpperCase();
   const hasUf = Boolean(ufCode && ufCode !== "BR");
   const fmtTop = (val) => `${val.toFixed(1).replace(".", ",")}%`;
+  const formatPosicao = (pctRes, escopoLabel) => {
+    if (!pctRes || pctRes.suppressed || pctRes.top_pct === null) return "—";
+    if (pctRes.posicao_faixa === "abaixo_p1") return `< P1 ${escopoLabel}`;
+    if (pctRes.posicao_faixa === "acima_p99_5") return `Top ≤ 0,5% ${escopoLabel}`;
+    return `Top ${fmtTop(pctRes.top_pct)} ${escopoLabel}`;
+  };
 
   const validEditions = edicoes.filter((ed) => {
     if (!ed || ed.treineiro) return false;
@@ -257,10 +277,14 @@ function renderSisuPercentisSection(edicoes, ufRaw, percentisMod, percentisData)
         const anoEd = Number(ed.ano);
         const refAno = [2023, 2024, 2025].includes(anoEd) ? anoEd : 2025;
         const refNote = refAno !== anoEd ? ` (ref. ${refAno})` : "";
-        const mediaSimples =
-          Math.round(
-            ((ed.linguagens + ed.humanas + ed.natureza + ed.matematica + ed.redacao) / 5) * 100,
-          ) / 100;
+        const mediaSimples = calcMediaSimples5([
+          ed.linguagens,
+          ed.humanas,
+          ed.natureza,
+          ed.matematica,
+          ed.redacao,
+        ]);
+        if (mediaSimples === null) return "";
 
         const rowsData = [
           ...provas.map(([code, label, key]) => [code, label, ed[key]]),
@@ -276,8 +300,7 @@ function renderSisuPercentisSection(edicoes, ufRaw, percentisMod, percentisData)
               "BR",
               percentisData,
             );
-            const brTxt =
-              !br.suppressed && br.top_pct !== null ? `Top ${fmtTop(br.top_pct)} Brasil` : "—";
+            const brTxt = formatPosicao(br, "Brasil");
             let ufTd = "";
             if (hasUf) {
               const ufRes = percentisMod.consultarPercentilEnem(
@@ -287,10 +310,7 @@ function renderSisuPercentisSection(edicoes, ufRaw, percentisMod, percentisData)
                 ufCode,
                 percentisData,
               );
-              const ufTxt =
-                !ufRes.suppressed && ufRes.top_pct !== null
-                  ? `Top ${fmtTop(ufRes.top_pct)} ${ufCode}`
-                  : "—";
+              const ufTxt = formatPosicao(ufRes, ufCode);
               ufTd = `<td class="num">${esc(ufTxt)}</td>`;
             }
             const isMedia = code === "MEDIA_5";
@@ -312,6 +332,8 @@ function renderSisuPercentisSection(edicoes, ufRaw, percentisMod, percentisData)
             const item = comp.por_ano?.[String(yr)];
             if (!item || item.suppressed || item.top_pct === null) return null;
             const mark = comp.melhor_ano === yr ? "★ " : "";
+            if (item.posicao_faixa === "abaixo_p1") return `${mark}${yr}: < P1`;
+            if (item.posicao_faixa === "acima_p99_5") return `${mark}${yr}: Top ≤ 0,5%`;
             return `${mark}${yr}: Top ${fmtTop(item.top_pct)}`;
           })
           .filter(Boolean);
@@ -325,7 +347,7 @@ function renderSisuPercentisSection(edicoes, ufRaw, percentisMod, percentisData)
             <div style="font-size:0.86rem;font-weight:600;margin-bottom:0.35rem">ENEM ${esc(String(anoEd))}${esc(refNote)}</div>
             <div class="table-scroll">
               <table class="data-table">
-                <caption class="sr-only">Posição percentual real das notas do ENEM ${esc(String(anoEd))} no Brasil${hasUf ? ` e em ${esc(ufCode)}` : ""}</caption>
+                <caption class="sr-only">Posição percentual real das notas do ENEM ${esc(String(anoEd))}${esc(refNote)} no Brasil${hasUf ? ` e em ${esc(ufCode)}` : ""}</caption>
                 <thead><tr><th scope="col">Prova</th><th scope="col" class="num">Nota</th><th scope="col" class="num">Brasil</th>${hasUf ? `<th scope="col" class="num">${esc(ufCode)}</th>` : ""}</tr></thead>
                 <tbody>${rowsHtml}</tbody>
               </table>
@@ -360,22 +382,20 @@ export async function runSisu(app) {
     app.viewMode !== "tool" ||
     app.activeTab !== "sisu";
 
-  const { avaliarEstrategiaDuasOpcoes, detectarIesForaDoSisu, simularSisuMultiEnem } =
-    await loadEngine("sisu");
+  const [sisuMod, pctBundle] = await Promise.all([
+    loadEngine("sisu"),
+    loadEngine("enem-percentis")
+      .then(async (mod) => ({
+        mod,
+        data: await mod.loadEnemPercentis(`${app.basePath}data/enem-percentis.json.gz`),
+      }))
+      .catch(() => null),
+  ]);
   if (isStale()) return;
 
-  let percentisMod = null;
-  let percentisData = null;
-  try {
-    percentisMod = await loadEngine("enem-percentis");
-    percentisData = await percentisMod.loadEnemPercentis(
-      `${app.basePath}data/enem-percentis.json.gz`,
-    );
-  } catch {
-    percentisMod = null;
-    percentisData = null;
-  }
-  if (isStale()) return;
+  const { avaliarEstrategiaDuasOpcoes, detectarIesForaDoSisu, simularSisuMultiEnem } = sisuMod;
+  const percentisMod = pctBundle?.mod ?? null;
+  const percentisData = pctBundle?.data ?? null;
 
   if (!app.catalogData) {
     out.innerHTML = `<div class="alert-box alert-blue">Carregando catálogo nacional SISU…</div>`;
