@@ -1267,6 +1267,10 @@ export async function runTriCronograma(app) {
     };
 
     const redacaoInputRaw = document.getElementById("tri-redacao")?.value || "800";
+    const modoPriorizacaoRaw =
+      document.getElementById("tri-modo-priorizacao")?.value || "pesos_edital";
+    const modoPriorizacao =
+      modoPriorizacaoRaw === "roi_marginal" ? "roi_marginal" : "pesos_edital";
     const res = estimarTriECronograma(
       {
         acertos_lc: document.getElementById("tri-acertos-lc")?.value || "30",
@@ -1281,6 +1285,7 @@ export async function runTriCronograma(app) {
         peso_redacao: document.getElementById("tri-peso-red")?.value || "1",
         horas_estudo_semana: document.getElementById("tri-horas")?.value || "15",
         semanas_ate_prova: document.getElementById("tri-semanas")?.value || "20",
+        modo_priorizacao: modoPriorizacao,
       },
       app.paramsData.tri_enem_faixas,
       curvasDetail,
@@ -1376,6 +1381,62 @@ export async function runTriCronograma(app) {
       </section>`;
     }
 
+    let roiMarginalHtml = "";
+    const roi = res.roi_marginal_sisu;
+    if (roi && Array.isArray(roi.ranking) && roi.ranking.length > 0) {
+      const fmtSigned2 = (v) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`;
+      const roiBadgeClass = roi.fonte_dados === "curvas_reais" ? "badge-green" : "badge-amber";
+      const roiBadgeLabel =
+        roi.fonte_dados === "curvas_reais"
+          ? "Curvas reais (2023–2025)"
+          : roi.fonte_dados === "misto"
+            ? "Curvas reais + fallback"
+            : "Fallback: marcos agregados";
+      const roiRows = roi.ranking
+        .map((item) => {
+          const alvoTxt =
+            item.delta_acertos < roi.passo
+              ? `${item.acertos_atuais} → ${item.acertos_alvo} (+${item.delta_acertos})`
+              : `${item.acertos_atuais} → ${item.acertos_alvo}`;
+          const porAcertoHtml =
+            item.delta_acertos > 0
+              ? `<div class="field-hint">${fmtSigned2(item.ganho_ponderado_por_acerto)} pts/acerto</div>`
+              : `<div class="field-hint">teto 45/45</div>`;
+          const refBase =
+            item.fonte === "curvas_reais" && item.ano_usado !== null
+              ? `${item.ano_usado}${item.suppressed_fallback ? " (fallback)" : ""}`
+              : "Marcos agregados";
+          const tetoBadge = item.alerta_teto
+            ? ` <span class="badge badge-amber">Alerta teto</span>`
+            : "";
+          return `<tr><td>${item.posicao}º</td><th scope="row">${esc(item.area_nome)}</th><td>${esc(alvoTxt)}</td><td>${fmtSigned2(item.ganho_p50_bruto)} pts</td><td>${item.peso_area.toFixed(1)}</td><td><strong>${fmtSigned2(item.ganho_ponderado)} pts</strong>${porAcertoHtml}</td><td>${esc(refBase)}${tetoBadge}</td></tr>`;
+        })
+        .join("");
+
+      roiMarginalHtml = `
+      <section aria-labelledby="tri-roi-marginal-heading" style="margin:0.85rem 0">
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.4rem">
+          <h3 id="tri-roi-marginal-heading" style="margin:0;font-size:0.95rem">ROI Marginal (+${roi.passo} acertos)</h3>
+          <span class="badge ${roiBadgeClass}">${esc(roiBadgeLabel)}</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <caption class="sr-only">Ranking de ganho marginal empírico em pontos TRI ponderado pelos pesos do curso SISU</caption>
+            <thead><tr><th scope="col">#</th><th scope="col">Área</th><th scope="col">Atual → Alvo</th><th scope="col">Ganho bruto (P50)</th><th scope="col">Peso SISU</th><th scope="col">Impacto na média</th><th scope="col">Ref. / Alerta</th></tr></thead>
+            <tbody>${roiRows}</tbody>
+          </table>
+        </div>
+        ${renderAlerts(roi.alertas, "alert-amber")}
+      </section>`;
+    }
+
+    const cronUsesRoi =
+      res.modo_priorizacao === "roi_marginal" &&
+      Boolean(roi && roi.ranking.some((item) => item.ganho_ponderado > 0));
+    const cronHeading = cronUsesRoi
+      ? "Cronograma semanal (ROI marginal +5 acertos × pesos)"
+      : "Cronograma semanal ponderado (pesos do edital)";
+
     const cronRows = res.cronograma_semanal
       .map(
         (b) =>
@@ -1404,8 +1465,9 @@ export async function runTriCronograma(app) {
           <tbody>${areaRows}</tbody>
         </table>
       </div>
+      ${roiMarginalHtml}
       ${multiEnemHtml}
-      <h3 style="margin:0.8rem 0 0.4rem;font-size:0.95rem">Cronograma semanal ponderado</h3>
+      <h3 style="margin:0.8rem 0 0.4rem;font-size:0.95rem">${esc(cronHeading)}</h3>
       <div class="table-scroll" style="margin-bottom:0.75rem">
         <table class="data-table">
           <caption class="sr-only">Distribuição semanal sugerida de horas de estudo e revisão espaçada SM-2</caption>
