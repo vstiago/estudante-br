@@ -20,6 +20,14 @@ from etl.compile_enem import (
     FORBIDDEN_PII_KEYS,
     AlignmentMismatchError,
     AlignmentReport,
+    _assert_zero_pii,
+    _parse_optional_float,
+    assert_alignment,
+    build_items_payload,
+    build_percentiles_payload,
+    build_redacao_payload,
+    build_skills_payload,
+    build_tri_curves_payload,
     check_row_alignment,
     discover_year_files,
     histogram_min_max,
@@ -29,12 +37,16 @@ from etl.compile_enem import (
     load_itens_prova,
     load_known_mismatches,
     main,
+    parse_enem_score_tenths,
     parse_only_selection,
+    render_redacao_toml,
     run_compile_enem,
     score_valid_hits,
     stream_year_results,
     trim_lc_gabarito,
 )
+
+from estudante_br.core.params import TriEnemFaixasData
 
 _ITENS_HEADERS = [
     "CO_POSICAO",
@@ -748,18 +760,43 @@ def test_full_pipeline_synthetic_2023_2024_2025_and_manifest(tmp_path: Path) -> 
     )
     assert manifest_2["artefatos"] == manifest["artefatos"]
 
-    # 3. Curvas TRI (filtro duplo aplicado em 2023 MT -> acertos=43, não 45).
+    # 3. tri_enem_faixas.toml 100% compatível com TriEnemFaixasData (extra="forbid")
+    #    e sem queda artificial ["0.0", "0.0", "0.0"] para acertos > 0.
     tri_toml = tomllib.loads(
         (out_dir / "src" / "estudante_br" / "data" / "tri_enem_faixas.toml").read_text(
             encoding="utf-8"
         )
     )
-    mt_2023 = [f for f in tri_toml["faixas"] if f["ano"] == 2023 and f["area"] == "MT"]
-    # i=0 marcou '*' na posição 42 -> 42 acertos; demais 14 marcaram todas -> 43 (45 - 2 anuladas).
-    assert [(f["acertos"], f["n"]) for f in mt_2023] == [(42, 1), (43, 14)]
-    assert mt_2023[1]["min"] <= mt_2023[1]["p10"] <= mt_2023[1]["p50"] <= mt_2023[1]["max"]
+    parsed_tri = TriEnemFaixasData.model_validate(tri_toml)
+    assert parsed_tri.pontos[0].acertos == 0
+    for pt in parsed_tri.pontos[1:]:
+        assert pt.acertos > 0
+        for vec in (pt.lc, pt.ch, pt.cn, pt.mt):
+            assert vec != [0, 0, 0]
 
-    # 4. Percentis: 100 quantis, SP (n=12 >= 10) visível, AC (n=3 < 10) suprimido.
+    # Curvas detalhadas em web/data/enem-tri-curvas.json.gz com supressão n < 10:
+    # (2023, MT, 42) tem n=1 -> suprimido; (2023, MT, 43) tem n=14 -> visível.
+    tri_detail = json.loads(
+        gzip.decompress((out_dir / "web" / "data" / "enem-tri-curvas.json.gz").read_bytes()).decode(
+            "utf-8"
+        )
+    )
+    mt_2023 = {
+        f["acertos"]: f for f in tri_detail["faixas"] if f["ano"] == 2023 and f["area"] == "MT"
+    }
+    assert mt_2023[42] == {
+        "ano": 2023,
+        "area": "MT",
+        "acertos": 42,
+        "n": None,
+        "suppressed": True,
+    }
+    assert mt_2023[43]["n"] == 14
+    assert mt_2023[43]["min"] <= mt_2023[43]["p10"] <= mt_2023[43]["p50"] <= mt_2023[43]["max"]
+    _assert_no_forbidden_keys(tri_detail)
+
+    # 4. Percentis: 100 quantis, SP (n=12 >= 10) visível, AC (n=3 < 10) suprimido
+    #    e proteção differencing omite BR.n porque exatamente 1 UF (AC) foi suprimida.
     pct_data = json.loads(
         gzip.decompress((out_dir / "web" / "data" / "enem-percentis.json.gz").read_bytes()).decode(
             "utf-8"
@@ -768,11 +805,12 @@ def test_full_pipeline_synthetic_2023_2024_2025_and_manifest(tmp_path: Path) -> 
     assert pct_data["percentis"] == [int(p) if p.is_integer() else p for p in DEFAULT_PERCENTILES]
     assert len(pct_data["percentis"]) == 100
     lc_2023 = pct_data["anos"]["2023"]["LC"]
-    assert lc_2023["BR"]["n"] == 15
+    assert lc_2023["BR"]["n"] is None
+    assert lc_2023["BR"]["n_omitted_differencing"] is True
     assert len(lc_2023["BR"]["q"]) == 100
     assert lc_2023["SP"]["n"] == 12
     assert lc_2023["AC"] == {"n": None, "suppressed": True, "q": None}
-    assert pct_data["anos"]["2023"]["MEDIA_5"]["BR"]["n"] == 15
+    assert pct_data["anos"]["2023"]["MEDIA_5"]["BR"]["n"] is None
     _assert_no_forbidden_keys(pct_data)
 
     # 5. Itens: Zero-Copyright (sem enunciados/alternativas), cores e % por faixa.
@@ -802,9 +840,13 @@ def test_full_pipeline_synthetic_2023_2024_2025_and_manifest(tmp_path: Path) -> 
     comp_lc = skills_data["comparativo_lingua_lc"]
     assert "autosseleção" in comp_lc["nota_metodologica"]
     assert set(comp_lc["por_ano"]["2023"].keys()) == {"Inglês", "Espanhol"}
+    # Em 2023 há 8 Inglês e 7 Espanhol (< 10) -> suprimidos no comparativo Zero-PII!
+    assert comp_lc["por_ano"]["2023"]["Inglês"]["suppressed"] is True
+    assert comp_lc["por_ano"]["2023"]["Inglês"]["n"] is None
     _assert_no_forbidden_keys(skills_data)
 
-    # 7. Redação 2025: AV3, AV4, divergência C3, pct_200, pct_0, status reais e gargalo.
+    # 7. Redação 2025 com supressão n >= 10: av3_n=2, av4_n=1, div_total=1, C3=1,
+    #    status 4=1 e ausente=1 ficam suprimidos no TOML válido.
     red_toml = tomllib.loads(
         (out_dir / "src" / "estudante_br" / "data" / "redacao_2025_estatisticas.toml").read_text(
             encoding="utf-8"
@@ -813,14 +855,12 @@ def test_full_pipeline_synthetic_2023_2024_2025_and_manifest(tmp_path: Path) -> 
     assert red_toml["meta"]["ano_referencia"] == 2025
     assert red_toml["meta"]["redacoes_validas_n"] == 10
     assert red_toml["avaliadores"]["disponivel"] is True
-    assert red_toml["avaliadores"]["av3_n"] == 2
-    assert red_toml["avaliadores"]["av4_n"] == 1
-    assert red_toml["avaliadores"]["div_total_gt_100_n"] == 1
-    assert red_toml["competencias"]["C3"]["div_av1_av2_n"] == 1
-    assert red_toml["competencias"]["C1"]["pct_200"] == 10.0
-    assert red_toml["status"]["4"]["n"] == 1
-    assert red_toml["status"]["ausente"]["n"] == 1
-    assert len(red_toml["gargalos_por_faixa"]) > 0
+    assert "av3_n" not in red_toml["avaliadores"]
+    assert "av3_n" in red_toml["avaliadores"]["suppressed_campos"]
+    assert red_toml["competencias"]["C3"]["div_suppressed"] is True
+    assert red_toml["status"]["4"]["suppressed"] is True
+    assert red_toml["status"]["ausente"]["suppressed"] is True
+    assert red_toml["status"]["1"]["n"] == 10
     _assert_no_forbidden_keys(red_toml)
 
 
@@ -865,5 +905,377 @@ def test_cli_skip_data_dry_run_and_sample_tri(
     )
     assert rc2 == 0
     payload2 = json.loads(capsys.readouterr().out)
-    assert set(payload2["artefatos"].keys()) == {"curves", "percentiles"}
+    assert set(payload2["artefatos"].keys()) == {"curves", "curves_detail", "percentiles"}
     assert not out_dir.exists()
+
+
+def test_parse_score_tenths_optional_float_and_histogram_edge_cases() -> None:
+    assert parse_enem_score_tenths("0.0") == 0
+    assert parse_enem_score_tenths("1000.0") == 10000
+    assert parse_enem_score_tenths("654,3") == 6543
+    assert parse_enem_score_tenths("-0.1") is None
+    assert parse_enem_score_tenths("1000.1") is None
+    assert parse_enem_score_tenths("NaN") is None
+    assert parse_enem_score_tenths("inf") is None
+    assert _parse_optional_float("NaN") is None
+    assert _parse_optional_float("inf") is None
+    assert _parse_optional_float("-inf") is None
+    assert _parse_optional_float("1,25") == 1.25
+
+    empty = array("I", [0] * 10001)
+    assert histogram_quantile(empty, 0, 0.5) is None
+    assert histogram_quantiles_batch(empty, 0, [0.5]) == []
+
+    single = array("I", [0] * 10001)
+    single[6123] = 1
+    assert histogram_quantile(single, 1, 0.1) == 612.3
+    assert histogram_quantile(single, 1, 0.5) == 612.3
+    assert histogram_quantile(single, 1, 0.9) == 612.3
+
+    even = array("I", [0] * 10001)
+    for v in (4000, 5000, 6000, 7000):
+        even[v] = 1
+    assert histogram_quantile(even, 4, 0.5) == 550.0
+    assert histogram_quantiles_batch(even, 4, [0.25, 0.5, 0.75]) == [475.0, 550.0, 625.0]
+
+
+def test_missing_prova_lookups_strict_failure_and_empty_gabarito(tmp_path: Path) -> None:
+    rep = AlignmentReport(year=2025, missing_prova_lookups=4, checked_rows=0)
+    with pytest.raises(AlignmentMismatchError, match="missing_prova_lookups=4"):
+        assert_alignment(rep, strict=True)
+    # Em modo não estrito não lança.
+    assert_alignment(rep, strict=False)
+
+    # TX_GABARITO vazio para presente deve contar como real_mismatch.
+    dataset = _create_synthetic_dataset(tmp_path / "ds")
+    res_2024 = dataset / "microdados_enem_2024" / "DADOS" / "RESULTADOS_2024.csv"
+    lines = res_2024.read_text(encoding="latin-1").splitlines()
+    headers = lines[0].split(";")
+    gab_idx = headers.index("TX_GABARITO_LC")
+    cols = lines[1].split(";")
+    cols[gab_idx] = ""
+    lines[1] = ";".join(cols)
+    res_2024.write_text("\n".join(lines) + "\n", encoding="latin-1")
+    with pytest.raises(AlignmentMismatchError, match="empty_tx_gabarito_for_present"):
+        stream_year_results(
+            discover_year_files(dataset, 2024),
+            enabled=frozenset({"percentiles"}),
+            strict_alignment=True,
+        )
+
+
+def test_trim_lc_error_preserves_valid_score_in_non_strict_mode(tmp_path: Path) -> None:
+    dataset = _create_synthetic_dataset(tmp_path / "ds")
+    res_2024 = dataset / "microdados_enem_2024" / "DADOS" / "RESULTADOS_2024.csv"
+    lines = res_2024.read_text(encoding="latin-1").splitlines()
+    headers = lines[0].split(";")
+    ling_idx = headers.index("TP_LINGUA")
+    cols = lines[1].split(";")
+    cols[ling_idx] = "9"
+    lines[1] = ";".join(cols)
+    res_2024.write_text("\n".join(lines) + "\n", encoding="latin-1")
+
+    acc = stream_year_results(
+        discover_year_files(dataset, 2024),
+        enabled=frozenset({"percentiles"}),
+        strict_alignment=False,
+    )
+    assert acc.alignment.real_mismatches == 1
+    # Mesmo com erro no recorte de LC em modo não estrito, NU_NOTA_LC válida é preservada.
+    assert acc.pct_counts[("LC", "BR")] == 10
+
+
+def test_multiple_booklet_colors_no_double_counting_and_fatigue_skips_annulled(
+    tmp_path: Path,
+) -> None:
+    dados = tmp_path / "microdados_enem_2023" / "DADOS"
+    rows_base, gabs = _build_itens_rows(year=2023, x_by_area={"MT": {40}})
+    # Adiciona segundo caderno (CO_PROVA 102/202/302/402, ROSA) com os MESMOS CO_ITEM.
+    rows_clone: list[list[str]] = []
+    clone_map = {"101": "102", "201": "202", "301": "302", "401": "402"}
+    for r in rows_base:
+        c = list(r)
+        c[10] = "ROSA"
+        c[11] = clone_map[c[11]]
+        rows_clone.append(c)
+    _write_csv(dados / "ITENS_PROVA_2023.csv", _ITENS_HEADERS, rows_base + rows_clone)
+
+    h = [
+        "SG_UF_PROVA",
+        "TP_LINGUA",
+        "TP_PRESENCA_LC",
+        "TP_PRESENCA_CH",
+        "TP_PRESENCA_CN",
+        "TP_PRESENCA_MT",
+        "CO_PROVA_LC",
+        "CO_PROVA_CH",
+        "CO_PROVA_CN",
+        "CO_PROVA_MT",
+        "NU_NOTA_LC",
+        "NU_NOTA_CH",
+        "NU_NOTA_CN",
+        "NU_NOTA_MT",
+        "TX_RESPOSTAS_LC",
+        "TX_RESPOSTAS_CH",
+        "TX_RESPOSTAS_CN",
+        "TX_RESPOSTAS_MT",
+        "TX_GABARITO_LC",
+        "TX_GABARITO_CH",
+        "TX_GABARITO_CN",
+        "TX_GABARITO_MT",
+        "TP_STATUS_REDACAO",
+        "NU_NOTA_REDACAO",
+    ]
+    res_rows: list[list[str]] = []
+    for i in range(2):
+        ling = "0" if i == 0 else "1"
+        lc_gab45 = trim_lc_gabarito(gabs["LC"], ling)
+        cp_suffix = "1" if i == 0 else "2"
+        # Marca '.' na posição anulada 40 de MT -> não deve contar na fadiga.
+        res_rows.append(
+            [
+                "SP",
+                ling,
+                "1",
+                "1",
+                "1",
+                "1",
+                f"10{cp_suffix}",
+                f"20{cp_suffix}",
+                f"30{cp_suffix}",
+                f"40{cp_suffix}",
+                "600.0",
+                "600.0",
+                "600.0",
+                "600.0",
+                _make_resp(lc_gab45, 30),
+                _make_resp(gabs["CH"], 30),
+                _make_resp(gabs["CN"], 30),
+                _make_resp(gabs["MT"], 44, blanks=[40]),
+                gabs["LC"],
+                gabs["CH"],
+                gabs["CN"],
+                gabs["MT"],
+                "1",
+                "700",
+            ]
+        )
+    _write_csv(dados / "MICRODADOS_ENEM_2023.csv", h, res_rows)
+
+    acc = stream_year_results(
+        discover_year_files(tmp_path, 2023),
+        enabled=frozenset({"items", "skills"}),
+    )
+    items_payload = build_items_payload([acc], min_group_n=1)
+    skills_payload = build_skills_payload([acc], min_group_n=1)
+
+    # Mesmo com 2 cadernos (AZUL e ROSA), há exatamente 185 itens únicos (180 + 5 língua).
+    assert len(items_payload["anos"]["2023"]["itens"]) == 185
+    assert sum(h_entry["frequencia_total"] for h_entry in skills_payload["habilidades"]) == 184
+    # Bloco 31-45 de MT tem 14 itens válidos (posição 40 anulada foi excluída da fadiga!).
+    mt_b3 = skills_payload["fadiga_por_ano"]["2023"]["MT"][2]
+    assert mt_b3["n"] == 28  # 2 alunos * 14 itens válidos
+    assert mt_b3["pct_branco"] == 0.0
+    # param_b_medio_lingua não sofre dupla contagem.
+    assert (
+        skills_payload["comparativo_lingua_lc"]["por_ano"]["2023"]["Inglês"]["param_b_medio_lingua"]
+        == 0.2
+    )
+    assert (
+        skills_payload["comparativo_lingua_lc"]["por_ano"]["2023"]["Espanhol"][
+            "param_b_medio_lingua"
+        ]
+        == 0.5
+    )
+
+
+def test_redacao_boundaries_av3_empty_note_and_gargalo(tmp_path: Path) -> None:
+    dataset = _create_synthetic_dataset(tmp_path / "inputs")
+    res_2025 = dataset / "microdados_enem_2025" / "DADOS" / "RESULTADOS_2025.csv"
+    lines = res_2025.read_text(encoding="latin-1").splitlines()
+    headers = lines[0].split(";")
+    _, gabs_2025 = _build_itens_rows(
+        year=2025,
+        aban_by_area={"CN": {20}, "MT": {30}},
+        x_by_area={"CN": {11, 15}, "MT": {22}},
+    )
+    lc_gab = trim_lc_gabarito(gabs_2025["LC"], "0")
+    base_prefix = [
+        "SEQ_B",
+        "2025",
+        "88888888",
+        "3550308",
+        "SP",
+        "0",
+        "1",
+        "1",
+        "1",
+        "1",
+        "101",
+        "201",
+        "301",
+        "401",
+        "600.0",
+        "600.0",
+        "600.0",
+        "600.0",
+        _make_resp(lc_gab, 30),
+        _make_resp(gabs_2025["CH"], 30),
+        _make_resp(gabs_2025["CN"], 45),
+        _make_resp(gabs_2025["MT"], 45),
+        gabs_2025["LC"],
+        gabs_2025["CH"],
+        gabs_2025["CN"],
+        gabs_2025["MT"],
+    ]
+    # Linha A: fronteira exata |total| == 100 e |C1| == 80 (NÃO diverge!), AV3 sem nota
+    row_boundary_ok = [
+        *base_prefix,
+        "1",
+        "120",
+        "160",
+        "120",
+        "140",
+        "100",
+        "640",
+        "1",
+        "600",
+        "120",
+        "160",
+        "120",
+        "140",
+        "60",
+        "1",
+        "700",
+        "200",
+        "160",
+        "120",
+        "140",
+        "80",
+        "1",
+        "",
+        "",
+        "",
+    ]
+    # Linha B: |total| == 120 (>100, diverge!), |C1| == 100 (>80, diverge!), status AV1!=AV2
+    row_boundary_div = [
+        *base_prefix,
+        "1",
+        "140",
+        "160",
+        "120",
+        "140",
+        "80",
+        "640",
+        "1",
+        "580",
+        "100",
+        "160",
+        "120",
+        "140",
+        "60",
+        "3",
+        "700",
+        "200",
+        "160",
+        "120",
+        "140",
+        "80",
+        "1",
+        "660",
+        "1",
+        "650",
+    ]
+    assert len(row_boundary_ok) == len(headers)
+    assert len(row_boundary_div) == len(headers)
+    lines.extend([";".join(row_boundary_ok), ";".join(row_boundary_div)])
+    res_2025.write_text("\n".join(lines) + "\n", encoding="latin-1")
+
+    acc = stream_year_results(
+        discover_year_files(dataset, 2025),
+        enabled=frozenset({"redacao"}),
+    )
+    red_payload = build_redacao_payload([acc], min_group_n=1)
+    av = red_payload["avaliadores"]
+    # 1 anterior (i=1) + 1 nova (row_boundary_div) => div_total=2, C1 div=1, C3 div=1, div_status=1
+    assert av["div_total_gt_100_n"] == 2
+    assert red_payload["competencias"]["C1"]["div_av1_av2_n"] == 1
+    assert red_payload["competencias"]["C3"]["div_av1_av2_n"] == 1
+    assert av["div_status_n"] == 1
+    # AV3 tem 4 acionamentos (i=1, i=2, row_boundary_ok sem nota, row_boundary_div com 660)
+    assert av["av3_n"] == 4
+    # Denominador de media_av3 é 3 (700, 550, 660) — NÃO 4!
+    assert av["media_av3"] == round((700 + 550 + 660) / 3, 2)
+    assert av["media_av4"] == round((690 + 650) / 2, 2)
+    # Faixa 600-700 deve identificar C3 como gargalo (menor média: 7 linhas com C3=100).
+    g_600 = next(g for g in red_payload["gargalos_por_faixa"] if g["faixa"] == "600-700")
+    assert g_600["gargalo"] == "C3"
+    # TOML renderizado sem erro com supressão n=1.
+    toml_ok = tomllib.loads(render_redacao_toml(red_payload))
+    assert toml_ok["avaliadores"]["media_av3"] == av["media_av3"]
+
+
+def test_global_min_group_n_suppression_br_items_and_skills(tmp_path: Path) -> None:
+    dataset = _create_synthetic_dataset(tmp_path / "inputs")
+    # Usa amostra de 5 linhas (< 10) para provar supressão em BR, curves, items e skills.
+    acc = stream_year_results(
+        discover_year_files(dataset, 2024),
+        enabled=frozenset({"curves", "percentiles", "items", "skills"}),
+        sample_limit=5,
+    )
+    curves = build_tri_curves_payload([acc], min_group_n=10)
+    assert all(f.get("suppressed") is True and f["n"] is None for f in curves["faixas"])
+    assert len(curves["pontos"]) == 1 and curves["pontos"][0]["acertos"] == 0
+
+    pct = build_percentiles_payload([acc], min_group_n=10)
+    assert pct["anos"]["2024"]["LC"]["BR"] == {"n": None, "suppressed": True, "q": None}
+
+    items = build_items_payload([acc], min_group_n=10)
+    assert items["anos"]["2024"]["itens"][0]["suppressed"] is True
+    assert items["anos"]["2024"]["itens"][0]["n_respostas"] is None
+    assert items["anos"]["2024"]["itens"][0]["faixas"] == {}
+
+    skills = build_skills_payload([acc], min_group_n=10)
+    assert skills["comparativo_lingua_lc"]["por_ano"]["2024"]["Inglês"]["suppressed"] is True
+    assert skills["habilidades"][0]["taxa_acerto_por_faixa"] == {}
+
+
+def test_runtime_pii_guard_and_cli_validations(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(ValueError, match="Violação Zero-PII"):
+        _assert_zero_pii({"ok": {"NU_INSCRICAO": "123"}}, context="teste")
+    with pytest.raises(ValueError, match="Violação Zero-PII"):
+        _assert_zero_pii({"TP_SEXO": "F"}, context="teste")
+
+    input_dir = _create_synthetic_dataset(tmp_path / "inputs")
+    out_dir = tmp_path / "out"
+
+    with pytest.raises(ValueError, match="--only manifest"):
+        run_compile_enem(
+            input_dir=input_dir,
+            out_dir=out_dir,
+            years=[2024],
+            only=frozenset({"manifest"}),
+        )
+
+    rc = main(
+        [
+            "--input-dir",
+            str(input_dir),
+            "--out-dir",
+            str(out_dir),
+            "--years",
+            "2024",
+            "--only",
+            "redacao,manifest",
+            "--min-group-n",
+            "5",
+        ]
+    )
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert "AVISO Zero-PII" in captured.err
+    # Quando --years não inclui 2025, arquivo de redação usa o ano real (2024).
+    assert (out_dir / "src" / "estudante_br" / "data" / "redacao_2024_estatisticas.toml").exists()
