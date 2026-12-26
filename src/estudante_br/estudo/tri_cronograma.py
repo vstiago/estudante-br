@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import gzip
+import json
 from decimal import ROUND_HALF_UP, Decimal
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -11,10 +16,37 @@ from estudante_br.core.params import load_tri_enem_faixas
 from estudante_br.core.zero_pii import StrictZeroPIIModel
 
 _TWO_DEC = Decimal("0.01")
+_VALID_AREAS: tuple[str, ...] = ("LC", "CH", "CN", "MT")
+_DEFAULT_CURVAS_PATH = (
+    Path(__file__).resolve().parents[3] / "web" / "data" / "enem-tri-curvas.json.gz"
+)
+_MIN_GROUP_N = 10
 
 
 def _q2(val: Decimal) -> Decimal:
     return val.quantize(_TWO_DEC, rounding=ROUND_HALF_UP)
+
+
+def _dec(val: Any) -> Decimal:
+    return _q2(Decimal(str(val)))
+
+
+@lru_cache(maxsize=4)
+def _load_curvas_cached(path_str: str) -> dict[str, Any]:
+    raw_gz = Path(path_str).read_bytes()
+    raw_bytes = gzip.decompress(raw_gz) if raw_gz[:2] == b"\x1f\x8b" else raw_gz
+    parsed = json.loads(raw_bytes.decode("utf-8"))
+    if not isinstance(parsed, dict):
+        raise ValueError(f"Payload de curvas TRI inválido (esperado objeto JSON): {path_str}")
+    return parsed
+
+
+def load_enem_tri_curvas_detail(path: Path | None = None) -> dict[str, Any]:
+    """Carrega ``web/data/enem-tri-curvas.json.gz`` (stdlib ``gzip`` + ``json``)."""
+    target = (path or _DEFAULT_CURVAS_PATH).resolve()
+    if not target.exists():
+        raise FileNotFoundError(f"Curvas empíricas ENEM não encontradas: {target}")
+    return _load_curvas_cached(str(target))
 
 
 class TriCronogramaInput(StrictZeroPIIModel):
@@ -36,6 +68,35 @@ class TriCronogramaInput(StrictZeroPIIModel):
     semanas_ate_prova: int = Field(default=20, ge=1, le=104)
 
 
+class CurvaEmpiricaAno(BaseModel):
+    """Distribuição empírica real (min, P10..P90, max) para (área, acertos, ano)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ano: int
+    n: int
+    min: Decimal
+    p10: Decimal
+    p25: Decimal
+    p50: Decimal
+    p75: Decimal
+    p90: Decimal
+    max: Decimal
+    amplitude_p90_p10: Decimal
+
+
+class ComparativoAreaTri(BaseModel):
+    """Comparativo Multi-ENEM (2023-2025) e deriva de mediana para (área, acertos)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    area: str
+    acertos: int
+    por_ano: dict[str, CurvaEmpiricaAno]
+    delta_25_minus_23: Decimal | None = None
+    delta_25_minus_24: Decimal | None = None
+
+
 class FaixaAreaTri(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -44,6 +105,9 @@ class FaixaAreaTri(BaseModel):
     tri_min: Decimal
     tri_mediana: Decimal
     tri_max: Decimal
+    tri_p10: Decimal | None = None
+    tri_p90: Decimal | None = None
+    amplitude_p90_p10: Decimal | None = None
 
 
 class BlocoCronograma(BaseModel):
@@ -70,6 +134,7 @@ class TriCronogramaResult(BaseModel):
     alertas: list[str]
     citacoes_legais: list[LegalCitation]
     aviso_legal: str
+    comparativo_multi_enem: list[ComparativoAreaTri] = Field(default_factory=list)
 
 
 def _interpolar(
@@ -127,9 +192,90 @@ def _gerar_ics(blocos: list[BlocoCronograma], semanas: int) -> str:
     return "\r\n".join(linhas) + "\r\n"
 
 
-def estimar_tri_e_cronograma(inp: TriCronogramaInput) -> TriCronogramaResult:
+def consultar_curva_empirica(
+    area: str,
+    acertos: int,
+    *,
+    curvas_data: dict[str, Any] | None = None,
+    path: Path | None = None,
+) -> ComparativoAreaTri:
+    """Consulta distribuição empírica real (0..45) e deriva Multi-ENEM para uma área."""
+    area_code = area.strip().upper()
+    if area_code not in _VALID_AREAS:
+        raise ValueError(f"Área inválida: {area!r}. Use uma de {_VALID_AREAS}.")
+    if isinstance(acertos, bool) or not isinstance(acertos, int) or not (0 <= acertos <= 45):
+        raise ValueError(f"Acertos deve ser inteiro entre 0 e 45 (recebido: {acertos!r}).")
+
+    payload = curvas_data if curvas_data is not None else load_enem_tri_curvas_detail(path)
+    min_n = max(_MIN_GROUP_N, int(payload.get("min_group_n", _MIN_GROUP_N)))
+    faixas = payload.get("faixas", [])
+    if not isinstance(faixas, list):
+        raise ValueError("Campo 'faixas' inválido em curvas empíricas ENEM.")
+
+    por_ano_raw: list[CurvaEmpiricaAno] = []
+    for entry in faixas:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("area") != area_code or entry.get("acertos") != acertos:
+            continue
+        if entry.get("suppressed") is True:
+            continue
+        n_val = entry.get("n")
+        if isinstance(n_val, bool) or not isinstance(n_val, int) or n_val < min_n:
+            continue
+        ano_val = entry.get("ano")
+        if isinstance(ano_val, bool) or not isinstance(ano_val, int):
+            continue
+        p10 = _dec(entry["p10"])
+        p90 = _dec(entry["p90"])
+        por_ano_raw.append(
+            CurvaEmpiricaAno(
+                ano=ano_val,
+                n=n_val,
+                min=_dec(entry["min"]),
+                p10=p10,
+                p25=_dec(entry["p25"]),
+                p50=_dec(entry["p50"]),
+                p75=_dec(entry["p75"]),
+                p90=p90,
+                max=_dec(entry["max"]),
+                amplitude_p90_p10=_q2(p90 - p10),
+            )
+        )
+
+    por_ano_raw.sort(key=lambda c: c.ano)
+    por_ano = {str(c.ano): c for c in por_ano_raw}
+
+    delta_25_23: Decimal | None = None
+    delta_25_24: Decimal | None = None
+    if "2025" in por_ano and "2023" in por_ano:
+        delta_25_23 = _q2(por_ano["2025"].p50 - por_ano["2023"].p50)
+    if "2025" in por_ano and "2024" in por_ano:
+        delta_25_24 = _q2(por_ano["2025"].p50 - por_ano["2024"].p50)
+
+    return ComparativoAreaTri(
+        area=area_code,
+        acertos=acertos,
+        por_ano=por_ano,
+        delta_25_minus_23=delta_25_23,
+        delta_25_minus_24=delta_25_24,
+    )
+
+
+def estimar_tri_e_cronograma(
+    inp: TriCronogramaInput,
+    *,
+    curvas_data: dict[str, Any] | None = None,
+) -> TriCronogramaResult:
     """Estima faixas históricas TRI por área e distribui horas semanais pelos pesos."""
     data = load_tri_enem_faixas()
+    curvas_payload: dict[str, Any] | None = curvas_data
+    if curvas_payload is None:
+        try:
+            curvas_payload = load_enem_tri_curvas_detail()
+        except FileNotFoundError:
+            curvas_payload = None
+
     mapa_pontos = {
         "lc": [(p.acertos, p.lc) for p in data.pontos],
         "ch": [(p.acertos, p.ch) for p in data.pontos],
@@ -150,6 +296,7 @@ def estimar_tri_e_cronograma(inp: TriCronogramaInput) -> TriCronogramaResult:
     }
 
     faixas: list[FaixaAreaTri] = []
+    comparativos: list[ComparativoAreaTri] = []
     min_vals: dict[str, Decimal] = {}
     med_vals: dict[str, Decimal] = {}
     max_vals: dict[str, Decimal] = {}
@@ -158,6 +305,20 @@ def estimar_tri_e_cronograma(inp: TriCronogramaInput) -> TriCronogramaResult:
         min_vals[code] = lo
         med_vals[code] = md
         max_vals[code] = hi
+        tri_p10: Decimal | None = None
+        tri_p90: Decimal | None = None
+        amp_p90_p10: Decimal | None = None
+        if curvas_payload is not None:
+            comp = consultar_curva_empirica(
+                code.upper(), acertos_map[code], curvas_data=curvas_payload
+            )
+            comparativos.append(comp)
+            if comp.por_ano:
+                latest_key = max(comp.por_ano, key=lambda y: int(y))
+                latest = comp.por_ano[latest_key]
+                tri_p10 = latest.p10
+                tri_p90 = latest.p90
+                amp_p90_p10 = latest.amplitude_p90_p10
         faixas.append(
             FaixaAreaTri(
                 area=nomes_area[code],
@@ -165,6 +326,9 @@ def estimar_tri_e_cronograma(inp: TriCronogramaInput) -> TriCronogramaResult:
                 tri_min=lo,
                 tri_mediana=md,
                 tri_max=hi,
+                tri_p10=tri_p10,
+                tri_p90=tri_p90,
+                amplitude_p90_p10=amp_p90_p10,
             )
         )
 
@@ -234,4 +398,5 @@ def estimar_tri_e_cronograma(inp: TriCronogramaInput) -> TriCronogramaResult:
         alertas=alertas,
         citacoes_legais=citacoes,
         aviso_legal=AVISO_LEGAL_ESTUDO,
+        comparativo_multi_enem=comparativos,
     )
