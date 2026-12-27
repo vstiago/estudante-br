@@ -49,6 +49,64 @@ def test_params_json_exporta_redacao_2025_estatisticas_lf_e_zero_pii() -> None:
     _assert_zero_copyright(exported, context="params.json:redacao_2025_estatisticas")
 
 
+def _build_tie_and_round_fixtures(
+    stats_dict: dict[str, Any],
+) -> tuple[dict[str, int], dict[str, Any], dict[str, int], dict[str, Any]]:
+    # Caso sintético para testar desempate exato (gap, nota_simulada, C1..C5).
+    # Soma 720 -> faixa_atual="700-800" e proxima_faixa="800+".
+    tie_stats_dict = json.loads(json.dumps(stats_dict))
+    for item in tie_stats_dict["gargalos_por_faixa"]:
+        if item["faixa"] == "800+":
+            item["media_c1"] = 140.0
+            item["media_c2"] = 180.0
+            item["media_c3"] = 140.0
+            item["media_c4"] = 150.0
+            item["media_c5"] = 150.0
+    tie_scores = {"C1": 120, "C2": 160, "C3": 120, "C4": 160, "C5": 160}
+
+    # Caso sintético para ROUND_HALF_UP .xx5 positivo/negativo, zero e notação científica 1e-7.
+    # Soma 280 -> faixa_atual="<500" e proxima_faixa="500-600".
+    round_stats_dict = json.loads(json.dumps(stats_dict))
+    for item in round_stats_dict["gargalos_por_faixa"]:
+        if item["faixa"] == "500-600":
+            item["media_c1"] = 0.005  # 0 - 0.005 = -0.005 -> -0.01
+            item["media_c2"] = 1.0e-7  # 0 - 1e-7 -> 0
+            item["media_c3"] = 39.995  # 40 - 39.995 = 0.005 -> +0.01
+            item["media_c4"] = 120.0  # 120 - 120 = 0
+            item["media_c5"] = 120.0050000001  # -> -0.01 (sem pré-arredondar para 8 casas)
+    round_scores = {"C1": 0, "C2": 0, "C3": 40, "C4": 120, "C5": 120}
+
+    return tie_scores, tie_stats_dict, round_scores, round_stats_dict
+
+
+def test_redacao_fixtures_desempate_e_arredondamento_python() -> None:
+    stats_dict = load_redacao_2025_estatisticas().model_dump(mode="json")
+    tie_scores, tie_stats_dict, round_scores, round_stats_dict = _build_tie_and_round_fixtures(
+        stats_dict
+    )
+
+    tie_res = comparar_gargalos_redacao(
+        tie_scores,
+        stats=RedacaoEstatisticas2025.model_validate(tie_stats_dict),
+    )
+    assert tie_res.faixa_atual == "700-800"
+    assert tie_res.proxima_faixa == "800+"
+    assert tie_res.gargalo_principal is not None
+    assert tie_res.gargalo_principal.codigo == "C1"
+    assert tie_res.gargalo_principal.gap_vs_referencia == -20.0
+    gap_map_tie = {item.codigo: item.gap_vs_referencia for item in tie_res.competencias}
+    assert gap_map_tie == {"C1": -20.0, "C2": -20.0, "C3": -20.0, "C4": 10.0, "C5": 10.0}
+
+    round_res = comparar_gargalos_redacao(
+        round_scores,
+        stats=RedacaoEstatisticas2025.model_validate(round_stats_dict),
+    )
+    assert round_res.faixa_atual == "<500"
+    assert round_res.proxima_faixa == "500-600"
+    gap_map_round = {item.codigo: item.gap_vs_referencia for item in round_res.competencias}
+    assert gap_map_round == {"C1": -0.01, "C2": 0.0, "C3": 0.01, "C4": 0.0, "C5": -0.01}
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node indisponível no ambiente local")
 def test_redacao_js_paridade_python_js_gargalos_e_nota_zero() -> None:
     stats = load_redacao_2025_estatisticas()
@@ -65,27 +123,9 @@ def test_redacao_js_paridade_python_js_gargalos_e_nota_zero() -> None:
         {"nome": "seq_720", "scores": [160, 160, 120, 160, 120]},
     ]
 
-    # Caso sintético para testar desempate exato (gap, nota_simulada, C1..C5)
-    tie_stats_dict = json.loads(json.dumps(stats_dict))
-    for item in tie_stats_dict["gargalos_por_faixa"]:
-        if item["faixa"] == "700-800":
-            item["media_c1"] = 140.0
-            item["media_c2"] = 180.0
-            item["media_c3"] = 140.0
-            item["media_c4"] = 150.0
-            item["media_c5"] = 150.0
-    tie_scores = {"C1": 120, "C2": 160, "C3": 120, "C4": 160, "C5": 160}
-
-    # Caso sintético para ROUND_HALF_UP .xx5 positivo/negativo, zero e notação científica 1e-7
-    round_stats_dict = json.loads(json.dumps(stats_dict))
-    for item in round_stats_dict["gargalos_por_faixa"]:
-        if item["faixa"] == "500-600":
-            item["media_c1"] = 0.005  # 0 - 0.005 = -0.005 -> -0.01
-            item["media_c2"] = 1.0e-7  # 0 - 1e-7 -> 0
-            item["media_c3"] = 39.995  # 40 - 39.995 = 0.005 -> +0.01
-            item["media_c4"] = 120.0  # 120 - 120 = 0
-            item["media_c5"] = 120.0050000001  # -> -0.01 (sem pré-arredondar para 8 casas)
-    round_scores = {"C1": 0, "C2": 0, "C3": 40, "C4": 120, "C5": 120}
+    tie_scores, tie_stats_dict, round_scores, round_stats_dict = _build_tie_and_round_fixtures(
+        stats_dict
+    )
 
     zero_av_stats_dict = json.loads(json.dumps(stats_dict))
     zero_av_stats_dict["avaliadores"]["avaliadas_n"] = 0
@@ -195,12 +235,18 @@ expectThrows(() => obterEstatisticasNotaZero({}), "zero stats vazio");
 const badAvStats = clone(payload.stats);
 badAvStats.avaliadores.avaliadas_n = -1;
 expectThrows(() => obterEstatisticasNotaZero(badAvStats), "avaliadas_n negativo");
+const badAvBoolStats = clone(payload.stats);
+badAvBoolStats.avaliadores.avaliadas_n = true;
+expectThrows(() => obterEstatisticasNotaZero(badAvBoolStats), "avaliadas_n bool");
 const badPctStats = clone(payload.stats);
 badPctStats.status["4"].pct = "2.37";
 expectThrows(() => obterEstatisticasNotaZero(badPctStats), "status.pct string");
 const badNStats = clone(payload.stats);
 badNStats.status["4"].n = 10.5;
 expectThrows(() => obterEstatisticasNotaZero(badNStats), "status.n float");
+const badNBoolStats = clone(payload.stats);
+badNBoolStats.status["4"].n = true;
+expectThrows(() => obterEstatisticasNotaZero(badNBoolStats), "status.n bool");
 
 // Edge cases de formatRedacaoGargaloCardLine
 const cardCases = {
@@ -404,6 +450,10 @@ def test_redacao_ui_smoke_checks_zero_pii_acessibilidade_e_sw() -> None:
 
     css_txt = STYLES_CSS.read_text(encoding="utf-8")
     assert ".data-table th.num" in css_txt
+    assert ".data-table td.num" in css_txt
+    td_num_match = re.search(r"\.data-table td\.num\s*\{[^}]*\}", css_txt)
+    assert td_num_match is not None
+    assert "text-align: right;" in td_num_match.group(0)
     assert ".table-scroll" in css_txt
 
     redacao_js_txt = REDACAO_JS.read_text(encoding="utf-8")
@@ -428,8 +478,11 @@ def test_redacao_ui_smoke_checks_zero_pii_acessibilidade_e_sw() -> None:
     assert 'id="redacao-ref-title"' in ui_txt
     assert 'role="status" aria-live="polite"' in ui_txt
     assert "Principais frequências reais" in ui_txt
-    assert "redacoes_validas_n" in ui_txt
-    assert "avaliadas_n" in ui_txt
+    assert "Base estatística:" in ui_txt
+    assert "formatIntBr(stats2025.meta?.redacoes_validas_n)" in ui_txt
+    assert "formatIntBr(stats2025.avaliadores?.avaliadas_n)" in ui_txt
+    assert "<code>redacoes_validas_n</code>" not in ui_txt
+    assert "<code>avaliadas_n</code>" not in ui_txt
     assert '<caption class="sr-only">' in ui_txt
     assert 'scope="col"' in ui_txt
     assert 'scope="row"' in ui_txt

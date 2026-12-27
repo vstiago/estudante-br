@@ -137,6 +137,12 @@ function formatNumBr(val, decimals = 2) {
   return n.toFixed(decimals).replace(".", ",");
 }
 
+function formatIntBr(val) {
+  const n = toFiniteNumberOrNull(val);
+  if (n === null || !Number.isInteger(n)) return "—";
+  return n.toLocaleString("pt-BR");
+}
+
 function formatGapBr(val) {
   const n = toFiniteNumberOrNull(val);
   if (n === null) return "—";
@@ -309,7 +315,7 @@ export async function runRedacao(app) {
               <tbody>${gargaloRows}</tbody>
             </table>
           </div>
-          <p class="disclaimer" style="margin-top:0.4rem">Base dos percentuais: médias por competência sobre redações válidas sem problemas (<code>redacoes_validas_n</code>); taxas de AV3, AV4 e Nota Zero sobre redações avaliadas (<code>avaliadas_n</code>, excluindo ausentes).</p>`;
+          <p class="disclaimer" style="margin-top:0.4rem">Base estatística: médias por competência sobre redações válidas sem problemas (n = ${esc(formatIntBr(stats2025.meta?.redacoes_validas_n))}); taxas de AV3, AV4 e Nota Zero sobre redações avaliadas (n = ${esc(formatIntBr(stats2025.avaliadores?.avaliadas_n))}, excluindo ausentes).</p>`;
       } else if (res.nota_zero_ativada) {
         comparadorTableHtml = `<div class="offer-meta" style="margin:0.35rem 0">Com Nota Zero ativada, elimine primeiro as causas eliminatórias antes de comparar gargalos de competência.</div>`;
       }
