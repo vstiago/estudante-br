@@ -87,15 +87,28 @@ from estudante_br.eja import (
     orientar_rotas_eja,
 )
 from estudante_br.estudo import (
+    AnoEnemCatalogo,
+    CompetenciaCodigo,
     CompetenciaNivel,
+    EstatisticasRedacaoEnemInput,
+    FaixaRedacaoCode,
+    HabilidadesEnemInput,
+    PercentilEnemInput,
+    ProvaPercentilCode,
     RedacaoEnemInput,
     Sm2RevisaoInput,
+    Tri3plEnemInput,
     TriCronogramaInput,
     avaliar_rubrica_redacao_enem,
     calcular_revisao_sm2,
+    consultar_percentil_enem_tool,
+    diagnosticar_habilidades_enem_tool,
+    estatisticas_redacao_enem,
+    estimar_tri_3pl_enem,
     estimar_tri_e_cronograma,
     validate_pack_file,
 )
+from estudante_br.estudo.tri_3pl import AreaTriCode
 from estudante_br.graduacao import (
     AbntReferenciaInput,
     CategoriaAcc,
@@ -1192,7 +1205,8 @@ def cmd_escolas(
     lines = [
         f"Escolas Básicas {res.uf} (Censo {res.ano_censo} / IDEB {res.ano_ideb}) - "
         f"Origem: {res.origem_catalogo} | Filtradas: {res.total_escolas_filtradas} "
-        f"de {res.total_escolas_uf}",
+        f"de {res.total_escolas_uf} | ENEM no shard: {res.enem_disponivel_no_shard} "
+        f"({res.total_com_enem} com ENEM)"
     ]
     for esc in res.escolas:
         ideb_parts = []
@@ -1204,11 +1218,21 @@ def cmd_escolas(
             ideb_parts.append(f"EM {esc.ideb_em_2025}")
         ideb_str = ", ".join(ideb_parts) if ideb_parts else "sem IDEB divulgado"
         bairro_str = f" - {esc.bairro}" if esc.bairro else ""
+        enem_info = f" | ENEM: {esc.enem_status}"
+        if esc.enem_status == "disponivel" and esc.enem_anos:
+            latest_yr = max(esc.enem_anos.keys())
+            yr_data = esc.enem_anos[latest_yr]
+            red_txt = f"RED P50 {yr_data.red.p50}" if yr_data.red is not None else "RED -"
+            enem_info = f" | ENEM {latest_yr}: 4obj P50 {yr_data.media_4obj}, {red_txt}"
+            if esc.enem_delta_pares is not None:
+                enem_info += f" | Delta pares: {esc.enem_delta_pares.resumo}"
         lines.append(
             f"- [{esc.rede.upper()}/{esc.localizacao}] {esc.escola} "
             f"({esc.municipio}{bairro_str}/{esc.uf}) | INEP {esc.co_entidade} | "
-            f"Matrículas {esc.matriculas_basica} | IDEB 2025: {ideb_str}"
+            f"Matrículas {esc.matriculas_basica} | IDEB 2025: {ideb_str}{enem_info}"
         )
+    for alerta in res.alertas:
+        lines.append(f"Alerta: {alerta}")
     lines.append(f"Aviso legal: {res.aviso_legal}")
     _emit_model(res, as_json, lines)
 
@@ -2627,6 +2651,249 @@ def cmd_creche_transporte(
         f"Transporte PNATE: {res.direito_transporte_gratuito} | "
         f"Merenda adaptada: {res.direito_alimentacao_adaptada}",
     ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("tri-3pl")
+@click.option(
+    "--ano",
+    type=click.Choice(["2023", "2024", "2025"]),
+    required=True,
+    help="Edição oficial do ENEM no catálogo.",
+)
+@click.option(
+    "--area",
+    type=click.Choice(["LC", "CH", "CN", "MT"], case_sensitive=False),
+    required=True,
+    help="Área objetiva: LC, CH, CN ou MT.",
+)
+@click.option("--co-prova", default=None, help="Código INEP do caderno (ex.: 1471).")
+@click.option("--cor", default=None, help="Cor do caderno (ex.: AZUL, AMARELA, BRANCA, ROSA).")
+@click.option(
+    "--lingua",
+    type=click.Choice(["0", "1", "ingles", "espanhol"], case_sensitive=False),
+    default=None,
+    help="Obrigatório para LC: 0/ingles ou 1/espanhol.",
+)
+@click.option(
+    "--respostas",
+    required=True,
+    help="45 marcações em ordem (A-E, '.' branco, '*' dupla marcação).",
+)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_tri_3pl(
+    ano: str,
+    area: str,
+    co_prova: str | None,
+    cor: str | None,
+    lingua: str | None,
+    respostas: str,
+    as_json: bool,
+) -> None:
+    """Estima nota TRI EAP 3PL exata e distratores (Zero-Copyright) ENEM 2023-2025."""
+    lingua_norm: Literal["0", "1"] | None = None
+    if lingua is not None:
+        l_low = lingua.strip().lower()
+        lingua_norm = "0" if l_low in {"0", "ingles"} else "1"
+    try:
+        entrada = Tri3plEnemInput(
+            ano=cast(AnoEnemCatalogo, int(ano)),
+            area=cast(AreaTriCode, area.strip().upper()),
+            co_prova=co_prova,
+            cor=cor,
+            tp_lingua=lingua_norm,
+            respostas=respostas,
+        )
+        res = estimar_tri_3pl_enem(entrada)
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"TRI 3PL ENEM {res.ano} {res.area} (caderno {res.co_prova} {res.cor}): "
+        f"nota={res.nota_estimada} | acertos={res.acertos}/{res.itens_validos} "
+        f"(anulados={res.itens_anulados})",
+        f"Coerência: {res.resumo_distratores.coerencia_resumo}",
+        f"Erros={res.resumo_distratores.total_erros} | "
+        f"Pegadinhas={res.resumo_distratores.total_pegadinhas} | "
+        f"Custo top 5=+{res.resumo_distratores.custo_total_top5_pts} pts",
+        res.nota_zero_copyright,
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("habilidades-enem")
+@click.option(
+    "--area",
+    type=click.Choice(["LC", "CH", "CN", "MT"], case_sensitive=False),
+    required=True,
+    help="Área objetiva: LC, CH, CN ou MT.",
+)
+@click.option("--nota-atual", required=True, type=float, help="Nota atual na área (0-1000).")
+@click.option("--nota-alvo", required=True, type=float, help="Nota-alvo na área (> nota-atual).")
+@click.option("--limite", type=int, default=10, show_default=True, help="Máx. habilidades (1-30).")
+@click.option(
+    "--ano",
+    type=click.Choice(["2023", "2024", "2025"]),
+    default=None,
+    help="Filtra curva de fadiga e comparativo Inglês/Espanhol para o ano.",
+)
+@click.option(
+    "--estrategia",
+    is_flag=True,
+    help="Inclui curva de fadiga por bloco e comparativo Inglês vs. Espanhol.",
+)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_habilidades_enem(
+    area: str,
+    nota_atual: float,
+    nota_alvo: float,
+    limite: int,
+    ano: str | None,
+    estrategia: bool,
+    as_json: bool,
+) -> None:
+    """Diagnostica top habilidades H1-H30 de virada no ENEM (2023-2025)."""
+    try:
+        entrada = HabilidadesEnemInput(
+            area=cast(AreaTriCode, area.strip().upper()),
+            nota_atual=nota_atual,
+            nota_alvo=nota_alvo,
+            limite=limite,
+            ano=cast(AnoEnemCatalogo, int(ano)) if ano is not None else None,
+            incluir_estrategia=estrategia,
+        )
+        res = diagnosticar_habilidades_enem_tool(entrada)
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"GPS Habilidades {res.area}: {res.faixa_atual} -> {res.faixa_alvo} "
+        f"({len(res.habilidades)} exibidas de {res.total_avaliadas})",
+    ]
+    for hab in res.habilidades[:5]:
+        lines.append(
+            f"- {hab.habilidade}: salto +{hab.delta_pp} p.p. "
+            f"({hab.taxa_atual}% -> {hab.taxa_alvo}%) | freq={hab.frequencia_total}"
+        )
+    lines.append(f"Nota metodológica: {res.nota_metodologica}")
+    _emit_model(res, as_json, lines)
+
+
+@main.command("percentil-enem")
+@click.option("--nota", required=True, type=float, help="Nota na prova ou média das 5 áreas.")
+@click.option(
+    "--prova",
+    type=click.Choice(["LC", "CH", "CN", "MT", "RED", "MEDIA_5"], case_sensitive=False),
+    required=True,
+    help="Prova ou média geral.",
+)
+@click.option(
+    "--ano",
+    type=click.Choice(["2023", "2024", "2025"]),
+    default="2025",
+    show_default=True,
+    help="Edição de referência (2023-2025).",
+)
+@click.option("--uf", default=None, help="Sigla opcional de UF (ou BR).")
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_percentil_enem(
+    nota: float,
+    prova: str,
+    ano: str,
+    uf: str | None,
+    as_json: bool,
+) -> None:
+    """Consulta percentil real ENEM (BR/UF) e força relativa Multi-ENEM (2023-2025)."""
+    try:
+        entrada = PercentilEnemInput(
+            nota=nota,
+            prova=cast(ProvaPercentilCode, prova.strip().upper()),
+            ano=cast(AnoEnemCatalogo, int(ano)),
+            uf=uf,
+        )
+        res = consultar_percentil_enem_tool(entrada)
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"Percentil ENEM {res.edicao.ano} {res.edicao.prova} ({res.escopo_solicitado}): "
+        f"percentil={res.edicao.percentil} | top={res.edicao.top_pct}% "
+        f"[{res.edicao.posicao_faixa}]",
+        f"Referência BR {res.brasil.ano}: percentil={res.brasil.percentil} | "
+        f"top={res.brasil.top_pct}%",
+        f"Melhor edição Multi-ENEM: {res.comparativo_multi_enem.melhor_ano}",
+    ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("redacao-stats")
+@click.option("--c1", type=click.Choice(["0", "40", "80", "120", "160", "200"]), default=None)
+@click.option("--c2", type=click.Choice(["0", "40", "80", "120", "160", "200"]), default=None)
+@click.option("--c3", type=click.Choice(["0", "40", "80", "120", "160", "200"]), default=None)
+@click.option("--c4", type=click.Choice(["0", "40", "80", "120", "160", "200"]), default=None)
+@click.option("--c5", type=click.Choice(["0", "40", "80", "120", "160", "200"]), default=None)
+@click.option(
+    "--faixa",
+    type=click.Choice(["<500", "500-600", "600-700", "700-800", "800+"]),
+    default=None,
+    help="Filtra/destaca faixa de nota total.",
+)
+@click.option("--incluir-sem-problemas", is_flag=True, help="Inclui status '1' (Sem problemas).")
+@click.option("--incluir-ausente", is_flag=True, help="Inclui status 'ausente'.")
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_redacao_stats(
+    c1: str | None,
+    c2: str | None,
+    c3: str | None,
+    c4: str | None,
+    c5: str | None,
+    faixa: str | None,
+    incluir_sem_problemas: bool,
+    incluir_ausente: bool,
+    as_json: bool,
+) -> None:
+    """Estatísticas reais Redação ENEM 2025: AV1-AV4, Nota Zero e gargalos C1-C5."""
+    comp_raw = [c1, c2, c3, c4, c5]
+    if any(v is not None for v in comp_raw) and not all(v is not None for v in comp_raw):
+        raise click.UsageError(
+            "Informe todas as cinco notas (--c1 --c2 --c3 --c4 --c5) ou nenhuma."
+        )
+    competencias: dict[CompetenciaCodigo, int] | None = None
+    if all(v is not None for v in comp_raw):
+        competencias = {
+            "C1": int(cast(str, c1)),
+            "C2": int(cast(str, c2)),
+            "C3": int(cast(str, c3)),
+            "C4": int(cast(str, c4)),
+            "C5": int(cast(str, c5)),
+        }
+    try:
+        entrada = EstatisticasRedacaoEnemInput(
+            competencias=competencias,
+            faixa=cast(FaixaRedacaoCode, faixa) if faixa is not None else None,
+            incluir_sem_problemas=incluir_sem_problemas,
+            incluir_ausente=incluir_ausente,
+        )
+        res = estatisticas_redacao_enem(entrada)
+    except (ValidationError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    lines = [
+        f"Redação ENEM {res.ano_referencia} | média geral={res.media_geral}",
+        f"Denominadores: total_registros={res.denominadores.total_registros} | "
+        f"avaliadas_n={res.denominadores.avaliadas_n} | "
+        f"redacoes_validas_n={res.denominadores.redacoes_validas_n}",
+        f"AV3={res.avaliadores.av3_pct}% | AV4={res.avaliadores.av4_pct}% "
+        f"(subconjunto de AV3) | |AV1-AV2|>100={res.avaliadores.div_total_gt_100_pct}%",
+    ]
+    if res.comparativo_gargalos is not None:
+        g = res.comparativo_gargalos.gargalo_principal
+        lines.append(
+            f"Gargalo principal ({res.comparativo_gargalos.faixa_atual} -> "
+            f"{res.comparativo_gargalos.proxima_faixa}): "
+            f"{g.codigo if g is not None else 'teto atingido'}"
+        )
+    lines.append(f"Aviso legal: {res.aviso_legal}")
     _emit_model(res, as_json, lines)
 
 

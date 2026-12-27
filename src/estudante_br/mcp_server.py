@@ -122,10 +122,18 @@ from estudante_br.eja.certificacao import (
 )
 from estudante_br.estudo import (
     PACK_SCHEMA_VERSION,
+    EstatisticasRedacaoEnemInput,
+    EstatisticasRedacaoEnemResult,
+    HabilidadesEnemInput,
+    HabilidadesEnemResult,
+    PercentilEnemConsultaResult,
+    PercentilEnemInput,
     RedacaoEnemInput,
     RedacaoEnemResult,
     Sm2RevisaoInput,
     Sm2RevisaoResult,
+    Tri3plEnemInput,
+    Tri3plEnemResult,
     TriCronogramaInput,
     TriCronogramaResult,
 )
@@ -134,6 +142,18 @@ from estudante_br.estudo import (
 )
 from estudante_br.estudo import (
     calcular_revisao_sm2 as _calcular_revisao_sm2,
+)
+from estudante_br.estudo import (
+    consultar_percentil_enem_tool as _consultar_percentil_enem_tool,
+)
+from estudante_br.estudo import (
+    diagnosticar_habilidades_enem_tool as _diagnosticar_habilidades_enem_tool,
+)
+from estudante_br.estudo import (
+    estatisticas_redacao_enem as _estatisticas_redacao_enem,
+)
+from estudante_br.estudo import (
+    estimar_tri_3pl_enem as _estimar_tri_3pl_enem,
 )
 from estudante_br.estudo import (
     estimar_tri_e_cronograma as _estimar_tri_e_cronograma,
@@ -210,7 +230,7 @@ _READ_ONLY_ANNOTATIONS = ToolAnnotations(
 
 
 def create_mcp_server() -> MCPServer:
-    """Cria e configura o MCPServer com 24 tools read-only, 5 resources e 7 prompts."""
+    """Cria e configura o MCPServer com 40 tools read-only, 5 resources e 7 prompts."""
     server = MCPServer(
         name="estudante-br",
         title="estudante-br (Direitos e Acesso Estudantil BR)",
@@ -438,10 +458,14 @@ def create_mcp_server() -> MCPServer:
 
     @server.tool(annotations=_READ_ONLY_ANNOTATIONS)
     def buscar_escolas_educacao_basica(entrada: EscolasBuscaInput) -> EscolasBuscaResult:
-        """Busca escolas de Educação Básica por UF (Censo Escolar + IDEB + AEE/LBI + Psicossocial).
+        """Busca escolas de Educação Básica por UF (Censo Escolar + IDEB + ENEM 2024-2025).
 
         Use quando procurar escolas por estado/município com filtros de IDEB observado, sala AEE,
         acessibilidade física, biblioteca, internet para alunos, quadra ou equipe Lei 13.935/2019.
+        Quando o shard estadual inclui bloco `enem`, expõe também medianas/IQR ENEM 2024-2025,
+        tendência, *Delta vs. Pares* (`enem_delta_pares`), `enem_status` e `alertas` LGPD/RED;
+        shards legados sem bloco `enem` seguem compatíveis
+        (`enem_status="sem_dados_enem_no_shard"`).
         Requer shard estadual via `estudante-br update-data --catalog escolas --uf <UF>`.
         """
         try:
@@ -856,6 +880,63 @@ def create_mcp_server() -> MCPServer:
     ) -> CrecheTransporteResult:
         """Avalia vaga em creche, transporte e merenda escolar sem dados pessoais."""
         return _avaliar_creche_transporte_merenda(entrada)
+
+    @server.tool(
+        name="estimar_tri_3pl_enem",
+        title="Estimar Nota TRI 3PL Exata & Distratores ENEM",
+        description=(
+            "Calcula nota TRI EAP 3PL exata (D=1.0) sobre cadernos oficiais do ENEM 2023-2025, "
+            "coerência pedagógica, custo de incoerência e resumo de distratores/pegadinhas "
+            "(estritamente Zero-Copyright: zero enunciados ou alternativas textuais)."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def estimar_tri_3pl_enem(entrada: Tri3plEnemInput) -> Tri3plEnemResult:
+        """Estima TRI 3PL exata e autópsia Zero-Copyright de cadernos ENEM 2023-2025."""
+        return _estimar_tri_3pl_enem(entrada)
+
+    @server.tool(
+        name="diagnosticar_habilidades_enem",
+        title="Diagnosticar Habilidades H1-H30 de Virada (GPS ENEM)",
+        description=(
+            "Identifica as habilidades H1-H30 com maior salto condicional de acerto entre a nota "
+            "atual e a nota-alvo no ENEM (frequência empírica 2023-2025), curva de fadiga opcional "
+            "e nota metodológica de viés de autosseleção Inglês vs. Espanhol."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def diagnosticar_habilidades_enem(entrada: HabilidadesEnemInput) -> HabilidadesEnemResult:
+        """Diagnostica top habilidades H1-H30 de virada no ENEM sem dados pessoais."""
+        return _diagnosticar_habilidades_enem_tool(entrada)
+
+    @server.tool(
+        name="consultar_percentil_enem",
+        title="Consultar Percentil Real ENEM (BR/UF & Multi-ENEM)",
+        description=(
+            "Consulta percentil e 'Top X%' via ECDF empírica real do ENEM 2023-2025 (Brasil e UF, "
+            "k-anonymity n >= 10) e compara força relativa da mesma nota entre edições Multi-ENEM."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def consultar_percentil_enem(entrada: PercentilEnemInput) -> PercentilEnemConsultaResult:
+        """Consulta posição percentual Brasil/UF e comparativo Multi-ENEM 2023-2025."""
+        return _consultar_percentil_enem_tool(entrada)
+
+    @server.tool(
+        name="estatisticas_redacao_enem",
+        title="Estatísticas da Redação ENEM 2025 (AV1-AV4 & Nota Zero)",
+        description=(
+            "Retorna subjetividade de correção AV1-AV4 (|AV1 - AV2| > 80 pts, AV4 subconjunto de "
+            "AV3), taxas reais de Nota Zero com os 3 denominadores explícitos e, quando C1-C5 são "
+            "informadas, compara gargalos empíricos frente à faixa de referência."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def estatisticas_redacao_enem(
+        entrada: EstatisticasRedacaoEnemInput,
+    ) -> EstatisticasRedacaoEnemResult:
+        """Retorna estatísticas agregadas, subjetividade e gargalos da Redação ENEM 2025."""
+        return _estatisticas_redacao_enem(entrada)
 
     return server
 
