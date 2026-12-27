@@ -3,7 +3,6 @@
  */
 
 import { detectPII, divRoundHalfUp, parseBigScaled, roundHalfUp } from "../money.js";
-import { formatRedacaoGargaloCardLine } from "../share-card.js";
 import { loadEngine } from "./loaders.js";
 import { esc, renderAlerts, renderCitations } from "./meta.js";
 
@@ -163,6 +162,7 @@ export async function runRedacao(app) {
     const {
       avaliarRubricaRedacaoEnem,
       compararGargalosRedacao,
+      formatRedacaoGargaloCardLine,
       obterEstatisticasNotaZero,
     } = await loadEngine("redacao");
     const redacaoInput = readRedacaoInput();

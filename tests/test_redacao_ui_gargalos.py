@@ -458,6 +458,7 @@ def test_redacao_ui_smoke_checks_zero_pii_acessibilidade_e_sw() -> None:
 
     redacao_js_txt = REDACAO_JS.read_text(encoding="utf-8")
     assert "export function compararGargalosRedacao(" in redacao_js_txt
+    assert "export function formatRedacaoGargaloCardLine(" in redacao_js_txt
     assert "export function obterEstatisticasNotaZero(" in redacao_js_txt
     assert "REDACAO_COMPETENCIAS_ORDEM" in redacao_js_txt
     assert "FAIXAS_REDACAO_ORDEM" in redacao_js_txt
@@ -466,7 +467,11 @@ def test_redacao_ui_smoke_checks_zero_pii_acessibilidade_e_sw() -> None:
     assert "function parseDecimalToExactParts(" in redacao_js_txt
 
     ui_txt = UI_REDACAO_JS.read_text(encoding="utf-8")
-    assert 'import { formatRedacaoGargaloCardLine } from "../share-card.js";' in ui_txt
+    assert "../share-card.js" not in ui_txt
+    assert re.search(
+        r'const\s*\{[^}]*\bformatRedacaoGargaloCardLine\b[^}]*\}\s*=\s*await\s+loadEngine\("redacao"\);',
+        ui_txt,
+    )
     assert "buildRedacaoCardSummary" not in ui_txt
     assert "compararGargalosRedacao" in ui_txt
     assert "obterEstatisticasNotaZero" in ui_txt
@@ -494,7 +499,7 @@ def test_redacao_ui_smoke_checks_zero_pii_acessibilidade_e_sw() -> None:
     assert "localStorage" not in ui_txt
 
     share_txt = SHARE_CARD_JS.read_text(encoding="utf-8")
-    assert "export function formatRedacaoGargaloCardLine(" in share_txt
+    assert 'export { formatRedacaoGargaloCardLine } from "./redacao.js";' in share_txt
     assert "redacao-rascunho" not in share_txt
     assert "texto_rascunho" not in share_txt
 
