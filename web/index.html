@@ -539,10 +539,10 @@
               <span class="hub-card-desc">Pratique offline com o simulado de exemplo (12 itens), importe pacotes de questões e agende revisões inteligentes.</span>
               <span class="hub-card-cta">Abrir ferramenta de estudo →</span>
             </button>
-            <button type="button" id="tab-tri-cronograma" class="hub-card" data-tool="tri-cronograma" data-group="estudo" data-keywords="tri enem acertos faixa estimador cronograma ics plano estudo sm2 pesos">
+            <button type="button" id="tab-tri-cronograma" class="hub-card" data-tool="tri-cronograma" data-group="estudo" data-keywords="tri enem acertos faixa estimador cronograma ics plano estudo sm2 pesos 3pl eap autopsia distratores gps habilidades percentis roi marginal">
               <span class="hub-card-kicker">TRI &amp; AGENDA .ICS</span>
-              <span class="hub-card-title">Estimador TRI &amp; Cronograma .ics</span>
-              <span class="hub-card-desc">Estima faixas históricas TRI (mínima, mediana e máxima) por acertos, média ponderada e exporta grade semanal em .ics.</span>
+              <span class="hub-card-title">Estimador TRI, Autópsia &amp; Cronograma .ics</span>
+              <span class="hub-card-desc">Curvas reais 2023–2025, percentis BR/UF, ROI marginal SISU, TRI EAP 3PL (não oficial INEP), autópsia de distratores, GPS H1–H30 e grade semanal em .ics.</span>
               <span class="hub-card-cta">Estimar TRI →</span>
             </button>
           </div>
@@ -2589,7 +2589,7 @@
         <details id="tri-autopsia-details" class="sheet advanced-details" style="margin-top:1rem" open>
           <summary><strong>Autópsia de Prova Oficial (2023–2025) &amp; Detector de Distratores</strong></summary>
           <p class="sheet-lead" style="margin-top:0.5rem">
-            Calcule sua nota TRI 3PL exata em um caderno oficial do INEP, identifique os erros que mais custaram pontos
+            Estime sua nota TRI (EAP 3PL, não oficial do INEP) em um caderno oficial, identifique os erros que mais custaram pontos
             por coerência e detecte &ldquo;pegadinhas clássicas&rdquo;.
             Sem enunciados ou alternativas — consulte o PDF oficial do INEP pelo ano, cor do caderno e número da questão.
           </p>
@@ -2659,11 +2659,11 @@
               </div>
               <div class="field">
                 <label for="gps-nota-atual">Nota atual estimada (0–1000)</label>
-                <input id="gps-nota-atual" type="number" min="0" max="1000" step="1" value="550" required>
+                <input id="gps-nota-atual" class="num-input" type="number" min="0" max="1000" step="0.1" value="550" required>
               </div>
               <div class="field">
                 <label for="gps-nota-alvo">Nota-alvo (0–1000)</label>
-                <input id="gps-nota-alvo" type="number" min="0" max="1000" step="1" value="750" required>
+                <input id="gps-nota-alvo" class="num-input" type="number" min="0" max="1000" step="0.1" value="750" required>
               </div>
               <div class="field">
                 <label for="gps-limite">Exibir top habilidades</label>
@@ -2681,7 +2681,7 @@
             </div>
           </form>
           <div id="tri-gps-result" aria-live="polite" style="margin-top:0.85rem"></div>
-          <hr style="margin:1rem 0;border:0;border-top:1px solid var(--border)">
+          <hr class="divider">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap">
             <h3 style="margin:0;font-size:0.98rem">Estratégia de Prova: Fadiga &amp; Inglês vs. Espanhol</h3>
             <div class="field" style="flex-direction:row;align-items:center;gap:0.4rem;margin:0">

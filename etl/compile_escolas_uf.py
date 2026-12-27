@@ -884,8 +884,10 @@ def enrich_escolas_shards_with_enem(
             raise ValueError(
                 f"Caminho fora de enrich_dir detectado no manifesto ({uf}): {filename!r}."
             )
-        if not shard_path.exists():
-            raise FileNotFoundError(f"Shard base ausente para enriquecimento: {shard_path}")
+        if not shard_path.is_file():
+            raise FileNotFoundError(
+                f"Shard base ausente ou inválido para enriquecimento ({uf}): {filename!r}."
+            )
         expected_sha = str(entry.get("sha256") or "").strip().lower()
         if not expected_sha:
             raise ValueError(

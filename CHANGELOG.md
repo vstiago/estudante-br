@@ -2,6 +2,28 @@
 
 Todas as mudanças relevantes deste projeto seguem [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e Versionamento Semântico (`SemVer`).
 
+## [0.13.0] - 2026-12-27
+
+### Adicionado
+- **WBS 19 (`#82`–`#101`, Milestone `#15`) — Inteligência Empírica ENEM 2023–2025:**
+  - **ETL em streaming Python 3.12 puro (`#83`, `#84`):** [`etl/compile_enem.py`](etl/compile_enem.py) processando `MICRODADOS_ENEM_2023.csv` (`3.933.955` linhas) e o schema particionado `PARTICIPANTES` + `RESULTADOS` 2024 (`4.332.944`) e 2025 (`4.810.772`) **sem join** (conformidade LGPD), alinhamento de gabaritos com `real_mismatches = 0` nas 3 edições, filtro duplo de itens anulados (`IN_ITEM_ABAN == 1` e `'X'`) e validação `EnemManifest` / `validate_enem_artifacts` em [`etl/validate_catalogs.py`](etl/validate_catalogs.py).
+  - **Curvas reais, percentis ECDF & ROI marginal SISU (`#86`–`#88`):** artefatos compactos `enem-tri-curvas.json.gz` (`16.679 B`, 545 entradas, faixas P10–P90 e deriva Multi-ENEM) e `enem-percentis.json.gz` (`84.571 B`, 504 entradas, Brasil/UF com supressão `n >= 10` e proteção contra subtração), além do ranking de **ROI marginal SISU (`+5` acertos × pesos)** integrado ao cronograma `.ics` (RFC 5545).
+  - **Motor TRI 3PL EAP, autópsia de distratores & GPS H1–H30 (`#90`–`#92`):** motor determinístico em Python `Decimal` ↔ ES2022 JS ([`src/estudante_br/estudo/tri_3pl.py`](src/estudante_br/estudo/tri_3pl.py) / [`web/js/tri-3pl.js`](web/js/tri-3pl.js)) — **estimativa não oficial INEP** (`MAE = 0.0083 pt`, `R² = 0.99999999`); autópsia agregada de distratores (`enem-itens-2023-2025.json.gz`: `111.603 B` / `1.327` itens; `enem-cadernos-2023-2025.json.gz`: `21.870 B` / `372` cadernos, Zero-Copyright) com exportação ao Caderno de Erros SM-2; e **GPS de Habilidades H1–H30** (`enem-habilidades.json.gz`: `5.750 B`, 120 habilidades) com fadiga por terço e comparativo Inglês vs. Espanhol.
+  - **Orçamento offline ENEM (Service Worker):** **`240.473 / 409.600 B` (`58,7%`)** somando os 5 artefatos `.json.gz` pré-cacheados em `web/sw.js` (`CACHE_NAME = "estudante-br-v0.13.0-eco1"`).
+  - **Redação ENEM 2025 (`#94`, `#95`):** [`src/estudante_br/data/redacao_2025_estatisticas.toml`](src/estudante_br/data/redacao_2025_estatisticas.toml) exportado em `params.json` (`total_registros = 4.810.772`, `avaliadas_n = 3.457.555`, `redacoes_validas_n = 3.245.696`, `AV3 = 33,1%`, `AV4 = 5,4%` subconjunto não exclusivo de AV3), comparador de gargalos por faixa, subjetividade `|AV1 − AV2| > 80 pts`, taxas de Nota Zero sobre redações avaliadas e resumo no card PNG.
+  - **ENEM por escola (*Delta vs. Pares*, `#97`, `#98`):** enriquecimento opcional nos 27 *shards* por UF (`compile_escolas_uf.py`, `23.023 / 23.570 / 25.252` escolas em `n >= 10`), codificação `col_delta_p50_iqr_v1` e UI em `/escolas/`. **Nota empírica real:** o overhead de `col_delta_p50_iqr_v1` somou **`944.364 B` (`922,23 KiB`, média `34,16 KiB/UF`, SP `996.458 B` = `973,10 KiB < 1 MiB`)** — acima da estimativa teórica inicial (`~71,4 KiB`) pela entropia de Shannon de `46.593` registros escola-ano × 5 áreas × 3 quantis.
+  - **CLI, MCP v2 & WebMCP (`#100`):** 4 novos comandos CLI (`tri-3pl`, `habilidades-enem`, `percentil-enem`, `redacao-stats`) e 4 novas tools `read_only` Zero-PII (`estimar_tri_3pl_enem`, `diagnosticar_habilidades_enem`, `consultar_percentil_enem`, `estatisticas_redacao_enem`), elevando o servidor para **40 tools MCP/WebMCP**.
+
+### Corrigido & Alterado
+- **Polimento A11y / UX / Docs (`#101`):** `hr.divider` no lugar de `var(--border)` indefinido em `/tri-cronograma/`, `class="num-input"` e `step="0.1"` em `#gps-nota-atual`/`#gps-nota-alvo`, reset explícito de `#gps-estrategia-ano` em `clearLocalData()`, validação `shard_path.is_file()` em `compile_escolas_uf.py`, remoção de `monkeypatch.chdir` no-op em `test_compile_escolas_enem.py` e padronização de docstrings `"estimativa EAP 3PL (não oficial INEP)"` em `enem_tools.py`.
+- **Release & Service Worker:** bump sincronizado para `0.13.0` (`pyproject.toml`, `src/estudante_br/__init__.py`, `server.json`, `uv.lock`, `web/data/params.json`, `README.md`) e `CACHE_NAME` atualizado para `estudante-br-v0.13.0-eco1` (92 URLs validadas em `PRECACHE_URLS`).
+
+### Limitações Conhecidas
+- **TRI 3PL EAP:** estimativa determinística **não oficial INEP** (reconstituição paramétrica com itens públicos; não substitui a nota oficial divulgada pelo INEP).
+- **Schema 2024–2025 (LGPD):** `PARTICIPANTES_*.csv` e `RESULTADOS_*.csv` não são vinculados (*sem join*), preservando a desidentificação original do INEP.
+- **Redação por escola (`red_inclui_zeros`):** agregados escolares sinalizam explicitamente quando médias/quantis incluem notas zero de redação.
+- **Shards base de escolas:** publicados separadamente no GitHub Releases (`data-escolas-2025`), fora do wheel PyPI e do pré-cache do Service Worker.
+
 ## [0.12.1] - 2026-12-25
 
 ### Alterado & Adicionado

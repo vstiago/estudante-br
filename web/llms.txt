@@ -37,7 +37,7 @@ Todas as calculadoras e catálogos operam determinísticamente sem envio de dado
 22. `/ies-privada/` — Escudo do Ensino Superior Privado (`Lei nº 9.870/1999`, `Portaria MEC nº 1.095/2018` e `Lei nº 9.536/1997`): reajuste, retenção de documentos, diploma digital e transferência ex officio.
 23. `/abnt/` — Gerador e validador offline de referências e citações ABNT (`NBR 6023:2018`, `NBR 10520:2023` e `NBR 14724`).
 24. `/pos-graduacao/` — Pós-Graduação, bolsas CAPES/CNPq (`Portaria CAPES nº 133/2023` e prorrogação de 180 dias pela `Lei nº 14.925/2024`) e consulta offline ao catálogo Sucupira/CAPES (PPGs conceito 3–7).
-25. `/tri-cronograma/` — Estimador histórico de acertos para faixa TRI (ENEM) e gerador de cronograma ponderado de estudos exportável em `.ics` (RFC 5545).
+25. `/tri-cronograma/` — Inteligência empírica ENEM 2023–2025: curvas reais P10–P90, percentis ECDF BR/UF, ROI marginal SISU, estimativa TRI EAP 3PL (não oficial INEP), autópsia de distratores (Zero-Copyright), GPS de habilidades H1–H30, fadiga por terço, Inglês vs. Espanhol e cronograma ponderado exportável em `.ics` (RFC 5545).
 26. `/acessibilidade-provas/` — Guia determinístico de atendimento especializado em provas (ENEM, vestibulares e concursos, incluindo `Lei nº 13.872/2019`) e minuta de recurso administrativo.
 27. `/creche-transporte/` — Direito à vaga em creche pública de 0–5 anos (`STF Tema 548`), transporte escolar (`PNATE`) e alimentação escolar (`PNAE`).
 

@@ -581,10 +581,7 @@ def test_csv_quoted_fields_leading_zero_and_missing_column(tmp_path: Path) -> No
         compile_enem_escolas_from_csv(bad_csv)
 
 
-def test_enrich_security_lf_and_cli_enrich_dir(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_enrich_security_lf_and_cli_enrich_dir(tmp_path: Path) -> None:
     enem_dir = _build_synthetic_enem_dir(tmp_path / "enem")
     base_dir = tmp_path / "base"
     shards, stub = compile_escolas_shards_from_rows(
@@ -659,7 +656,6 @@ def test_enrich_security_lf_and_cli_enrich_dir(
     (enem_only_2024 / "microdados_enem_2024" / "DADOS" / "RESULTADOS_2024.csv").write_bytes(
         (enem_dir / "microdados_enem_2024" / "DADOS" / "RESULTADOS_2024.csv").read_bytes()
     )
-    monkeypatch.chdir(Path.cwd())
     with pytest.raises(FileNotFoundError, match=r"RESULTADOS_2025\.csv"):
         compile_escolas_main(
             [
