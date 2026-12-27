@@ -1,7 +1,7 @@
 """Contratos Zero-PII e orquestradores das tools MCP/CLI de inteligência ENEM 2023-2025.
 
 Reutiliza exclusivamente os motores determinísticos em Python 3.12 puro:
-- ``tri_3pl`` / ``tri_autopsia`` (estimativa EAP 3PL exata e distratores Zero-Copyright)
+- ``tri_3pl`` / ``tri_autopsia`` (estimativa EAP 3PL não oficial INEP e distratores Zero-Copyright)
 - ``tri_habilidades`` (GPS H1-H30, fadiga por terço e comparativo Inglês vs. Espanhol)
 - ``tri_percentis`` (ECDF Brasil/UF e força relativa Multi-ENEM)
 - ``redacao`` (subjetividade AV1-AV4, Nota Zero e gargalos empíricos ENEM 2025)
@@ -87,7 +87,7 @@ def _round_half_up_2(val: float) -> float:
 
 
 class Tri3plEnemInput(StrictZeroPIIModel):
-    """Entrada anônima para estimativa EAP 3PL exata e autópsia de distratores ENEM."""
+    """Entrada anônima para estimativa EAP 3PL (não oficial INEP) e distratores ENEM."""
 
     ano: AnoEnemCatalogo = Field(
         description="Edição oficial do ENEM disponível no catálogo (2023, 2024 ou 2025)."
@@ -261,7 +261,7 @@ def _resolve_co_prova(entrada: Tri3plEnemInput) -> str:
 
 
 def estimar_tri_3pl_enem(entrada: Tri3plEnemInput) -> Tri3plEnemResult:
-    """Executa estimativa EAP 3PL exata + autópsia agregada de distratores (Zero-Copyright)."""
+    """Executa estimativa EAP 3PL (não oficial INEP) + autópsia agregada de distratores."""
     co_prova = _resolve_co_prova(entrada)
     aut = executar_autopsia_prova(
         entrada.ano,

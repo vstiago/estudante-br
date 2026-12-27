@@ -262,6 +262,8 @@ export async function clearLocalData(app) {
   if (gpsFormStatus) gpsFormStatus.textContent = "";
   const estrategiaOut = $("tri-estrategia-result");
   if (estrategiaOut) estrategiaOut.innerHTML = "";
+  const estrategiaAnoEl = $("gps-estrategia-ano");
+  if (estrategiaAnoEl) estrategiaAnoEl.value = "2025";
   const autopsiaSm2Status = $("autopsia-sm2-status");
   if (autopsiaSm2Status) {
     autopsiaSm2Status.textContent = "";

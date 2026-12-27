@@ -2659,11 +2659,11 @@
               </div>
               <div class="field">
                 <label for="gps-nota-atual">Nota atual estimada (0–1000)</label>
-                <input id="gps-nota-atual" type="number" min="0" max="1000" step="1" value="550" required>
+                <input id="gps-nota-atual" class="num-input" type="number" min="0" max="1000" step="0.1" value="550" required>
               </div>
               <div class="field">
                 <label for="gps-nota-alvo">Nota-alvo (0–1000)</label>
-                <input id="gps-nota-alvo" type="number" min="0" max="1000" step="1" value="750" required>
+                <input id="gps-nota-alvo" class="num-input" type="number" min="0" max="1000" step="0.1" value="750" required>
               </div>
               <div class="field">
                 <label for="gps-limite">Exibir top habilidades</label>
@@ -2681,7 +2681,7 @@
             </div>
           </form>
           <div id="tri-gps-result" aria-live="polite" style="margin-top:0.85rem"></div>
-          <hr style="margin:1rem 0;border:0;border-top:1px solid var(--border)">
+          <hr class="divider">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap">
             <h3 style="margin:0;font-size:0.98rem">Estratégia de Prova: Fadiga &amp; Inglês vs. Espanhol</h3>
             <div class="field" style="flex-direction:row;align-items:center;gap:0.4rem;margin:0">
