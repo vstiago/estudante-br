@@ -196,7 +196,7 @@ def _format_signed_delta(value: int) -> str:
     return "= 0 pts"
 
 
-def classificar_faixa_ideb_em(ideb_em_2025: float | None) -> FaixaIdebEm:
+def classificar_faixa_ideb_em(ideb_em_2025: object) -> FaixaIdebEm:
     """Classifica o IDEB EM 2025 em faixa determinística para comparação entre pares.
 
     Cortes oficiais adotados no motor:
