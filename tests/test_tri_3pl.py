@@ -23,6 +23,7 @@ from estudante_br.estudo import (
     Tri3plInput,
     estimar_tri_3pl,
 )
+from estudante_br.estudo.tri_3pl import _round_half_up_1
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN_PATH = ROOT / "tests" / "fixtures" / "tri_3pl_golden.json"
@@ -88,6 +89,19 @@ def test_tri_3pl_constantes_e_especificacao() -> None:
         "LC": {"alpha": 499.98, "beta": 108.08},
         "MT": {"alpha": 500.03, "beta": 129.62},
     }
+    # Imutabilidade em runtime (MappingProxyType)
+    with pytest.raises(TypeError):
+        ESCALAS_TRI_INEP["CN"] = {}  # type: ignore[index]
+    with pytest.raises(TypeError):
+        ESCALAS_TRI_INEP["CN"]["alpha"] = 0.0  # type: ignore[index]
+
+
+def test_tri_3pl_arredondamento_fronteiras() -> None:
+    assert _round_half_up_1(500.05) == 500.1
+    assert _round_half_up_1(500.0499999999996) == 500.1
+    assert _round_half_up_1(999.9499999999996) == 1000.0
+    assert _round_half_up_1(-0.05) == -0.1
+    assert _round_half_up_1(-1e-13) == 0.0
 
 
 def test_tri_3pl_golden_fixture_zero_pii_e_cobertura() -> None:
@@ -110,6 +124,11 @@ def test_tri_3pl_golden_fixture_zero_pii_e_cobertura() -> None:
         assert len(case["respostas_45"]) == 45
         assert len(case["gabarito_45"]) == 45
         assert len(case["itens"]) == 45
+        for i, it in enumerate(case["itens"]):
+            if not it["aban"] and it["gab"] != "X":
+                assert it["gab"] == case["gabarito_45"][i], (case["id"], i)
+            else:
+                assert it["aban"] is True or it["gab"] == "X"
 
         for it in case["itens"]:
             assert set(it.keys()) == _ALLOWED_ITEM_KEYS
@@ -288,14 +307,17 @@ def test_tri_3pl_validacao_estrita_zero_pii() -> None:
     with pytest.raises(ValidationError):
         ItemTri3pl.model_validate({"a": 1.0, "b": 0.0, "c": 0.2, "gab": "Z"})
 
-    with pytest.raises(ValidationError):
-        ItemTri3pl.model_validate({"a": 1.0, "b": 0.0, "c": 0.2, "gab": "A", "posicao": True})
+    for bad_pos in (True, False, 0, -1, 181, 202512345678, "1"):
+        with pytest.raises(ValidationError):
+            ItemTri3pl.model_validate(
+                {"a": 1.0, "b": 0.0, "c": 0.2, "gab": "A", "posicao": bad_pos}
+            )
 
     # Item ativo sem parâmetros deve falhar
     with pytest.raises(ValidationError):
         ItemTri3pl.model_validate({"gab": "A"})
 
-    # Entrada com tamanho divergente, área inválida, resposta inválida, PII
+    # Entrada com tamanho divergente, área inválida, resposta inválida, PII e microdados
     with pytest.raises(ValidationError):
         Tri3plInput(area="CN", respostas="AB", itens=[ok_item])
 
@@ -306,8 +328,13 @@ def test_tri_3pl_validacao_estrita_zero_pii() -> None:
         with pytest.raises(ValidationError):
             Tri3plInput(area="CN", respostas=bad_resp, itens=[ok_item])
 
-    with pytest.raises(ValidationError):
-        Tri3plInput.model_validate({"area": "CN", "respostas": "A", "itens": [ok_item], "cpf": "1"})
+    for pii_key in ("cpf", "nu_inscricao", "nu_sequencial", "co_escola"):
+        with pytest.raises(ValidationError):
+            Tri3plInput.model_validate(
+                {"area": "CN", "respostas": "A", "itens": [ok_item], pii_key: "1"}
+            )
+        with pytest.raises(ValidationError):
+            ItemTri3pl.model_validate({"a": 1.0, "b": 0.0, "c": 0.2, "gab": "A", pii_key: "1"})
 
 
 def test_tri_3pl_python_js_parity() -> None:
@@ -333,22 +360,59 @@ def test_tri_3pl_python_js_parity() -> None:
         """
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { ESCALAS_TRI_INEP, estimarTri3pl } from "./web/js/tri-3pl.js";
+import { ESCALAS_TRI_INEP, estimarTri3pl, roundHalfUpDigits } from "./web/js/tri-3pl.js";
 
 const p = JSON.parse(fs.readFileSync(0, "utf8"));
 assert.equal(ESCALAS_TRI_INEP.MT.beta, 129.62);
 
+// Fronteiras de arredondamento IEEE-754 / ROUND_HALF_UP exato
+assert.equal(roundHalfUpDigits(500.05, 1), 500.1);
+assert.equal(roundHalfUpDigits(500.0499999999996, 1), 500.1);
+assert.equal(roundHalfUpDigits(999.9499999999996, 1), 1000.0);
+assert.equal(roundHalfUpDigits(-0.05, 1), -0.1);
+assert.equal(roundHalfUpDigits(-1e-13, 1), 0.0);
+assert.ok(Object.is(roundHalfUpDigits(-1e-13, 1), 0));
+
 // Negative checks
 const okIt = { a: 1.5, b: 0.0, c: 0.2, gab: "A" };
-assert.throws(() => estimarTri3pl({ area: "CN", respostas: "A", itens: [{ ...okIt, a: true }] }));
-assert.throws(() => estimarTri3pl({ area: "CN", respostas: "A", itens: [{ ...okIt, a: "1.5" }] }));
-assert.throws(() => estimarTri3pl({ area: "CN", respostas: "A", itens: [{ ...okIt, a: 0 }] }));
-assert.throws(() => estimarTri3pl({ area: "CN", respostas: "A", itens: [{ ...okIt, c: 1.0 }] }));
-assert.throws(() => estimarTri3pl({ area: "CN", respostas: "A", itens: [{ ...okIt, b: NaN }] }));
+const runOne = (it) => estimarTri3pl({ area: "CN", respostas: "A", itens: [it] });
+assert.throws(() => runOne({ ...okIt, a: true }));
+assert.throws(() => runOne({ ...okIt, a: "1.5" }));
+assert.throws(() => runOne({ ...okIt, a: 0 }));
+assert.throws(() => runOne({ ...okIt, a: -0.5 }));
+assert.throws(() => runOne({ ...okIt, c: -0.01 }));
+assert.throws(() => runOne({ ...okIt, c: 1.0 }));
+assert.throws(() => runOne({ ...okIt, b: NaN }));
+assert.throws(() => runOne({ ...okIt, b: Infinity }));
+assert.throws(() => runOne({ ...okIt, aban: "false" }));
+assert.throws(() => runOne({ ...okIt, gab: "Z" }));
+assert.throws(() => runOne({ gab: "A" }));
+assert.throws(() => runOne({ ...okIt, posicao: 0 }));
+assert.throws(() => runOne({ ...okIt, posicao: 181 }));
+assert.throws(() => runOne({ ...okIt, posicao: 202512345678 }));
+assert.throws(() => runOne({ ...okIt, posicao: true }));
 assert.throws(() => estimarTri3pl({ area: "RED", respostas: "A", itens: [okIt] }));
 assert.throws(() => estimarTri3pl({ area: "CN", respostas: "AB", itens: [okIt] }));
 assert.throws(() => estimarTri3pl({ area: "CN", respostas: "F", itens: [okIt] }));
 assert.throws(() => estimarTri3pl({ area: "CN", respostas: "A", itens: [okIt], cpf: "1" }));
+assert.throws(() =>
+  estimarTri3pl({ area: "CN", respostas: "A", itens: [okIt], nu_inscricao: "1" }),
+);
+assert.throws(() => estimarTri3pl({ area: "CN", respostas: "A", itens: [okIt], co_escola: "1" }));
+
+// Todos anulados
+const allAban = estimarTri3pl({
+  area: "LC",
+  respostas: "AB",
+  itens: [{ aban: true, gab: "A" }, { aban: false, gab: "X" }],
+});
+assert.equal(allAban.itens_validos, 0);
+assert.equal(allAban.itens_anulados, 2);
+assert.equal(allAban.nota_estimada, 0.0);
+assert.equal(allAban.theta_hat, null);
+assert.equal(allAban.b_medio_acertos, null);
+assert.equal(allAban.b_medio_erros, null);
+assert.deepEqual(allAban.top_erros_custo_coerencia, []);
 
 const results = p.cases.map((c) =>
   estimarTri3pl({ area: c.area, respostas: c.respostas, itens: c.itens })
@@ -361,7 +425,6 @@ console.log(JSON.stringify({ results }));
     js_results = js_out["results"]
     assert len(js_results) == len(py_results)
     for case, py_r, js_r in zip(cases, py_results, js_results, strict=True):
-        assert abs(js_r["nota_estimada"] - py_r["nota_estimada"]) <= 0.1, case["id"]
         assert js_r["nota_estimada"] == py_r["nota_estimada"], case["id"]
         assert js_r["acertos"] == py_r["acertos"]
         assert js_r["itens_validos"] == py_r["itens_validos"]
