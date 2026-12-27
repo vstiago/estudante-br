@@ -252,6 +252,18 @@ export async function clearLocalData(app) {
   app.checklistState = {};
   app.sisuPinned = { opt1: null, opt2: null };
   app.lastRedacaoResult = null;
+  app.lastAutopsiaResult = null;
+  const autopsiaOut = $("tri-autopsia-result");
+  if (autopsiaOut) autopsiaOut.innerHTML = "";
+  const autopsiaSm2Status = $("autopsia-sm2-status");
+  if (autopsiaSm2Status) {
+    autopsiaSm2Status.textContent = "";
+    autopsiaSm2Status.hidden = true;
+  }
+  const autopsiaFormStatus = $("autopsia-form-status");
+  if (autopsiaFormStatus) autopsiaFormStatus.textContent = "";
+  const autopsiaCadEl = $("autopsia-caderno");
+  if (autopsiaCadEl?.dataset) delete autopsiaCadEl.dataset.syncedKey;
   app.enemEditions = app._defaultEnemEditions();
   app._enemRendered = false;
   document.querySelectorAll("form.calc-form").forEach((form) => form.reset());
