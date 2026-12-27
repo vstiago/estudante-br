@@ -965,10 +965,13 @@ def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
                 f"(missing={sync_res.missing}, drifted={sync_res.drifted})."
             )
 
-    for page in TOOL_PAGES:
-        og_path = web_dir / "og" / f"{page.slug}.png"
+    og_targets = [
+        web_dir / "og-image.png",
+        *(web_dir / "og" / f"{page.slug}.png" for page in TOOL_PAGES),
+    ]
+    for og_path in og_targets:
         if not og_path.exists():
-            errors.append(f"Cartão OG ausente em web/og/: {og_path}")
+            errors.append(f"Cartão OG ausente: {og_path}")
             continue
         if og_path.stat().st_size > OG_PNG_MAX_BYTES:
             errors.append(

@@ -1092,6 +1092,29 @@ def test_v06_og_cards_seo_ssr_subpages_and_llms_full(tmp_path: Path) -> None:
     assert "planejar_sisu_2027" in llms_full
     assert "direitos-br" in llms_full
 
+    from scripts.generate_og_cards import (
+        CARD_SPECS,
+        build_root_og_spec,
+        render_root_og_card_png,
+    )
+
+    assert set(CARD_SPECS) == {page.slug for page in TOOL_PAGES}
+    root_spec = build_root_og_spec()
+    assert f"{len(TOOL_PAGES)} Ferramentas" in root_spec.title
+    assert any(f"{len(TOOL_PAGES)} Módulos" in pill for pill in root_spec.pills)
+    rendered_root = render_root_og_card_png(tmp_path / "og-image.png")
+    rendered_bytes = rendered_root.read_bytes()
+    assert rendered_bytes[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", rendered_bytes[16:24]) == (1200, 630)
+    assert len(rendered_bytes) < 120_000
+
+    root_og = WEB_DIR / "og-image.png"
+    assert root_og.exists()
+    root_raw = root_og.read_bytes()
+    assert root_raw[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", root_raw[16:24]) == (1200, 630)
+    assert len(root_raw) < 120_000
+
     for page in TOOL_PAGES:
         og_path = WEB_DIR / "og" / f"{page.slug}.png"
         assert og_path.exists(), f"Missing OG PNG: {og_path}"

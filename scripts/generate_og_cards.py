@@ -1,4 +1,4 @@
-"""Gera cartões Open Graph estáticos 1200x630 (web/og/<slug>.png) para as 27 rotas."""
+"""Gera cartões Open Graph estáticos 1200x630 (web/og-image.png e web/og/<slug>.png)."""
 
 from __future__ import annotations
 
@@ -18,8 +18,10 @@ __all__ = [
     "CATEGORY_PALETTE",
     "OG_HEIGHT",
     "OG_WIDTH",
+    "build_root_og_spec",
     "generate_all_og_cards",
     "render_og_card_png",
+    "render_root_og_card_png",
 ]
 
 CATEGORY_PALETTE: dict[str, dict[str, str]] = {
@@ -322,6 +324,43 @@ def _build_og_spec(slug: str) -> Any:
     )
 
 
+def build_root_og_spec() -> Any:
+    """Constrói a especificação do cartão OG principal sincronizada com len(CARD_SPECS)."""
+    from ecobr_kit.og_cards import OgCardSpec
+
+    total = len(CARD_SPECS)
+    palette = CATEGORY_PALETTE["Ensino Superior"]
+    return OgCardSpec(
+        slug="og-image",
+        title=f"{total} Ferramentas Gratuitas para Estudantes e Famílias",
+        subtitle=(
+            "SISU Multi-ENEM, Cotas 14.723, ProUni, FIES, Seriados, Técnico/ETEC, EJA, "
+            "Educação Básica (181 mil escolas), Graduação/Pós, Estágio, Redação INEP e TRI 3PL."
+        ),
+        category="Ecossistema Aberto BR · Educação",
+        pills=(
+            f"{total} Módulos · 2026\u20132027",
+            "181 mil Escolas · SISU · CNCT",
+            "Sem CPF/NIS · MIT",
+        ),
+        brand_name="estudante-br",
+        accent_hex=palette["accent"],
+        accent_soft_hex=palette["soft"],
+        accent_ink_hex=palette["ink"],
+        badge_text="100% offline · Privado",
+        emblem_letter="E",
+    )
+
+
+def render_root_og_card_png(dest_path: Path = ROOT / "web" / "og-image.png") -> Path:
+    """Renderiza e salva o cartão OG principal 1200x630 em web/og-image.png."""
+    from ecobr_kit.og_cards import render_og_card_png as kit_render_og_card_png
+
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    dest_path.write_bytes(kit_render_og_card_png(build_root_og_spec(), quantize_colors=64))
+    return dest_path
+
+
 def render_og_card_png(slug: str, dest_path: Path) -> Path:
     """Renderiza e salva um cartão PNG 1200x630 determinístico para o slug informado."""
     from ecobr_kit.og_cards import render_og_card_png as kit_render_og_card_png
@@ -333,31 +372,55 @@ def render_og_card_png(slug: str, dest_path: Path) -> Path:
     return dest_path
 
 
-def generate_all_og_cards(output_dir: Path = ROOT / "web" / "og") -> list[Path]:
-    """Gera todos os cartões OG PNG por rota em web/og/<slug>.png."""
+def generate_all_og_cards(
+    output_dir: Path = ROOT / "web" / "og",
+    *,
+    root_output: Path | None = None,
+) -> list[Path]:
+    """Gera todos os cartões OG PNG por rota em web/og/<slug>.png (e opcionalmente o raiz)."""
     from ecobr_kit.og_cards import generate_og_cards as kit_generate_og_cards
 
-    return kit_generate_og_cards(
+    written = kit_generate_og_cards(
         output_dir,
         [_build_og_spec(slug) for slug in CARD_SPECS],
         quantize_colors=64,
     )
+    if root_output is not None:
+        written = [render_root_og_card_png(root_output), *written]
+    return written
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Gera cartões Open Graph PNG 1200x630 por rota.")
+    parser = argparse.ArgumentParser(
+        description="Gera cartões Open Graph PNG 1200x630 (raiz e rotas)."
+    )
     parser.add_argument(
         "--output-dir",
         type=Path,
         default=ROOT / "web" / "og",
-        help="Diretório de saída dos PNGs (padrão: web/og).",
+        help="Diretório de saída dos PNGs por rota (padrão: web/og).",
+    )
+    parser.add_argument(
+        "--root-output",
+        type=Path,
+        default=ROOT / "web" / "og-image.png",
+        help="Caminho do cartão OG principal (padrão: web/og-image.png).",
+    )
+    parser.add_argument(
+        "--root-only",
+        action="store_true",
+        help="Regenera apenas o cartão principal web/og-image.png.",
     )
     args = parser.parse_args(argv)
-    paths = generate_all_og_cards(args.output_dir)
+    if args.root_only:
+        path = render_root_og_card_png(args.root_output)
+        print(f"OK: cartão OG raiz 1200x630 gerado em {path} ({path.stat().st_size:,} bytes).")
+        return 0
+    paths = generate_all_og_cards(args.output_dir, root_output=args.root_output)
     max_bytes = max(p.stat().st_size for p in paths)
     print(
-        f"OK: {len(paths)} cartões OG 1200x630 gerados em {args.output_dir} "
-        f"(máx: {max_bytes:,} bytes)."
+        f"OK: {len(paths)} cartões OG 1200x630 gerados "
+        f"(raiz: {args.root_output}, rotas: {args.output_dir}, máx: {max_bytes:,} bytes)."
     )
     return 0
 

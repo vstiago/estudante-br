@@ -1,6 +1,6 @@
 importScripts("./vendor/ecobr/sw-runtime.js");
 
-const CACHE_NAME = "estudante-br-v0.13.0-eco1-esc2";
+const CACHE_NAME = "estudante-br-v0.13.0-eco1-esc2-og1";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
