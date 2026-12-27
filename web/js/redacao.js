@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Autoavaliação determinística Zero-AI e Zero-PII da Redação do ENEM (Grade INEP).
  * Paridade 100% com src/estudante_br/estudo/redacao.py.
@@ -95,10 +96,18 @@ const STOPWORDS_REPETICAO = new Set([
   "pelos",
 ]);
 
+/**
+ * @param {unknown} s
+ * @returns {string}
+ */
 function escapeRegex(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * @param {unknown} texto
+ * @returns {string}
+ */
 function foldLower(texto) {
   return String(texto || "")
     .normalize("NFKD")
@@ -106,11 +115,21 @@ function foldLower(texto) {
     .toLowerCase();
 }
 
+/**
+ * @param {string} folded
+ * @param {string} phrase
+ * @returns {boolean}
+ */
 function matchPhrase(folded, phrase) {
   const rx = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(phrase)}(?=$|[^a-z0-9])`);
   return rx.test(folded);
 }
 
+/**
+ * @param {bigint} numScaled
+ * @param {bigint} denScaled
+ * @returns {number}
+ */
 function roundBigIntDivTo2(numScaled, denScaled) {
   if (denScaled <= 0n) return 0;
   const scaled = numScaled * 100n;
@@ -120,6 +139,11 @@ function roundBigIntDivTo2(numScaled, denScaled) {
   return Number(q) / 100;
 }
 
+/**
+ * @param {unknown} val
+ * @param {string} label
+ * @returns {number}
+ */
 function validateCompetenciaNivel(val, label) {
   const n = Number(val ?? 160);
   if (![0, 40, 80, 120, 160, 200].includes(n)) {
@@ -128,7 +152,12 @@ function validateCompetenciaNivel(val, label) {
   return n;
 }
 
+/**
+ * @param {number} pontuacao
+ * @returns {string}
+ */
 function nivelDesc(pontuacao) {
+  /** @type {Record<number, string>} */
   const labels = {
     0: "Nível 0 (Desconhecimento / Ausência)",
     40: "Nível 1 (Precário)",
@@ -140,6 +169,9 @@ function nivelDesc(pontuacao) {
   return labels[pontuacao] || `Nível ${pontuacao}`;
 }
 
+/**
+ * @param {unknown} texto
+ */
 export function auditarEstruturaRedacaoEmRam(texto) {
   const stripped = String(texto || "").trim();
   const totalCaracteres = stripped.length;
@@ -164,6 +196,7 @@ export function auditarEstruturaRedacaoEmRam(texto) {
   const alertaMonobloco = totalParagrafos === 1 && linhasEstimadas >= 8;
 
   let paragrafosComOperadorC4 = 0;
+  /** @type {string[]} */
   const operadoresEncontrados = [];
   for (let i = 1; i < paragrafos.length; i++) {
     const head = foldLower(paragrafos[i]).slice(0, 45);
@@ -178,7 +211,9 @@ export function auditarEstruturaRedacaoEmRam(texto) {
 
   const marcasInformais = MARCAS_INFORMAIS.filter((m) => matchPhrase(foldedFull, m));
 
+  /** @type {Map<string, number>} */
   const lastPos = new Map();
+  /** @type {string[]} */
   const repeticoes = [];
   for (let idx = 0; idx < tokens.length; idx++) {
     const tok = tokens[idx];
@@ -191,6 +226,7 @@ export function auditarEstruturaRedacaoEmRam(texto) {
   }
   const topRepeticoes = repeticoes.slice(0, 8);
 
+  /** @type {string[]} */
   const alertasEstruturais = [];
   if (alertaLinhasMinimo) {
     alertasEstruturais.push(
@@ -249,6 +285,23 @@ export function auditarEstruturaRedacaoEmRam(texto) {
   };
 }
 
+/**
+ * @typedef {object} RedacaoRubricaDiagSummary
+ * @property {boolean} nota_zero_ativada
+ * @property {readonly string[]} motivos_nota_zero
+ * @property {number} nota_total
+ * @property {number} nota_redacao_meta
+ * @property {ReadonlyArray<{ codigo: string, pontuacao: number }>} competencias
+ * @property {number} c5_elementos_presentes
+ * @property {readonly string[]} c5_elementos_faltantes
+ * @property {number} peso_redacao_percentual
+ * @property {number} impacto_por_elemento_c5_pontos
+ */
+
+/**
+ * @param {RedacaoRubricaDiagSummary} diag
+ * @returns {string}
+ */
 export function gerarRubricaByoAi(diag) {
   const zeroTxt = diag.nota_zero_ativada
     ? `SIM (${diag.motivos_nota_zero.join("; ")})`
@@ -273,6 +326,9 @@ export function gerarRubricaByoAi(diag) {
   ].join("\n");
 }
 
+/**
+ * @param {Record<string, any>} [rawInput]
+ */
 export function avaliarRubricaRedacaoEnem(rawInput = {}) {
   const inp = rawInput || {};
   const textoRascunho =
@@ -323,6 +379,7 @@ export function avaliarRubricaRedacaoEnem(rawInput = {}) {
   const somaPesos = wL + wH + wN + wM + wR;
   const notaMeta = Math.max(0, Math.min(1000, Math.round(Number(inp.nota_redacao_meta ?? 920))));
 
+  /** @type {string[]} */
   const motivosZero = [];
   if (folhaEmBranco) motivosZero.push("Folha de redação entregue totalmente em branco.");
   if (linhasEscritas <= 7 && !folhaEmBranco) {
@@ -345,6 +402,7 @@ export function avaliarRubricaRedacaoEnem(rawInput = {}) {
   }
 
   const notaZero = motivosZero.length > 0;
+  /** @type {Array<[string, boolean]>} */
   const c5Flags = [
     ["Agente", c5Agente],
     ["Ação", c5Acao],
@@ -365,6 +423,7 @@ export function avaliarRubricaRedacaoEnem(rawInput = {}) {
       ? "Proposta completa com respeito aos direitos humanos."
       : `Falta incluir: ${c5Faltantes.join(", ")}.`);
 
+  /** @type {Array<[string, string, string]>} */
   const compSpecs = [
     [
       "C1",
@@ -404,6 +463,7 @@ export function avaliarRubricaRedacaoEnem(rawInput = {}) {
 
   const linter = textoRascunho ? auditarEstruturaRedacaoEmRam(textoRascunho) : null;
 
+  /** @type {string[]} */
   const prioridades = [];
   if (notaZero) {
     prioridades.push(
@@ -432,6 +492,7 @@ export function avaliarRubricaRedacaoEnem(rawInput = {}) {
     }
   }
 
+  /** @type {string[]} */
   const alertas = [];
   if (notaZero) {
     alertas.push(
@@ -506,6 +567,11 @@ export function avaliarRubricaRedacaoEnem(rawInput = {}) {
   };
 }
 
+/**
+ * @param {unknown} value
+ * @param {string} label
+ * @returns {number}
+ */
 function requireStrictNonNegInt(value, label) {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
     throw new Error(
@@ -515,6 +581,11 @@ function requireStrictNonNegInt(value, label) {
   return value === 0 ? 0 : value;
 }
 
+/**
+ * @param {unknown} value
+ * @param {string} label
+ * @returns {number}
+ */
 function requireFiniteNumber(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new Error(
@@ -524,6 +595,10 @@ function requireFiniteNumber(value, label) {
   return value === 0 ? 0 : value;
 }
 
+/**
+ * @param {unknown} value
+ * @returns {{ num: bigint, scale: number }}
+ */
 function parseDecimalToExactParts(value) {
   const numVal = requireFiniteNumber(value, "Valor decimal");
   const raw = String(numVal).trim();
@@ -547,6 +622,12 @@ function parseDecimalToExactParts(value) {
   return { num: big, scale };
 }
 
+/**
+ * @param {bigint} num
+ * @param {bigint} den
+ * @param {number} decimals
+ * @returns {number}
+ */
 function roundBigIntDivToDecimals(num, den, decimals) {
   if (den <= 0n) return 0;
   const factor = 10n ** BigInt(decimals);
@@ -561,6 +642,11 @@ function roundBigIntDivToDecimals(num, den, decimals) {
   return Number(signed) / Number(factor);
 }
 
+/**
+ * @param {unknown} nota
+ * @param {unknown} mediaRef
+ * @returns {number}
+ */
 function roundGap2Decimals(nota, mediaRef) {
   const a = parseDecimalToExactParts(nota);
   const b = parseDecimalToExactParts(mediaRef);
@@ -570,6 +656,11 @@ function roundGap2Decimals(nota, mediaRef) {
   return roundBigIntDivToDecimals(scaledA - scaledB, 10n ** BigInt(maxScale), 2);
 }
 
+/**
+ * @param {unknown} valor
+ * @param {string} codigo
+ * @returns {number}
+ */
 function normalizarNotaCompetencia(valor, codigo) {
   if (typeof valor !== "number" || !Number.isInteger(valor)) {
     throw new Error(
@@ -585,6 +676,10 @@ function normalizarNotaCompetencia(valor, codigo) {
   return normalized;
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
 function isPlainObject(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   if (
@@ -601,6 +696,10 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 
+/**
+ * @param {unknown} competencias
+ * @returns {Record<string, number>}
+ */
 function normalizarCompetenciasInput(competencias) {
   if (Array.isArray(competencias)) {
     if (competencias.length !== 5) {
@@ -608,6 +707,7 @@ function normalizarCompetenciasInput(competencias) {
         `competencias em sequência deve ter exatamente 5 notas (C1-C5), recebeu ${competencias.length}.`,
       );
     }
+    /** @type {Record<string, number>} */
     const normalized = {};
     for (let i = 0; i < 5; i += 1) {
       const cod = REDACAO_COMPETENCIAS_ORDEM[i];
@@ -622,10 +722,11 @@ function normalizarCompetenciasInput(competencias) {
     );
   }
 
+  /** @type {Record<string, number>} */
   const normalized = {};
   for (const [rawKey, rawVal] of Object.entries(competencias)) {
     const key = String(rawKey).trim().toUpperCase();
-    if (!REDACAO_COMPETENCIAS_ORDEM.includes(key)) {
+    if (!/** @type {readonly string[]} */ (REDACAO_COMPETENCIAS_ORDEM).includes(key)) {
       throw new Error(
         `Chave de competência desconhecida: '${rawKey}'. Esperado: ${REDACAO_COMPETENCIAS_ORDEM.join(", ")}.`,
       );
@@ -645,6 +746,10 @@ function normalizarCompetenciasInput(competencias) {
   return normalized;
 }
 
+/**
+ * @param {number} notaTotal
+ * @returns {"<500" | "500-600" | "600-700" | "700-800" | "800+"}
+ */
 function classificarFaixaRedacao(notaTotal) {
   if (notaTotal < 500) return "<500";
   if (notaTotal < 600) return "500-600";
@@ -653,6 +758,11 @@ function classificarFaixaRedacao(notaTotal) {
   return "800+";
 }
 
+/**
+ * @param {Record<string, any>} row
+ * @param {string} codigo
+ * @returns {number}
+ */
 function mediaCompetenciaFaixa(row, codigo) {
   if (codigo === "C1") return requireFiniteNumber(row.media_c1, "media_c1");
   if (codigo === "C2") return requireFiniteNumber(row.media_c2, "media_c2");
@@ -661,33 +771,42 @@ function mediaCompetenciaFaixa(row, codigo) {
   return requireFiniteNumber(row.media_c5, "media_c5");
 }
 
+/**
+ * @param {unknown} stats
+ * @returns {Record<string, any>}
+ */
 function requireRedacaoStats(stats) {
+  if (!stats || typeof stats !== "object") {
+    throw new Error("Estatísticas agregadas de Redação 2025 ausentes ou inválidas.");
+  }
+  const data = /** @type {Record<string, any>} */ (stats);
   if (
-    !stats ||
-    typeof stats !== "object" ||
-    !stats.meta ||
-    typeof stats.meta !== "object" ||
-    !stats.avaliadores ||
-    typeof stats.avaliadores !== "object" ||
-    !stats.status ||
-    typeof stats.status !== "object" ||
-    !stats.competencias ||
-    typeof stats.competencias !== "object" ||
-    !Array.isArray(stats.gargalos_por_faixa)
+    !data.meta ||
+    typeof data.meta !== "object" ||
+    !data.avaliadores ||
+    typeof data.avaliadores !== "object" ||
+    !data.status ||
+    typeof data.status !== "object" ||
+    !data.competencias ||
+    typeof data.competencias !== "object" ||
+    !Array.isArray(data.gargalos_por_faixa)
   ) {
     throw new Error("Estatísticas agregadas de Redação 2025 ausentes ou inválidas.");
   }
-  return stats;
+  return data;
 }
 
 /**
  * Compara notas C1-C5 simuladas frente à média empírica da faixa de referência (ENEM 2025).
  * Espelho exato de comparar_gargalos_redacao() em src/estudante_br/estudo/redacao.py.
+ * @param {unknown} competencias
+ * @param {unknown} stats
  */
 export function compararGargalosRedacao(competencias, stats) {
   const data = requireRedacaoStats(stats);
   const anoReferencia = requireStrictNonNegInt(data.meta.ano_referencia, "meta.ano_referencia");
   const scores = normalizarCompetenciasInput(competencias);
+  /** @type {Map<string, Record<string, any>>} */
   const faixasMap = new Map();
   for (const item of data.gargalos_por_faixa) {
     if (item && typeof item === "object" && typeof item.faixa === "string") {
@@ -762,6 +881,8 @@ export function compararGargalosRedacao(competencias, stats) {
  * Retorna causas reais de Nota Zero (ENEM 2025) ordenadas por pct decrescente.
  * Preserva pct sobre meta.total_registros e calcula pct_sobre_avaliadas sobre avaliadores.avaliadas_n.
  * Espelho exato de obter_estatisticas_nota_zero() em src/estudante_br/estudo/redacao.py.
+ * @param {unknown} stats
+ * @param {{ incluir_sem_problemas?: boolean, incluir_ausente?: boolean }} [opts]
  */
 export function obterEstatisticasNotaZero(stats, opts = {}) {
   const data = requireRedacaoStats(stats);
@@ -772,6 +893,7 @@ export function obterEstatisticasNotaZero(stats, opts = {}) {
     "avaliadores.avaliadas_n",
   );
 
+  /** @type {Array<{ codigo: string, descricao: string, n: number, pct: number, pct_sobre_avaliadas: number | null }>} */
   const rows = [];
   for (const [codigo, st] of Object.entries(data.status)) {
     if (codigo === "1" && !incluirSemProblemas) continue;
@@ -784,6 +906,7 @@ export function obterEstatisticasNotaZero(stats, opts = {}) {
     }
     const nVal = requireStrictNonNegInt(st.n, `status.${codigo}.n`);
     const pctVal = requireFiniteNumber(st.pct, `status.${codigo}.pct`);
+    /** @type {number | null} */
     let pctAvaliadas = null;
     if (codigo !== "ausente" && avaliadasN > 0) {
       pctAvaliadas = roundBigIntDivToDecimals(BigInt(nVal) * 100n, BigInt(avaliadasN), 4);
@@ -807,13 +930,15 @@ export function obterEstatisticasNotaZero(stats, opts = {}) {
 
 /**
  * @typedef {object} RedacaoGargaloCardInput
- * @property {number} [ano_referencia]
- * @property {string} [proxima_faixa]
- * @property {boolean} [teto_atingido]
- * @property {{ codigo?: string, gap_vs_referencia?: number } | null} [gargalo_principal]
+ * @property {number | null} [ano_referencia]
+ * @property {string | null} [proxima_faixa]
+ * @property {boolean | null} [teto_atingido]
+ * @property {{ codigo?: string | null, gap_vs_referencia?: number | null } | null} [gargalo_principal]
  */
 
+/** @type {Set<string>} */
 const VALID_REDACAO_CODIGOS = new Set(REDACAO_COMPETENCIAS_ORDEM);
+/** @type {Set<string>} */
 const VALID_REDACAO_FAIXAS = new Set(FAIXAS_REDACAO_ORDEM);
 
 /**
@@ -825,7 +950,9 @@ export function formatRedacaoGargaloCardLine(comparativo) {
   if (!comparativo || typeof comparativo !== "object") return "";
   const anoRaw = comparativo.ano_referencia;
   const ano =
-    typeof anoRaw === "number" && Number.isInteger(anoRaw) && anoRaw >= 2009 ? anoRaw : 2025;
+    typeof anoRaw === "number" && Number.isInteger(anoRaw) && anoRaw >= 2009 && anoRaw <= 9999
+      ? anoRaw
+      : 2025;
   if (comparativo.teto_atingido === true) {
     return `ENEM ${ano}: teto atingido (1000/1000)`;
   }
