@@ -278,10 +278,11 @@ def test_enem_manifest_artefatos_promovidos_e_validos() -> None:
         "curves_detail",
         "items",
         "percentiles",
+        "skills",
     ]
     summary = validate_enem_artifacts(ENEM_MANIFEST, root_dir=ROOT)
-    assert summary["verified_artifacts"] == 4
-    assert summary["total_gzip_bytes"] == 234_723
+    assert summary["verified_artifacts"] == 5
+    assert summary["total_gzip_bytes"] == 240_473
     assert summary["total_gzip_bytes"] < 409_600
     assert summary["suppressed_cells"] == 300
     assert summary["tri_toml_validated"] is True

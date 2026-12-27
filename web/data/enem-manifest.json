@@ -79,6 +79,13 @@
       "size_bytes_raw": 122172,
       "size_bytes_gzip": 21870,
       "count": 372
+    },
+    "skills": {
+      "filename": "web/data/enem-habilidades.json.gz",
+      "sha256": "662670db7ccf540cd2f7d068a75f37e27d7b1d2225a80284fc5b32ad20da2a18",
+      "size_bytes_raw": 34438,
+      "size_bytes_gzip": 5750,
+      "count": 120
     }
   }
 }

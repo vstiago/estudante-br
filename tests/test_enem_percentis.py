@@ -55,7 +55,7 @@ def test_enem_percentis_empacotado_sha256_e_k_anonymity() -> None:
     assert len(web_bytes) == pct_meta["size_bytes_gzip"]
 
     summary = validate_enem_artifacts(ENEM_MANIFEST, root_dir=ROOT)
-    assert summary["verified_artifacts"] == 4
+    assert summary["verified_artifacts"] == 5
     assert summary["total_gzip_bytes"] < 409_600
 
     pkg_data = load_enem_percentis()

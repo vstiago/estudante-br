@@ -58,6 +58,7 @@ export const ENGINE_LOADERS = {
   "tri-cronograma": () => import("../tri-cronograma.js"),
   "tri-3pl": () => import("../tri-3pl.js"),
   "tri-autopsia": () => import("../tri-autopsia.js"),
+  "tri-habilidades": () => import("../tri-habilidades.js"),
   "enem-percentis": () => import("../enem-percentis.js"),
   "acessibilidade-provas": () => import("../acessibilidade-provas.js"),
   "creche-transporte": () => import("../creche-transporte.js"),
