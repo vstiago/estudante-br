@@ -15,8 +15,10 @@ from etl.compile_escolas_uf import EnemSchoolStats, encode_enem_shard_payload
 from etl.schema import assert_zero_pii
 
 from estudante_br.basica import (
+    AVISO_LGPD_ENEM_ESCOLAS,
     MIN_ENEM_ESCOLA_N,
     MIN_PEER_GROUP_ESCOLAS,
+    NOTA_METODOLOGICA_RED_ZEROS,
     EscolasBuscaInput,
     buscar_escolas_basica,
     buscar_escolas_com_catalogo,
@@ -27,6 +29,7 @@ from estudante_br.basica import (
 from estudante_br.basica.escolas import BIT_MED
 
 ROOT = Path(__file__).resolve().parent.parent
+INDEX_HTML = ROOT / "web" / "index.html"
 ESCOLAS_JS = ROOT / "web" / "js" / "escolas.js"
 UI_BASICA_JS = ROOT / "web" / "js" / "app" / "ui-educacao-basica.js"
 STYLES_CSS = ROOT / "web" / "styles.css"
@@ -431,6 +434,8 @@ def test_delta_pares_tendencia_e_motivos_ausencia_python() -> None:
     assert res_fort.enem_anos_disponiveis == ["2024", "2025"]
     assert res_fort.enem_red_inclui_zeros is True
     assert res_fort.enem_min_n == MIN_ENEM_ESCOLA_N
+    assert AVISO_LGPD_ENEM_ESCOLAS in res_fort.alertas
+    assert NOTA_METODOLOGICA_RED_ZEROS in res_fort.alertas
     by_id = {e.co_entidade: e for e in res_fort.escolas}
 
     # Alfa (23000010): media 2025 = 501, pares (6 escolas CE estaduais 5.0-5.9) mediana = 535
@@ -476,6 +481,7 @@ def test_delta_pares_tendencia_e_motivos_ausencia_python() -> None:
     assert ifce.enem_delta_pares.min_pares_exigido == MIN_PEER_GROUP_ESCOLAS
     assert ifce.enem_delta_pares.delta_media_4obj is None
     assert ifce.enem_delta_pares.mediana_pares_media_4obj is None
+    assert "apenas 1 unidade entre as" in ifce.enem_delta_pares.resumo
     assert "insuficiente" in ifce.enem_delta_pares.resumo.lower()
 
     # Privada sem IDEB (23000080): apenas 2024 -> tendencia None, faixa sem_ideb_em
@@ -503,12 +509,33 @@ def test_delta_pares_tendencia_e_motivos_ausencia_python() -> None:
     assert all_by_id[23000030].enem_tendencia_2024_2025 is not None
     assert all_by_id[23000030].enem_tendencia_2024_2025.delta_media_4obj == 0
 
-    # Zero-PII no resultado serializado
+    # Zero-PII nos resultados serializados (UF inteira e filtrado)
+    assert_zero_pii(res_fort.model_dump(mode="json"), context="escolas_ce_fortaleza_result")
     assert_zero_pii(res_all.model_dump(mode="json"), context="escolas_ce_result")
+
+    # Escola sem ENEM com ideb[4] invalido nao pode derrubar a UF inteira em _build_peer_benchmarks
+    shard_bad_no_enem = copy.deepcopy(shard)
+    shard_bad_no_enem["escolas"].append(
+        _make_school_row(
+            23999990,
+            "Escola Sem ENEM Com IDEB Invalido",
+            mun_idx=0,
+            rede_code=2,
+            ideb=[None, None, None, None, 99.0, None],
+        )
+    )
+    res_guarded = buscar_escolas_com_catalogo(
+        EscolasBuscaInput(uf="CE", municipio_busca="Sobral", limite=10),
+        shard_bad_no_enem,
+    )
+    assert res_guarded.total_escolas_filtradas == 4
 
     # DF estadual/distrital + empate exato (delta == 0 -> na_mediana)
     df_shard = _build_df_estadual_tie_shard()
     df_res = buscar_escolas_com_catalogo(EscolasBuscaInput(uf="DF", limite=10), df_shard)
+    assert AVISO_LGPD_ENEM_ESCOLAS in df_res.alertas
+    assert NOTA_METODOLOGICA_RED_ZEROS in df_res.alertas
+    assert_zero_pii(df_res.model_dump(mode="json"), context="escolas_df_result")
     df_by_id = {e.co_entidade: e for e in df_res.escolas}
     mid = df_by_id[53000030]
     assert mid.enem_delta_pares is not None
@@ -532,6 +559,8 @@ def test_legacy_shard_sem_enem_continua_compativel(monkeypatch: pytest.MonkeyPat
     assert res.enem_anos_disponiveis == []
     assert res.enem_red_inclui_zeros is False
     assert res.total_com_enem == 0
+    assert AVISO_LGPD_ENEM_ESCOLAS not in res.alertas
+    assert NOTA_METODOLOGICA_RED_ZEROS not in res.alertas
     assert all(e.enem_status == "sem_dados_enem_no_shard" for e in res.escolas)
 
 
@@ -545,6 +574,9 @@ def test_escolas_python_js_parity_delta_pares_e_validacao() -> None:
     py_ce = buscar_escolas_com_catalogo(EscolasBuscaInput(uf="CE", limite=20), ce_shard).model_dump(
         mode="json"
     )
+    py_ce_fort = buscar_escolas_com_catalogo(
+        EscolasBuscaInput(uf="CE", municipio_busca="Fortaleza", limite=20), ce_shard
+    ).model_dump(mode="json")
     py_df = buscar_escolas_com_catalogo(EscolasBuscaInput(uf="DF", limite=10), df_shard).model_dump(
         mode="json"
     )
@@ -552,11 +584,49 @@ def test_escolas_python_js_parity_delta_pares_e_validacao() -> None:
         EscolasBuscaInput(uf="CE", limite=20), legacy_shard
     ).model_dump(mode="json")
 
-    bad_payloads = [
+    bad_payloads: list[dict[str, Any]] = [
         {**copy.deepcopy(ce_shard["enem"]), "min_n": 9},
+        {**copy.deepcopy(ce_shard["enem"]), "min_n": True},
+        {**copy.deepcopy(ce_shard["enem"]), "min_n": 10.5},
+        {**copy.deepcopy(ce_shard["enem"]), "min_n": "10"},
         {**copy.deepcopy(ce_shard["enem"]), "red_inclui_zeros": False},
         {**copy.deepcopy(ce_shard["enem"]), "extra": 1},
     ]
+
+    bad_n = copy.deepcopy(ce_shard["enem"])
+    bad_n["anos"]["2025"]["n"][0] = 9
+    bad_payloads.append(bad_n)
+
+    bad_year = copy.deepcopy(ce_shard["enem"])
+    bad_year["anos"]["2023"] = copy.deepcopy(bad_year["anos"]["2024"])
+    bad_payloads.append(bad_year)
+
+    bad_delta = copy.deepcopy(ce_shard["enem"])
+    bad_delta["anos"]["2025"]["e"][1] = 0
+    bad_payloads.append(bad_delta)
+
+    bad_co = copy.deepcopy(ce_shard["enem"])
+    bad_co["anos"]["2025"]["e"][0] = 9999999
+    bad_payloads.append(bad_co)
+
+    bad_lo = copy.deepcopy(ce_shard["enem"])
+    bad_lo["anos"]["2025"]["c"][1][0] = -1
+    bad_payloads.append(bad_lo)
+
+    bad_p25 = copy.deepcopy(ce_shard["enem"])
+    bad_p25["anos"]["2025"]["c"][1][0] = 501
+    bad_payloads.append(bad_p25)
+
+    bad_p75 = copy.deepcopy(ce_shard["enem"])
+    bad_p75["anos"]["2025"]["c"][2][0] = 501
+    bad_payloads.append(bad_p75)
+
+    bad_obj_null = copy.deepcopy(ce_shard["enem"])
+    bad_obj_null["anos"]["2025"]["c"][0][0] = None
+    bad_obj_null["anos"]["2025"]["c"][1][0] = None
+    bad_obj_null["anos"]["2025"]["c"][2][0] = None
+    bad_payloads.append(bad_obj_null)
+
     bad_partial = copy.deepcopy(ce_shard["enem"])
     bad_partial["anos"]["2025"]["c"][12][0] = None
     bad_payloads.append(bad_partial)
@@ -567,6 +637,7 @@ def test_escolas_python_js_parity_delta_pares_e_validacao() -> None:
             "df": df_shard,
             "leg": legacy_shard,
             "pyCe": py_ce,
+            "pyCeFort": py_ce_fort,
             "pyDf": py_df,
             "pyLeg": py_leg,
             "bads": bad_payloads,
@@ -587,6 +658,9 @@ assert.equal(classificarFaixaIdebEm(3.9), "ate_3_9");
 assert.equal(classificarFaixaIdebEm(4.0), "4_0_a_4_9");
 assert.equal(classificarFaixaIdebEm(5.0), "5_0_a_5_9");
 assert.equal(classificarFaixaIdebEm(6.0), "6_0_ou_mais");
+for (const badIdeb of [Number.NaN, Number.POSITIVE_INFINITY, 0, 10.1, true]) {{
+  assert.throws(() => classificarFaixaIdebEm(badIdeb));
+}}
 assert.equal(calcularMedia4Obj(500, 500, 501, 501), 501);
 assert.equal(calcularMedia4Obj(500, 500, 500, 501), 500);
 
@@ -602,6 +676,7 @@ function compare(jsRes, pyRes) {{
   assert.equal(jsRes.enem_min_n, pyRes.enem_min_n);
   assert.equal(jsRes.enem_red_inclui_zeros, pyRes.enem_red_inclui_zeros);
   assert.equal(jsRes.total_com_enem, pyRes.total_com_enem);
+  assert.deepEqual(jsRes.alertas, pyRes.alertas);
   assert.equal(jsRes.escolas.length, pyRes.escolas.length);
   for (let i = 0; i < jsRes.escolas.length; i += 1) {{
     const je = jsRes.escolas[i];
@@ -617,6 +692,10 @@ function compare(jsRes, pyRes) {{
 }}
 
 compare(buscarEscolasBasica({{ uf: "CE", limite: 20 }}, payload.ce), payload.pyCe);
+compare(
+  buscarEscolasBasica({{ uf: "CE", municipio_busca: "Fortaleza", limite: 20 }}, payload.ce),
+  payload.pyCeFort,
+);
 compare(buscarEscolasBasica({{ uf: "DF", limite: 10 }}, payload.df), payload.pyDf);
 compare(buscarEscolasBasica({{ uf: "CE", limite: 20 }}, payload.leg), payload.pyLeg);
 console.log("PARITY_OK");
@@ -639,6 +718,7 @@ def test_smoke_ui_a11y_lgpd_red_e_sw_cache() -> None:
 
     escolas_js = escolas_js_raw.decode("utf-8")
     ui_js = ui_js_raw.decode("utf-8")
+    html = INDEX_HTML.read_text(encoding="utf-8")
     css = STYLES_CSS.read_text(encoding="utf-8")
     sw = SW_JS.read_text(encoding="utf-8")
 
@@ -655,29 +735,46 @@ def test_smoke_ui_a11y_lgpd_red_e_sw_cache() -> None:
     ):
         assert sym in escolas_js, f"Ausente em web/js/escolas.js: {sym}"
 
-    # UI acessivel, avisos LGPD/RED/ausencias e zero classes CSS inventadas
+    # UI acessivel, avisos LGPD/RED/ausencias, nota nao-ranking e zero classes CSS inventadas
     for snippet in (
-        'class="table-scroll"',
+        'class="table-scroll" tabindex="0" role="region"',
         'class="data-table"',
         'class="sr-only"',
         'scope="col"',
         'scope="row"',
         'class="num"',
+        "2024 Mediana (P25\\u2013P75)",
+        "2025 Mediana (P25\\u2013P75)",
+        "50% centrais",
         "AVISO_LGPD_ENEM_ESCOLAS",
         "NOTA_METODOLOGICA_RED_ZEROS",
+        "Comparação contextual (não é ranking)",
+        "Não constitui ranking nacional",
+        "corte mínimo de privacidade",
+        "pacote estadual de dados",
         "sem_dados_enem_no_shard",
         "sem_ensino_medio",
         "amostra_insuficiente",
         "Delta vs. Pares",
+        "extraAlertas",
         "esc(dp.resumo)",
         "esc(e.escola)",
         "n &lt; ",
     ):
         assert snippet in ui_js, f"Ausente em ui-educacao-basica.js: {snippet}"
 
+    # Input #esc-termo marcado como data-no-persist (evita gravar CO_ESCOLA em storage/URL)
+    assert re.search(r'<input[^>]*id="esc-termo"[^>]*data-no-persist="true"', html)
+
     # Nenhuma persistencia de CO_ESCOLA ou notas em localStorage/sessionStorage
-    assert "localStorage" not in ui_js
-    assert "sessionStorage" not in ui_js
+    for label, text in (("ui-educacao-basica.js", ui_js), ("escolas.js", escolas_js)):
+        assert "localStorage" not in text, f"localStorage encontrado em {label}"
+        assert "sessionStorage" not in text, f"sessionStorage encontrado em {label}"
+
+    # Regressao CSS BLOCKER: body.is-tool-mode .badges-row deve ser escopado ao .site-header
+    assert "body.is-tool-mode .site-header .badges-row" in css
+    assert not re.search(r"body\.is-tool-mode\s+\.badges-row\b", css)
+    assert not re.search(r"body\.is-tool-mode\s+\.brand-sub\b", css)
 
     # Todas as classes usadas no bloco de escolas existem em web/styles.css
     for cls in (
@@ -701,8 +798,10 @@ def test_smoke_ui_a11y_lgpd_red_e_sw_cache() -> None:
     ):
         assert cls in css, f"Classe CSS usada nao encontrada em web/styles.css: {cls}"
 
-    # Bump do Service Worker
+    # Bump do Service Worker e precache dos modulos de escolas
     assert 'const CACHE_NAME = "estudante-br-v0.12.1-eco1-esc1";' in sw
+    assert '"./js/escolas.js"' in sw
+    assert '"./js/app/ui-educacao-basica.js"' in sw
 
     # Checagem simples de balanceamento de chaves/parenteses/colchetes no JS alterado
     for label, text in (("escolas.js", escolas_js), ("ui-educacao-basica.js", ui_js)):
