@@ -24,6 +24,7 @@ from estudante_br.core.params import (
     load_vestibulinhos_guia,
 )
 from estudante_br.estudo.packs import build_demo_calibration_pack, serialize_pack_gz
+from estudante_br.estudo.redacao import load_redacao_2025_estatisticas
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG_SRC = ROOT / "src" / "estudante_br" / "data" / "catalogs" / "sisu-catalog.json.gz"
@@ -60,6 +61,7 @@ def build_params_payload(root: Path = ROOT) -> dict[str, Any]:
         "olimpiadas_vagas": load_olimpiadas_vagas().model_dump(mode="json"),
         "sucupira_ppgs": load_sucupira_ppgs().model_dump(mode="json"),
         "tri_enem_faixas": load_tri_enem_faixas().model_dump(mode="json"),
+        "redacao_2025_estatisticas": load_redacao_2025_estatisticas().model_dump(mode="json"),
         "catalogo_manifest": catalogo_manifest,
         "tecnico_manifest": tecnico_manifest,
         "escolas_manifest": escolas_manifest,
