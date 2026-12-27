@@ -405,9 +405,24 @@ export function buildEstudanteCardData(
       const itemName = normLine(cells[0].textContent);
       if (itemName) highlights.push(capText(`${status}: ${itemName}`, 96));
     }
+  } else if (slug === "redacao") {
+    subtitle = "Autoavaliação Grade INEP · Sem rascunho";
+    const notaSim = kpis.get("nota simulada")?.value || "";
+    const c5Val = kpis.get("c5 (5 elementos)")?.value || "";
+    const ganhoMeta = kpis.get("ganho até meta")?.value || "";
+    if (notaSim) highlights.push(capText(`Nota simulada: ${notaSim}`, 96));
+    if (c5Val) highlights.push(capText(`C5 (5 elementos): ${c5Val}`, 96));
+    if (ganhoMeta) highlights.push(capText(`Ganho até meta: ${ganhoMeta}`, 96));
+    const cardSummary = normLine(
+      resultEl?.querySelector?.("[data-redacao-card-summary]")?.getAttribute?.("data-redacao-card-summary") || "",
+    );
+    if (cardSummary && highlights.length < 4) {
+      highlights.push(capText(cardSummary, 96));
+    }
+    legalBasis = "Grade Específica INEP · Edital MEC/SESu nº 98/2026";
   }
 
-  if (highlights.length === 0 && resultEl && typeof extractLines === "function") {
+  if (slug !== "redacao" && highlights.length === 0 && resultEl && typeof extractLines === "function") {
     highlights = extractLines(resultEl, { maxLines: 4, skipBoilerplate: true }).map((l) => capText(l, 96));
   }
 

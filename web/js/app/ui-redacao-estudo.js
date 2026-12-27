@@ -113,13 +113,87 @@ export function readRedacaoInput() {
   };
 }
 
+function formatPctBr(val, decimals = 1) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return "—";
+  return `${n.toFixed(decimals).replace(".", ",")}%`;
+}
+
+function formatNumBr(val, decimals = 2) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return "—";
+  return n.toFixed(decimals).replace(".", ",");
+}
+
+function formatGapBr(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return "—";
+  const abs = Math.abs(n).toFixed(2).replace(".", ",");
+  if (n > 0) return `+${abs}`;
+  if (n < 0) return `−${abs}`;
+  return "0,00";
+}
+
+function formatFaixaBr(faixa) {
+  return String(faixa || "").replace("-", "–");
+}
+
+function buildRedacaoCardSummary(comparativo) {
+  if (!comparativo || typeof comparativo !== "object") return "";
+  const ano = Number.isInteger(Number(comparativo.ano_referencia)) ? Number(comparativo.ano_referencia) : 2025;
+  if (comparativo.teto_atingido) return `ENEM ${ano}: teto atingido (1000/1000)`;
+  const principal = comparativo.gargalo_principal;
+  if (!principal || typeof principal !== "object") return "";
+  if (Number.isFinite(Number(principal.gap_vs_referencia)) && Number(principal.gap_vs_referencia) >= 0) {
+    const faixa = formatFaixaBr(comparativo.proxima_faixa);
+    return faixa ? `Acima da média ${faixa}` : `Acima da média ENEM ${ano}`;
+  }
+  const cod = String(principal.codigo || "").trim().toUpperCase();
+  return /^C[1-5]$/.test(cod) ? `Gargalo ENEM ${ano}: ${cod}` : "";
+}
+
 export async function runRedacao(app) {
   const out = document.getElementById("redacao-result");
   if (!out) return;
   try {
-    const { avaliarRubricaRedacaoEnem } = await loadEngine("redacao");
-    const res = avaliarRubricaRedacaoEnem(readRedacaoInput());
-    app.lastRedacaoResult = res;
+    const {
+      avaliarRubricaRedacaoEnem,
+      compararGargalosRedacao,
+      obterEstatisticasNotaZero,
+    } = await loadEngine("redacao");
+    const redacaoInput = readRedacaoInput();
+    const res = avaliarRubricaRedacaoEnem(redacaoInput);
+    const stats2025 = app.paramsData?.redacao_2025_estatisticas ?? null;
+
+    let comparativo = null;
+    let notaZeroStats = [];
+    if (stats2025 && typeof stats2025 === "object") {
+      try {
+        notaZeroStats = obterEstatisticasNotaZero(stats2025);
+        if (!res.nota_zero_ativada) {
+          const scores = Object.fromEntries(res.competencias.map((c) => [c.codigo, c.pontuacao]));
+          comparativo = compararGargalosRedacao(scores, stats2025);
+        }
+      } catch {
+        comparativo = null;
+        notaZeroStats = [];
+      }
+    }
+
+    const cardSummary = !res.nota_zero_ativada ? buildRedacaoCardSummary(comparativo) : "";
+    app.lastRedacaoResult = {
+      ...res,
+      gargalo_comparativo: comparativo,
+      card_summary: cardSummary,
+    };
+
+    const statusByCode = new Map(notaZeroStats.map((row) => [row.codigo, row]));
+    const causasOrdem = ["4", "3", "8", "6"];
+    const causasResumo = causasOrdem
+      .map((cod) => statusByCode.get(cod))
+      .filter((row) => row && row.pct_sobre_avaliadas !== null)
+      .map((row) => `${row.descricao}: ${formatPctBr(row.pct_sobre_avaliadas, 1)}`)
+      .join(" · ");
 
     const compCards = res.competencias
       .map(
@@ -137,6 +211,14 @@ export async function runRedacao(app) {
     let linterHtml = "";
     if (res.linter_estrutural) {
       const lt = res.linter_estrutural;
+      const stInsuf = statusByCode.get("8");
+      const alertaCalibradoHtml =
+        lt.alerta_linhas_minimo && stInsuf && stInsuf.pct_sobre_avaliadas !== null
+          ? `<div class="offer-meta" style="margin-top:0.35rem"><strong>Frequência real ENEM ${esc(String(stats2025?.meta?.ano_referencia ?? 2025))}:</strong> ${esc(stInsuf.descricao)} ocorreu em ${esc(formatPctBr(stInsuf.pct_sobre_avaliadas, 1))} das redações avaliadas.</div>`
+          : "";
+      const refZeroLinterHtml = causasResumo
+        ? `<div class="offer-meta" style="margin-top:0.35rem">Frequências reais de Nota Zero em ${esc(String(stats2025?.meta?.ano_referencia ?? 2025))} (sobre redações avaliadas): ${esc(causasResumo)}.</div>`
+        : "";
       linterHtml = `
           <div class="sheet" style="margin:0.85rem 0;padding:0.85rem;border:1px solid var(--border-hairline)">
             <div class="offer-top">
@@ -147,8 +229,93 @@ export async function runRedacao(app) {
               ${lt.total_palavras} palavras · ${lt.total_caracteres} caracteres · Conectivos C4 interparágrafos: <strong>${lt.paragrafos_com_operador_c4}</strong>${lt.operadores_c4_encontrados.length ? ` (${esc(lt.operadores_c4_encontrados.join(", "))})` : ""}
             </div>
             ${renderAlerts(lt.alertas_estruturais, "alert-amber")}
+            ${alertaCalibradoHtml}
+            ${refZeroLinterHtml}
             <p class="disclaimer" style="margin-top:0.45rem">${esc(lt.aviso_limite_linter)}</p>
           </div>`;
+    }
+
+    let stats2025Html = "";
+    if (
+      stats2025 &&
+      stats2025.avaliadores &&
+      stats2025.competencias &&
+      (comparativo || notaZeroStats.length > 0)
+    ) {
+      const anoRef = Number(stats2025.meta?.ano_referencia ?? 2025);
+      const av = stats2025.avaliadores;
+      const topDiv = Object.entries(stats2025.competencias)
+        .map(([cod, cs]) => ({ cod, pct: Number(cs?.div_av1_av2_pct ?? 0) }))
+        .sort((a, b) => b.pct - a.pct || (a.cod < b.cod ? -1 : 1))
+        .slice(0, 2);
+      const topDivText = topDiv
+        .map((item) => `${item.cod} (${formatPctBr(item.pct, 2)} dos pares)`)
+        .join(" e ");
+
+      const subjetividadeHtml = `
+        <div class="alert-box alert-blue" style="margin-top:0.65rem">
+          <strong>Índice de subjetividade (|AV1 − AV2| &gt; 80 pts):</strong> no ENEM ${esc(String(anoRef))}, corretores mais divergiram em <strong>${esc(topDivText)}</strong>.
+          Taxas globais sobre redações avaliadas: <strong>AV3 em ${esc(formatPctBr(av.av3_pct, 1))}</strong> e <strong>AV4 em ${esc(formatPctBr(av.av4_pct, 1))}</strong> (AV4 é subconjunto de AV3, não exclusivo).
+        </div>`;
+
+      let comparadorTableHtml = "";
+      if (comparativo) {
+        const faixaAtualLabel = formatFaixaBr(comparativo.faixa_atual);
+        const refLabel = formatFaixaBr(comparativo.proxima_faixa);
+        const notaRefMsg = comparativo.teto_atingido
+          ? `Nota máxima simulada (1.000/1.000) — teto atingido! Comparação exibida apenas como referência da faixa ${esc(refLabel)}.`
+          : comparativo.faixa_atual === "800+"
+            ? `Na faixa ${esc(faixaAtualLabel)}, não há faixa superior: a referência é a média empírica da própria faixa ${esc(refLabel)}.`
+            : `Sua nota (${esc(String(comparativo.nota_total))}) está na faixa ${esc(faixaAtualLabel)}; comparação frente à média nacional da próxima faixa (${esc(refLabel)}).`;
+
+        const principalCod = comparativo.teto_atingido ? null : comparativo.gargalo_principal?.codigo ?? null;
+        const gargaloRows = comparativo.competencias
+          .map((item) => {
+            const isPrincipal = principalCod !== null && item.codigo === principalCod;
+            const gapClass = item.gap_vs_referencia < 0 ? "badge-amber" : "badge-green";
+            return `<tr>
+              <th scope="row">${esc(item.codigo)}${isPrincipal ? ` <span class="badge badge-amber">Gargalo principal</span>` : ""}</th>
+              <td class="num">${esc(String(item.nota_simulada))}</td>
+              <td class="num">${esc(formatNumBr(item.media_referencia, 2))}</td>
+              <td class="num"><span class="badge ${gapClass}">${esc(formatGapBr(item.gap_vs_referencia))}</span></td>
+              <td class="num">${esc(formatNumBr(item.media_nacional, 2))}</td>
+              <td class="num">${esc(formatPctBr(item.div_av1_av2_pct, 2))}</td>
+            </tr>`;
+          })
+          .join("");
+
+        comparadorTableHtml = `
+          <div class="offer-meta" style="margin:0.35rem 0 0.55rem">${notaRefMsg}</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <caption class="sr-only">Comparativo das notas simuladas C1 a C5 frente à média nacional da faixa de referência no ENEM ${esc(String(anoRef))}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Competência</th>
+                  <th scope="col" class="num">Sua nota</th>
+                  <th scope="col" class="num">Média ref. (${esc(refLabel)})</th>
+                  <th scope="col" class="num">Diferença</th>
+                  <th scope="col" class="num">Média nacional</th>
+                  <th scope="col" class="num">Div. |AV1 − AV2| &gt; 80</th>
+                </tr>
+              </thead>
+              <tbody>${gargaloRows}</tbody>
+            </table>
+          </div>`;
+      } else if (res.nota_zero_ativada) {
+        comparadorTableHtml = `<div class="offer-meta" style="margin:0.35rem 0">Com Nota Zero ativada, elimine primeiro as causas eliminatórias antes de comparar gargalos de competência.</div>`;
+      }
+
+      stats2025Html = `
+        <section class="sheet" style="margin:0.85rem 0;padding:0.85rem;border:1px solid var(--border-hairline)"${cardSummary ? ` data-redacao-card-summary="${esc(cardSummary)}"` : ""}>
+          <div class="offer-top">
+            <h3 style="margin:0;font-size:1rem">Referência Nacional ENEM ${esc(String(anoRef))} · Gargalo por Faixa</h3>
+            ${cardSummary ? `<span class="badge badge-blue">${esc(cardSummary)}</span>` : ""}
+          </div>
+          ${comparadorTableHtml}
+          ${subjetividadeHtml}
+          ${causasResumo ? `<div class="offer-meta" style="margin-top:0.5rem"><strong>Principais causas de Nota Zero em ${esc(String(anoRef))} (sobre redações avaliadas):</strong> ${esc(causasResumo)}.</div>` : ""}
+        </section>`;
     }
 
     const prioHtml = res.prioridades_estudo
@@ -163,13 +330,14 @@ export async function runRedacao(app) {
           <span class="badge badge-blue">C5: ${res.c5_elementos_presentes}/5 (${res.c5_pontuacao} pts)</span>
           <span class="badge badge-blue">Peso SISU: ${res.peso_redacao_percentual.toFixed(2)}%</span>
         </div>
-        ${res.nota_zero_ativada ? `<div class="alert-box alert-red"><strong>Motivos Nota Zero INEP:</strong> ${esc(res.motivos_nota_zero.join(" | "))}</div>` : ""}
+        ${res.nota_zero_ativada ? `<div class="alert-box alert-red"><strong>Motivos Nota Zero INEP:</strong> ${esc(res.motivos_nota_zero.join(" | "))}${causasResumo ? `<br /><span style="font-size:0.84rem">Frequências reais entre redações avaliadas em ${esc(String(stats2025?.meta?.ano_referencia ?? 2025))}: ${esc(causasResumo)}.</span>` : ""}</div>` : ""}
         <div class="kpi-strip">
           <div class="kpi-box"><div class="kpi-label">Nota Simulada</div><div class="kpi-val">${res.nota_total}/1000</div></div>
           <div class="kpi-box"><div class="kpi-label">C5 (5 elementos)</div><div class="kpi-val">${res.c5_elementos_presentes}/5 (${res.c5_pontuacao})</div></div>
           <div class="kpi-box"><div class="kpi-label">Ganho até Meta</div><div class="kpi-val">+${res.impacto_sisu_meta_pontos.toFixed(2)} pts SISU</div></div>
           <div class="kpi-box"><div class="kpi-label">+1 nível / +40 pts</div><div class="kpi-val">+${res.impacto_por_elemento_c5_pontos.toFixed(2)} pts SISU</div></div>
         </div>
+        ${stats2025Html}
         ${linterHtml}
         <h3 style="margin:0.85rem 0 0.45rem;font-size:1rem">Detalhamento das 5 Competências INEP</h3>
         <div class="offer-list">${compCards}</div>

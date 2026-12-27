@@ -61,6 +61,41 @@ const ESTUDANTE_PALETTE = Object.freeze({
 });
 
 /**
+ * @typedef {object} RedacaoGargaloCardInput
+ * @property {number} [ano_referencia]
+ * @property {string} [proxima_faixa]
+ * @property {boolean} [teto_atingido]
+ * @property {{ codigo?: string, gap_vs_referencia?: number } | null} [gargalo_principal]
+ */
+
+const VALID_REDACAO_CODIGOS = new Set(["C1", "C2", "C3", "C4", "C5"]);
+const VALID_REDACAO_FAIXAS = new Set(["<500", "500-600", "600-700", "700-800", "800+"]);
+
+/**
+ * Formata uma linha curta Zero-PII (sem texto do rascunho) para o Cartão PNG de Redação.
+ * @param {RedacaoGargaloCardInput | null | undefined} comparativo
+ * @returns {string}
+ */
+export function formatRedacaoGargaloCardLine(comparativo) {
+  if (!comparativo || typeof comparativo !== "object") return "";
+  const anoRaw = Number(comparativo.ano_referencia);
+  const ano = Number.isInteger(anoRaw) && anoRaw >= 2009 ? anoRaw : 2025;
+  if (comparativo.teto_atingido) {
+    return `ENEM ${ano}: teto atingido (1000/1000)`;
+  }
+  const principal = comparativo.gargalo_principal;
+  if (!principal || typeof principal !== "object") return "";
+  const gap = Number(principal.gap_vs_referencia);
+  if (Number.isFinite(gap) && gap >= 0) {
+    const rawFaixa = String(comparativo.proxima_faixa || "");
+    const faixa = VALID_REDACAO_FAIXAS.has(rawFaixa) ? rawFaixa.replace("-", "–") : "";
+    return faixa ? `Acima da média ${faixa}` : `Acima da média ENEM ${ano}`;
+  }
+  const codigo = String(principal.codigo || "").trim().toUpperCase();
+  return VALID_REDACAO_CODIGOS.has(codigo) ? `Gargalo ENEM ${ano}: ${codigo}` : "";
+}
+
+/**
  * @param {EstudanteShareCardInput} [options]
  * @returns {EstudanteSafeCardResult}
  */
