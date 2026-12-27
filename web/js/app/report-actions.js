@@ -261,6 +261,12 @@ const REDE_SHORT = {
   municipal: "Municipal",
 };
 
+const REDACAO_CARD_SUMMARY_RE =
+  /^(?:Gargalo ENEM \d{4}: C[1-5]|ENEM \d{4}: teto atingido \(1000\/1000\)|(?:Acima da|Na) média (?:<500|500–600|600–700|700–800|800\+|ENEM \d{4}))$/;
+const REDACAO_NOTA_RE = /^\d{1,4}\/1000$/;
+const REDACAO_C5_RE = /^[0-5]\/5 \(\d{1,3}\)$/;
+const REDACAO_GANHO_RE = /^\+\d{1,4}\.\d{2} pts SISU$/;
+
 export function buildEstudanteCardData(
   slug,
   resultEl,
@@ -410,14 +416,14 @@ export function buildEstudanteCardData(
     const notaSim = kpis.get("nota simulada")?.value || "";
     const c5Val = kpis.get("c5 (5 elementos)")?.value || "";
     const ganhoMeta = kpis.get("ganho até meta")?.value || "";
-    if (notaSim) highlights.push(capText(`Nota simulada: ${notaSim}`, 96));
-    if (c5Val) highlights.push(capText(`C5 (5 elementos): ${c5Val}`, 96));
-    if (ganhoMeta) highlights.push(capText(`Ganho até meta: ${ganhoMeta}`, 96));
+    if (REDACAO_NOTA_RE.test(notaSim)) highlights.push(`Nota simulada: ${notaSim}`);
+    if (REDACAO_C5_RE.test(c5Val)) highlights.push(`C5 (5 elementos): ${c5Val}`);
+    if (REDACAO_GANHO_RE.test(ganhoMeta)) highlights.push(`Ganho até meta: ${ganhoMeta}`);
     const cardSummary = normLine(
       resultEl?.querySelector?.("[data-redacao-card-summary]")?.getAttribute?.("data-redacao-card-summary") || "",
     );
-    if (cardSummary && highlights.length < 4) {
-      highlights.push(capText(cardSummary, 96));
+    if (REDACAO_CARD_SUMMARY_RE.test(cardSummary) && highlights.length < 4) {
+      highlights.push(cardSummary);
     }
     legalBasis = "Grade Específica INEP · Edital MEC/SESu nº 98/2026";
   }

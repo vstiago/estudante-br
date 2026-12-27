@@ -78,20 +78,24 @@ const VALID_REDACAO_FAIXAS = new Set(["<500", "500-600", "600-700", "700-800", "
  */
 export function formatRedacaoGargaloCardLine(comparativo) {
   if (!comparativo || typeof comparativo !== "object") return "";
-  const anoRaw = Number(comparativo.ano_referencia);
-  const ano = Number.isInteger(anoRaw) && anoRaw >= 2009 ? anoRaw : 2025;
-  if (comparativo.teto_atingido) {
+  const anoRaw = comparativo.ano_referencia;
+  const ano =
+    typeof anoRaw === "number" && Number.isInteger(anoRaw) && anoRaw >= 2009 ? anoRaw : 2025;
+  if (comparativo.teto_atingido === true) {
     return `ENEM ${ano}: teto atingido (1000/1000)`;
   }
   const principal = comparativo.gargalo_principal;
   if (!principal || typeof principal !== "object") return "";
-  const gap = Number(principal.gap_vs_referencia);
-  if (Number.isFinite(gap) && gap >= 0) {
-    const rawFaixa = String(comparativo.proxima_faixa || "");
+  const gap = principal.gap_vs_referencia;
+  if (typeof gap !== "number" || !Number.isFinite(gap)) return "";
+  if (gap >= 0) {
+    const rawFaixa = typeof comparativo.proxima_faixa === "string" ? comparativo.proxima_faixa : "";
     const faixa = VALID_REDACAO_FAIXAS.has(rawFaixa) ? rawFaixa.replace("-", "–") : "";
-    return faixa ? `Acima da média ${faixa}` : `Acima da média ENEM ${ano}`;
+    const prefix = gap === 0 ? "Na média" : "Acima da média";
+    return faixa ? `${prefix} ${faixa}` : `${prefix} ENEM ${ano}`;
   }
-  const codigo = String(principal.codigo || "").trim().toUpperCase();
+  const codigo =
+    typeof principal.codigo === "string" ? principal.codigo.trim().toUpperCase() : "";
   return VALID_REDACAO_CODIGOS.has(codigo) ? `Gargalo ENEM ${ano}: ${codigo}` : "";
 }
 
