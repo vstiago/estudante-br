@@ -3,16 +3,27 @@
 from __future__ import annotations
 
 import re
+import tomllib
 import unicodedata
+from collections.abc import Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Literal
+from functools import lru_cache
+from importlib import resources
+from pathlib import Path
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from estudante_br.core.citations import ActionStep, LegalCitation
 from estudante_br.core.zero_pii import StrictZeroPIIModel
 
+CompetenciaCodigo = Literal["C1", "C2", "C3", "C4", "C5"]
 CompetenciaNivel = Literal[0, 40, 80, 120, 160, 200]
+
+REDACAO_COMPETENCIAS_ORDEM: tuple[CompetenciaCodigo, ...] = ("C1", "C2", "C3", "C4", "C5")
+FAIXAS_REDACAO_ORDEM: tuple[str, ...] = ("<500", "500-600", "600-700", "700-800", "800+")
+REDACAO_STATS_FILENAME = "redacao_2025_estatisticas.toml"
+REDACAO_MAX_TOML_BYTES = 15_360
 
 AVISO_LEGAL_REDACAO = (
     "Autoavaliação determinística Zero-AI e Zero-PII baseada na Grade Específica da Redação "
@@ -597,14 +608,426 @@ def avaliar_rubrica_redacao_enem(entrada: RedacaoEnemInput) -> RedacaoEnemResult
     )
 
 
+class _StrictFrozenZeroPIIModel(StrictZeroPIIModel):
+    """Base Zero-PII imutável e estrita para estatísticas agregadas de Redação."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        frozen=True,
+        str_strip_whitespace=True,
+        validate_default=True,
+    )
+
+
+def _is_strict_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _round_dec2_float(value: Decimal) -> float:
+    return float(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def _round_dec4_float(value: Decimal) -> float:
+    return float(value.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
+
+
+class RedacaoMeta2025(_StrictFrozenZeroPIIModel):
+    """Metadados agregados e garantia Zero-PII da tabela de Redação ENEM."""
+
+    schema_version: str
+    min_group_n: int = Field(ge=10)
+    ano_referencia: int = Field(ge=2009)
+    total_registros: int = Field(ge=10)
+    redacoes_validas_n: int = Field(ge=0)
+    media_geral: float = Field(ge=0.0, le=1000.0)
+    nota_zero_pii: str
+
+
+class RedacaoAvaliadoresStats(_StrictFrozenZeroPIIModel):
+    """Estatísticas de discrepância e acionamento de avaliadores (AV1-AV4)."""
+
+    disponivel: bool
+    avaliadas_n: int = Field(ge=0)
+    av3_n: int = Field(ge=0)
+    av4_n: int = Field(ge=0)
+    div_total_gt_100_n: int = Field(ge=0)
+    div_status_n: int = Field(ge=0)
+    av3_pct: float = Field(ge=0.0, le=100.0)
+    av4_pct: float = Field(ge=0.0, le=100.0)
+    div_total_gt_100_pct: float = Field(ge=0.0, le=100.0)
+    div_status_pct: float = Field(ge=0.0, le=100.0)
+    media_av1: float = Field(ge=0.0, le=1000.0)
+    media_av2: float = Field(ge=0.0, le=1000.0)
+    media_av3: float = Field(ge=0.0, le=1000.0)
+    media_av4: float = Field(ge=0.0, le=1000.0)
+
+
+class RedacaoStatusStats(_StrictFrozenZeroPIIModel):
+    """Contagem e percentual agregado de um status da Redação ENEM."""
+
+    descricao: str
+    n: int = Field(ge=0)
+    pct: float = Field(ge=0.0, le=100.0)
+
+
+class RedacaoCompetenciaStats(_StrictFrozenZeroPIIModel):
+    """Estatísticas agregadas por competência (C1-C5) e divergência AV1-AV2."""
+
+    media: float = Field(ge=0.0, le=200.0)
+    pct_200: float = Field(ge=0.0, le=100.0)
+    pct_0: float = Field(ge=0.0, le=100.0)
+    div_av1_av2_n: int = Field(ge=0)
+    div_av1_av2_pct: float = Field(ge=0.0, le=100.0)
+    div_av1_av2_pairs_n: int = Field(ge=0)
+    distribuicao_0_200: list[int] = Field(min_length=11, max_length=11)
+
+    @field_validator("distribuicao_0_200", mode="before")
+    @classmethod
+    def _validate_dist_strict_ints(cls, value: Any) -> Any:
+        if not isinstance(value, list):
+            raise ValueError("distribuicao_0_200 deve ser uma lista de 11 inteiros.")
+        for idx, item in enumerate(value):
+            if not _is_strict_int(item) or item < 0:
+                raise ValueError(
+                    f"distribuicao_0_200[{idx}] deve ser inteiro não negativo: {item!r}."
+                )
+        return value
+
+
+class RedacaoGargaloFaixa(_StrictFrozenZeroPIIModel):
+    """Médias nacionais de C1-C5 e gargalo empírico por faixa de nota total."""
+
+    faixa: str
+    n: int = Field(ge=10)
+    gargalo: CompetenciaCodigo
+    media_c1: float = Field(ge=0.0, le=200.0)
+    media_c2: float = Field(ge=0.0, le=200.0)
+    media_c3: float = Field(ge=0.0, le=200.0)
+    media_c4: float = Field(ge=0.0, le=200.0)
+    media_c5: float = Field(ge=0.0, le=200.0)
+
+    def media_competencia(self, codigo: CompetenciaCodigo) -> float:
+        """Retorna a média empírica da competência informada nesta faixa."""
+        if codigo == "C1":
+            return self.media_c1
+        if codigo == "C2":
+            return self.media_c2
+        if codigo == "C3":
+            return self.media_c3
+        if codigo == "C4":
+            return self.media_c4
+        return self.media_c5
+
+
+class RedacaoEstatisticas2025(_StrictFrozenZeroPIIModel):
+    """Schema completo de ``src/estudante_br/data/redacao_2025_estatisticas.toml``."""
+
+    meta: RedacaoMeta2025
+    avaliadores: RedacaoAvaliadoresStats
+    status: dict[str, RedacaoStatusStats]
+    competencias: dict[CompetenciaCodigo, RedacaoCompetenciaStats]
+    gargalos_por_faixa: list[RedacaoGargaloFaixa] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_k_anonymity_and_coverage(self) -> RedacaoEstatisticas2025:
+        min_n = self.meta.min_group_n
+        if self.meta.redacoes_validas_n != 0 and self.meta.redacoes_validas_n < min_n:
+            raise ValueError(
+                f"Violação k-anonymity em meta.redacoes_validas_n: {self.meta.redacoes_validas_n}."
+            )
+        for av_field in ("avaliadas_n", "av3_n", "av4_n", "div_total_gt_100_n", "div_status_n"):
+            val = int(getattr(self.avaliadores, av_field))
+            if val != 0 and val < min_n:
+                raise ValueError(f"Violação k-anonymity em avaliadores.{av_field}: n={val}.")
+        for code, st in self.status.items():
+            if st.n != 0 and st.n < min_n:
+                raise ValueError(f"Violação k-anonymity em status.{code}: n={st.n}.")
+        expected_comps = set(REDACAO_COMPETENCIAS_ORDEM)
+        if set(self.competencias.keys()) != expected_comps:
+            raise ValueError(
+                f"competencias deve conter exatamente {sorted(expected_comps)}, "
+                f"recebeu {sorted(self.competencias.keys())}."
+            )
+        for comp_code, cs in self.competencias.items():
+            if cs.div_av1_av2_n != 0 and cs.div_av1_av2_n < min_n:
+                raise ValueError(
+                    f"Violação k-anonymity em competencias.{comp_code}.div_av1_av2_n: "
+                    f"n={cs.div_av1_av2_n}."
+                )
+            if cs.div_av1_av2_pairs_n != 0 and cs.div_av1_av2_pairs_n < min_n:
+                raise ValueError(
+                    f"Violação k-anonymity em competencias.{comp_code}.div_av1_av2_pairs_n: "
+                    f"n={cs.div_av1_av2_pairs_n}."
+                )
+            for b_idx, b_count in enumerate(cs.distribuicao_0_200):
+                if b_count != 0 and b_count < min_n:
+                    raise ValueError(
+                        f"Violação k-anonymity em competencias.{comp_code}"
+                        f".distribuicao_0_200[{b_idx}]: n={b_count}."
+                    )
+        for g in self.gargalos_por_faixa:
+            if g.n < min_n:
+                raise ValueError(f"Violação k-anonymity em gargalos_por_faixa[{g.faixa}]: n={g.n}.")
+        return self
+
+
+class GapCompetenciaRedacao(_StrictFrozenZeroPIIModel):
+    """Gap de uma competência frente à média nacional da faixa de referência."""
+
+    codigo: CompetenciaCodigo
+    nota_simulada: int = Field(ge=0, le=200)
+    media_referencia: float = Field(ge=0.0, le=200.0)
+    gap_vs_referencia: float
+    media_nacional: float = Field(ge=0.0, le=200.0)
+    div_av1_av2_pct: float = Field(ge=0.0, le=100.0)
+    pct_200_nacional: float = Field(ge=0.0, le=100.0)
+    pct_0_nacional: float = Field(ge=0.0, le=100.0)
+
+
+class ComparativoGargaloRedacao(_StrictFrozenZeroPIIModel):
+    """Comparativo determinístico de gargalos C1-C5 contra a próxima faixa do ENEM 2025."""
+
+    ano_referencia: int
+    nota_total: int = Field(ge=0, le=1000)
+    faixa_atual: str
+    proxima_faixa: str
+    teto_atingido: bool
+    gargalo_principal: GapCompetenciaRedacao | None
+    gargalo_empirico_faixa_atual: CompetenciaCodigo
+    competencias: list[GapCompetenciaRedacao]
+    ranking_gargalos: list[GapCompetenciaRedacao]
+
+
+class RedacaoStatusNotaZero(_StrictFrozenZeroPIIModel):
+    """Causa real de Nota Zero (ou status agregado) ordenada por frequência."""
+
+    codigo: str
+    descricao: str
+    n: int = Field(ge=0)
+    pct: float = Field(ge=0.0, le=100.0)
+    pct_sobre_avaliadas: float | None = Field(default=None, ge=0.0, le=100.0)
+
+
+def _parse_redacao_toml_bytes(raw_bytes: bytes, source_label: str) -> RedacaoEstatisticas2025:
+    if len(raw_bytes) > REDACAO_MAX_TOML_BYTES:
+        raise ValueError(
+            f"Tabela {source_label} excede o limite de {REDACAO_MAX_TOML_BYTES} bytes: "
+            f"{len(raw_bytes)} bytes."
+        )
+    parsed = tomllib.loads(raw_bytes.decode("utf-8"))
+    if not isinstance(parsed, dict):
+        raise ValueError(f"Tabela {source_label} inválida: esperado objeto TOML.")
+    return RedacaoEstatisticas2025.model_validate(parsed)
+
+
+@lru_cache(maxsize=1)
+def _load_redacao_2025_cached() -> RedacaoEstatisticas2025:
+    resource = resources.files("estudante_br.data").joinpath(REDACAO_STATS_FILENAME)
+    return _parse_redacao_toml_bytes(resource.read_bytes(), REDACAO_STATS_FILENAME)
+
+
+def load_redacao_2025_estatisticas(
+    path: Path | str | None = None,
+) -> RedacaoEstatisticas2025:
+    """Carrega e valida ``redacao_2025_estatisticas.toml`` (empacotado ou caminho explícito)."""
+    if path is None:
+        return _load_redacao_2025_cached()
+    target = Path(path)
+    return _parse_redacao_toml_bytes(target.read_bytes(), target.name)
+
+
+def _normalizar_nota_competencia(valor: Any, codigo: str) -> int:
+    if not _is_strict_int(valor):
+        raise ValueError(
+            f"Nota inválida para {codigo}: esperado inteiro múltiplo de 40 em [0, 200], "
+            f"recebeu {valor!r}."
+        )
+    if valor < 0 or valor > 200 or (valor % 40) != 0:
+        raise ValueError(
+            f"Nota fora do domínio INEP para {codigo}: {valor}. "
+            "Valores permitidos: 0, 40, 80, 120, 160 ou 200."
+        )
+    return int(valor)
+
+
+def _normalizar_competencias_input(
+    competencias: Mapping[str, int] | Sequence[int],
+) -> dict[CompetenciaCodigo, int]:
+    expected_set = set(REDACAO_COMPETENCIAS_ORDEM)
+    if isinstance(competencias, Mapping):
+        normalized: dict[CompetenciaCodigo, int] = {}
+        for raw_key, raw_val in competencias.items():
+            if not isinstance(raw_key, str):
+                raise ValueError(f"Chave de competência inválida: {raw_key!r}.")
+            key = raw_key.strip().upper()
+            if key not in expected_set:
+                raise ValueError(
+                    f"Chave de competência desconhecida: {raw_key!r}. "
+                    f"Esperado: {list(REDACAO_COMPETENCIAS_ORDEM)}."
+                )
+            if key in normalized:
+                raise ValueError(f"Chave de competência duplicada após normalização: {key!r}.")
+            normalized[key] = _normalizar_nota_competencia(raw_val, key)
+        missing = [c for c in REDACAO_COMPETENCIAS_ORDEM if c not in normalized]
+        if missing:
+            raise ValueError(f"Competências ausentes: {missing}.")
+        return normalized
+
+    if isinstance(competencias, (str, bytes, bytearray)):
+        raise ValueError("competencias deve ser Mapping {'C1'..'C5': int} ou Sequence de 5 ints.")
+    if not isinstance(competencias, Sequence):
+        raise ValueError("competencias deve ser Mapping {'C1'..'C5': int} ou Sequence de 5 ints.")
+    if len(competencias) != 5:
+        raise ValueError(
+            f"competencias em sequência deve ter exatamente 5 notas (C1-C5), "
+            f"recebeu {len(competencias)}."
+        )
+    return {
+        cod: _normalizar_nota_competencia(val, cod)
+        for cod, val in zip(REDACAO_COMPETENCIAS_ORDEM, competencias, strict=True)
+    }
+
+
+def _classificar_faixa_redacao(nota_total: int) -> str:
+    if nota_total < 500:
+        return "<500"
+    if nota_total < 600:
+        return "500-600"
+    if nota_total < 700:
+        return "600-700"
+    if nota_total < 800:
+        return "700-800"
+    return "800+"
+
+
+def comparar_gargalos_redacao(
+    competencias: Mapping[str, int] | Sequence[int],
+    *,
+    stats: RedacaoEstatisticas2025 | None = None,
+) -> ComparativoGargaloRedacao:
+    """Compara notas C1-C5 frente à média nacional da próxima faixa e ranqueia gargalos."""
+    scores = _normalizar_competencias_input(competencias)
+    data = stats if stats is not None else load_redacao_2025_estatisticas()
+    faixas_map = {item.faixa: item for item in data.gargalos_por_faixa}
+
+    nota_total = sum(scores.values())
+    faixa_atual = _classificar_faixa_redacao(nota_total)
+    idx_atual = FAIXAS_REDACAO_ORDEM.index(faixa_atual)
+    proxima_faixa = (
+        FAIXAS_REDACAO_ORDEM[idx_atual + 1]
+        if idx_atual + 1 < len(FAIXAS_REDACAO_ORDEM)
+        else faixa_atual
+    )
+    teto_atingido = nota_total == 1000
+
+    if faixa_atual not in faixas_map:
+        raise ValueError(f"Faixa atual '{faixa_atual}' ausente em gargalos_por_faixa.")
+    if proxima_faixa not in faixas_map:
+        raise ValueError(f"Próxima faixa '{proxima_faixa}' ausente em gargalos_por_faixa.")
+
+    row_atual = faixas_map[faixa_atual]
+    row_ref = faixas_map[proxima_faixa]
+
+    gaps: list[GapCompetenciaRedacao] = []
+    for cod in REDACAO_COMPETENCIAS_ORDEM:
+        nota = scores[cod]
+        media_ref = row_ref.media_competencia(cod)
+        gap_val = _round_dec2_float(Decimal(nota) - Decimal(str(media_ref)))
+        comp_stats = data.competencias[cod]
+        gaps.append(
+            GapCompetenciaRedacao(
+                codigo=cod,
+                nota_simulada=nota,
+                media_referencia=media_ref,
+                gap_vs_referencia=gap_val,
+                media_nacional=comp_stats.media,
+                div_av1_av2_pct=comp_stats.div_av1_av2_pct,
+                pct_200_nacional=comp_stats.pct_200,
+                pct_0_nacional=comp_stats.pct_0,
+            )
+        )
+
+    order_index = {cod: idx for idx, cod in enumerate(REDACAO_COMPETENCIAS_ORDEM)}
+    ranking = sorted(
+        gaps,
+        key=lambda item: (item.gap_vs_referencia, item.nota_simulada, order_index[item.codigo]),
+    )
+    gargalo_principal = None if teto_atingido else ranking[0]
+
+    return ComparativoGargaloRedacao(
+        ano_referencia=data.meta.ano_referencia,
+        nota_total=nota_total,
+        faixa_atual=faixa_atual,
+        proxima_faixa=proxima_faixa,
+        teto_atingido=teto_atingido,
+        gargalo_principal=gargalo_principal,
+        gargalo_empirico_faixa_atual=row_atual.gargalo,
+        competencias=gaps,
+        ranking_gargalos=ranking,
+    )
+
+
+def obter_estatisticas_nota_zero(
+    *,
+    incluir_sem_problemas: bool = False,
+    incluir_ausente: bool = False,
+    stats: RedacaoEstatisticas2025 | None = None,
+) -> list[RedacaoStatusNotaZero]:
+    """Retorna causas reais de Nota Zero (ENEM 2025) ordenadas por percentual decrescente."""
+    data = stats if stats is not None else load_redacao_2025_estatisticas()
+    avaliadas_n = data.avaliadores.avaliadas_n
+
+    rows: list[RedacaoStatusNotaZero] = []
+    for codigo, st in data.status.items():
+        if codigo == "1" and not incluir_sem_problemas:
+            continue
+        if codigo == "ausente" and not incluir_ausente:
+            continue
+        pct_avaliadas: float | None
+        if codigo == "ausente" or avaliadas_n <= 0:
+            pct_avaliadas = None
+        else:
+            pct_avaliadas = _round_dec4_float(
+                (Decimal(st.n) * Decimal("100")) / Decimal(avaliadas_n)
+            )
+        rows.append(
+            RedacaoStatusNotaZero(
+                codigo=codigo,
+                descricao=st.descricao,
+                n=st.n,
+                pct=st.pct,
+                pct_sobre_avaliadas=pct_avaliadas,
+            )
+        )
+
+    return sorted(rows, key=lambda item: (-item.pct, item.codigo))
+
+
 __all__ = [
     "AVISO_LEGAL_REDACAO",
     "AVISO_LIMITE_LINTER",
+    "FAIXAS_REDACAO_ORDEM",
+    "REDACAO_COMPETENCIAS_ORDEM",
+    "REDACAO_MAX_TOML_BYTES",
+    "REDACAO_STATS_FILENAME",
+    "ComparativoGargaloRedacao",
+    "CompetenciaCodigo",
     "CompetenciaNivel",
     "CompetenciaResumo",
+    "GapCompetenciaRedacao",
     "LinterEstruturalRedacao",
+    "RedacaoAvaliadoresStats",
+    "RedacaoCompetenciaStats",
     "RedacaoEnemInput",
     "RedacaoEnemResult",
+    "RedacaoEstatisticas2025",
+    "RedacaoGargaloFaixa",
+    "RedacaoMeta2025",
+    "RedacaoStatusNotaZero",
+    "RedacaoStatusStats",
     "auditar_estrutura_redacao",
     "avaliar_rubrica_redacao_enem",
+    "comparar_gargalos_redacao",
+    "load_redacao_2025_estatisticas",
+    "obter_estatisticas_nota_zero",
 ]
