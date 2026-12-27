@@ -60,6 +60,8 @@ const ESTUDANTE_PALETTE = Object.freeze({
   accent: "#234FA8",
 });
 
+export { formatRedacaoGargaloCardLine } from "./redacao.js";
+
 /**
  * @param {EstudanteShareCardInput} [options]
  * @returns {EstudanteSafeCardResult}

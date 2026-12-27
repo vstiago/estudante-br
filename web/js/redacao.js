@@ -5,6 +5,9 @@
 
 import { detectPII, parseBigScaled } from "./money.js";
 
+export const REDACAO_COMPETENCIAS_ORDEM = Object.freeze(["C1", "C2", "C3", "C4", "C5"]);
+export const FAIXAS_REDACAO_ORDEM = Object.freeze(["<500", "500-600", "600-700", "700-800", "800+"]);
+
 export const AVISO_LEGAL_REDACAO =
   "Autoavaliação baseada na Grade Específica da Redação do ENEM (INEP) e nas regras do SISU " +
   "(Edital MEC/SESu nº 98/2026). A verificação de estrutura opcional analisa o rascunho " +
@@ -501,4 +504,342 @@ export function avaliarRubricaRedacaoEnem(rawInput = {}) {
     ],
     aviso_legal: AVISO_LEGAL_REDACAO,
   };
+}
+
+function requireStrictNonNegInt(value, label) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new Error(
+      `${label} deve ser inteiro não negativo estrito (recebeu ${String(value)}).`,
+    );
+  }
+  return value === 0 ? 0 : value;
+}
+
+function requireFiniteNumber(value, label) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(
+      `${label} deve ser número finito estrito (recebeu ${String(value)}).`,
+    );
+  }
+  return value === 0 ? 0 : value;
+}
+
+function parseDecimalToExactParts(value) {
+  const numVal = requireFiniteNumber(value, "Valor decimal");
+  const raw = String(numVal).trim();
+  const neg = raw.startsWith("-");
+  const clean = neg || raw.startsWith("+") ? raw.slice(1) : raw;
+  const match = /^(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(clean);
+  if (!match) {
+    throw new Error(`Valor decimal inválido: '${raw}'.`);
+  }
+  const intPart = match[1];
+  const fracPart = match[2] || "";
+  const exp = match[3] ? Number.parseInt(match[3], 10) : 0;
+  let digits = intPart + fracPart;
+  let scale = fracPart.length - exp;
+  if (scale < 0) {
+    digits += "0".repeat(-scale);
+    scale = 0;
+  }
+  let big = BigInt(digits || "0");
+  if (neg && big !== 0n) big = -big;
+  return { num: big, scale };
+}
+
+function roundBigIntDivToDecimals(num, den, decimals) {
+  if (den <= 0n) return 0;
+  const factor = 10n ** BigInt(decimals);
+  const neg = (num < 0n) !== (den < 0n);
+  const absNum = (num < 0n ? -num : num) * factor;
+  const absDen = den < 0n ? -den : den;
+  let q = absNum / absDen;
+  const rem = absNum % absDen;
+  if (rem * 2n >= absDen) q += 1n;
+  const signed = neg ? -q : q;
+  if (signed === 0n) return 0;
+  return Number(signed) / Number(factor);
+}
+
+function roundGap2Decimals(nota, mediaRef) {
+  const a = parseDecimalToExactParts(nota);
+  const b = parseDecimalToExactParts(mediaRef);
+  const maxScale = Math.max(a.scale, b.scale);
+  const scaledA = a.num * 10n ** BigInt(maxScale - a.scale);
+  const scaledB = b.num * 10n ** BigInt(maxScale - b.scale);
+  return roundBigIntDivToDecimals(scaledA - scaledB, 10n ** BigInt(maxScale), 2);
+}
+
+function normalizarNotaCompetencia(valor, codigo) {
+  if (typeof valor !== "number" || !Number.isInteger(valor)) {
+    throw new Error(
+      `Nota inválida para ${codigo}: esperado inteiro múltiplo de 40 em [0, 200], recebeu ${String(valor)}.`,
+    );
+  }
+  const normalized = valor === 0 ? 0 : valor;
+  if (normalized < 0 || normalized > 200 || normalized % 40 !== 0) {
+    throw new Error(
+      `Nota fora do domínio INEP para ${codigo}: ${normalized}. Valores permitidos: 0, 40, 80, 120, 160 ou 200.`,
+    );
+  }
+  return normalized;
+}
+
+function isPlainObject(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  if (
+    value instanceof Map ||
+    value instanceof Set ||
+    value instanceof Date ||
+    value instanceof RegExp ||
+    value instanceof Uint8Array ||
+    value instanceof ArrayBuffer
+  ) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function normalizarCompetenciasInput(competencias) {
+  if (Array.isArray(competencias)) {
+    if (competencias.length !== 5) {
+      throw new Error(
+        `competencias em sequência deve ter exatamente 5 notas (C1-C5), recebeu ${competencias.length}.`,
+      );
+    }
+    const normalized = {};
+    for (let i = 0; i < 5; i += 1) {
+      const cod = REDACAO_COMPETENCIAS_ORDEM[i];
+      normalized[cod] = normalizarNotaCompetencia(competencias[i], cod);
+    }
+    return normalized;
+  }
+
+  if (!isPlainObject(competencias)) {
+    throw new Error(
+      "competencias deve ser objeto {'C1'..'C5': int} ou array de 5 inteiros.",
+    );
+  }
+
+  const normalized = {};
+  for (const [rawKey, rawVal] of Object.entries(competencias)) {
+    const key = String(rawKey).trim().toUpperCase();
+    if (!REDACAO_COMPETENCIAS_ORDEM.includes(key)) {
+      throw new Error(
+        `Chave de competência desconhecida: '${rawKey}'. Esperado: ${REDACAO_COMPETENCIAS_ORDEM.join(", ")}.`,
+      );
+    }
+    if (Object.prototype.hasOwnProperty.call(normalized, key)) {
+      throw new Error(`Chave de competência duplicada após normalização: '${key}'.`);
+    }
+    normalized[key] = normalizarNotaCompetencia(rawVal, key);
+  }
+
+  const missing = REDACAO_COMPETENCIAS_ORDEM.filter(
+    (cod) => !Object.prototype.hasOwnProperty.call(normalized, cod),
+  );
+  if (missing.length > 0) {
+    throw new Error(`Competências ausentes: ${missing.join(", ")}.`);
+  }
+  return normalized;
+}
+
+function classificarFaixaRedacao(notaTotal) {
+  if (notaTotal < 500) return "<500";
+  if (notaTotal < 600) return "500-600";
+  if (notaTotal < 700) return "600-700";
+  if (notaTotal < 800) return "700-800";
+  return "800+";
+}
+
+function mediaCompetenciaFaixa(row, codigo) {
+  if (codigo === "C1") return requireFiniteNumber(row.media_c1, "media_c1");
+  if (codigo === "C2") return requireFiniteNumber(row.media_c2, "media_c2");
+  if (codigo === "C3") return requireFiniteNumber(row.media_c3, "media_c3");
+  if (codigo === "C4") return requireFiniteNumber(row.media_c4, "media_c4");
+  return requireFiniteNumber(row.media_c5, "media_c5");
+}
+
+function requireRedacaoStats(stats) {
+  if (
+    !stats ||
+    typeof stats !== "object" ||
+    !stats.meta ||
+    typeof stats.meta !== "object" ||
+    !stats.avaliadores ||
+    typeof stats.avaliadores !== "object" ||
+    !stats.status ||
+    typeof stats.status !== "object" ||
+    !stats.competencias ||
+    typeof stats.competencias !== "object" ||
+    !Array.isArray(stats.gargalos_por_faixa)
+  ) {
+    throw new Error("Estatísticas agregadas de Redação 2025 ausentes ou inválidas.");
+  }
+  return stats;
+}
+
+/**
+ * Compara notas C1-C5 simuladas frente à média empírica da faixa de referência (ENEM 2025).
+ * Espelho exato de comparar_gargalos_redacao() em src/estudante_br/estudo/redacao.py.
+ */
+export function compararGargalosRedacao(competencias, stats) {
+  const data = requireRedacaoStats(stats);
+  const anoReferencia = requireStrictNonNegInt(data.meta.ano_referencia, "meta.ano_referencia");
+  const scores = normalizarCompetenciasInput(competencias);
+  const faixasMap = new Map();
+  for (const item of data.gargalos_por_faixa) {
+    if (item && typeof item === "object" && typeof item.faixa === "string") {
+      faixasMap.set(item.faixa, item);
+    }
+  }
+
+  const notaTotal = REDACAO_COMPETENCIAS_ORDEM.reduce((acc, cod) => acc + scores[cod], 0);
+  const faixaAtual = classificarFaixaRedacao(notaTotal);
+  const idxAtual = FAIXAS_REDACAO_ORDEM.indexOf(faixaAtual);
+  const proximaFaixa =
+    idxAtual + 1 < FAIXAS_REDACAO_ORDEM.length ? FAIXAS_REDACAO_ORDEM[idxAtual + 1] : faixaAtual;
+  const tetoAtingido = notaTotal === 1000;
+
+  const rowAtual = faixasMap.get(faixaAtual);
+  const rowRef = faixasMap.get(proximaFaixa);
+  if (!rowAtual) {
+    throw new Error(`Faixa atual '${faixaAtual}' ausente em gargalos_por_faixa.`);
+  }
+  if (!rowRef) {
+    throw new Error(`Próxima faixa '${proximaFaixa}' ausente em gargalos_por_faixa.`);
+  }
+
+  const gaps = REDACAO_COMPETENCIAS_ORDEM.map((cod) => {
+    const nota = scores[cod];
+    const mediaRef = mediaCompetenciaFaixa(rowRef, cod);
+    const gapVal = roundGap2Decimals(nota, mediaRef);
+    const compStats = data.competencias[cod];
+    if (!compStats || typeof compStats !== "object") {
+      throw new Error(`Competência '${cod}' ausente ou inválida em estatísticas.`);
+    }
+    return {
+      codigo: cod,
+      nota_simulada: nota,
+      media_referencia: mediaRef,
+      gap_vs_referencia: gapVal,
+      media_nacional: requireFiniteNumber(compStats.media, `competencias.${cod}.media`),
+      div_av1_av2_pct: requireFiniteNumber(
+        compStats.div_av1_av2_pct,
+        `competencias.${cod}.div_av1_av2_pct`,
+      ),
+      pct_200_nacional: requireFiniteNumber(compStats.pct_200, `competencias.${cod}.pct_200`),
+      pct_0_nacional: requireFiniteNumber(compStats.pct_0, `competencias.${cod}.pct_0`),
+    };
+  });
+
+  const orderIndex = Object.fromEntries(REDACAO_COMPETENCIAS_ORDEM.map((cod, idx) => [cod, idx]));
+  const ranking = [...gaps].sort((a, b) => {
+    if (a.gap_vs_referencia !== b.gap_vs_referencia) {
+      return a.gap_vs_referencia - b.gap_vs_referencia;
+    }
+    if (a.nota_simulada !== b.nota_simulada) {
+      return a.nota_simulada - b.nota_simulada;
+    }
+    return orderIndex[a.codigo] - orderIndex[b.codigo];
+  });
+
+  return {
+    ano_referencia: anoReferencia,
+    nota_total: notaTotal,
+    faixa_atual: faixaAtual,
+    proxima_faixa: proximaFaixa,
+    teto_atingido: tetoAtingido,
+    gargalo_principal: tetoAtingido ? null : ranking[0],
+    gargalo_empirico_faixa_atual: rowAtual.gargalo,
+    competencias: gaps,
+    ranking_gargalos: ranking,
+  };
+}
+
+/**
+ * Retorna causas reais de Nota Zero (ENEM 2025) ordenadas por pct decrescente.
+ * Preserva pct sobre meta.total_registros e calcula pct_sobre_avaliadas sobre avaliadores.avaliadas_n.
+ * Espelho exato de obter_estatisticas_nota_zero() em src/estudante_br/estudo/redacao.py.
+ */
+export function obterEstatisticasNotaZero(stats, opts = {}) {
+  const data = requireRedacaoStats(stats);
+  const incluirSemProblemas = Boolean(opts?.incluir_sem_problemas);
+  const incluirAusente = Boolean(opts?.incluir_ausente);
+  const avaliadasN = requireStrictNonNegInt(
+    data.avaliadores.avaliadas_n,
+    "avaliadores.avaliadas_n",
+  );
+
+  const rows = [];
+  for (const [codigo, st] of Object.entries(data.status)) {
+    if (codigo === "1" && !incluirSemProblemas) continue;
+    if (codigo === "ausente" && !incluirAusente) continue;
+    if (!st || typeof st !== "object") {
+      throw new Error(`Entrada de status '${codigo}' inválida.`);
+    }
+    if (typeof st.descricao !== "string") {
+      throw new Error(`status.${codigo}.descricao deve ser string.`);
+    }
+    const nVal = requireStrictNonNegInt(st.n, `status.${codigo}.n`);
+    const pctVal = requireFiniteNumber(st.pct, `status.${codigo}.pct`);
+    let pctAvaliadas = null;
+    if (codigo !== "ausente" && avaliadasN > 0) {
+      pctAvaliadas = roundBigIntDivToDecimals(BigInt(nVal) * 100n, BigInt(avaliadasN), 4);
+    }
+    rows.push({
+      codigo,
+      descricao: st.descricao,
+      n: nVal,
+      pct: pctVal,
+      pct_sobre_avaliadas: pctAvaliadas,
+    });
+  }
+
+  return rows.sort((a, b) => {
+    if (a.pct !== b.pct) return b.pct - a.pct;
+    if (a.codigo < b.codigo) return -1;
+    if (a.codigo > b.codigo) return 1;
+    return 0;
+  });
+}
+
+/**
+ * @typedef {object} RedacaoGargaloCardInput
+ * @property {number} [ano_referencia]
+ * @property {string} [proxima_faixa]
+ * @property {boolean} [teto_atingido]
+ * @property {{ codigo?: string, gap_vs_referencia?: number } | null} [gargalo_principal]
+ */
+
+const VALID_REDACAO_CODIGOS = new Set(REDACAO_COMPETENCIAS_ORDEM);
+const VALID_REDACAO_FAIXAS = new Set(FAIXAS_REDACAO_ORDEM);
+
+/**
+ * Formata uma linha curta Zero-PII (sem texto do rascunho) para o Cartão PNG de Redação.
+ * @param {RedacaoGargaloCardInput | null | undefined} comparativo
+ * @returns {string}
+ */
+export function formatRedacaoGargaloCardLine(comparativo) {
+  if (!comparativo || typeof comparativo !== "object") return "";
+  const anoRaw = comparativo.ano_referencia;
+  const ano =
+    typeof anoRaw === "number" && Number.isInteger(anoRaw) && anoRaw >= 2009 ? anoRaw : 2025;
+  if (comparativo.teto_atingido === true) {
+    return `ENEM ${ano}: teto atingido (1000/1000)`;
+  }
+  const principal = comparativo.gargalo_principal;
+  if (!principal || typeof principal !== "object") return "";
+  const gap = principal.gap_vs_referencia;
+  if (typeof gap !== "number" || !Number.isFinite(gap)) return "";
+  if (gap >= 0) {
+    const rawFaixa = typeof comparativo.proxima_faixa === "string" ? comparativo.proxima_faixa : "";
+    const faixa = VALID_REDACAO_FAIXAS.has(rawFaixa) ? rawFaixa.replace("-", "–") : "";
+    const prefix = gap === 0 ? "Na média" : "Acima da média";
+    return faixa ? `${prefix} ${faixa}` : `${prefix} ENEM ${ano}`;
+  }
+  const codigo =
+    typeof principal.codigo === "string" ? principal.codigo.trim().toUpperCase() : "";
+  return VALID_REDACAO_CODIGOS.has(codigo) ? `Gargalo ENEM ${ano}: ${codigo}` : "";
 }
