@@ -761,6 +761,27 @@ const enemItensData = loadGz("./web/data/enem-itens-2023-2025.json.gz");
 const enemCadernosData = loadGz("./web/data/enem-cadernos-2023-2025.json.gz");
 const enemHabilidadesData = loadGz("./web/data/enem-habilidades.json.gz");
 
+const forbiddenCopyrightKeys = new Set({json.dumps(sorted(FORBIDDEN_COPYRIGHT_KEYS))});
+function assertZeroCopyright(value, path = "$") {{
+  if (value === null || typeof value !== "object") {{
+    return;
+  }}
+  if (Array.isArray(value)) {{
+    for (let i = 0; i < value.length; i += 1) {{
+      assertZeroCopyright(value[i], `${{path}}[${{i}}]`);
+    }}
+    return;
+  }}
+  for (const [key, child] of Object.entries(value)) {{
+    assert.ok(
+      !forbiddenCopyrightKeys.has(key.toLowerCase()),
+      `Chave proibida (Zero-Copyright): ${{path}}.${{key}}`,
+    );
+    assertZeroCopyright(child, `${{path}}.${{key}}`);
+  }}
+}}
+assert.throws(() => assertZeroCopyright({{ nested: {{ texto_base: "x" }} }}));
+
 const calls = {{ curvas: 0, pct: 0, itens: 0, cadernos: 0, hab: 0 }};
 const tools = buildWebMcpTools({{
   paramsData,
@@ -810,6 +831,7 @@ assert.equal(
 );
 assert.ok(tri3pl.resultado.nota_metodologica.includes("não oficial INEP"));
 assert.ok(calls.itens >= 1 && calls.cadernos >= 1);
+assertZeroCopyright(tri3pl.resultado);
 
 const lcNoLang = await byName.get("estimar_tri_3pl_enem").execute({{
   ano: 2025, area: "LC", cor: "AZUL", respostas: "ABCDE".repeat(8) + "AB.D*",
@@ -819,6 +841,7 @@ const lcOk = await byName.get("estimar_tri_3pl_enem").execute({{
   ano: 2025, area: "LC", cor: "AZUL", tp_lingua: "0", respostas: "ABCDE".repeat(8) + "AB.D*",
 }});
 assert.equal(lcOk.ok, true);
+assertZeroCopyright(lcOk.resultado);
 
 const r9 = "ABCDE".repeat(9);
 for (const badPayload of [
@@ -842,6 +865,7 @@ assert.equal(gps.ok, true);
 assert.ok(calls.hab >= 1);
 assert.ok(gps.resultado.nota_metodologica.toLowerCase().includes("autosseleção"));
 assert.equal(gps.resultado.habilidades[0].habilidade, "{py_gps.habilidades[0].habilidade}");
+assertZeroCopyright(gps.resultado);
 const gpsBadAno = await byName.get("diagnosticar_habilidades_enem").execute({{
   area: "MT", nota_atual: 560, nota_alvo: 740, ano: "2025",
 }});
@@ -876,10 +900,12 @@ assert.equal(redDup.ok, false);
 console.log("WEBMCP_ENEM_NODE_OK");
 """
     proc = subprocess.run(
-        ["node", "--input-type=module", "-e", script],
+        ["node", "--input-type=module"],
         cwd=ROOT,
+        input=script,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=True,
     )
     assert "WEBMCP_ENEM_NODE_OK" in proc.stdout
