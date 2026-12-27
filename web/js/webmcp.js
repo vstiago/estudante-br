@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Adaptador WebMCP Zero-PII (`navigator.modelContext`) expondo as 40 ferramentas
  * read-only determinísticas do estudante-br diretamente no navegador.
@@ -71,6 +72,25 @@ import {
   verificarPartiuIf,
 } from "./tecnico.js";
 
+/** @typedef {import("../vendor/ecobr/pii-guard.js").PiiOptions} PiiOptions */
+/** @typedef {import("../vendor/ecobr/webmcp-core.js").WebMcpToolDefinition} WebMcpToolDefinition */
+/** @typedef {import("../vendor/ecobr/webmcp-core.js").WebMcpModelContext} WebMcpModelContext */
+
+/**
+ * @typedef {object} WebMcpToolSpec
+ * @property {string} name
+ * @property {string} description
+ * @property {Record<string, any>} inputSchema
+ * @property {(inp: Record<string, any>) => unknown} run
+ * @property {PiiOptions} [piiOptions]
+ */
+
+/**
+ * @param {unknown} value
+ * @param {Set<object>} [seen]
+ * @param {PiiOptions} [opts]
+ * @returns {string | null}
+ */
 export function containsPiiInInput(value, seen = new Set(), opts = {}) {
   if (typeof value === "string") {
     const hits = detectPII(value);
@@ -81,6 +101,11 @@ export function containsPiiInInput(value, seen = new Set(), opts = {}) {
   return coreContainsPiiInInput(value, seen, opts);
 }
 
+/**
+ * @param {Record<string, any> | null | undefined} paramsData
+ * @param {string | null | undefined} competencia
+ * @returns {Record<string, any>}
+ */
 function resolveParams(paramsData, competencia) {
   const defaultComp = paramsData?.default_competencia || "2026-12";
   const key = competencia && paramsData?.parametros?.[competencia] ? competencia : defaultComp;
@@ -93,6 +118,7 @@ function resolveParams(paramsData, competencia) {
 
 const READ_ONLY_ANNOTATIONS = DEFAULT_READONLY_ANNOTATIONS;
 const DEFAULT_EXTRA_FORBIDDEN_KEYS = ["nu_inscricao", "nu_sequencial"];
+/** @type {PiiOptions} */
 const ENEM_STRICT_PII_OPTIONS = {
   extraForbiddenKeys: ["nu_inscricao", "nu_sequencial", "co_escola"],
   rejectEmptyForbiddenKeys: true,
@@ -101,6 +127,11 @@ const VALID_ENEM_ANOS_SET = new Set([2023, 2024, 2025]);
 const NOTA_METODOLOGICA_TRI_3PL =
   "Estimativa empírica EAP 3PL sobre parâmetros públicos de referência (não oficial INEP); não substitui nem equivale à nota oficial emitida pelo INEP.";
 
+/**
+ * @param {unknown} val
+ * @param {string} [label]
+ * @returns {number}
+ */
 function requireStrictEnemAno(val, label = "ano") {
   if (typeof val !== "number" || !Number.isInteger(val) || !VALID_ENEM_ANOS_SET.has(val)) {
     throw new Error(`${label} inválido: esperado inteiro em [2023, 2024, 2025].`);
@@ -108,6 +139,11 @@ function requireStrictEnemAno(val, label = "ano") {
   return val;
 }
 
+/**
+ * @param {(input: Record<string, any>) => unknown} fn
+ * @param {{ piiOptions?: PiiOptions, inputSchema?: Record<string, any> | null }} [opts]
+ * @returns {(input: Record<string, unknown>, ...rest: unknown[]) => Promise<unknown>}
+ */
 function wrapToolExecute(fn, { piiOptions = {}, inputSchema = null } = {}) {
   const mergedExtra = [
     ...new Set([
@@ -115,6 +151,7 @@ function wrapToolExecute(fn, { piiOptions = {}, inputSchema = null } = {}) {
       ...(piiOptions?.extraForbiddenKeys ? Array.from(piiOptions.extraForbiddenKeys) : []),
     ]),
   ];
+  /** @type {PiiOptions} */
   const mergedPiiOptions = {
     ...piiOptions,
     extraForbiddenKeys: mergedExtra,
@@ -127,12 +164,15 @@ function wrapToolExecute(fn, { piiOptions = {}, inputSchema = null } = {}) {
         safeInput.entrada !== null &&
         typeof safeInput.entrada === "object" &&
         !Array.isArray(safeInput.entrada);
-      const payload = hasEnvelope ? safeInput.entrada : safeInput;
+      const payload = /** @type {Record<string, any>} */ (
+        hasEnvelope ? safeInput.entrada : safeInput
+      );
       return fn(payload);
     },
     { returnEnvelope: true, piiOptions: mergedPiiOptions, throwOnPii: false },
   );
-  return async (input = {}, ctx = {}) => {
+  return async (input = {}, ...rest) => {
+    const ctx = /** @type {{ signal?: AbortSignal } | undefined} */ (rest[0]);
     if (ctx?.signal?.aborted) {
       return { ok: false, error: "Execução cancelada." };
     }
@@ -160,7 +200,9 @@ function wrapToolExecute(fn, { piiOptions = {}, inputSchema = null } = {}) {
           }
         }
       }
-      const payload = hasEnvelope ? safeInput.entrada : safeInput;
+      const payload = /** @type {Record<string, unknown>} */ (
+        hasEnvelope ? safeInput.entrada : safeInput
+      );
       const allowed = new Set(Object.keys(inputSchema.properties || {}));
       for (const key of Object.keys(payload)) {
         if (!allowed.has(key)) {
@@ -175,6 +217,10 @@ function wrapToolExecute(fn, { piiOptions = {}, inputSchema = null } = {}) {
   };
 }
 
+/**
+ * @param {Record<string, any>} runtime
+ * @returns {WebMcpToolDefinition[]}
+ */
 export function buildWebMcpTools(runtime) {
   const getParamsData = () => {
     if (!runtime?.paramsData) {
@@ -183,6 +229,7 @@ export function buildWebMcpTools(runtime) {
     return runtime.paramsData;
   };
 
+  /** @type {WebMcpToolSpec[]} */
   const specs = [
     {
       name: "simular_sisu_multi_enem",
@@ -1161,7 +1208,9 @@ export function buildWebMcpTools(runtime) {
           data: rawData,
         });
         const estrategia = obterEstrategiaProva(rawData);
+        /** @type {Record<string, any> | null} */
         let estrategiaFadiga = null;
+        /** @type {Record<string, any> | null} */
         let comparativoLinguaLc = null;
         if (inp?.incluir_estrategia || anoFiltro !== null) {
           if (anoFiltro !== null) {
@@ -1274,6 +1323,7 @@ export function buildWebMcpTools(runtime) {
           if (typeof inp.competencias !== "object" || Array.isArray(inp.competencias)) {
             throw new Error("competencias inválido: esperado objeto {C1, C2, C3, C4, C5}.");
           }
+          /** @type {Record<string, unknown>} */
           const normComps = {};
           for (const [k, v] of Object.entries(inp.competencias)) {
             if (typeof k !== "string") {
@@ -1293,7 +1343,10 @@ export function buildWebMcpTools(runtime) {
         });
         let faixaSel = null;
         if (inp?.faixa !== undefined && inp?.faixa !== null) {
-          if (typeof inp.faixa !== "string" || !FAIXAS_REDACAO_ORDEM.includes(inp.faixa)) {
+          if (
+            typeof inp.faixa !== "string" ||
+            !/** @type {readonly string[]} */ (FAIXAS_REDACAO_ORDEM).includes(inp.faixa)
+          ) {
             throw new Error(
               `faixa inválida: ${String(inp.faixa)}. Use uma de ${FAIXAS_REDACAO_ORDEM.join(", ")}.`,
             );
@@ -1346,6 +1399,11 @@ export function buildWebMcpTools(runtime) {
   }));
 }
 
+/**
+ * @param {Record<string, any>} runtime
+ * @param {(Navigator & { modelContext?: WebMcpModelContext }) | { modelContext?: WebMcpModelContext } | null} [navObj]
+ * @returns {Promise<{ supported: boolean, count: number }>}
+ */
 export async function registerEstudanteWebMcp(runtime, navObj = null) {
   const mc = getModelContext(navObj);
   if (!mc) {
