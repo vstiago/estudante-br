@@ -197,10 +197,11 @@ def build_manifest(catalog_path: Path, catalog: dict[str, Any]) -> dict[str, Any
 
 
 def write_manifest(manifest_path: Path, manifest: dict[str, Any]) -> None:
-    """Grava manifesto JSON formatado com UTF-8."""
+    """Grava manifesto JSON formatado com UTF-8 e fim de linha LF puro."""
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
 
 

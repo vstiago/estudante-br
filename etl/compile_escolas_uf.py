@@ -9,13 +9,14 @@ import io
 import json
 import math
 import sys
+import warnings
 import zipfile
 from array import array
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 
 from etl.enrich_sisu_emec import download_with_retries
 from etl.schema import assert_zero_pii, compute_sha256, parse_int, write_manifest
@@ -40,6 +41,8 @@ ENEM_ESCOLAS_FORMAT = "col_delta_p50_iqr_v1"
 ENEM_ESCOLAS_AREAS: tuple[str, ...] = ("CN", "CH", "LC", "MT", "RED")
 ENEM_ESCOLAS_ALLOWED_YEARS: tuple[int, ...] = (2024, 2025)
 MIN_ENEM_ESCOLA_N = 10
+MAX_ESCOLA_SHARD_BYTES = 1_048_576
+ESCOLA_SHARD_WARN_RATIO = 0.90
 
 ScoreTriple = tuple[int, int, int]  # (p25, p50, p75)
 EnemSchoolStats = tuple[
@@ -257,8 +260,20 @@ def encode_recursos_mask(row: dict[str, Any], acess_cols: tuple[str, ...]) -> in
     return mask
 
 
+def _is_strict_int(value: Any) -> TypeGuard[int]:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _split_semicolon_line(line: str) -> list[str]:
+    """Divide linha CSV ';' com fast-path sem aspas e fallback via ``csv.reader``."""
+    stripped = line.rstrip("\r\n")
+    if '"' in stripped:
+        return next(csv.reader([stripped], delimiter=";"))
+    return stripped.split(";")
+
+
 def _parse_score_tenths(raw: str) -> int | None:
-    """Converte nota ENEM (0..1000) em décimos inteiros (0..10000) com half-up."""
+    """Converte nota ENEM (0..1000, premissa de 1 casa decimal) em décimos inteiros half-up."""
     text = raw.strip()
     if not text:
         return None
@@ -272,8 +287,8 @@ def _parse_score_tenths(raw: str) -> int | None:
 
 
 def _is_valid_co_escola(raw: str) -> bool:
-    """Valida código INEP de escola (exatamente 8 dígitos ASCII)."""
-    return len(raw) == 8 and raw.isascii() and raw.isdigit()
+    """Valida código INEP de escola (8 dígitos ASCII em 10000000..99999999)."""
+    return len(raw) == 8 and raw[0] != "0" and raw.isascii() and raw.isdigit()
 
 
 def _quantile_int_exact_quarter(sorted_tenths: list[int], q4: int) -> int:
@@ -379,11 +394,11 @@ def compile_enem_escolas_from_csv(
     )
 
     acc: dict[int, tuple[array[int], array[int], array[int], array[int], array[int]]] = {}
-    with csv_path.open("r", encoding="latin-1", buffering=1 << 20) as fh:
+    with csv_path.open("r", encoding="latin-1", newline="", buffering=1 << 20) as fh:
         header_line = fh.readline()
         if not header_line:
             return {}
-        header = [col.strip().upper() for col in header_line.rstrip("\r\n").split(";")]
+        header = [col.strip().upper() for col in _split_semicolon_line(header_line)]
         col_idx: dict[str, int] = {}
         for col in required_cols:
             if col not in header:
@@ -403,17 +418,17 @@ def compile_enem_escolas_from_csv(
         min_len = max(col_idx.values()) + 1
 
         for line in fh:
-            parts = line.rstrip("\r\n").split(";")
+            parts = _split_semicolon_line(line)
             if len(parts) < min_len:
                 continue
             esc_raw = parts[i_esc].strip()
             if not _is_valid_co_escola(esc_raw):
                 continue
             if (
-                parts[i_p_cn] != "1"
-                or parts[i_p_ch] != "1"
-                or parts[i_p_lc] != "1"
-                or parts[i_p_mt] != "1"
+                parts[i_p_cn].strip() != "1"
+                or parts[i_p_ch].strip() != "1"
+                or parts[i_p_lc].strip() != "1"
+                or parts[i_p_mt].strip() != "1"
             ):
                 continue
             n_cn = _parse_score_tenths(parts[i_n_cn])
@@ -512,11 +527,13 @@ def encode_enem_shard_payload(
         prev_co = 0
 
         for co_esc in school_ids:
+            if not _is_strict_int(co_esc) or co_esc < 10_000_000 or co_esc > 99_999_999:
+                raise ValueError(f"Código INEP inválido em {year_key}: {co_esc!r}.")
             stats = year_map[co_esc]
             n = stats[0]
-            if n < min_n:
+            if not _is_strict_int(n) or n < min_n:
                 raise ValueError(
-                    f"Violação k-anonymity para escola {co_esc} ({year_key}): n={n} < {min_n}."
+                    f"Violação k-anonymity para escola {co_esc} ({year_key}): n={n!r} < {min_n}."
                 )
             e_col.append(co_esc if prev_co == 0 else co_esc - prev_co)
             prev_co = co_esc
@@ -543,10 +560,15 @@ def encode_enem_shard_payload(
                     cols[base + 2].append(None)
                 else:
                     p25, p50, p75 = triple
-                    if not (0 <= p25 <= p50 <= p75 <= 1000):
+                    if not (
+                        _is_strict_int(p25)
+                        and _is_strict_int(p50)
+                        and _is_strict_int(p75)
+                        and 0 <= p25 <= p50 <= p75 <= 1000
+                    ):
                         raise ValueError(
                             f"IQR inválido para escola {co_esc} ({year_key}, "
-                            f"{ENEM_ESCOLAS_AREAS[area_idx]}): {(p25, p50, p75)}."
+                            f"{ENEM_ESCOLAS_AREAS[area_idx]}): {(p25, p50, p75)!r}."
                         )
                     cols[base].append(p50)
                     cols[base + 1].append(p50 - p25)
@@ -562,6 +584,7 @@ def encode_enem_shard_payload(
         "format": ENEM_ESCOLAS_FORMAT,
         "min_n": min_n,
         "areas": list(ENEM_ESCOLAS_AREAS),
+        "red_inclui_zeros": True,
         "anos": anos_payload,
     }
     assert_zero_pii(payload, context="enem_shard")
@@ -573,12 +596,28 @@ def decode_enem_shard_payload(enem_obj: Mapping[str, Any]) -> dict[str, dict[int
     if enem_obj.get("format") != ENEM_ESCOLAS_FORMAT:
         raise ValueError(f"Formato ENEM não suportado: {enem_obj.get('format')!r}.")
     areas: list[str] = list(enem_obj.get("areas", ENEM_ESCOLAS_AREAS))
+    expected_cols = len(areas) * 3
     anos = enem_obj.get("anos", {})
     decoded: dict[str, dict[int, dict[str, Any]]] = {}
     for year_key, block in anos.items():
         e_col: list[int] = block["e"]
         n_col: list[int] = block["n"]
         cols: list[list[int | None]] = block["c"]
+        if len(cols) != expected_cols:
+            raise ValueError(
+                f"Quantidade de colunas inválida em {year_key}: {len(cols)} "
+                f"(esperado {expected_cols})."
+            )
+        row_count = len(e_col)
+        if len(n_col) != row_count:
+            raise ValueError(
+                f"Tamanho divergente entre e ({row_count}) e n ({len(n_col)}) em {year_key}."
+            )
+        for c_idx, col in enumerate(cols):
+            if len(col) != row_count:
+                raise ValueError(
+                    f"Coluna {c_idx} com tamanho {len(col)} (esperado {row_count}) em {year_key}."
+                )
         year_out: dict[int, dict[str, Any]] = {}
         co_acc = 0
         for idx, delta in enumerate(e_col):
@@ -591,8 +630,12 @@ def decode_enem_shard_payload(enem_obj: Mapping[str, Any]) -> dict[str, dict[int
                 hi = cols[base + 2][idx]
                 if p50 is None and lo is None and hi is None:
                     rec[area_name] = None
+                elif p50 is None or lo is None or hi is None:
+                    raise ValueError(
+                        f"Tripla parcialmente nula em {year_key}[{idx}].{area_name}: "
+                        f"p50={p50!r}, lo={lo!r}, hi={hi!r}."
+                    )
                 else:
-                    assert p50 is not None and lo is not None and hi is not None
                     rec[area_name] = (p50 - lo, p50, p50 + hi)
             year_out[co_acc] = rec
         decoded[str(year_key)] = year_out
@@ -786,6 +829,18 @@ def write_escolas_shards_and_manifest(
         out_path = output_dir / filename
         raw_json = json.dumps(shard_obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         gz_bytes = gzip.compress(raw_json, compresslevel=9, mtime=0)
+        if len(gz_bytes) >= MAX_ESCOLA_SHARD_BYTES:
+            raise ValueError(
+                f"Shard {filename} excede o teto de 1 MiB ({MAX_ESCOLA_SHARD_BYTES:,} bytes): "
+                f"{len(gz_bytes):,} bytes."
+            )
+        if len(gz_bytes) > int(MAX_ESCOLA_SHARD_BYTES * ESCOLA_SHARD_WARN_RATIO):
+            pct = (len(gz_bytes) / MAX_ESCOLA_SHARD_BYTES) * 100.0
+            warnings.warn(
+                f"Shard {filename} atingiu {pct:.1f}% do teto de 1 MiB "
+                f"({len(gz_bytes):,}/{MAX_ESCOLA_SHARD_BYTES:,} bytes).",
+                stacklevel=2,
+            )
         out_path.write_bytes(gz_bytes)
         entry_meta = dict(manifest_stub["ufs"][uf])
         entry_meta["filename"] = filename
@@ -820,14 +875,24 @@ def enrich_escolas_shards_with_enem(
     if not ufs_meta:
         raise ValueError(f"Manifesto em {manifest_path} não contém entradas de UFs.")
 
+    enrich_root = enrich_dir.resolve()
     shards: dict[str, dict[str, Any]] = {}
     for uf, entry in sorted(ufs_meta.items()):
-        shard_path = enrich_dir / str(entry["filename"])
+        filename = str(entry["filename"])
+        shard_path = (enrich_root / filename).resolve()
+        if not shard_path.is_relative_to(enrich_root):
+            raise ValueError(
+                f"Caminho fora de enrich_dir detectado no manifesto ({uf}): {filename!r}."
+            )
         if not shard_path.exists():
             raise FileNotFoundError(f"Shard base ausente para enriquecimento: {shard_path}")
+        expected_sha = str(entry.get("sha256") or "").strip().lower()
+        if not expected_sha:
+            raise ValueError(
+                f"SHA-256 ausente ou vazio no manifesto base para {uf} ({shard_path.name})."
+            )
         actual_sha = compute_sha256(shard_path)
-        expected_sha = str(entry.get("sha256", ""))
-        if expected_sha and actual_sha != expected_sha:
+        if actual_sha != expected_sha:
             raise ValueError(
                 f"SHA-256 divergente no shard base {uf} ({shard_path.name}): "
                 f"manifesto={expected_sha}, atual={actual_sha}."
@@ -942,7 +1007,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--package-manifest",
         type=Path,
-        default=Path("src/estudante_br/data/catalogs/escolas-manifest.json"),
+        default=None,
+        help=(
+            "Caminho opcional do manifesto do pacote a atualizar "
+            "(default: src/estudante_br/data/catalogs/escolas-manifest.json em build completo; "
+            "nenhum em modo --enrich-dir)."
+        ),
     )
     parser.add_argument(
         "--release-tag",
@@ -992,10 +1062,15 @@ def main(argv: list[str] | None = None) -> int:
             generated_at=args.generated_at,
         )
     else:
+        default_pkg_manifest = (
+            args.package_manifest
+            if args.package_manifest is not None
+            else Path("src/estudante_br/data/catalogs/escolas-manifest.json")
+        )
         manifest = compile_escolas_from_cache(
             cache_dir=args.cache_dir,
             output_dir=args.output_dir,
-            package_manifest_path=args.package_manifest,
+            package_manifest_path=default_pkg_manifest,
             enem_dir=args.enem_dir,
             enem_years=parse_enem_years(args.enem_years),
             release_tag=args.release_tag,
@@ -1023,9 +1098,11 @@ __all__ = [
     "ENEM_ESCOLAS_AREAS",
     "ENEM_ESCOLAS_FORMAT",
     "ESCOLAS_SCHEMA_VERSION",
+    "ESCOLA_SHARD_WARN_RATIO",
     "IDEB_AF_2025_URL",
     "IDEB_AI_2025_URL",
     "IDEB_EM_2025_URL",
+    "MAX_ESCOLA_SHARD_BYTES",
     "MIN_ENEM_ESCOLA_N",
     "EnemSchoolStats",
     "ScoreTriple",
