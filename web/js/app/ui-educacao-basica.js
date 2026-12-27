@@ -595,13 +595,13 @@ export async function runEscolas(app, forceDownload = false) {
 
     const renderEnemEscolaSection = (e) => {
       if (!res.enem_disponivel_no_shard || e.enem_status === "sem_dados_enem_no_shard") {
-        return `<div class="badges-row" style="margin-top:0.4rem"><span class="badge badge-neutral">ENEM 2024\u20132025 não incluído neste shard</span></div>`;
+        return `<div class="badges-row" style="margin-top:0.4rem"><span class="badge badge-neutral">ENEM 2024\u20132025 não incluído neste pacote estadual</span></div>`;
       }
       if (e.enem_status === "sem_ensino_medio") {
         return `<div class="alert-box alert-blue" style="margin-top:0.5rem"><strong>ENEM não aplicável:</strong> esta unidade não oferta Ensino Médio no Censo Escolar ${esc(String(res.ano_censo))}.</div>`;
       }
       if (e.enem_status === "amostra_insuficiente") {
-        return `<div class="alert-box alert-amber" style="margin-top:0.5rem"><strong>Amostra insuficiente no ENEM 2024\u20132025:</strong> esta escola oferta Ensino Médio, mas não atingiu o corte mínimo de <strong>${esc(String(res.enem_min_n))}</strong> estudantes presentes nas 4 provas objetivas (regra k-anonymity).</div>`;
+        return `<div class="alert-box alert-amber" style="margin-top:0.5rem"><strong>Amostra insuficiente no ENEM 2024\u20132025:</strong> esta escola oferta Ensino Médio, mas não atingiu o corte mínimo de <strong>${esc(String(res.enem_min_n))}</strong> estudantes presentes nas 4 provas objetivas (corte mínimo de privacidade).</div>`;
       }
 
       const y24 = e.enem_anos?.["2024"] || null;
@@ -688,7 +688,7 @@ export async function runEscolas(app, forceDownload = false) {
 
       return `
         ${deltaHtml}
-        <div class="table-scroll" style="margin-top:0.5rem">
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Resultados ENEM de ${esc(e.escola)}" style="margin-top:0.5rem">
           <table class="data-table">
             <caption class="sr-only">
               Resultados ENEM por área para ${esc(e.escola)}: mediana, faixa P25 a P75 e tendência 2024 para 2025
@@ -696,8 +696,8 @@ export async function runEscolas(app, forceDownload = false) {
             <thead>
               <tr>
                 <th scope="col">Área ENEM</th>
-                ${y24 ? '<th scope="col" class="num">2024 (P25\u2013P75)</th>' : ""}
-                ${y25 ? '<th scope="col" class="num">2025 (P25\u2013P75)</th>' : ""}
+                ${y24 ? '<th scope="col" class="num">2024 Mediana (P25\u2013P75)</th>' : ""}
+                ${y25 ? '<th scope="col" class="num">2025 Mediana (P25\u2013P75)</th>' : ""}
                 ${tend ? '<th scope="col" class="num">Tend. 2024\u21922025</th>' : ""}
               </tr>
             </thead>
@@ -705,7 +705,7 @@ export async function runEscolas(app, forceDownload = false) {
           </table>
         </div>
         <p style="margin:0.35rem 0 0;font-size:0.78rem;color:var(--ink-muted)">
-          Amostra válida (4 provas objetivas): ${sampleParts.join(" · ")}${esc(redFoot)}
+          Amostra válida (4 provas objetivas): ${sampleParts.join(" · ")}. P25\u2013P75 indica a faixa dos 50% centrais dos participantes.${esc(redFoot)}
         </p>`;
     };
 
@@ -777,8 +777,19 @@ export async function runEscolas(app, forceDownload = false) {
     );
     const totalComEnem = Number(res.total_com_enem ?? 0);
 
+    const extraAlertas = (res.alertas || []).filter(
+      (a) => a !== AVISO_LGPD_ENEM_ESCOLAS && a !== NOTA_METODOLOGICA_RED_ZEROS,
+    );
+
     const enemBannerHtml = res.enem_disponivel_no_shard
-      ? `
+      ? res.total_escolas_filtradas > 0
+        ? `
+        <div class="alert-box alert-blue">
+          <strong>Comparação contextual (não é ranking):</strong> o <em>Delta vs. Pares</em>
+          compara cada escola apenas com unidades da mesma UF, rede e faixa de IDEB EM 2025
+          (mínimo de 5 escolas, incluindo a própria escola). Não constitui ranking nacional
+          nem avaliação punitiva.
+        </div>
         <div class="alert-box alert-blue">
           <strong>Aviso LGPD / Desacoplamento:</strong> ${esc(AVISO_LGPD_ENEM_ESCOLAS)}
         </div>
@@ -787,11 +798,12 @@ export async function runEscolas(app, forceDownload = false) {
             ? `<div class="alert-box alert-amber"><strong>Nota metodológica — Redação (RED):</strong> ${esc(NOTA_METODOLOGICA_RED_ZEROS)}</div>`
             : ""
         }`
+        : ""
       : `
         <div class="alert-box alert-blue">
-          <strong>ENEM por escola ainda não disponível neste snapshot de ${esc(res.uf)}.</strong>
-          Os dados do Censo Escolar e do IDEB continuam completos. Quando o shard estadual incluir
-          os agregados ENEM 2024\u20132025 (n ≥ 10), as medianas, a tendência e o Delta vs. Pares
+          <strong>ENEM por escola ainda não disponível neste arquivo de dados de ${esc(res.uf)}.</strong>
+          Os dados do Censo Escolar e do IDEB continuam completos. Quando o pacote estadual de dados incluir
+          os agregados ENEM 2024\u20132025 (n ≥ ${esc(String(res.enem_min_n))}), as medianas, a tendência e o Delta vs. Pares
           aparecerão automaticamente aqui.
         </div>`;
 
@@ -808,7 +820,7 @@ export async function runEscolas(app, forceDownload = false) {
         }
       </div>
       ${enemBannerHtml}
-      ${renderAlerts(res.alertas, "alert-amber")}
+      ${renderAlerts(extraAlertas, "alert-amber")}
       <div class="offer-list">${cards}</div>
       ${renderCitations(escCitacoes, res.aviso_legal)}
     `;
