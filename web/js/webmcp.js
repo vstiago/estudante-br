@@ -48,10 +48,12 @@ import {
 } from "./enem-percentis.js";
 import {
   AVISO_LEGAL_REDACAO,
+  FAIXAS_REDACAO_ORDEM,
   avaliarRubricaRedacaoEnem,
   compararGargalosRedacao,
   obterEstatisticasNotaZero,
 } from "./redacao.js";
+import { roundHalfUpDigits } from "./tri-3pl.js";
 import {
   NOTA_ZERO_COPYRIGHT_AUTOPSIA,
   executarAutopsiaProva,
@@ -90,27 +92,84 @@ function resolveParams(paramsData, competencia) {
 }
 
 const READ_ONLY_ANNOTATIONS = DEFAULT_READONLY_ANNOTATIONS;
+const DEFAULT_EXTRA_FORBIDDEN_KEYS = ["nu_inscricao", "nu_sequencial"];
+const ENEM_STRICT_PII_OPTIONS = {
+  extraForbiddenKeys: ["nu_inscricao", "nu_sequencial", "co_escola"],
+  rejectEmptyForbiddenKeys: true,
+};
+const VALID_ENEM_ANOS_SET = new Set([2023, 2024, 2025]);
+const NOTA_METODOLOGICA_TRI_3PL =
+  "Estimativa empírica EAP 3PL sobre parâmetros públicos de referência (não oficial INEP); não substitui nem equivale à nota oficial emitida pelo INEP.";
 
-function wrapToolExecute(fn, { piiOptions = {} } = {}) {
+function requireStrictEnemAno(val, label = "ano") {
+  if (typeof val !== "number" || !Number.isInteger(val) || !VALID_ENEM_ANOS_SET.has(val)) {
+    throw new Error(`${label} inválido: esperado inteiro em [2023, 2024, 2025].`);
+  }
+  return val;
+}
+
+function wrapToolExecute(fn, { piiOptions = {}, inputSchema = null } = {}) {
+  const mergedExtra = [
+    ...new Set([
+      ...DEFAULT_EXTRA_FORBIDDEN_KEYS,
+      ...(piiOptions?.extraForbiddenKeys ? Array.from(piiOptions.extraForbiddenKeys) : []),
+    ]),
+  ];
+  const mergedPiiOptions = {
+    ...piiOptions,
+    extraForbiddenKeys: mergedExtra,
+  };
   const safeExec = wrapSafeToolExecute(
     async (input = {}) => {
-      const safeInput = input && typeof input === "object" ? input : {};
-      const payload =
-        safeInput.entrada && typeof safeInput.entrada === "object" ? safeInput.entrada : safeInput;
+      const safeInput = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+      const hasEnvelope =
+        safeInput.entrada !== undefined &&
+        safeInput.entrada !== null &&
+        typeof safeInput.entrada === "object" &&
+        !Array.isArray(safeInput.entrada);
+      const payload = hasEnvelope ? safeInput.entrada : safeInput;
       return fn(payload);
     },
-    { returnEnvelope: true, piiOptions, throwOnPii: false },
+    { returnEnvelope: true, piiOptions: mergedPiiOptions, throwOnPii: false },
   );
   return async (input = {}, ctx = {}) => {
     if (ctx?.signal?.aborted) {
       return { ok: false, error: "Execução cancelada." };
     }
-    const piiReason = containsPiiInInput(input, new Set(), piiOptions);
+    const piiReason = containsPiiInInput(input, new Set(), mergedPiiOptions);
     if (piiReason) {
       return {
         ok: false,
         error: `Política Zero-PII: ${piiReason} Remova dados pessoais e informe apenas números/critérios anônimos.`,
       };
+    }
+    if (inputSchema?.additionalProperties === false) {
+      const safeInput = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+      const hasEnvelope =
+        safeInput.entrada !== undefined &&
+        safeInput.entrada !== null &&
+        typeof safeInput.entrada === "object" &&
+        !Array.isArray(safeInput.entrada);
+      if (hasEnvelope) {
+        for (const outerKey of Object.keys(safeInput)) {
+          if (outerKey !== "entrada") {
+            return {
+              ok: false,
+              error: `Campo não permitido ('${outerKey}') rejeitado pelo schema estrito (additionalProperties: false).`,
+            };
+          }
+        }
+      }
+      const payload = hasEnvelope ? safeInput.entrada : safeInput;
+      const allowed = new Set(Object.keys(inputSchema.properties || {}));
+      for (const key of Object.keys(payload)) {
+        if (!allowed.has(key)) {
+          return {
+            ok: false,
+            error: `Campo não permitido ('${key}') rejeitado pelo schema estrito (additionalProperties: false).`,
+          };
+        }
+      }
     }
     return safeExec(input, ctx);
   };
@@ -942,7 +1001,7 @@ export function buildWebMcpTools(runtime) {
     {
       name: "estimar_tri_3pl_enem",
       description:
-        "Calcula nota TRI EAP 3PL exata (D=1.0) sobre cadernos oficiais do ENEM 2023-2025, coerência pedagógica, custo de incoerência e resumo agregado de distratores/pegadinhas (estritamente Zero-Copyright: zero enunciados ou alternativas textuais).",
+        "Estima nota TRI via EAP 3PL (não oficial INEP, D=1.0) sobre cadernos oficiais do ENEM 2023-2025, coerência pedagógica, custo de incoerência e resumo agregado de distratores/pegadinhas (estritamente Zero-Copyright: zero enunciados ou alternativas textuais).",
       inputSchema: {
         type: "object",
         additionalProperties: false,
@@ -956,8 +1015,9 @@ export function buildWebMcpTools(runtime) {
           respostas: { type: "string", description: "45 marcações A-E, '.' (branco) ou '*' (dupla)." },
         },
       },
+      piiOptions: ENEM_STRICT_PII_OPTIONS,
       run: async (inp) => {
-        const ano = Number(inp?.ano);
+        const ano = requireStrictEnemAno(inp?.ano, "ano");
         const area = String(inp?.area || "").trim().toUpperCase();
         const respostas = inp?.respostas;
         let tpLingua = inp?.tp_lingua ?? null;
@@ -1008,10 +1068,13 @@ export function buildWebMcpTools(runtime) {
           curvas_data: curvasData,
         });
         const errosComDist = aut.erros.filter((e) => e.distrator_principal !== null).length;
-        const custoTop5 = Math.round(aut.top5_erros.reduce((acc, e) => acc + e.delta_se_acertar, 0) * 100) / 100;
+        const custoTop5 = roundHalfUpDigits(
+          aut.top5_erros.reduce((acc, e) => acc + e.delta_se_acertar, 0),
+          2,
+        );
         let perfil = "Padrão sem erros válidos para contraste de dificuldade.";
         if (aut.b_medio_acertos !== null && aut.b_medio_erros !== null) {
-          const diff = Math.round((aut.b_medio_erros - aut.b_medio_acertos) * 100) / 100;
+          const diff = roundHalfUpDigits(aut.b_medio_erros - aut.b_medio_acertos, 2);
           if (diff >= 0.35) perfil = "Padrão altamente coerente (acertos mais fáceis que erros).";
           else if (diff >= 0) perfil = "Padrão coerente com a dificuldade média dos itens.";
           else perfil = "Atenção à incoerência (errou itens mais fáceis que os acertados).";
@@ -1058,6 +1121,7 @@ export function buildWebMcpTools(runtime) {
           },
           top5_erros: aut.top5_erros,
           erros: aut.erros,
+          nota_metodologica: NOTA_METODOLOGICA_TRI_3PL,
           nota_zero_copyright: aut.nota_zero_copyright,
         };
       },
@@ -1079,8 +1143,13 @@ export function buildWebMcpTools(runtime) {
           incluir_estrategia: { type: "boolean" },
         },
       },
+      piiOptions: ENEM_STRICT_PII_OPTIONS,
       run: async (inp) => {
         const area = String(inp?.area || "").trim().toUpperCase();
+        const anoFiltro =
+          inp?.ano !== undefined && inp?.ano !== null
+            ? requireStrictEnemAno(inp.ano, "ano")
+            : null;
         const rawData = runtime.ensureEnemHabilidades
           ? await runtime.ensureEnemHabilidades()
           : runtime.enemHabilidadesData;
@@ -1092,20 +1161,23 @@ export function buildWebMcpTools(runtime) {
           data: rawData,
         });
         const estrategia = obterEstrategiaProva(rawData);
-        const anoFiltro = inp?.ano !== undefined && inp?.ano !== null ? Number(inp.ano) : null;
         let estrategiaFadiga = null;
         let comparativoLinguaLc = null;
         if (inp?.incluir_estrategia || anoFiltro !== null) {
           if (anoFiltro !== null) {
             const yrKey = String(anoFiltro);
-            const yrFad = estrategia.fadiga_por_ano[yrKey] || {};
-            estrategiaFadiga = area in yrFad ? { [yrKey]: yrFad[area] } : {};
-            const yrLing = estrategia.comparativo_lingua_lc[yrKey];
+            const yrFad = Object.hasOwn(estrategia.fadiga_por_ano, yrKey)
+              ? estrategia.fadiga_por_ano[yrKey]
+              : {};
+            estrategiaFadiga = Object.hasOwn(yrFad, area) ? { [yrKey]: yrFad[area] } : {};
+            const yrLing = Object.hasOwn(estrategia.comparativo_lingua_lc, yrKey)
+              ? estrategia.comparativo_lingua_lc[yrKey]
+              : null;
             comparativoLinguaLc = yrLing ? { [yrKey]: yrLing } : {};
           } else {
             estrategiaFadiga = {};
             for (const [yr, areasMap] of Object.entries(estrategia.fadiga_por_ano)) {
-              if (area in areasMap) estrategiaFadiga[yr] = areasMap[area];
+              if (Object.hasOwn(areasMap, area)) estrategiaFadiga[yr] = areasMap[area];
             }
             comparativoLinguaLc = estrategia.comparativo_lingua_lc;
           }
@@ -1135,7 +1207,9 @@ export function buildWebMcpTools(runtime) {
           uf: { type: "string", description: "Sigla opcional de UF (2 letras) ou BR." },
         },
       },
+      piiOptions: ENEM_STRICT_PII_OPTIONS,
       run: async (inp) => {
+        const ano = requireStrictEnemAno(inp?.ano, "ano");
         const data = runtime.ensureEnemPercentis
           ? await runtime.ensureEnemPercentis()
           : runtime.enemPercentisData;
@@ -1144,11 +1218,11 @@ export function buildWebMcpTools(runtime) {
         }
         const ufNorm = inp?.uf ? String(inp.uf).trim().toUpperCase() : "BR";
         const escopo = ufNorm && ufNorm !== "BR" ? ufNorm : "BR";
-        const brasilRes = consultarPercentilEnem(inp?.nota, inp?.prova, Number(inp?.ano), "BR", data);
+        const brasilRes = consultarPercentilEnem(inp?.nota, inp?.prova, ano, "BR", data);
         const ufRes =
           escopo === "BR"
             ? null
-            : consultarPercentilEnem(inp?.nota, inp?.prova, Number(inp?.ano), escopo, data);
+            : consultarPercentilEnem(inp?.nota, inp?.prova, ano, escopo, data);
         const edicaoRes = ufRes || brasilRes;
         const comparativo = compararForcaRelativaMultiEnem(inp?.nota, inp?.prova, escopo, data);
         return {
@@ -1165,34 +1239,67 @@ export function buildWebMcpTools(runtime) {
     {
       name: "estatisticas_redacao_enem",
       description:
-        "Retorna subjetividade de correção AV1-AV4 (|AV1 - AV2| > 80 pts, AV4 subconjunto de AV3), taxas reais de Nota Zero com os 3 denominadores explícitos e, quando C1-C5 são informadas, compara gargalos empíricos frente à faixa de referência.",
+        "Retorna subjetividade de correção AV1-AV4 (|AV1 - AV2| > 80 pts, AV4 subconjunto não exclusivo de AV3), taxas reais de Nota Zero com os 3 denominadores explícitos e, quando C1-C5 são informadas, compara gargalos empíricos frente à faixa de referência.",
       inputSchema: {
         type: "object",
         additionalProperties: false,
         properties: {
           competencias: {
             type: "object",
+            additionalProperties: false,
+            required: ["C1", "C2", "C3", "C4", "C5"],
             description: "Opcional: {C1, C2, C3, C4, C5} em múltiplos de 40 (0 a 200).",
+            properties: {
+              C1: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+              C2: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+              C3: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+              C4: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+              C5: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+            },
           },
           faixa: { type: "string", enum: ["<500", "500-600", "600-700", "700-800", "800+"] },
           incluir_sem_problemas: { type: "boolean" },
           incluir_ausente: { type: "boolean" },
         },
       },
+      piiOptions: ENEM_STRICT_PII_OPTIONS,
       run: (inp) => {
         const pd = getParamsData();
         const stats = pd.redacao_2025_estatisticas;
         if (!stats) {
           throw new Error("Estatísticas da Redação ENEM 2025 ainda não carregadas.");
         }
-        const comparativo = inp?.competencias ? compararGargalosRedacao(inp.competencias, stats) : null;
+        let comparativo = null;
+        if (inp?.competencias !== undefined && inp?.competencias !== null) {
+          if (typeof inp.competencias !== "object" || Array.isArray(inp.competencias)) {
+            throw new Error("competencias inválido: esperado objeto {C1, C2, C3, C4, C5}.");
+          }
+          const normComps = {};
+          for (const [k, v] of Object.entries(inp.competencias)) {
+            if (typeof k !== "string") {
+              throw new Error(`Chave de competência inválida: ${String(k)}.`);
+            }
+            const key = k.trim().toUpperCase();
+            if (Object.hasOwn(normComps, key)) {
+              throw new Error(`Chave de competência duplicada após normalização: '${key}'.`);
+            }
+            normComps[key] = v;
+          }
+          comparativo = compararGargalosRedacao(normComps, stats);
+        }
         const notaZero = obterEstatisticasNotaZero(stats, {
           incluir_sem_problemas: Boolean(inp?.incluir_sem_problemas),
           incluir_ausente: Boolean(inp?.incluir_ausente),
         });
-        const faixaSel = inp?.faixa
-          ? stats.gargalos_por_faixa.find((item) => item.faixa === inp.faixa) || null
-          : null;
+        let faixaSel = null;
+        if (inp?.faixa !== undefined && inp?.faixa !== null) {
+          if (typeof inp.faixa !== "string" || !FAIXAS_REDACAO_ORDEM.includes(inp.faixa)) {
+            throw new Error(
+              `faixa inválida: ${String(inp.faixa)}. Use uma de ${FAIXAS_REDACAO_ORDEM.join(", ")}.`,
+            );
+          }
+          faixaSel = stats.gargalos_por_faixa.find((item) => item.faixa === inp.faixa) || null;
+        }
         const faixasOut = faixaSel ? [faixaSel] : stats.gargalos_por_faixa;
         return {
           ano_referencia: stats.meta.ano_referencia,
@@ -1232,7 +1339,10 @@ export function buildWebMcpTools(runtime) {
     description: spec.description,
     inputSchema: spec.inputSchema,
     annotations: READ_ONLY_ANNOTATIONS,
-    execute: wrapToolExecute(spec.run, { piiOptions: spec.piiOptions }),
+    execute: wrapToolExecute(spec.run, {
+      piiOptions: spec.piiOptions,
+      inputSchema: spec.inputSchema,
+    }),
   }));
 }
 

@@ -15,7 +15,7 @@
 ## 1. Política Estrita Zero-PII (LGPD-by-design)
 
 Todas as ferramentas do MCP Server (`stdio`), WebMCP e CLI bloqueiam entradas que contenham dados pessoais identificáveis. **Nunca solicite nem envie**:
-- `cpf`, `nis`, `pis`, `pasep`, `nit`, `cnpj`, `rg`, `ctps`, `titulo_eleitor`, `ra`, `matricula`, `numero_matricula`, `inscricao_enem`, `numero_cadunico`, `codigo_familiar`, `id_jovem_codigo`, `contrato_fies`, `numero_tce`, `cid`/`cid10`/`cid11`, `nome`, `nome_aluno`, `nome_mae`, `endereco`, `cep`, `telefone`, `celular`, `email`, `chave_pix`, `data_nascimento` completa.
+- `cpf`, `nis`, `pis`, `pasep`, `nit`, `cnpj`, `rg`, `ctps`, `titulo_eleitor`, `ra`, `matricula`, `numero_matricula`, `inscricao_enem`, `NU_INSCRICAO`, `NU_SEQUENCIAL`, `CO_ESCOLA` (em `estimar_tri_3pl_enem` e demais tools de inteligência ENEM), `numero_cadunico`, `codigo_familiar`, `id_jovem_codigo`, `contrato_fies`, `numero_tce`, `cid`/`cid10`/`cid11`, `nome`, `nome_aluno`, `nome_mae`, `endereco`, `cep`, `telefone`, `celular`, `email`, `chave_pix`, `data_nascimento` completa.
 - Para corte etário na Educação Básica, informe apenas `ano_nascimento` (inteiro) + `aniversario_ate_31_marco` (booleano).
 - Para listas de material escolar (`itens_texto`), o filtro rejeita telefones, e-mails e CPFs eventualmente colados junto ao texto.
 - Rascunhos opcionais de redação colados para linter estrutural rodam exclusivamente em memória RAM e nunca são persistidos ou incluídos em links compartilhados.
@@ -228,7 +228,7 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 ### Grupo F — Inteligência Empírica ENEM 2023–2025 (TRI 3PL, GPS H1–H30, Percentis & Redação)
 
 #### 25. `estimar_tri_3pl_enem` (CLI: `estudante-br tri-3pl`)
-- **Use quando:** calcular nota TRI EAP 3PL exata (`D=1.0`) a partir de 45 respostas em um caderno oficial ENEM 2023–2025, medir coerência pedagógica/custo de incoerência e obter resumo agregado de distratores/pegadinhas (**Zero-Copyright**: zero enunciados ou alternativas textuais).
+- **Use quando:** estimar nota TRI via EAP 3PL (**não oficial INEP**, `D=1.0`) a partir de 45 respostas em um caderno oficial ENEM 2023–2025, medir coerência pedagógica/custo de incoerência e obter resumo agregado de distratores/pegadinhas (**Zero-Copyright**: zero enunciados ou alternativas textuais).
 - **Obrigatórios:** `ano` (`2023|2024|2025`), `area` (`LC|CH|CN|MT`), `respostas` (45 marcações `A-E`, `.` branco ou `*` dupla), e `co_prova` ou `cor` (`AZUL|AMARELA|BRANCA|ROSA`).
 - **Opcionais:** `tp_lingua` (obrigatório em `LC`: `'0'` Inglês, `'1'` Espanhol).
 
