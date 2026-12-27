@@ -19,6 +19,7 @@ import hashlib
 import json
 import math
 import sys
+import time
 from array import array
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -846,28 +847,52 @@ def _parse_redacao_total_int(raw: str) -> int | None:
     return val
 
 
-def _process_redacao_row(
+def _parse_redacao_row(
     acc: YearAccumulator,
     row: list[str],
     idx_map: dict[str, int],
+    *,
+    comp_cache: dict[str, tuple[int, int] | None] | None = None,
+    tot_cache: dict[str, int | None] | None = None,
 ) -> None:
     rd = acc.redacao
     rd.total_rows += 1
+    row_len = len(row)
     st_idx = idx_map["TP_STATUS_REDACAO"]
-    st_raw = row[st_idx].strip() if 0 <= st_idx < len(row) else ""
+    st_raw = row[st_idx].strip() if 0 <= st_idx < row_len else ""
     st_key = st_raw if st_raw else "ausente"
     rd.status_counts[st_key] = rd.status_counts.get(st_key, 0) + 1
 
+    def _get_comp(raw: str) -> tuple[int, int] | None:
+        if comp_cache is None:
+            return _parse_comp_bin(raw)
+        if raw in comp_cache:
+            return comp_cache[raw]
+        parsed = _parse_comp_bin(raw)
+        if len(comp_cache) < 256:
+            comp_cache[raw] = parsed
+        return parsed
+
+    def _get_tot(raw: str) -> int | None:
+        if tot_cache is None:
+            return _parse_redacao_total_int(raw)
+        if raw in tot_cache:
+            return tot_cache[raw]
+        parsed = _parse_redacao_total_int(raw)
+        if len(tot_cache) < 2048:
+            tot_cache[raw] = parsed
+        return parsed
+
     if st_raw == "1":
         tot_idx = idx_map["NU_NOTA_REDACAO"]
-        tot = _parse_redacao_total_int(row[tot_idx]) if 0 <= tot_idx < len(row) else None
+        tot = _get_tot(row[tot_idx]) if 0 <= tot_idx < row_len else None
         if tot is not None:
             rd.valid_n += 1
             rd.total_sum += tot
             comp_vals: list[int] = []
             for c_i in range(5):
                 ci_idx = idx_map[f"NU_NOTA_COMP{c_i + 1}"]
-                parsed = _parse_comp_bin(row[ci_idx]) if 0 <= ci_idx < len(row) else None
+                parsed = _get_comp(row[ci_idx]) if 0 <= ci_idx < row_len else None
                 if parsed is not None:
                     val, b = parsed
                     rd.comp_sums[c_i] += val
@@ -890,10 +915,10 @@ def _process_redacao_row(
     av2_s_idx = idx_map["TP_STATUS_REDACAO_AV2"]
     av3_s_idx = idx_map["TP_STATUS_REDACAO_AV3"]
     av4_s_idx = idx_map["TP_STATUS_REDACAO_AV4"]
-    av1_s = row[av1_s_idx].strip() if 0 <= av1_s_idx < len(row) else ""
-    av2_s = row[av2_s_idx].strip() if 0 <= av2_s_idx < len(row) else ""
-    av3_s = row[av3_s_idx].strip() if 0 <= av3_s_idx < len(row) else ""
-    av4_s = row[av4_s_idx].strip() if 0 <= av4_s_idx < len(row) else ""
+    av1_s = row[av1_s_idx].strip() if 0 <= av1_s_idx < row_len else ""
+    av2_s = row[av2_s_idx].strip() if 0 <= av2_s_idx < row_len else ""
+    av3_s = row[av3_s_idx].strip() if 0 <= av3_s_idx < row_len else ""
+    av4_s = row[av4_s_idx].strip() if 0 <= av4_s_idx < row_len else ""
 
     if not av1_s and not av2_s:
         return
@@ -907,10 +932,10 @@ def _process_redacao_row(
     av2_n_idx = idx_map["NU_NOTA_AV2"]
     av3_n_idx = idx_map["NU_NOTA_AV3"]
     av4_n_idx = idx_map["NU_NOTA_AV4"]
-    av1_val = _parse_redacao_total_int(row[av1_n_idx]) if 0 <= av1_n_idx < len(row) else None
-    av2_val = _parse_redacao_total_int(row[av2_n_idx]) if 0 <= av2_n_idx < len(row) else None
-    av3_val = _parse_redacao_total_int(row[av3_n_idx]) if 0 <= av3_n_idx < len(row) else None
-    av4_val = _parse_redacao_total_int(row[av4_n_idx]) if 0 <= av4_n_idx < len(row) else None
+    av1_val = _get_tot(row[av1_n_idx]) if 0 <= av1_n_idx < row_len else None
+    av2_val = _get_tot(row[av2_n_idx]) if 0 <= av2_n_idx < row_len else None
+    av3_val = _get_tot(row[av3_n_idx]) if 0 <= av3_n_idx < row_len else None
+    av4_val = _get_tot(row[av4_n_idx]) if 0 <= av4_n_idx < row_len else None
 
     if av1_val is not None:
         rd.av1_n += 1
@@ -926,8 +951,8 @@ def _process_redacao_row(
     for c_i in range(5):
         c1_idx = idx_map[f"NU_NOTA_COMP{c_i + 1}_AV1"]
         c2_idx = idx_map[f"NU_NOTA_COMP{c_i + 1}_AV2"]
-        c1 = _parse_comp_bin(row[c1_idx]) if 0 <= c1_idx < len(row) else None
-        c2 = _parse_comp_bin(row[c2_idx]) if 0 <= c2_idx < len(row) else None
+        c1 = _get_comp(row[c1_idx]) if 0 <= c1_idx < row_len else None
+        c2 = _get_comp(row[c2_idx]) if 0 <= c2_idx < row_len else None
         if c1 is not None and c2 is not None:
             rd.div_comp_pairs_n[c_i] += 1
             if abs(c1[0] - c2[0]) > 80:
@@ -945,6 +970,20 @@ def _process_redacao_row(
             rd.av4_sum += av4_val
 
 
+def _process_redacao_row(
+    acc: YearAccumulator,
+    row: list[str],
+    idx_map: dict[str, int],
+) -> None:
+    _parse_redacao_row(acc, row, idx_map)
+
+
+_AlignCacheEntry = tuple[str, int, int, int, int, int, int]
+_ItemBandSlot = tuple[int, list[int]]
+_ActiveSlot = tuple[int, str, list[int] | None]
+_PrecompEntry = tuple[tuple[tuple[_ItemBandSlot, ...], ...], tuple[_ActiveSlot, ...]]
+
+
 def stream_year_results(
     year_files: YearInputFiles,
     *,
@@ -955,14 +994,48 @@ def stream_year_results(
     skip_data: bool = False,
 ) -> YearAccumulator:
     """Executa passagem única em streaming sobre ``MICRODADOS_2023`` ou ``RESULTADOS_2024+``."""
+    t_start = time.monotonic()
+    print(
+        f"[compile_enem] {year_files.year}: carregando {year_files.itens_prova_path.name}...",
+        file=sys.stderr,
+        flush=True,
+    )
     itens_map = load_itens_prova(year_files.itens_prova_path)
     effective_enabled = frozenset() if skip_data else enabled
     acc = YearAccumulator(year_files.year, itens_map, enabled=effective_enabled)
     acc.known_mismatches = known_mismatches
 
+    want_curves = acc.want_curves
+    want_percentiles = acc.want_percentiles
+    want_items = acc.want_items
+    want_skills = acc.want_skills
+    want_redacao = acc.want_redacao
+
+    mark_get = MARK_CHAR_INDEX.get
+    score_cache: dict[str, int | None] = {"": None}
+    comp_cache: dict[str, tuple[int, int] | None] = {"": None}
+    tot_cache: dict[str, int | None] = {"": None}
+    align_cache: dict[tuple[str, str, str, str], _AlignCacheEntry] = {}
+    precomp_cache: dict[tuple[str, str, str, str], _PrecompEntry] = {}
+
+    alignment = acc.alignment
+    add_curve = acc._add_curve
+    add_pct = acc._add_pct
+    item_stats = acc.item_stats
+    item_meta_map = acc.item_meta
+    row_annulled_items = acc.row_annulled_items
+    lc_lang = acc.lc_lang
+    fatigue = acc.fatigue
+
     with year_files.results_path.open("r", encoding="latin-1", newline="") as fh:
-        reader = csv.reader(fh, delimiter=";")
-        headers = [h.strip() for h in next(reader, [])]
+        header_line = fh.readline()
+        if not header_line:
+            raise ValueError(f"Arquivo vazio ou sem cabeçalho: {year_files.results_path}")
+        if '"' in header_line:
+            raw_headers = next(csv.reader([header_line], delimiter=";"), [])
+        else:
+            raw_headers = header_line.rstrip("\r\n").split(";")
+        headers = [h.strip() for h in raw_headers]
         if not headers:
             raise ValueError(f"Arquivo vazio ou sem cabeçalho: {year_files.results_path}")
 
@@ -1016,124 +1089,235 @@ def stream_year_results(
         ling_idx = idx_map["TP_LINGUA"]
         red_st_idx = idx_map["TP_STATUS_REDACAO"]
         red_nota_idx = idx_map["NU_NOTA_REDACAO"]
-        area_idx = [
+        area_idx = tuple(
             (
                 area,
+                area == "LC",
                 idx_map[f"TP_PRESENCA_{area}"],
                 idx_map[f"CO_PROVA_{area}"],
                 idx_map[f"NU_NOTA_{area}"],
                 idx_map[f"TX_RESPOSTAS_{area}"],
                 idx_map[f"TX_GABARITO_{area}"],
+                fatigue[area],
             )
             for area in AREAS
-        ]
+        )
 
-        for row in reader:
-            if sample_limit > 0 and acc.rows_processed >= sample_limit:
+        print(
+            f"[compile_enem] {year_files.year}: processando {year_files.results_path.name}...",
+            file=sys.stderr,
+            flush=True,
+        )
+        rows_processed = 0
+        ufs_set = UFS_BR_SET
+
+        for line in fh:
+            if not line.rstrip("\r\n"):
+                continue
+            if sample_limit > 0 and rows_processed >= sample_limit:
                 break
-            acc.rows_processed += 1
+            rows_processed += 1
+            if rows_processed % 1_000_000 == 0:
+                elapsed = time.monotonic() - t_start
+                print(
+                    f"[compile_enem] {year_files.year}: {rows_processed:,} linhas ({elapsed:.1f}s)",
+                    file=sys.stderr,
+                    flush=True,
+                )
 
-            uf = row[uf_idx].strip().upper() if 0 <= uf_idx < len(row) else ""
-            has_uf = uf in UFS_BR_SET
-            tp_lingua = row[ling_idx].strip() if 0 <= ling_idx < len(row) else ""
+            if '"' in line:
+                row = next(csv.reader([line], delimiter=";"))
+            else:
+                row = line.rstrip("\r\n").split(";")
+            row_len = len(row)
 
-            area_scores_ok: dict[str, int] = {}
+            uf = row[uf_idx].strip().upper() if 0 <= uf_idx < row_len else ""
+            has_uf = uf in ufs_set
+            tp_lingua = row[ling_idx].strip() if 0 <= ling_idx < row_len else ""
 
-            for area, pres_i, cp_i, nota_i, resp_i, gab_i in area_idx:
-                pres = row[pres_i].strip() if 0 <= pres_i < len(row) else ""
-                if pres != "1":
+            area_score_sum = 0
+            area_score_count = 0
+
+            for area, is_lc, pres_i, cp_i, nota_i, resp_i, gab_i, fat_blocks in area_idx:
+                if not (0 <= pres_i < row_len) or row[pres_i].strip() != "1":
                     continue
-                co_prova = row[cp_i].strip() if 0 <= cp_i < len(row) else ""
-                gab_raw = row[gab_i].strip().upper() if 0 <= gab_i < len(row) else ""
-                resp = row[resp_i].strip().upper() if 0 <= resp_i < len(row) else ""
-                score_t = parse_enem_score_tenths(row[nota_i]) if 0 <= nota_i < len(row) else None
+                co_prova = row[cp_i].strip() if 0 <= cp_i < row_len else ""
+                gab_raw = row[gab_i].strip().upper() if 0 <= gab_i < row_len else ""
+                ling_key = tp_lingua if is_lc else ""
+                a_key = (area, co_prova, ling_key, gab_raw)
 
-                prova_items = itens_map.get((area, co_prova)) if co_prova else None
-                gab45 = ""
-                if not gab_raw:
-                    acc.alignment.real_mismatches += 1
-                    if len(acc.alignment.samples) < 20:
-                        acc.alignment.samples.append(
-                            {
-                                "year": acc.year,
-                                "area": area,
-                                "co_prova": co_prova,
-                                "reason": "empty_tx_gabarito_for_present",
-                            }
-                        )
-                else:
-                    try:
-                        gab45 = trim_lc_gabarito(gab_raw, tp_lingua) if area == "LC" else gab_raw
-                    except ValueError:
+                cached_align = align_cache.get(a_key)
+                if cached_align is None:
+                    prova_items = itens_map.get((area, co_prova)) if co_prova else None
+                    if not gab_raw:
                         gab45 = ""
-                        acc.alignment.real_mismatches += 1
-                        if len(acc.alignment.samples) < 20:
-                            acc.alignment.samples.append(
+                        cached_align = ("", 0, 0, 0, 0, 1, 0)
+                        if len(alignment.samples) < 20:
+                            alignment.samples.append(
                                 {
                                     "year": acc.year,
                                     "area": area,
                                     "co_prova": co_prova,
-                                    "reason": "trim_lc_error",
+                                    "reason": "empty_tx_gabarito_for_present",
                                 }
                             )
                     else:
-                        check_row_alignment(
-                            report=acc.alignment,
-                            area=area,
-                            co_prova=co_prova,
-                            gab45=gab45,
-                            tp_lingua=tp_lingua,
-                            prova_items=prova_items,
-                            known_mismatches=known_mismatches,
-                        )
+                        try:
+                            gab45 = trim_lc_gabarito(gab_raw, tp_lingua) if is_lc else gab_raw
+                        except ValueError:
+                            gab45 = ""
+                            cached_align = ("", 0, 0, 0, 0, 1, 0)
+                            if len(alignment.samples) < 20:
+                                alignment.samples.append(
+                                    {
+                                        "year": acc.year,
+                                        "area": area,
+                                        "co_prova": co_prova,
+                                        "reason": "trim_lc_error",
+                                    }
+                                )
+                        else:
+                            tmp_rep = AlignmentReport(year=acc.year)
+                            check_row_alignment(
+                                report=tmp_rep,
+                                area=area,
+                                co_prova=co_prova,
+                                gab45=gab45,
+                                tp_lingua=tp_lingua,
+                                prova_items=prova_items,
+                                known_mismatches=known_mismatches,
+                            )
+                            for samp in tmp_rep.samples:
+                                if len(alignment.samples) >= 20:
+                                    break
+                                alignment.samples.append(samp)
+                            cached_align = (
+                                gab45,
+                                tmp_rep.checked_rows,
+                                tmp_rep.checked_positions,
+                                tmp_rep.abandoned_mismatches,
+                                tmp_rep.known_override_mismatches,
+                                tmp_rep.real_mismatches,
+                                tmp_rep.missing_prova_lookups,
+                            )
+                    align_cache[a_key] = cached_align
 
-                if skip_data or score_t is None:
+                gab45, d_rows, d_pos, d_aban, d_known, d_real, d_miss = cached_align
+                alignment.checked_rows += d_rows
+                alignment.checked_positions += d_pos
+                alignment.abandoned_mismatches += d_aban
+                alignment.known_override_mismatches += d_known
+                alignment.real_mismatches += d_real
+                alignment.missing_prova_lookups += d_miss
+
+                if skip_data:
                     continue
 
-                area_scores_ok[area] = score_t
+                if 0 <= nota_i < row_len:
+                    nota_raw = row[nota_i]
+                    if nota_raw in score_cache:
+                        score_t = score_cache[nota_raw]
+                    else:
+                        score_t = parse_enem_score_tenths(nota_raw)
+                        if len(score_cache) < 20_000:
+                            score_cache[nota_raw] = score_t
+                else:
+                    score_t = None
 
-                if acc.want_percentiles:
-                    acc._add_pct(area, "BR", score_t)
+                if score_t is None:
+                    continue
+
+                area_score_sum += score_t
+                area_score_count += 1
+
+                if want_percentiles:
+                    add_pct(area, "BR", score_t)
                     if has_uf:
-                        acc._add_pct(area, uf, score_t)
+                        add_pct(area, uf, score_t)
 
-                if not (
-                    prova_items and len(resp) == AREA_NUM_ITEMS and len(gab45) == AREA_NUM_ITEMS
-                ):
+                if d_miss or len(gab45) != AREA_NUM_ITEMS:
                     continue
+                resp = row[resp_i].strip().upper() if 0 <= resp_i < row_len else ""
+                if len(resp) != AREA_NUM_ITEMS:
+                    continue
+
+                precomp = precomp_cache.get(a_key)
+                if precomp is None:
+                    prova_items = itens_map[(area, co_prova)]
+                    item_counts_refs: list[tuple[int, list[list[int]]]] = []
+                    active_list: list[_ActiveSlot] = []
+                    for rel_idx in range(AREA_NUM_ITEMS):
+                        meta = prova_items.get(item_lookup_key(area, rel_idx, tp_lingua))
+                        if meta is None:
+                            continue
+                        gg = gab45[rel_idx]
+                        annulled = meta.is_annulled or gg == "X"
+                        if gg == "X":
+                            row_annulled_items.add((area, meta.co_item))
+                        if want_items:
+                            ikey = (area, meta.co_item)
+                            st = item_stats.get(ikey)
+                            if st is None:
+                                st = _ItemBandStats()
+                                item_stats[ikey] = st
+                                item_meta_map[ikey] = meta
+                            item_counts_refs.append((rel_idx, st.counts))
+                        if not annulled:
+                            blk_ref = (
+                                fat_blocks[0 if rel_idx < 15 else (1 if rel_idx < 30 else 2)]
+                                if want_skills
+                                else None
+                            )
+                            active_list.append((rel_idx, gg, blk_ref))
+                    by_band = (
+                        tuple(
+                            tuple((r_i, counts[b_idx]) for r_i, counts in item_counts_refs)
+                            for b_idx in range(len(SCORE_BANDS))
+                        )
+                        if want_items
+                        else ()
+                    )
+                    precomp = (by_band, tuple(active_list))
+                    precomp_cache[a_key] = precomp
+
+                by_band, active_slots = precomp
+                if want_items:
+                    band_idx = (
+                        0
+                        if score_t < 5000
+                        else (
+                            1
+                            if score_t < 6000
+                            else (2 if score_t < 7000 else (3 if score_t < 8000 else 4))
+                        )
+                    )
+                    for r_i, band_row in by_band[band_idx]:
+                        m_idx = mark_get(resp[r_i])
+                        if m_idx is not None:
+                            band_row[m_idx] += 1
 
                 hits = 0
-                band_idx = score_band_index(score_t)
-                fat_blocks = acc.fatigue[area]
-                for rel_idx in range(AREA_NUM_ITEMS):
-                    mark = resp[rel_idx]
-                    gg = gab45[rel_idx]
-                    meta = prova_items.get(item_lookup_key(area, rel_idx, tp_lingua))
-                    if meta is None:
-                        continue
-                    annulled = is_item_annulled(meta.in_item_aban, meta.tx_gabarito, gg)
-                    if gg == "X":
-                        acc.row_annulled_items.add((area, meta.co_item))
-                    if acc.want_items:
-                        acc._add_item_mark(meta, band_idx, mark)
-                    if annulled:
-                        continue
-                    if acc.want_skills:
-                        b_i = 0 if rel_idx < 15 else (1 if rel_idx < 30 else 2)
-                        blk = fat_blocks[b_i]
-                        blk[0] += 1
-                        if mark == ".":
-                            blk[1] += 1
-                        elif mark == "*":
-                            blk[2] += 1
-                    if mark == gg:
-                        hits += 1
+                if want_skills:
+                    for r_i, gg, fat_blk in active_slots:
+                        mk = resp[r_i]
+                        assert fat_blk is not None
+                        fat_blk[0] += 1
+                        if mk == ".":
+                            fat_blk[1] += 1
+                        elif mk == "*":
+                            fat_blk[2] += 1
+                        if mk == gg:
+                            hits += 1
+                elif want_curves:
+                    for r_i, gg, _ in active_slots:
+                        if resp[r_i] == gg:
+                            hits += 1
 
-                if acc.want_curves:
-                    acc._add_curve(area, hits, score_t)
+                if want_curves:
+                    add_curve(area, hits, score_t)
 
-                if acc.want_skills and area == "LC" and tp_lingua in acc.lc_lang:
-                    lang_st = acc.lc_lang[tp_lingua]
+                if want_skills and is_lc and tp_lingua in lc_lang:
+                    lang_st = lc_lang[tp_lingua]
                     lang_st.n += 1
                     lang_st.score_sum_tenths += score_t
                     lang_st.hits_sum += hits
@@ -1142,27 +1326,50 @@ def stream_year_results(
             if skip_data:
                 continue
 
-            if acc.want_redacao:
-                _process_redacao_row(acc, row, idx_map)
-
-            if acc.want_percentiles:
-                red_st = row[red_st_idx].strip() if 0 <= red_st_idx < len(row) else ""
-                red_t = (
-                    parse_enem_score_tenths(row[red_nota_idx])
-                    if red_st == "1" and 0 <= red_nota_idx < len(row)
-                    else None
+            if want_redacao:
+                _parse_redacao_row(
+                    acc,
+                    row,
+                    idx_map,
+                    comp_cache=comp_cache,
+                    tot_cache=tot_cache,
                 )
-                if red_t is not None:
-                    acc._add_pct("RED", "BR", red_t)
-                    if has_uf:
-                        acc._add_pct("RED", uf, red_t)
-                    if len(area_scores_ok) == 4:
-                        media_t = round((sum(area_scores_ok.values()) + red_t) / 5.0)
-                        acc._add_pct("MEDIA_5", "BR", media_t)
-                        if has_uf:
-                            acc._add_pct("MEDIA_5", uf, media_t)
 
-    assert_alignment(acc.alignment, strict=strict_alignment)
+            if want_percentiles:
+                red_st = row[red_st_idx].strip() if 0 <= red_st_idx < row_len else ""
+                if red_st == "1" and 0 <= red_nota_idx < row_len:
+                    red_raw = row[red_nota_idx]
+                    if red_raw in score_cache:
+                        red_t = score_cache[red_raw]
+                    else:
+                        red_t = parse_enem_score_tenths(red_raw)
+                        if len(score_cache) < 20_000:
+                            score_cache[red_raw] = red_t
+                else:
+                    red_t = None
+                if red_t is not None:
+                    add_pct("RED", "BR", red_t)
+                    if has_uf:
+                        add_pct("RED", uf, red_t)
+                    if area_score_count == 4:
+                        media_t = round((area_score_sum + red_t) / 5.0)
+                        add_pct("MEDIA_5", "BR", media_t)
+                        if has_uf:
+                            add_pct("MEDIA_5", uf, media_t)
+
+        acc.rows_processed = rows_processed
+
+    elapsed = time.monotonic() - t_start
+    print(
+        f"[compile_enem] {year_files.year}: concluído {acc.rows_processed:,} linhas "
+        f"em {elapsed:.1f}s (cache_align={len(align_cache)}, "
+        f"real_mismatches={alignment.real_mismatches}, "
+        f"known_overrides={alignment.known_override_mismatches}, "
+        f"missing_provas={alignment.missing_prova_lookups})",
+        file=sys.stderr,
+        flush=True,
+    )
+    assert_alignment(alignment, strict=strict_alignment)
     return acc
 
 

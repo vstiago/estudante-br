@@ -1183,8 +1183,17 @@ export async function runTriCronograma(app) {
   const out = document.getElementById("tri-cronograma-result");
   if (!out || !app.paramsData?.tri_enem_faixas) return;
 
+  const tabSeq = app._tabSeq;
   try {
-    const { estimarTriECronograma } = await loadEngine("tri-cronograma");
+    const { estimarTriECronograma, loadEnemTriCurvas } = await loadEngine("tri-cronograma");
+    let curvasDetail = null;
+    try {
+      curvasDetail = await loadEnemTriCurvas(`${app.basePath}data/enem-tri-curvas.json.gz`);
+    } catch {
+      curvasDetail = null;
+    }
+    if (app._tabSeq !== tabSeq) return;
+
     const res = estimarTriECronograma(
       {
         acertos_lc: document.getElementById("tri-acertos-lc")?.value || "30",
@@ -1201,18 +1210,82 @@ export async function runTriCronograma(app) {
         semanas_ate_prova: document.getElementById("tri-semanas")?.value || "20",
       },
       app.paramsData.tri_enem_faixas,
+      curvasDetail,
     );
 
+    const hasCurvas =
+      Array.isArray(res.comparativo_multi_enem) &&
+      res.comparativo_multi_enem.some(
+        (c) => c && c.por_ano && Object.keys(c.por_ano).length > 0,
+      );
+    const fmtDelta = (v) => (v === null || v === undefined ? "—" : `${v > 0 ? "+" : ""}${v.toFixed(1)}`);
+    const fmtOpt = (v) => (v === null || v === undefined ? "—" : v.toFixed(1));
+
     const areaRows = res.faixas_areas
-      .map(
-        (a) =>
-          `<tr><td>${esc(a.area)}</td><td>${a.acertos}/45</td><td>${a.tri_min.toFixed(2)}</td><td><strong>${a.tri_mediana.toFixed(2)}</strong></td><td>${a.tri_max.toFixed(2)}</td></tr>`,
-      )
+      .map((a) => {
+        if (hasCurvas) {
+          const hasAreaCurve =
+            a.tri_p10 !== null &&
+            a.tri_p50_ref !== null &&
+            a.tri_p90 !== null &&
+            a.amplitude_p90_p10 !== null;
+          const anoSuffix =
+            a.tri_faixa_ano !== null && a.tri_faixa_ano !== 2025 ? ` (${a.tri_faixa_ano})` : "";
+          const p10Txt = hasAreaCurve ? a.tri_p10.toFixed(1) : "—";
+          const p50Txt = hasAreaCurve ? `${a.tri_p50_ref.toFixed(1)}${anoSuffix}` : "—";
+          const p90Txt = hasAreaCurve ? a.tri_p90.toFixed(1) : "—";
+          const ampTxt = hasAreaCurve ? `${a.amplitude_p90_p10.toFixed(1)} pts` : "—";
+          return `<tr><th scope="row">${esc(a.area)}</th><td>${a.acertos}/45</td><td>${p10Txt}</td><td><strong>${p50Txt}</strong></td><td>${p90Txt}</td><td>${ampTxt}</td><td>${a.tri_min.toFixed(1)}–${a.tri_max.toFixed(1)}</td></tr>`;
+        }
+        return `<tr><th scope="row">${esc(a.area)}</th><td>${a.acertos}/45</td><td>${a.tri_min.toFixed(2)}</td><td><strong>${a.tri_mediana.toFixed(2)}</strong></td><td>${a.tri_max.toFixed(2)}</td></tr>`;
+      })
       .join("");
+
+    const areaTableHead = hasCurvas
+      ? `<thead><tr><th scope="col">Área</th><th scope="col">Acertos</th><th scope="col">P10</th><th scope="col">Mediana (P50)</th><th scope="col">P90</th><th scope="col">Amplitude (P90−P10)</th><th scope="col">Mín.–Máx. (2023–25)</th></tr></thead>`
+      : `<thead><tr><th scope="col">Área</th><th scope="col">Acertos</th><th scope="col">Mín.</th><th scope="col">Mediana</th><th scope="col">Máx.</th></tr></thead>`;
+
+    let multiEnemHtml = "";
+    if (hasCurvas) {
+      const nomesPorSigla = {
+        LC: "Linguagens (LC)",
+        CH: "Humanas (CH)",
+        CN: "Natureza (CN)",
+        MT: "Matemática (MT)",
+      };
+      const compRows = res.comparativo_multi_enem
+        .map((c) => {
+          const y23 = c.por_ano?.["2023"];
+          const y24 = c.por_ano?.["2024"];
+          const y25 = c.por_ano?.["2025"];
+          const latestEntry = y25 ?? y24 ?? y23 ?? null;
+          const latestAmpTxt = latestEntry
+            ? `${latestEntry.amplitude_p90_p10.toFixed(1)} pts${latestEntry.ano !== 2025 ? ` (${latestEntry.ano})` : ""}`
+            : "—";
+          return `<tr><th scope="row">${esc(nomesPorSigla[c.area] || c.area)}</th><td>${c.acertos}/45</td><td>${fmtOpt(y23?.p50)}</td><td>${fmtOpt(y24?.p50)}</td><td><strong>${fmtOpt(y25?.p50)}</strong></td><td>${fmtDelta(c.delta_25_minus_23)}</td><td>${fmtDelta(c.delta_25_minus_24)}</td><td>${latestAmpTxt}</td></tr>`;
+        })
+        .join("");
+
+      multiEnemHtml = `
+      <section aria-labelledby="tri-multi-enem-heading" style="margin:0.85rem 0">
+        <h3 id="tri-multi-enem-heading" style="margin:0 0 0.4rem;font-size:0.95rem">Comparativo Multi-ENEM (2023–2025) e deriva da mediana</h3>
+        <div class="alert-box alert-blue" role="note" style="margin-bottom:0.55rem">
+          <strong>Faixa de coerência pedagógica (P10–P90):</strong> 80% dos participantes reais com a mesma quantidade de acertos obtiveram nota dentro de P10–P90. Quanto maior a amplitude <strong>P90 − P10</strong>, maior a influência da coerência entre itens fáceis, médios e difíceis na nota TRI oficial.
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <caption class="sr-only">Comparação das medianas (P50), deriva entre 2023, 2024 e 2025 e amplitude de coerência P90 menos P10 por área</caption>
+            <thead><tr><th scope="col">Área</th><th scope="col">Acertos</th><th scope="col">2023 (P50)</th><th scope="col">2024 (P50)</th><th scope="col">2025 (P50)</th><th scope="col">Deriva 23→25</th><th scope="col">Deriva 24→25</th><th scope="col">Amplitude (P90−P10)</th></tr></thead>
+            <tbody>${compRows}</tbody>
+          </table>
+        </div>
+      </section>`;
+    }
+
     const cronRows = res.cronograma_semanal
       .map(
         (b) =>
-          `<tr><td>${esc(b.dia_sugerido)}</td><td>${esc(b.disciplina)}</td><td><strong>${b.horas_semana.toFixed(2)}h</strong></td></tr>`,
+          `<tr><th scope="row">${esc(b.dia_sugerido)}</th><td>${esc(b.disciplina)}</td><td><strong>${b.horas_semana.toFixed(2)}h</strong></td></tr>`,
       )
       .join("");
 
@@ -1225,15 +1298,25 @@ export async function runTriCronograma(app) {
       </div>
       <div style="margin-bottom:0.75rem;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
         <button type="button" id="btn-download-tri-ics" class="btn btn-sm">Baixar cronograma (.ics)</button>
+        <span class="badge ${hasCurvas ? "badge-green" : "badge-blue"}">${hasCurvas ? "Curvas reais 2023–2025 (P10–P90)" : "Fallback: marcos agregados"}</span>
         <span id="tri-ics-status" class="badge badge-green" role="status" aria-live="polite" hidden></span>
       </div>
-      <p style="margin:0 0 0.6rem;font-size:0.82rem;color:var(--ink-muted)">Agenda recorrente gerada a partir de 01/03/2027 (editável no seu calendário).</p>
+      <p style="margin:0 0 0.6rem;font-size:0.82rem;color:var(--ink-muted)">${hasCurvas ? "P10/P50/P90 referem-se à edição mais recente disponível (ano indicado entre parênteses quando anterior a 2025). " : ""}Agenda recorrente gerada a partir de 01/03/2027 (editável no seu calendário).</p>
       <div class="table-scroll" style="margin-bottom:0.75rem">
-        <table class="data-table"><thead><tr><th>Área</th><th>Acertos</th><th>Mín.</th><th>Mediana</th><th>Máx.</th></tr></thead><tbody>${areaRows}</tbody></table>
+        <table class="data-table">
+          <caption class="sr-only">Faixa histórica TRI estimada por área para os acertos informados</caption>
+          ${areaTableHead}
+          <tbody>${areaRows}</tbody>
+        </table>
       </div>
+      ${multiEnemHtml}
       <h3 style="margin:0.8rem 0 0.4rem;font-size:0.95rem">Cronograma semanal ponderado</h3>
       <div class="table-scroll" style="margin-bottom:0.75rem">
-        <table class="data-table"><thead><tr><th>Dia</th><th>Bloco</th><th>Horas/semana</th></tr></thead><tbody>${cronRows}</tbody></table>
+        <table class="data-table">
+          <caption class="sr-only">Distribuição semanal sugerida de horas de estudo e revisão espaçada SM-2</caption>
+          <thead><tr><th scope="col">Dia</th><th scope="col">Bloco</th><th scope="col">Horas/semana</th></tr></thead>
+          <tbody>${cronRows}</tbody>
+        </table>
       </div>
       ${renderAlerts(res.alertas, "alert-amber")}
       ${renderCitations(res.citacoes_legais, res.aviso_legal)}

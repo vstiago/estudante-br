@@ -7,6 +7,57 @@ import { AVISO_LEGAL_ESTUDO, parseBigScaled } from "./money.js";
 
 const SCALE = 8;
 const SCALE_MULT = 10n ** BigInt(SCALE);
+const VALID_AREAS = ["LC", "CH", "CN", "MT"];
+const MIN_GROUP_N = 10;
+
+/** @type {Map<string, Promise<any>>} */
+const _cachedCurvasByUrl = new Map();
+
+/**
+ * Descomprime bytes gzip (ou JSON UTF-8 puro) das curvas empíricas ENEM.
+ * @param {Uint8Array} uint8Array
+ * @returns {Promise<any>}
+ */
+export async function decompressTriCurvasBytes(uint8Array) {
+  if (uint8Array.length >= 2 && uint8Array[0] === 0x1f && uint8Array[1] === 0x8b) {
+    if (typeof DecompressionStream !== "function") {
+      throw new Error(
+        "Seu navegador não suporta DecompressionStream('gzip') para ler as curvas ENEM offline.",
+      );
+    }
+    const stream = new Blob([uint8Array]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const jsonText = await new Response(stream).text();
+    return JSON.parse(jsonText);
+  }
+  const text = new TextDecoder("utf-8").decode(uint8Array);
+  return JSON.parse(text);
+}
+
+/**
+ * Carrega e memoriza `./data/enem-tri-curvas.json.gz` por URL usando DecompressionStream nativo.
+ * @param {string} [url]
+ * @returns {Promise<any>}
+ */
+export async function loadEnemTriCurvas(url = "./data/enem-tri-curvas.json.gz") {
+  let promise = _cachedCurvasByUrl.get(url);
+  if (!promise) {
+    promise = (async () => {
+      const resp = await fetch(url);
+      if (!resp.ok) {
+        throw new Error(`Falha ao carregar curvas TRI ENEM (${resp.status}).`);
+      }
+      const buf = await resp.arrayBuffer();
+      return decompressTriCurvasBytes(new Uint8Array(buf));
+    })().catch((err) => {
+      if (_cachedCurvasByUrl.get(url) === promise) {
+        _cachedCurvasByUrl.delete(url);
+      }
+      throw err;
+    });
+    _cachedCurvasByUrl.set(url, promise);
+  }
+  return promise;
+}
 
 function roundScaledToQ2(val, currentScale) {
   const diff = currentScale - 2;
@@ -38,6 +89,102 @@ function divScaledToQ2(num, den) {
 
 function q2Num(val) {
   return roundScaledToQ2(parseBigScaled(val, SCALE), SCALE).num;
+}
+
+function subToQ2(a, b) {
+  const bigA = parseBigScaled(a, SCALE);
+  const bigB = parseBigScaled(b, SCALE);
+  return roundScaledToQ2(bigA - bigB, SCALE).num;
+}
+
+/**
+ * Consulta distribuição empírica real (0..45) e deriva Multi-ENEM (2023-2025) para uma área.
+ * @param {string} area
+ * @param {number} acertos
+ * @param {any} curvasData
+ * @returns {{
+ *   area: string,
+ *   acertos: number,
+ *   por_ano: Record<string, {
+ *     ano: number,
+ *     n: number,
+ *     min: number,
+ *     p10: number,
+ *     p25: number,
+ *     p50: number,
+ *     p75: number,
+ *     p90: number,
+ *     max: number,
+ *     amplitude_p90_p10: number,
+ *   }>,
+ *   delta_25_minus_23: number | null,
+ *   delta_25_minus_24: number | null,
+ * }}
+ */
+export function consultarCurvaEmpirica(area, acertos, curvasData) {
+  const areaCode = String(area ?? "").trim().toUpperCase();
+  if (!VALID_AREAS.includes(areaCode)) {
+    throw new Error(`Área inválida: '${areaCode}'. Use LC, CH, CN ou MT.`);
+  }
+  if (typeof acertos !== "number" || !Number.isInteger(acertos) || acertos < 0 || acertos > 45) {
+    throw new Error("Acertos deve ser um número inteiro entre 0 e 45.");
+  }
+  const acertosInt = acertos;
+  if (!curvasData || !Array.isArray(curvasData.faixas)) {
+    throw new Error("Payload de curvas empíricas ENEM inválido.");
+  }
+
+  const rawMinN = curvasData.min_group_n === undefined ? MIN_GROUP_N : curvasData.min_group_n;
+  if (typeof rawMinN !== "number" || !Number.isInteger(rawMinN)) {
+    throw new Error("min_group_n inválido em curvas empíricas ENEM.");
+  }
+  const minN = Math.max(MIN_GROUP_N, rawMinN);
+
+  /** @type {Array<{ano: number, n: number, min: number, p10: number, p25: number, p50: number, p75: number, p90: number, max: number, amplitude_p90_p10: number}>} */
+  const rows = [];
+  for (const entry of curvasData.faixas) {
+    if (!entry || typeof entry !== "object") continue;
+    if (entry.area !== areaCode || entry.acertos !== acertosInt) continue;
+    if (entry.suppressed === true) continue;
+    if (typeof entry.n !== "number" || !Number.isInteger(entry.n) || entry.n < minN) continue;
+    if (typeof entry.ano !== "number" || !Number.isInteger(entry.ano)) continue;
+
+    const p10 = q2Num(entry.p10);
+    const p90 = q2Num(entry.p90);
+    rows.push({
+      ano: entry.ano,
+      n: entry.n,
+      min: q2Num(entry.min),
+      p10,
+      p25: q2Num(entry.p25),
+      p50: q2Num(entry.p50),
+      p75: q2Num(entry.p75),
+      p90,
+      max: q2Num(entry.max),
+      amplitude_p90_p10: subToQ2(p90, p10),
+    });
+  }
+
+  rows.sort((a, b) => a.ano - b.ano);
+  /** @type {Record<string, typeof rows[number]>} */
+  const porAno = {};
+  for (const row of rows) {
+    porAno[String(row.ano)] = row;
+  }
+
+  const y23 = porAno["2023"];
+  const y24 = porAno["2024"];
+  const y25 = porAno["2025"];
+  const delta2523 = y25 && y23 ? subToQ2(y25.p50, y23.p50) : null;
+  const delta2524 = y25 && y24 ? subToQ2(y25.p50, y24.p50) : null;
+
+  return {
+    area: areaCode,
+    acertos: acertosInt,
+    por_ano: porAno,
+    delta_25_minus_23: delta2523,
+    delta_25_minus_24: delta2524,
+  };
 }
 
 function interpolar(pontos, acertos) {
@@ -113,7 +260,7 @@ function checkNumRange(raw, label, min, max, strictMin = false) {
   return n;
 }
 
-export function estimarTriECronograma(entrada, triFaixas) {
+export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
   const acertos = {
     lc: checkIntRange(entrada.acertos_lc ?? 30, "Acertos LC", 0, 45),
     ch: checkIntRange(entrada.acertos_ch ?? 30, "Acertos CH", 0, 45),
@@ -148,9 +295,11 @@ export function estimarTriECronograma(entrada, triFaixas) {
   };
 
   const faixas = [];
+  const comparativos = [];
   const mins = {};
   const meds = {};
   const maxs = {};
+  const hasCurvas = Boolean(curvasDetail && Array.isArray(curvasDetail.faixas));
   for (const code of ["lc", "ch", "cn", "mt"]) {
     const pts = (triFaixas.pontos || []).map((p) => ({
       acertos: Number(p.acertos),
@@ -160,12 +309,38 @@ export function estimarTriECronograma(entrada, triFaixas) {
     mins[code] = parseBigScaled(lo, SCALE);
     meds[code] = parseBigScaled(md, SCALE);
     maxs[code] = parseBigScaled(hi, SCALE);
+    let triP10 = null;
+    let triP50Ref = null;
+    let triP90 = null;
+    let triFaixaAno = null;
+    let ampP90P10 = null;
+    if (hasCurvas) {
+      const comp = consultarCurvaEmpirica(code.toUpperCase(), acertos[code], curvasDetail);
+      comparativos.push(comp);
+      const years = Object.keys(comp.por_ano);
+      if (years.length > 0) {
+        const latestKey = years.reduce((best, cur) => (Number(cur) > Number(best) ? cur : best));
+        const latest = comp.por_ano[latestKey];
+        if (latest) {
+          triP10 = latest.p10;
+          triP50Ref = latest.p50;
+          triP90 = latest.p90;
+          triFaixaAno = latest.ano;
+          ampP90P10 = latest.amplitude_p90_p10;
+        }
+      }
+    }
     faixas.push({
       area: nomesArea[code],
       acertos: acertos[code],
       tri_min: lo,
       tri_mediana: md,
       tri_max: hi,
+      tri_p10: triP10,
+      tri_p50_ref: triP50Ref,
+      tri_p90: triP90,
+      tri_faixa_ano: triFaixaAno,
+      amplitude_p90_p10: ampP90P10,
     });
   }
 
@@ -224,5 +399,6 @@ export function estimarTriECronograma(entrada, triFaixas) {
       },
     ],
     aviso_legal: AVISO_LEGAL_ESTUDO,
+    comparativo_multi_enem: comparativos,
   };
 }
