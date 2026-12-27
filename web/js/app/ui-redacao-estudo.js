@@ -3,6 +3,7 @@
  */
 
 import { detectPII, divRoundHalfUp, parseBigScaled, roundHalfUp } from "../money.js";
+import { formatRedacaoGargaloCardLine } from "../share-card.js";
 import { loadEngine } from "./loaders.js";
 import { esc, renderAlerts, renderCitations } from "./meta.js";
 
@@ -113,21 +114,32 @@ export function readRedacaoInput() {
   };
 }
 
-function formatPctBr(val, decimals = 1) {
+function toFiniteNumberOrNull(val) {
+  if (val === null || val === undefined || val === "" || typeof val === "boolean") return null;
   const n = Number(val);
-  if (!Number.isFinite(n)) return "—";
+  return Number.isFinite(n) ? n : null;
+}
+
+function getAnoReferencia(stats) {
+  const raw = stats?.meta?.ano_referencia;
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 2009 ? raw : 2025;
+}
+
+function formatPctBr(val, decimals = 1) {
+  const n = toFiniteNumberOrNull(val);
+  if (n === null) return "—";
   return `${n.toFixed(decimals).replace(".", ",")}%`;
 }
 
 function formatNumBr(val, decimals = 2) {
-  const n = Number(val);
-  if (!Number.isFinite(n)) return "—";
+  const n = toFiniteNumberOrNull(val);
+  if (n === null) return "—";
   return n.toFixed(decimals).replace(".", ",");
 }
 
 function formatGapBr(val) {
-  const n = Number(val);
-  if (!Number.isFinite(n)) return "—";
+  const n = toFiniteNumberOrNull(val);
+  if (n === null) return "—";
   const abs = Math.abs(n).toFixed(2).replace(".", ",");
   if (n > 0) return `+${abs}`;
   if (n < 0) return `−${abs}`;
@@ -136,20 +148,6 @@ function formatGapBr(val) {
 
 function formatFaixaBr(faixa) {
   return String(faixa || "").replace("-", "–");
-}
-
-function buildRedacaoCardSummary(comparativo) {
-  if (!comparativo || typeof comparativo !== "object") return "";
-  const ano = Number.isInteger(Number(comparativo.ano_referencia)) ? Number(comparativo.ano_referencia) : 2025;
-  if (comparativo.teto_atingido) return `ENEM ${ano}: teto atingido (1000/1000)`;
-  const principal = comparativo.gargalo_principal;
-  if (!principal || typeof principal !== "object") return "";
-  if (Number.isFinite(Number(principal.gap_vs_referencia)) && Number(principal.gap_vs_referencia) >= 0) {
-    const faixa = formatFaixaBr(comparativo.proxima_faixa);
-    return faixa ? `Acima da média ${faixa}` : `Acima da média ENEM ${ano}`;
-  }
-  const cod = String(principal.codigo || "").trim().toUpperCase();
-  return /^C[1-5]$/.test(cod) ? `Gargalo ENEM ${ano}: ${cod}` : "";
 }
 
 export async function runRedacao(app) {
@@ -180,7 +178,8 @@ export async function runRedacao(app) {
       }
     }
 
-    const cardSummary = !res.nota_zero_ativada ? buildRedacaoCardSummary(comparativo) : "";
+    const cardSummary = !res.nota_zero_ativada ? formatRedacaoGargaloCardLine(comparativo) : "";
+    const anoRef = getAnoReferencia(stats2025);
     app.lastRedacaoResult = {
       ...res,
       gargalo_comparativo: comparativo,
@@ -214,13 +213,13 @@ export async function runRedacao(app) {
       const stInsuf = statusByCode.get("8");
       const alertaCalibradoHtml =
         lt.alerta_linhas_minimo && stInsuf && stInsuf.pct_sobre_avaliadas !== null
-          ? `<div class="offer-meta" style="margin-top:0.35rem"><strong>Frequência real ENEM ${esc(String(stats2025?.meta?.ano_referencia ?? 2025))}:</strong> ${esc(stInsuf.descricao)} ocorreu em ${esc(formatPctBr(stInsuf.pct_sobre_avaliadas, 1))} das redações avaliadas.</div>`
+          ? `<div class="offer-meta" style="margin-top:0.35rem"><strong>Frequência real ENEM ${esc(String(anoRef))}:</strong> ${esc(stInsuf.descricao)} ocorreu em ${esc(formatPctBr(stInsuf.pct_sobre_avaliadas, 1))} das redações avaliadas.</div>`
           : "";
       const refZeroLinterHtml = causasResumo
-        ? `<div class="offer-meta" style="margin-top:0.35rem">Frequências reais de Nota Zero em ${esc(String(stats2025?.meta?.ano_referencia ?? 2025))} (sobre redações avaliadas): ${esc(causasResumo)}.</div>`
+        ? `<div class="offer-meta" style="margin-top:0.35rem">Principais frequências reais de Nota Zero em ${esc(String(anoRef))} (sobre redações avaliadas): ${esc(causasResumo)}.</div>`
         : "";
       linterHtml = `
-          <div class="sheet" style="margin:0.85rem 0;padding:0.85rem;border:1px solid var(--border-hairline)">
+          <div class="sheet" data-share-skip="true" style="margin:0.85rem 0;padding:0.85rem;border:1px solid var(--border-hairline)">
             <div class="offer-top">
               <h4 class="offer-title">Verificação Estrutural (apenas na tela, sem salvar)</h4>
               <span class="badge ${lt.alertas_estruturais.length === 0 ? "badge-green" : "badge-amber"}">${lt.linhas_estimadas} linhas est. · ${lt.total_paragrafos} parágrafos</span>
@@ -242,21 +241,29 @@ export async function runRedacao(app) {
       stats2025.competencias &&
       (comparativo || notaZeroStats.length > 0)
     ) {
-      const anoRef = Number(stats2025.meta?.ano_referencia ?? 2025);
       const av = stats2025.avaliadores;
       const topDiv = Object.entries(stats2025.competencias)
-        .map(([cod, cs]) => ({ cod, pct: Number(cs?.div_av1_av2_pct ?? 0) }))
-        .sort((a, b) => b.pct - a.pct || (a.cod < b.cod ? -1 : 1))
+        .filter(([, cs]) => typeof cs?.div_av1_av2_pct === "number" && Number.isFinite(cs.div_av1_av2_pct))
+        .map(([cod, cs]) => ({ cod, pct: cs.div_av1_av2_pct }))
+        .sort((a, b) => b.pct - a.pct || (a.cod < b.cod ? -1 : a.cod > b.cod ? 1 : 0))
         .slice(0, 2);
+      const hasAvRates =
+        typeof av.av3_pct === "number" &&
+        Number.isFinite(av.av3_pct) &&
+        typeof av.av4_pct === "number" &&
+        Number.isFinite(av.av4_pct);
       const topDivText = topDiv
         .map((item) => `${item.cod} (${formatPctBr(item.pct, 2)} dos pares)`)
         .join(" e ");
 
-      const subjetividadeHtml = `
+      const subjetividadeHtml =
+        topDiv.length > 0 && hasAvRates
+          ? `
         <div class="alert-box alert-blue" style="margin-top:0.65rem">
           <strong>Índice de subjetividade (|AV1 − AV2| &gt; 80 pts):</strong> no ENEM ${esc(String(anoRef))}, corretores mais divergiram em <strong>${esc(topDivText)}</strong>.
           Taxas globais sobre redações avaliadas: <strong>AV3 em ${esc(formatPctBr(av.av3_pct, 1))}</strong> e <strong>AV4 em ${esc(formatPctBr(av.av4_pct, 1))}</strong> (AV4 é subconjunto de AV3, não exclusivo).
-        </div>`;
+        </div>`
+          : "";
 
       let comparadorTableHtml = "";
       if (comparativo) {
@@ -286,7 +293,7 @@ export async function runRedacao(app) {
 
         comparadorTableHtml = `
           <div class="offer-meta" style="margin:0.35rem 0 0.55rem">${notaRefMsg}</div>
-          <div class="table-wrap">
+          <div class="table-scroll">
             <table class="data-table">
               <caption class="sr-only">Comparativo das notas simuladas C1 a C5 frente à média nacional da faixa de referência no ENEM ${esc(String(anoRef))}</caption>
               <thead>
@@ -301,15 +308,16 @@ export async function runRedacao(app) {
               </thead>
               <tbody>${gargaloRows}</tbody>
             </table>
-          </div>`;
+          </div>
+          <p class="disclaimer" style="margin-top:0.4rem">Base dos percentuais: médias por competência sobre redações válidas sem problemas (<code>redacoes_validas_n</code>); taxas de AV3, AV4 e Nota Zero sobre redações avaliadas (<code>avaliadas_n</code>, excluindo ausentes).</p>`;
       } else if (res.nota_zero_ativada) {
         comparadorTableHtml = `<div class="offer-meta" style="margin:0.35rem 0">Com Nota Zero ativada, elimine primeiro as causas eliminatórias antes de comparar gargalos de competência.</div>`;
       }
 
       stats2025Html = `
-        <section class="sheet" style="margin:0.85rem 0;padding:0.85rem;border:1px solid var(--border-hairline)"${cardSummary ? ` data-redacao-card-summary="${esc(cardSummary)}"` : ""}>
+        <section class="sheet" aria-labelledby="redacao-ref-title" style="margin:0.85rem 0;padding:0.85rem;border:1px solid var(--border-hairline)"${cardSummary ? ` data-redacao-card-summary="${esc(cardSummary)}"` : ""}>
           <div class="offer-top">
-            <h3 style="margin:0;font-size:1rem">Referência Nacional ENEM ${esc(String(anoRef))} · Gargalo por Faixa</h3>
+            <h3 id="redacao-ref-title" style="margin:0;font-size:1rem">Referência Nacional ENEM ${esc(String(anoRef))} · Gargalo por Faixa</h3>
             ${cardSummary ? `<span class="badge badge-blue">${esc(cardSummary)}</span>` : ""}
           </div>
           ${comparadorTableHtml}
@@ -330,7 +338,7 @@ export async function runRedacao(app) {
           <span class="badge badge-blue">C5: ${res.c5_elementos_presentes}/5 (${res.c5_pontuacao} pts)</span>
           <span class="badge badge-blue">Peso SISU: ${res.peso_redacao_percentual.toFixed(2)}%</span>
         </div>
-        ${res.nota_zero_ativada ? `<div class="alert-box alert-red"><strong>Motivos Nota Zero INEP:</strong> ${esc(res.motivos_nota_zero.join(" | "))}${causasResumo ? `<br /><span style="font-size:0.84rem">Frequências reais entre redações avaliadas em ${esc(String(stats2025?.meta?.ano_referencia ?? 2025))}: ${esc(causasResumo)}.</span>` : ""}</div>` : ""}
+        ${res.nota_zero_ativada ? `<div class="alert-box alert-red"><strong>Motivos Nota Zero INEP:</strong> ${esc(res.motivos_nota_zero.join(" | "))}${causasResumo ? `<br /><span style="font-size:0.84rem">Principais frequências reais entre redações avaliadas em ${esc(String(anoRef))}: ${esc(causasResumo)}.</span>` : ""}</div>` : ""}
         <div class="kpi-strip">
           <div class="kpi-box"><div class="kpi-label">Nota Simulada</div><div class="kpi-val">${res.nota_total}/1000</div></div>
           <div class="kpi-box"><div class="kpi-label">C5 (5 elementos)</div><div class="kpi-val">${res.c5_elementos_presentes}/5 (${res.c5_pontuacao})</div></div>
@@ -346,7 +354,7 @@ export async function runRedacao(app) {
         <div style="margin:0.85rem 0">
           <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.45rem">
             <button type="button" id="btn-copy-rubrica-byoai" class="btn btn-sm btn-primary">Copiar critérios do INEP para revisar com IA</button>
-            <span id="redacao-byo-feedback" class="badge badge-green" hidden></span>
+            <span id="redacao-byo-feedback" class="badge badge-green" role="status" aria-live="polite" hidden></span>
           </div>
           <textarea class="rubrica-preview" rows="5" readonly aria-label="Critérios do INEP anônimos para revisão com IA">${esc(res.rubrica_byo_ai_texto)}</textarea>
         </div>

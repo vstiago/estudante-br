@@ -596,6 +596,10 @@ main {
   letter-spacing: 0.02em;
 }
 
+.data-table th.num {
+  text-align: right;
+}
+
 .data-table td.num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
