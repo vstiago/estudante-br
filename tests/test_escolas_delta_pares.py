@@ -701,9 +701,11 @@ compare(buscarEscolasBasica({{ uf: "CE", limite: 20 }}, payload.leg), payload.py
 console.log("PARITY_OK");
 """
     proc = subprocess.run(
-        ["node", "--input-type=module", "-e", script],
+        ["node", "--input-type=module"],
+        input=script,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     assert proc.returncode == 0, f"Falha Node: {proc.stderr}\n{proc.stdout}"

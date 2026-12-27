@@ -1072,10 +1072,12 @@ assert.equal(blocked.ok, false);
 console.log("V05_NODE_OK");
 """
     proc = subprocess.run(
-        ["node", "--input-type=module", "-e", script],
+        ["node", "--input-type=module"],
         cwd=ROOT,
+        input=script,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=True,
     )
     assert "V05_NODE_OK" in proc.stdout
@@ -1242,10 +1244,12 @@ for (const tool of tools) {{
 console.log("V06_NODE_OK");
 """
     proc = subprocess.run(
-        ["node", "--input-type=module", "-e", script],
+        ["node", "--input-type=module"],
         cwd=ROOT,
+        input=script,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=True,
     )
     assert "V06_NODE_OK" in proc.stdout

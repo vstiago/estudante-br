@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 from etl.compile_escolas_uf import EnemSchoolStats, encode_enem_shard_payload
+from etl.validate_catalogs import FORBIDDEN_COPYRIGHT_KEYS as _CANONICAL_COPYRIGHT_KEYS
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult
 
@@ -44,21 +45,10 @@ NEW_TOOL_NAMES = (
     "estatisticas_redacao_enem",
 )
 
-FORBIDDEN_COPYRIGHT_KEYS = frozenset(
-    {
-        "enunciado",
-        "texto_questao",
-        "texto_base",
-        "alternativas",
-        "alternativa_a",
-        "alternativa_b",
-        "alternativa_c",
-        "alternativa_d",
-        "alternativa_e",
-        "item_text",
-        "stem",
-    }
-)
+FORBIDDEN_COPYRIGHT_KEYS = frozenset(k.lower() for k in _CANONICAL_COPYRIGHT_KEYS) | {
+    "texto_questao",
+    "item_text",
+}
 
 
 def _assert_no_copyright_keys(obj: Any) -> None:
@@ -66,7 +56,7 @@ def _assert_no_copyright_keys(obj: Any) -> None:
         for k, v in obj.items():
             assert str(k).lower() not in FORBIDDEN_COPYRIGHT_KEYS, f"Chave proibida: {k}"
             _assert_no_copyright_keys(v)
-    elif isinstance(obj, list):
+    elif isinstance(obj, (list, tuple)):
         for item in obj:
             _assert_no_copyright_keys(item)
 
@@ -564,6 +554,7 @@ def test_mcp_four_new_tools_and_escolas_enem(
         assert isinstance(hab_lc_res, CallToolResult)
         assert hab_lc_res.is_error is False
         assert hab_lc_res.structured_content is not None
+        _assert_no_copyright_keys(hab_lc_res.structured_content)
         assert "autosseleção" in hab_lc_res.structured_content["nota_metodologica"].lower()
         assert hab_lc_res.structured_content["estrategia_fadiga"] is None
 
@@ -582,6 +573,7 @@ def test_mcp_four_new_tools_and_escolas_enem(
         assert isinstance(hab_res, CallToolResult)
         assert hab_res.is_error is False
         assert hab_res.structured_content is not None
+        _assert_no_copyright_keys(hab_res.structured_content)
         assert "autosseleção" in hab_res.structured_content["nota_metodologica"].lower()
 
         with pytest.raises(ToolError):
@@ -761,6 +753,38 @@ const enemItensData = loadGz("./web/data/enem-itens-2023-2025.json.gz");
 const enemCadernosData = loadGz("./web/data/enem-cadernos-2023-2025.json.gz");
 const enemHabilidadesData = loadGz("./web/data/enem-habilidades.json.gz");
 
+const forbiddenCopyrightKeys = new Set({json.dumps(sorted(FORBIDDEN_COPYRIGHT_KEYS))});
+function assertZeroCopyright(value, path = "$", seen = new WeakSet()) {{
+  if (value === null || typeof value !== "object") {{
+    return;
+  }}
+  if (seen.has(value)) {{
+    return;
+  }}
+  seen.add(value);
+  if (Array.isArray(value)) {{
+    for (let i = 0; i < value.length; i += 1) {{
+      assertZeroCopyright(value[i], `${{path}}[${{i}}]`, seen);
+    }}
+    return;
+  }}
+  for (const [key, child] of Object.entries(value)) {{
+    assert.ok(
+      !forbiddenCopyrightKeys.has(key.toLowerCase()),
+      `Chave proibida (Zero-Copyright): ${{path}}.${{key}}`,
+    );
+    assertZeroCopyright(child, `${{path}}.${{key}}`, seen);
+  }}
+}}
+assert.throws(
+  () => assertZeroCopyright({{ nested: {{ texto_base: "x" }} }}),
+  /Chave proibida \\(Zero-Copyright\\): \\$\\.nested\\.texto_base/,
+);
+assert.throws(
+  () => assertZeroCopyright({{ items: [{{ TEXTO_APOIO: "x" }}] }}),
+  /Chave proibida \\(Zero-Copyright\\): \\$\\.items\\[0\\]\\.TEXTO_APOIO/,
+);
+
 const calls = {{ curvas: 0, pct: 0, itens: 0, cadernos: 0, hab: 0 }};
 const tools = buildWebMcpTools({{
   paramsData,
@@ -790,6 +814,7 @@ for (const n of [
 const triCrono = await byName.get("estimar_tri_e_cronograma").execute({{ acertos_mt: 30 }});
 assert.equal(triCrono.ok, true);
 assert.ok(calls.curvas >= 1);
+assertZeroCopyright(triCrono.resultado);
 
 const fallbackTools = buildWebMcpTools({{
   paramsData,
@@ -810,6 +835,7 @@ assert.equal(
 );
 assert.ok(tri3pl.resultado.nota_metodologica.includes("não oficial INEP"));
 assert.ok(calls.itens >= 1 && calls.cadernos >= 1);
+assertZeroCopyright(tri3pl.resultado);
 
 const lcNoLang = await byName.get("estimar_tri_3pl_enem").execute({{
   ano: 2025, area: "LC", cor: "AZUL", respostas: "ABCDE".repeat(8) + "AB.D*",
@@ -819,6 +845,7 @@ const lcOk = await byName.get("estimar_tri_3pl_enem").execute({{
   ano: 2025, area: "LC", cor: "AZUL", tp_lingua: "0", respostas: "ABCDE".repeat(8) + "AB.D*",
 }});
 assert.equal(lcOk.ok, true);
+assertZeroCopyright(lcOk.resultado);
 
 const r9 = "ABCDE".repeat(9);
 for (const badPayload of [
@@ -841,7 +868,11 @@ const gps = await byName.get("diagnosticar_habilidades_enem").execute({{
 assert.equal(gps.ok, true);
 assert.ok(calls.hab >= 1);
 assert.ok(gps.resultado.nota_metodologica.toLowerCase().includes("autosseleção"));
-assert.equal(gps.resultado.habilidades[0].habilidade, "{py_gps.habilidades[0].habilidade}");
+assert.equal(
+  gps.resultado.habilidades[0].habilidade,
+  {json.dumps(py_gps.habilidades[0].habilidade)},
+);
+assertZeroCopyright(gps.resultado);
 const gpsBadAno = await byName.get("diagnosticar_habilidades_enem").execute({{
   area: "MT", nota_atual: 560, nota_alvo: 740, ano: "2025",
 }});
@@ -854,6 +885,7 @@ assert.equal(pct.ok, true);
 assert.ok(calls.pct >= 1);
 assert.equal(pct.resultado.escopo_solicitado, "SP");
 assert.equal(pct.resultado.edicao.percentil, {json.dumps(py_pct_val)});
+assertZeroCopyright(pct.resultado);
 const pctBadAno = await byName.get("consultar_percentil_enem").execute({{
   nota: 720, prova: "MT", ano: "2025",
 }});
@@ -864,7 +896,8 @@ const red = await byName.get("estatisticas_redacao_enem").execute({{
 }});
 assert.equal(red.ok, true);
 assert.ok(red.resultado.comparativo_gargalos !== null);
-assert.equal(red.resultado.comparativo_gargalos.gargalo_principal.codigo, "{py_gargalo}");
+assert.equal(red.resultado.comparativo_gargalos.gargalo_principal.codigo, {json.dumps(py_gargalo)});
+assertZeroCopyright(red.resultado);
 const redBadFaixa = await byName.get("estatisticas_redacao_enem").execute({{ faixa: "900+" }});
 assert.equal(redBadFaixa.ok, false);
 const redBadEmpty = await byName.get("estatisticas_redacao_enem").execute({{ competencias: "" }});
@@ -876,10 +909,12 @@ assert.equal(redDup.ok, false);
 console.log("WEBMCP_ENEM_NODE_OK");
 """
     proc = subprocess.run(
-        ["node", "--input-type=module", "-e", script],
+        ["node", "--input-type=module"],
         cwd=ROOT,
+        input=script,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=True,
     )
     assert "WEBMCP_ENEM_NODE_OK" in proc.stdout
