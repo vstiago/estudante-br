@@ -26,14 +26,18 @@ from etl.compile_escolas_uf import (
     ENEM_ESCOLAS_ALLOWED_YEARS,
     ENEM_ESCOLAS_AREAS,
     ENEM_ESCOLAS_FORMAT,
+    MAX_ESCOLA_SHARD_BYTES,
 )
 from etl.schema import assert_zero_pii as _assert_zero_pii
 
 MAX_TECNICO_GZIP_BYTES = 350_000
-MAX_ESCOLA_SHARD_BYTES = 1_048_576
 ENEM_MANIFEST_FILENAME = "enem-manifest.json"
 MIN_ENEM_GROUP_N = 10
 MAX_ENEM_OFFLINE_GZIP_BYTES = 409_600  # 400 KB (estritamente menor)
+_ALLOWED_ENEM_ESCOLAS_KEYS: frozenset[str] = frozenset(
+    {"format", "min_n", "areas", "anos", "red_inclui_zeros"}
+)
+_ALLOWED_ENEM_ESCOLAS_BLOCK_KEYS: frozenset[str] = frozenset({"e", "n", "c"})
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}\Z")
 _GABARITO_CODE_RE = re.compile(r"^[A-EX]?\Z")
@@ -837,22 +841,50 @@ def validate_tecnico_files(
     }
 
 
+def _validate_enem_year_counts_map(
+    counts: dict[str, int],
+    *,
+    allowed_year_keys: set[str],
+    context: str,
+) -> None:
+    for yk, cnt in counts.items():
+        if yk not in allowed_year_keys:
+            raise ValueError(
+                f"Ano ENEM não permitido em {context}: {yk!r} "
+                f"(permitidos: {sorted(allowed_year_keys)})."
+            )
+        if not _is_strict_int(cnt) or cnt < 0:
+            raise ValueError(f"Contagem ENEM inválida em {context}[{yk!r}]: {cnt!r}.")
+
+
 def validate_escolas_enem_payload(
     enem_obj: Any,
     *,
     min_n: int = MIN_ENEM_GROUP_N,
+    allowed_school_ids: set[int] | None = None,
     context: str = "escolas.enem",
 ) -> tuple[int, dict[str, int]]:
-    """Valida schema ``col_delta_p50_iqr_v1``, k-anonymity (n>=10), IQR e Zero-PII."""
+    """Valida schema ``col_delta_p50_iqr_v1``, allowlist, k-anonymity (n>=10), IQR e Zero-PII."""
+    if min_n < MIN_ENEM_GROUP_N:
+        raise ValueError(f"Violação k-anonymity em {context}: min_n={min_n} < {MIN_ENEM_GROUP_N}.")
     if not isinstance(enem_obj, dict):
         raise ValueError(f"Campo 'enem' inválido em {context}: esperado objeto JSON.")
     _assert_zero_pii(enem_obj, context=context)
     _assert_zero_copyright(enem_obj, context=context)
 
+    extra_keys = set(enem_obj) - _ALLOWED_ENEM_ESCOLAS_KEYS
+    if extra_keys:
+        raise ValueError(f"Chaves não permitidas em {context}: {sorted(extra_keys)}.")
+
     if enem_obj.get("format") != ENEM_ESCOLAS_FORMAT:
         raise ValueError(
             f"Formato ENEM inválido em {context}: {enem_obj.get('format')!r} "
             f"(esperado {ENEM_ESCOLAS_FORMAT!r})."
+        )
+    if enem_obj.get("red_inclui_zeros") is not True:
+        raise ValueError(
+            f"Campo obrigatório 'red_inclui_zeros' deve ser True em {context}: "
+            f"{enem_obj.get('red_inclui_zeros')!r}."
         )
     declared_min_n = enem_obj.get("min_n")
     if not _is_strict_int(declared_min_n) or declared_min_n < min_n:
@@ -883,6 +915,9 @@ def validate_escolas_enem_payload(
         y_ctx = f"{context}.anos.{year_key}"
         if not isinstance(block, dict):
             raise ValueError(f"Bloco inválido em {y_ctx}.")
+        block_extra = set(block) - _ALLOWED_ENEM_ESCOLAS_BLOCK_KEYS
+        if block_extra:
+            raise ValueError(f"Chaves não permitidas em {y_ctx}: {sorted(block_extra)}.")
         e_col = block.get("e")
         n_col = block.get("n")
         cols = block.get("c")
@@ -913,6 +948,10 @@ def validate_escolas_enem_payload(
             co_acc = delta if idx == 0 else co_acc + delta
             if co_acc < 10_000_000 or co_acc > 99_999_999:
                 raise ValueError(f"Código INEP fora de 8 dígitos em {r_ctx}: {co_acc}.")
+            if allowed_school_ids is not None and co_acc not in allowed_school_ids:
+                raise ValueError(
+                    f"Escola {co_acc} em {r_ctx} não consta na lista de escolas do shard."
+                )
             distinct_ids.add(co_acc)
 
             n_val = n_col[idx]
@@ -958,7 +997,12 @@ def validate_escolas_files(
     if not manifest_path.exists():
         raise FileNotFoundError(f"Manifesto de Escolas não encontrado: {manifest_path}")
 
-    manifest = EscolasManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
+    raw_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(raw_manifest, dict):
+        raise ValueError(f"Manifesto de Escolas inválido (esperado objeto JSON): {manifest_path}")
+    _assert_zero_pii(raw_manifest, context=manifest_path.name)
+    _assert_zero_copyright(raw_manifest, context=manifest_path.name)
+    manifest = EscolasManifest.model_validate(raw_manifest)
     if manifest.total_ufs != 27 or len(manifest.ufs) != 27:
         raise ValueError(f"Manifesto de Escolas deve conter 27 UFs (atual: {len(manifest.ufs)}).")
 
@@ -972,27 +1016,63 @@ def validate_escolas_files(
             f"Total de escolas ({manifest.total_escolas}) abaixo de {min_total_escolas}."
         )
 
+    allowed_year_keys = {str(y) for y in ENEM_ESCOLAS_ALLOWED_YEARS}
     if manifest.enem_min_n is not None and manifest.enem_min_n < MIN_ENEM_GROUP_N:
         raise ValueError(
             f"Manifesto de Escolas viola k-anonymity: enem_min_n={manifest.enem_min_n} "
             f"< {MIN_ENEM_GROUP_N}."
         )
     if manifest.enem_anos is not None:
+        if not manifest.enem_anos:
+            raise ValueError("Manifesto de Escolas contém enem_anos vazio.")
+        if len(manifest.enem_anos) != len(set(manifest.enem_anos)):
+            raise ValueError(
+                f"Manifesto de Escolas contém enem_anos duplicado: {manifest.enem_anos}."
+            )
         invalid_years = [y for y in manifest.enem_anos if y not in ENEM_ESCOLAS_ALLOWED_YEARS]
         if invalid_years:
             raise ValueError(f"Manifesto de Escolas contém anos ENEM inválidos: {invalid_years}.")
-    if manifest.enem_escolas_total is not None and all(
-        entry.escolas_com_enem is not None for entry in manifest.ufs.values()
-    ):
+    if manifest.enem_escolas_por_ano is not None:
+        _validate_enem_year_counts_map(
+            manifest.enem_escolas_por_ano,
+            allowed_year_keys=allowed_year_keys,
+            context=f"{manifest_path.name}.enem_escolas_por_ano",
+        )
+        if manifest.enem_anos is not None:
+            extra_yr = set(manifest.enem_escolas_por_ano) - {str(y) for y in manifest.enem_anos}
+            if extra_yr:
+                raise ValueError(
+                    f"manifest.enem_escolas_por_ano contém anos fora de enem_anos: "
+                    f"{sorted(extra_yr)}."
+                )
+
+    uf_enem_flags = [entry.escolas_com_enem is not None for entry in manifest.ufs.values()]
+    if any(uf_enem_flags) and not all(uf_enem_flags):
+        raise ValueError(
+            "Manifesto inconsistente: escolas_com_enem declarado apenas para parte das UFs."
+        )
+    uf_enem_year_flags = [entry.enem_escolas_por_ano is not None for entry in manifest.ufs.values()]
+    if any(uf_enem_year_flags) and not all(uf_enem_year_flags):
+        raise ValueError(
+            "Manifesto inconsistente: enem_escolas_por_ano declarado apenas para parte das UFs."
+        )
+
+    for uf, entry in sorted(manifest.ufs.items()):
+        if entry.enem_escolas_por_ano is not None:
+            _validate_enem_year_counts_map(
+                entry.enem_escolas_por_ano,
+                allowed_year_keys=allowed_year_keys,
+                context=f"{manifest_path.name}.ufs.{uf}.enem_escolas_por_ano",
+            )
+
+    if manifest.enem_escolas_total is not None and all(uf_enem_flags):
         sum_enem = sum(int(entry.escolas_com_enem or 0) for entry in manifest.ufs.values())
         if sum_enem != manifest.enem_escolas_total:
             raise ValueError(
                 f"Soma de escolas_com_enem ({sum_enem}) difere de "
                 f"enem_escolas_total ({manifest.enem_escolas_total})."
             )
-    if manifest.enem_escolas_por_ano is not None and all(
-        entry.enem_escolas_por_ano is not None for entry in manifest.ufs.values()
-    ):
+    if manifest.enem_escolas_por_ano is not None and all(uf_enem_year_flags):
         sum_by_year: dict[str, int] = {}
         for entry in manifest.ufs.values():
             assert entry.enem_escolas_por_ano is not None
@@ -1010,9 +1090,16 @@ def validate_escolas_files(
 
     verified_shards = 0
     verified_enem_escolas = 0
+    verified_enem_by_year: dict[str, int] = {}
+    verified_enem_years_seen: set[int] = set()
     if escolas_dir is not None:
+        escolas_root = escolas_dir.resolve()
         for uf, entry in sorted(manifest.ufs.items()):
-            shard_path = escolas_dir / entry.filename
+            shard_path = (escolas_root / entry.filename).resolve()
+            if not shard_path.is_relative_to(escolas_root):
+                raise ValueError(
+                    f"Caminho fora de escolas_dir no manifesto ({uf}): {entry.filename!r}."
+                )
             if not shard_path.exists():
                 raise FileNotFoundError(f"Shard ausente em {escolas_dir}: {entry.filename}")
             gz_bytes = shard_path.read_bytes()
@@ -1030,6 +1117,10 @@ def validate_escolas_files(
                     f"atual={actual_sha}."
                 )
             data = json.loads(gzip.decompress(gz_bytes).decode("utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError(f"Payload inválido em {entry.filename}: esperado objeto JSON.")
+            _assert_zero_pii(data, context=entry.filename)
+            _assert_zero_copyright(data, context=entry.filename)
             if str(data.get("uf", "")).upper() != uf:
                 raise ValueError(f"UF interna divergente em {entry.filename}: {data.get('uf')}.")
             rows = data.get("escolas", [])
@@ -1051,10 +1142,12 @@ def validate_escolas_files(
                 if not (0 <= int(row[2]) < len(municipios)):
                     raise ValueError(f"mun_idx inválido em {uf}[{r_idx}]: {row[2]}.")
 
+            school_ids = {int(row[0]) for row in rows if len(row) >= 1}
             if "enem" in data:
                 uf_enem_distinct, uf_enem_by_year = validate_escolas_enem_payload(
                     data["enem"],
                     min_n=manifest.enem_min_n or MIN_ENEM_GROUP_N,
+                    allowed_school_ids=school_ids,
                     context=f"{entry.filename}.enem",
                 )
                 if (
@@ -1074,12 +1167,45 @@ def validate_escolas_files(
                         f"manifesto={entry.enem_escolas_por_ano}, real={uf_enem_by_year}."
                     )
                 verified_enem_escolas += uf_enem_distinct
-            elif entry.escolas_com_enem is not None and entry.escolas_com_enem > 0:
-                raise ValueError(
-                    f"Manifesto declara escolas_com_enem={entry.escolas_com_enem} em {uf}, "
-                    f"mas chave 'enem' está ausente em {entry.filename}."
-                )
+                for yk, cnt in uf_enem_by_year.items():
+                    verified_enem_by_year[yk] = verified_enem_by_year.get(yk, 0) + cnt
+                    verified_enem_years_seen.add(int(yk))
+            else:
+                if entry.escolas_com_enem is not None and entry.escolas_com_enem > 0:
+                    raise ValueError(
+                        f"Manifesto declara escolas_com_enem={entry.escolas_com_enem} em {uf}, "
+                        f"mas chave 'enem' está ausente em {entry.filename}."
+                    )
+                if entry.enem_escolas_por_ano:
+                    raise ValueError(
+                        f"Manifesto declara enem_escolas_por_ano={entry.enem_escolas_por_ano} "
+                        f"em {uf}, mas chave 'enem' está ausente em {entry.filename}."
+                    )
             verified_shards += 1
+
+        if (
+            manifest.enem_escolas_total is not None
+            and verified_enem_escolas != manifest.enem_escolas_total
+        ):
+            raise ValueError(
+                f"Total ENEM verificado nos shards ({verified_enem_escolas}) difere de "
+                f"manifest.enem_escolas_total ({manifest.enem_escolas_total})."
+            )
+        if manifest.enem_escolas_por_ano is not None and dict(
+            sorted(verified_enem_by_year.items())
+        ) != dict(sorted(manifest.enem_escolas_por_ano.items())):
+            raise ValueError(
+                f"Contagem ENEM por ano verificada nos shards "
+                f"({dict(sorted(verified_enem_by_year.items()))}) difere de "
+                f"manifest.enem_escolas_por_ano ({manifest.enem_escolas_por_ano})."
+            )
+        if manifest.enem_anos is not None and verified_enem_years_seen:
+            unexpected_years = verified_enem_years_seen - set(manifest.enem_anos)
+            if unexpected_years:
+                raise ValueError(
+                    f"Shards contêm anos ENEM não declarados em manifest.enem_anos: "
+                    f"{sorted(unexpected_years)}."
+                )
 
     return {
         "total_escolas": manifest.total_escolas,
@@ -1165,12 +1291,17 @@ def main(argv: list[str] | None = None) -> int:
             )
         enem_status = "ENEM OK (manifesto ausente — aguardando compilação)"
 
+    enem_escolas_note = (
+        f", enem_escolas={esc_summary['verified_enem_escolas']:,}"
+        if esc_summary["verified_enem_escolas"] > 0
+        else ""
+    )
     print(
         f"Técnico OK ({tec_summary['total_ofertas']:,} ofertas, "
         f"{tec_summary['size_bytes']:,} bytes) | Escolas OK "
         f"({esc_summary['total_escolas']:,} escolas em {esc_summary['total_ufs']} UFs, "
         f"maior shard={esc_summary['max_shard_bytes']:,} bytes, "
-        f"shards verificados={esc_summary['verified_shards']}) | {enem_status}"
+        f"shards verificados={esc_summary['verified_shards']}{enem_escolas_note}) | {enem_status}"
     )
     return 0
 
