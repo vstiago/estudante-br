@@ -21,7 +21,7 @@ import math
 import sys
 import time
 from array import array
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -68,6 +68,7 @@ ONLY_CHOICES: tuple[str, ...] = (
     "curves",
     "percentiles",
     "items",
+    "cadernos",
     "skills",
     "redacao",
     "manifest",
@@ -1690,6 +1691,72 @@ def build_items_payload(
     }
 
 
+def build_cadernos_payload(
+    itens_maps_by_year: Mapping[int, ItensProvaMap],
+) -> dict[str, Any]:
+    """Constrói mapa compacto e deduplicado ``CO_PROVA -> posições/CO_ITEM``.
+
+    Preserva integralmente ``enem-itens-2023-2025.json.gz`` e seus hashes;
+    exporta apenas metadados públicos (``area``, ``cor``, ``adaptada``,
+    ``CO_POSICAO``, ``CO_ITEM`` e ``TP_LINGUA``). Zero-PII e Zero-Copyright.
+    """
+    ordens: list[list[list[int | str | None]]] = []
+    ordem_idx: dict[tuple[tuple[int, int, str | None], ...], int] = {}
+    anos_out: dict[str, dict[str, dict[str, Any]]] = {}
+
+    for year in sorted(itens_maps_by_year):
+        itens_map = itens_maps_by_year[year]
+        provas_raw: dict[str, dict[str, Any]] = {}
+        for (area, co_prova), pos_map in itens_map.items():
+            if co_prova in provas_raw and provas_raw[co_prova]["area"] != area:
+                raise ValueError(
+                    f"Conflito de CO_PROVA={co_prova} em {year}: "
+                    f"áreas {provas_raw[co_prova]['area']} e {area}."
+                )
+            entry = provas_raw.setdefault(
+                co_prova,
+                {"area": area, "cor": "", "adaptada": False, "itens": []},
+            )
+            for meta in pos_map.values():
+                if not entry["cor"] and meta.tx_cor:
+                    entry["cor"] = meta.tx_cor.strip().upper()
+                if meta.in_item_adaptado:
+                    entry["adaptada"] = True
+                entry["itens"].append((meta.co_posicao, meta.co_item, meta.tp_lingua or None))
+
+        yr_out: dict[str, dict[str, Any]] = {}
+        for co_prova in sorted(
+            provas_raw,
+            key=lambda cp: (0, int(cp)) if cp.isdigit() else (1, cp),
+        ):
+            info = provas_raw[co_prova]
+            seq = sorted(info["itens"], key=lambda t: (t[0], t[2] or "", t[1]))
+            sig = tuple(seq)
+            idx = ordem_idx.get(sig)
+            if idx is None:
+                idx = len(ordens)
+                ordem_idx[sig] = idx
+                ordens.append([[pos, co_item, tp_l] for pos, co_item, tp_l in seq])
+            yr_out[co_prova] = {
+                "a": info["area"],
+                "c": info["cor"],
+                "ad": bool(info["adaptada"]),
+                "o": idx,
+            }
+        anos_out[str(year)] = yr_out
+
+    return {
+        "schema_version": ENEM_SCHEMA_VERSION,
+        "nota_zero_copyright": (
+            "Contém exclusivamente o mapeamento público INEP de cadernos "
+            "(CO_PROVA, cor, CO_POSICAO, CO_ITEM e TP_LINGUA). "
+            "Zero enunciados ou textos de alternativas."
+        ),
+        "ordens": ordens,
+        "anos": anos_out,
+    }
+
+
 def build_skills_payload(
     accs: list[YearAccumulator],
     *,
@@ -2306,6 +2373,24 @@ def run_compile_enem(
                 "count": n_items,
             }
 
+        if "cadernos" in only:
+            itens_maps_by_year = {acc.year: acc.itens_map for acc in accs}
+            cadernos_payload = build_cadernos_payload(itens_maps_by_year)
+            _assert_zero_pii(cadernos_payload, context="enem-cadernos")
+            raw_b, gz_b = _serialize_json_gz(cadernos_payload)
+            rel = "web/data/enem-cadernos-2023-2025.json.gz"
+            if not dry_run:
+                web_data_dir.mkdir(parents=True, exist_ok=True)
+                (web_data_dir / "enem-cadernos-2023-2025.json.gz").write_bytes(gz_b)
+            n_cadernos = sum(len(yr_map) for yr_map in cadernos_payload["anos"].values())
+            artifacts_meta["cadernos"] = {
+                "filename": rel,
+                "sha256": _sha256_bytes(gz_b),
+                "size_bytes_raw": len(raw_b),
+                "size_bytes_gzip": len(gz_b),
+                "count": n_cadernos,
+            }
+
         if "skills" in only:
             skills_payload = build_skills_payload(accs, min_group_n=min_group_n)
             _assert_zero_pii(skills_payload, context="enem-habilidades")
@@ -2388,7 +2473,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default="all",
         help=(
             "Subconjunto de artefatos: all ou lista de "
-            "curves,percentiles,items,skills,redacao,manifest."
+            "curves,percentiles,items,cadernos,skills,redacao,manifest."
         ),
     )
     parser.add_argument(
@@ -2504,6 +2589,7 @@ __all__ = [
     "YearInputFiles",
     "assert_alignment",
     "build_arg_parser",
+    "build_cadernos_payload",
     "build_enem_manifest",
     "build_items_payload",
     "build_percentiles_payload",

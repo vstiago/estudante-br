@@ -432,7 +432,7 @@ export async function renderEstudo(app) {
     if (isStale()) return;
   } else if (app.estudoMode === "pacotes") {
     renderEstudoPacotesStage(app, stage);
-  } else if (!pack) {
+  } else if (!pack && app.estudoMode === "simulado") {
     stage.innerHTML = `
         <div class="alert-box alert-blue">
           Nenhum simulado carregado ainda. Clique em <strong>Carregar Simulado de Exemplo (12 questões)</strong>
@@ -526,19 +526,31 @@ export async function renderEstudo(app) {
     } else {
       const card = queue[0];
       const cardPack = packMap.get(card.pack_id) || pack;
-      const q = (cardPack?.questions || []).find((item) => item.id === card.question_id);
+      const q = (cardPack?.questions || []).find((item) => item.id === card.question_id) || null;
+      const isZeroCopyrightCard = !q;
+      const topicRaw = String(card.topic || card.question_id || "");
+      const topicNoGab = topicRaw.replace(/\s*·\s*Gab\s+[A-EX]\b/i, "");
+      const cardHeading = isZeroCopyrightCard
+        ? `${topicNoGab} — consulte o PDF oficial do INEP pelo ano, cor do caderno e número da questão.`
+        : q.stem;
+      const revealHtml = isZeroCopyrightCard
+        ? `<div class="alert-box alert-green">
+            <strong>Referência oficial: ${esc(topicRaw)}</strong><br />
+            Sem enunciados ou alternativas — consulte o PDF oficial do INEP pelo ano, cor do caderno e número da questão.
+          </div>`
+        : `<div class="alert-box alert-green">
+            <strong>Gabarito: ${esc(q.correct_option || "Rubrica")}</strong> — ${esc(q.explanation)}
+          </div>`;
       stage.innerHTML = `
           <article class="offer-item" data-sm2-card="${esc(card.card_key)}">
             <div class="offer-top">
               <h4 class="offer-title">Revisão Inteligente · ${esc(card.discipline || card.area)}</h4>
               <span class="badge ${card.caderno_erros ? "badge-red" : "badge-blue"}">${card.caderno_erros ? "Caderno de Erros" : `Rep: ${card.repeticoes}`} · Facilidade ${Number(card.fator_facilidade).toFixed(2)}</span>
             </div>
-            <p style="margin:0.5rem 0">${esc(q ? q.stem : `Questão ${card.question_id}`)}</p>
+            <p style="margin:0.5rem 0">${esc(cardHeading)}</p>
             ${
-              app.estudoReviewReveal && q
-                ? `<div class="alert-box alert-green">
-                    <strong>Gabarito: ${esc(q.correct_option || "Rubrica")}</strong> — ${esc(q.explanation)}
-                  </div>
+              app.estudoReviewReveal
+                ? `${revealHtml}
                   <div style="font-size:0.84rem;font-weight:600;margin-top:0.5rem">Avalie o quanto você lembrou:</div>
                   <div class="sm2-rating-row">
                     <button type="button" class="btn btn-sm" data-sm2-rate="0">0 · Errei</button>
@@ -558,17 +570,21 @@ export async function renderEstudo(app) {
       stage.querySelectorAll("[data-sm2-rate]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const qual = Number(btn.getAttribute("data-sm2-rate"));
-          if (q) {
-            const outcome = await recordStudyOutcome(store, {
-              packId: card.pack_id,
-              question: q,
-              qualidade: qual,
-            });
-            const badge = document.getElementById("estudo-status-badge");
-            if (badge) {
-              badge.textContent = `Próx. revisão em ${outcome.sm2.intervalo_novo_dias}d (${outcome.sm2.proxima_revisao_data})`;
-              badge.className = outcome.sm2.entra_caderno_erros ? "badge badge-amber" : "badge badge-green";
-            }
+          const questionPayload = q || {
+            id: card.question_id,
+            area: card.area,
+            discipline: card.discipline,
+            topic: card.topic,
+          };
+          const outcome = await recordStudyOutcome(store, {
+            packId: card.pack_id,
+            question: questionPayload,
+            qualidade: qual,
+          });
+          const badge = document.getElementById("estudo-status-badge");
+          if (badge) {
+            badge.textContent = `Próx. revisão em ${outcome.sm2.intervalo_novo_dias}d (${outcome.sm2.proxima_revisao_data})`;
+            badge.className = outcome.sm2.entra_caderno_erros ? "badge badge-amber" : "badge badge-green";
           }
           app.estudoReviewReveal = false;
           await renderEstudo(app);
@@ -1180,6 +1196,7 @@ export function renderEstudoPacotesStage(app, stage) {
 }
 
 export async function runTriCronograma(app) {
+  await initTriAutopsia(app);
   const out = document.getElementById("tri-cronograma-result");
   if (!out || !app.paramsData?.tri_enem_faixas) return;
 
@@ -1506,4 +1523,282 @@ export async function runTriCronograma(app) {
     if (isStale()) return;
     out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
   }
+}
+
+/**
+ * Sincroniza visibilidade do seletor de língua (LC) e opções de cadernos (`CO_PROVA`).
+ * @param {any} app
+ */
+export async function syncAutopsiaCadernos(app) {
+  const anoEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("autopsia-ano"));
+  const areaEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("autopsia-area"));
+  const linguaWrap = document.getElementById("autopsia-lingua-wrap");
+  const linguaEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("autopsia-lingua"));
+  const cadEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("autopsia-caderno"));
+  const runBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById("btn-autopsia-run"));
+  const statusEl = document.getElementById("autopsia-form-status");
+  if (!anoEl || !areaEl || !cadEl) return;
+
+  const ano = Number(anoEl.value || "2025");
+  const area = String(areaEl.value || "MT").trim().toUpperCase();
+  const isLc = area === "LC";
+  if (linguaWrap) linguaWrap.hidden = !isLc;
+  if (linguaEl) linguaEl.disabled = !isLc;
+
+  const targetKey = `${ano}|${area}`;
+  if (cadEl.dataset.syncedKey === targetKey && cadEl.options.length > 0 && cadEl.value !== "") {
+    return;
+  }
+
+  const syncSeq = (app._autopsiaSyncSeq = (app._autopsiaSyncSeq || 0) + 1);
+  if (runBtn) runBtn.disabled = true;
+  try {
+    const autopsiaMod = await loadEngine("tri-autopsia");
+    const cadernosData = await autopsiaMod.loadEnemCadernos(
+      `${app.basePath}data/enem-cadernos-2023-2025.json.gz`,
+    );
+    if (app._autopsiaSyncSeq !== syncSeq) return;
+    const lista = autopsiaMod.listarCadernosDisponiveis(ano, area, cadernosData);
+    if (!Array.isArray(lista) || lista.length === 0) {
+      delete cadEl.dataset.syncedKey;
+      cadEl.innerHTML = `<option value="">Nenhum caderno encontrado</option>`;
+      if (statusEl) statusEl.textContent = "Nenhum caderno disponível para esta combinação.";
+      return;
+    }
+    const prevVal = cadEl.value;
+    cadEl.innerHTML = lista
+      .map(
+        (c) =>
+          `<option value="${esc(c.co_prova)}"${c.co_prova === prevVal ? " selected" : ""}>${esc(c.label)}</option>`,
+      )
+      .join("");
+    cadEl.dataset.syncedKey = targetKey;
+    if (statusEl) statusEl.textContent = "";
+  } catch (err) {
+    if (app._autopsiaSyncSeq !== syncSeq) return;
+    delete cadEl.dataset.syncedKey;
+    cadEl.innerHTML = `<option value="">Erro ao carregar cadernos</option>`;
+    if (statusEl) {
+      statusEl.textContent = err instanceof Error ? err.message : "Falha ao carregar cadernos.";
+    }
+  } finally {
+    if (runBtn && app._autopsiaSyncSeq === syncSeq) {
+      runBtn.disabled = false;
+    }
+  }
+}
+
+/**
+ * Executa a autópsia da prova selecionada e exibe nota 3PL, top 5 erros e botão SM-2.
+ * @param {any} app
+ * @param {any} [curvasDetailOverride]
+ */
+export async function runTriAutopsia(app, curvasDetailOverride = undefined) {
+  const out = document.getElementById("tri-autopsia-result");
+  const anoEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("autopsia-ano"));
+  const areaEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("autopsia-area"));
+  const linguaEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("autopsia-lingua"));
+  const cadEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("autopsia-caderno"));
+  const respEl = /** @type {HTMLTextAreaElement | null} */ (document.getElementById("autopsia-respostas"));
+  if (!out || !anoEl || !areaEl || !cadEl || !respEl) return;
+
+  const tabSeq = app._tabSeq;
+  const runSeq = (app._autopsiaSeq = (app._autopsiaSeq || 0) + 1);
+  const isStale = () =>
+    app._autopsiaSeq !== runSeq ||
+    app._tabSeq !== tabSeq ||
+    app.viewMode !== "tool" ||
+    app.activeTab !== "tri-cronograma";
+
+  try {
+    const ano = Number(anoEl.value || "2025");
+    const area = String(areaEl.value || "MT").trim().toUpperCase();
+    const coProva = String(cadEl.value || "").trim();
+    const tpLingua = area === "LC" ? String(linguaEl?.value ?? "0") : null;
+    const rawResp = String(respEl.value || "");
+
+    const [autopsiaMod, triMod] = await Promise.all([
+      loadEngine("tri-autopsia"),
+      loadEngine("tri-cronograma"),
+    ]);
+    const [itensData, cadernosData, curvasData] = await Promise.all([
+      autopsiaMod.loadEnemItens(`${app.basePath}data/enem-itens-2023-2025.json.gz`),
+      autopsiaMod.loadEnemCadernos(`${app.basePath}data/enem-cadernos-2023-2025.json.gz`),
+      curvasDetailOverride !== undefined
+        ? Promise.resolve(curvasDetailOverride)
+        : triMod.loadEnemTriCurvas(`${app.basePath}data/enem-tri-curvas.json.gz`).catch(() => null),
+    ]);
+    if (isStale()) return;
+
+    const res = autopsiaMod.executarAutopsiaProva(ano, area, coProva, rawResp, {
+      tp_lingua: tpLingua,
+      data: itensData,
+      cadernos_data: cadernosData,
+      curvas_data: curvasData,
+    });
+    app.lastAutopsiaResult = res;
+
+    const fmt1 = (v) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(1).replace(".", ",") : "—");
+    const fmt2 = (v) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(2).replace(".", ",") : "—");
+    const vsFaixaLabel =
+      res.posicao_vs_faixa === "abaixo_p10"
+        ? "Abaixo de P10"
+        : res.posicao_vs_faixa === "acima_p90"
+          ? "Acima de P90"
+          : res.posicao_vs_faixa === "dentro_p10_p90"
+            ? "Dentro de P10–P90"
+            : "Sem referência";
+    const faixaTxt =
+      res.curva_p10 !== null && res.curva_p90 !== null
+        ? `${fmt1(res.curva_p10)}–${fmt1(res.curva_p90)}${res.curva_ano_ref !== null && res.curva_ano_ref !== res.ano ? ` (${res.curva_ano_ref})` : ""}`
+        : "—";
+
+    const topRows = res.top5_erros
+      .map((item) => {
+        const habTxt = item.habilidade || "—";
+        const deltaTxt = `${item.delta_se_acertar >= 0 ? "+" : ""}${fmt1(item.delta_se_acertar)} pts`;
+        const respLabel = item.resposta === "." ? "Branco" : item.resposta === "*" ? "Dupla" : item.resposta;
+        let distTxt = "—";
+        if (item.faixa_distrator && item.distrator_principal !== null && item.distrator_principal_pct !== null) {
+          const nSuffix =
+            typeof item.n_faixa_distrator === "number" && Number.isFinite(item.n_faixa_distrator)
+              ? ` · n=${item.n_faixa_distrator.toLocaleString("pt-BR")}`
+              : "";
+          distTxt = `${esc(item.distrator_principal)} (${fmt1(item.distrator_principal_pct)}%${esc(nSuffix)})`;
+        }
+        const badgePeg = item.pegadinha_classica
+          ? ` <span class="badge badge-red">Pegadinha clássica</span>`
+          : "";
+        return `<tr><th scope="row">Q${item.posicao}</th><td>${esc(habTxt)}</td><td>${esc(respLabel)} / <strong>${esc(item.gabarito)}</strong></td><td><strong>${esc(deltaTxt)}</strong></td><td>${esc(fmt2(item.b))}</td><td>${distTxt}${badgePeg}</td></tr>`;
+      })
+      .join("");
+
+    const emptyMsg =
+      res.top5_erros.length === 0
+        ? `<div class="alert-box alert-green">Nenhum erro encontrado neste caderno! Parabéns pelo gabarito.</div>`
+        : `<div class="table-scroll" style="margin:0.6rem 0">
+            <table class="data-table">
+              <caption class="sr-only">Cinco erros com maior custo de coerência TRI e detecção de pegadinhas na faixa 600 a 700</caption>
+              <thead><tr><th scope="col">Questão</th><th scope="col">Habilidade</th><th scope="col">Sua / Gab.</th><th scope="col">Custo TRI</th><th scope="col">Dificuldade (b)</th><th scope="col">Distrator (600–700)</th></tr></thead>
+              <tbody>${topRows}</tbody>
+            </table>
+          </div>`;
+
+    const sendBtnHtml =
+      res.cards_sm2.length > 0
+        ? `<div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin:0.65rem 0">
+            <button type="button" id="btn-autopsia-enviar-sm2" class="btn btn-sm btn-primary">Enviar erros para o Caderno de Erros (SM-2) (${res.cards_sm2.length})</button>
+            <span id="autopsia-sm2-status" class="badge badge-green" role="status" aria-live="polite" hidden></span>
+          </div>`
+        : "";
+
+    out.innerHTML = `
+      <div class="kpi-strip">
+        <div class="kpi-box"><div class="kpi-label">Nota TRI 3PL exata</div><div class="kpi-val">${esc(fmt1(res.nota_estimada))}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Acertos válidos</div><div class="kpi-val">${res.acertos}/${res.itens_validos}${res.itens_anulados > 0 ? ` (${res.itens_anulados} anul.)` : ""}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Faixa P10–P90</div><div class="kpi-val">${esc(faixaTxt)}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Pegadinhas clássicas</div><div class="kpi-val">${res.total_pegadinhas}</div></div>
+      </div>
+      <div class="badges-row" style="margin-bottom:0.55rem">
+        <span class="badge badge-blue">${esc(res.area)} ${res.ano} · ${esc(res.co_prova)} (${esc(res.cor)})</span>
+        <span class="badge ${res.posicao_vs_faixa === "abaixo_p10" ? "badge-amber" : "badge-green"}">${esc(vsFaixaLabel)}</span>
+        ${res.b_medio_acertos !== null ? `<span class="badge badge-blue">b médio acertos: ${esc(fmt2(res.b_medio_acertos))}</span>` : ""}
+        ${res.b_medio_erros !== null ? `<span class="badge badge-blue">b médio erros: ${esc(fmt2(res.b_medio_erros))}</span>` : ""}
+      </div>
+      ${emptyMsg}
+      ${sendBtnHtml}
+      <p class="disclaimer" style="margin-top:0.35rem">${esc(res.nota_zero_copyright)}</p>
+    `;
+
+    const sendBtn = /** @type {HTMLButtonElement | null} */ (
+      out.querySelector("#btn-autopsia-enviar-sm2")
+    );
+    sendBtn?.addEventListener("click", async () => {
+      const status = out.querySelector("#autopsia-sm2-status");
+      sendBtn.disabled = true;
+      try {
+        const store = await ensureEstudoStore(app);
+        const existingCards = await store.listCards("autopsia-enem");
+        const existingKeys = new Set(existingCards.map((c) => c.card_key));
+        const today = new Date().toISOString().slice(0, 10);
+        const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+        let added = 0;
+        let skipped = 0;
+        for (const card of res.cards_sm2) {
+          const cardKey = `autopsia-enem::${card.id}`;
+          if (existingKeys.has(cardKey)) {
+            skipped += 1;
+            continue;
+          }
+          const topicParts = [`Q${card.posicao}`];
+          if (card.habilidade) topicParts.push(card.habilidade);
+          if (card.pegadinha) topicParts.push("Pegadinha");
+          topicParts.push(`Gab ${card.gabarito}`);
+          await store.putCard({
+            card_key: cardKey,
+            pack_id: "autopsia-enem",
+            question_id: card.id,
+            area: card.area,
+            discipline: `${card.area} ${card.year} (${card.co_prova})`,
+            topic: topicParts.join(" · "),
+            repeticoes: 0,
+            intervalo_dias: 1,
+            fator_facilidade: 2.5,
+            proxima_revisao_data: tomorrow,
+            caderno_erros: true,
+            ultima_qualidade: 1,
+            total_revisoes: 1,
+            ultima_revisao_data: today,
+          });
+          existingKeys.add(cardKey);
+          added += 1;
+        }
+        if (status) {
+          if (added > 0 && skipped > 0) {
+            status.textContent = `${added} novo(s) erro(s) enviados · ${skipped} já estavam no Caderno ✓`;
+          } else if (added === 0) {
+            status.textContent = `Todos os ${skipped} erro(s) já estavam no Caderno de Erros.`;
+          } else {
+            status.textContent = `${added} erro(s) enviados ao Caderno de Erros (SM-2) ✓`;
+          }
+          status.className = "badge badge-green";
+          status.hidden = false;
+        }
+      } catch (err) {
+        if (status) {
+          status.textContent = err instanceof Error ? err.message : "Erro ao salvar no Caderno de Erros.";
+          status.className = "badge badge-red";
+          status.hidden = false;
+        }
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+  } catch (err) {
+    if (isStale()) return;
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
+}
+
+/**
+ * Inicializa eventos e cadernos da seção de autópsia em `/tri-cronograma/`.
+ * @param {any} app
+ */
+export async function initTriAutopsia(app) {
+  const form = document.getElementById("form-tri-autopsia");
+  if (!form) return;
+  if (!app._autopsiaEventsBound) {
+    app._autopsiaEventsBound = true;
+    document.getElementById("autopsia-ano")?.addEventListener("change", () => {
+      void syncAutopsiaCadernos(app);
+    });
+    document.getElementById("autopsia-area")?.addEventListener("change", () => {
+      void syncAutopsiaCadernos(app);
+    });
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      void runTriAutopsia(app);
+    });
+  }
+  await syncAutopsiaCadernos(app);
 }

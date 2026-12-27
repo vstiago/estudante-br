@@ -1,6 +1,6 @@
 importScripts("./vendor/ecobr/sw-runtime.js");
 
-const CACHE_NAME = "estudante-br-v0.12.1-eco1-tri3pl1";
+const CACHE_NAME = "estudante-br-v0.12.1-eco1-autopsia1";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -60,6 +60,7 @@ const PRECACHE_URLS = [
   "./js/estudo-sm2.js",
   "./js/tri-cronograma.js",
   "./js/tri-3pl.js",
+  "./js/tri-autopsia.js",
   "./js/enem-percentis.js",
   "./js/acessibilidade-provas.js",
   "./js/creche-transporte.js",
@@ -78,6 +79,8 @@ const PRECACHE_URLS = [
   "./data/escolas-manifest.json",
   "./data/enem-tri-curvas.json.gz",
   "./data/enem-percentis.json.gz",
+  "./data/enem-itens-2023-2025.json.gz",
+  "./data/enem-cadernos-2023-2025.json.gz",
   "./data/enem-manifest.json",
   "./data/demo-pack.estudante-pack.json.gz",
   "./data/demo-pack-manifest.json",
