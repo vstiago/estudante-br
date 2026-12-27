@@ -65,7 +65,7 @@ class TecnicoManifest(BaseModel):
 
 
 class EscolasUfEntry(BaseModel):
-    """Metadados SHA-256 de um shard estadual de escolas básicas (Censo + IDEB)."""
+    """Metadados SHA-256 de um shard estadual de escolas básicas (Censo + IDEB [+ ENEM])."""
 
     model_config = ConfigDict(frozen=True, extra="ignore")
 
@@ -75,6 +75,8 @@ class EscolasUfEntry(BaseModel):
     size_bytes: int
     total_escolas: int
     escolas_com_ideb: int
+    escolas_com_enem: int | None = None
+    enem_escolas_por_ano: dict[str, int] | None = None
 
 
 class EscolasManifest(BaseModel):
@@ -90,6 +92,10 @@ class EscolasManifest(BaseModel):
     total_escolas: int
     total_ufs: int
     fonte: str
+    enem_anos: list[int] | None = None
+    enem_min_n: int | None = None
+    enem_escolas_total: int | None = None
+    enem_escolas_por_ano: dict[str, int] | None = None
     ufs: dict[str, EscolasUfEntry]
 
 
