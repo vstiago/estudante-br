@@ -1,11 +1,12 @@
 /**
- * Consulta determinística offline às Escolas de Educação Básica por UF (Censo + IDEB).
+ * Consulta determinística offline às Escolas de Educação Básica por UF (Censo + IDEB + ENEM).
  * Baixa o shard estadual sob demanda, verifica SHA-256 antes de descomprimir e nunca armazena PII.
  * Paridade 100% com src/estudante_br/basica/escolas.py.
  */
 
 import { AVISO_LEGAL_CATALOGOS, foldText } from "./money.js";
 import { decompressCatalogBytes } from "./sisu-simulador.js";
+import { divHalfUpBigInt } from "../vendor/ecobr/decimal-math.js";
 
 export const REDE_BY_CODE = {
   1: "federal",
@@ -59,6 +60,7 @@ export const RECURSO_BIT_LABELS = [
   [512, "Revisor de Braille"],
 ];
 
+export const BIT_MED = 16;
 export const BIT_AEE = 1;
 export const BIT_ACESSIBILIDADE = 2;
 export const BIT_BIBLIOTECA = 4;
@@ -67,11 +69,525 @@ export const BIT_QUADRA = 16;
 export const BIT_PSICOLOGO = 64;
 export const BIT_ASSIST_SOCIAL = 128;
 
+export const ENEM_ESCOLAS_FORMAT = "col_delta_p50_iqr_v1";
+export const ENEM_ESCOLAS_AREAS = ["CN", "CH", "LC", "MT", "RED"];
+export const ENEM_ESCOLAS_ALLOWED_YEARS = ["2024", "2025"];
+export const MIN_ENEM_ESCOLA_N = 10;
+export const MIN_PEER_GROUP_ESCOLAS = 5;
+
+const ALLOWED_ENEM_KEYS = new Set(["format", "min_n", "areas", "red_inclui_zeros", "anos"]);
+const ALLOWED_ENEM_BLOCK_KEYS = new Set(["e", "n", "c"]);
+const ALLOWED_ENEM_YEARS_SET = new Set(ENEM_ESCOLAS_ALLOWED_YEARS);
+
+export const FAIXA_IDEB_EM_LABELS = {
+  ate_3_9: "IDEB EM < 4,0",
+  "4_0_a_4_9": "IDEB EM 4,0\u20134,9",
+  "5_0_a_5_9": "IDEB EM 5,0\u20135,9",
+  "6_0_ou_mais": "IDEB EM ≥ 6,0",
+  sem_ideb_em: "Sem IDEB EM 2025",
+};
+
+const REDE_PLURAL_LABELS = {
+  federal: "federais",
+  estadual: "estaduais",
+  municipal: "municipais",
+  privada: "privadas",
+};
+
+const UF_PREP = {
+  AC: "do AC",
+  AL: "de AL",
+  AM: "do AM",
+  AP: "do AP",
+  BA: "da BA",
+  CE: "do CE",
+  DF: "do DF",
+  ES: "do ES",
+  GO: "de GO",
+  MA: "do MA",
+  MG: "de MG",
+  MS: "do MS",
+  MT: "do MT",
+  PA: "do PA",
+  PB: "da PB",
+  PE: "de PE",
+  PI: "do PI",
+  PR: "do PR",
+  RJ: "do RJ",
+  RN: "do RN",
+  RO: "de RO",
+  RR: "de RR",
+  RS: "do RS",
+  SC: "de SC",
+  SE: "de SE",
+  SP: "de SP",
+  TO: "do TO",
+};
+
+export const NOTA_METODOLOGICA_RED_ZEROS =
+  "Redação inclui notas zero e em branco dos estudantes presentes nas 4 provas objetivas " +
+  "(exibida apenas quando há ao menos 10 redações válidas).";
+
+export const AVISO_LGPD_ENEM_ESCOLAS =
+  "Nos microdados do ENEM 2024\u20132025, os resultados por código INEP da escola (CO_ESCOLA) " +
+  "não são vinculados ao questionário socioeconômico individual dos participantes " +
+  "(desacoplamento LGPD/INEP).";
+
 const ESCOLAS_SHARD_CACHE_NAME = "estudante-br-escolas-shards-v1";
 const _ufMemoryCache = new Map();
 
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStrictInt(value) {
+  return typeof value === "number" && Number.isInteger(value) && Number.isSafeInteger(value);
+}
+
+function medianIntHalfUp(values) {
+  if (!Array.isArray(values) || values.length === 0) {
+    throw new Error("Não é possível calcular mediana de lista vazia.");
+  }
+  const ordered = [...values].sort((a, b) => a - b);
+  const count = ordered.length;
+  const mid = Math.floor(count / 2);
+  if (count % 2 === 1) {
+    return ordered[mid];
+  }
+  return Number(divHalfUpBigInt(BigInt(ordered[mid - 1] + ordered[mid]), 2n));
+}
+
+function formatSignedDelta(value) {
+  if (value > 0) return `+${value} pts`;
+  if (value < 0) return `\u2212${Math.abs(value)} pts`;
+  return "= 0 pts";
+}
+
 function compareAscii(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Classifica o IDEB EM 2025 em faixa determinística para comparação entre pares.
+ * @param {number | null | undefined} idebEm2025
+ * @returns {"ate_3_9" | "4_0_a_4_9" | "5_0_a_5_9" | "6_0_ou_mais" | "sem_ideb_em"}
+ */
+export function classificarFaixaIdebEm(idebEm2025) {
+  if (idebEm2025 === null || idebEm2025 === undefined) {
+    return "sem_ideb_em";
+  }
+  if (
+    typeof idebEm2025 !== "number" ||
+    !Number.isFinite(idebEm2025) ||
+    idebEm2025 <= 0 ||
+    idebEm2025 > 10
+  ) {
+    throw new Error(`Valor de IDEB EM inválido: ${String(idebEm2025)}.`);
+  }
+  if (idebEm2025 < 4.0) return "ate_3_9";
+  if (idebEm2025 < 5.0) return "4_0_a_4_9";
+  if (idebEm2025 < 6.0) return "5_0_a_5_9";
+  return "6_0_ou_mais";
+}
+
+/**
+ * Calcula média simples das 4 medianas objetivas (CN, CH, LC, MT) com ROUND_HALF_UP exato.
+ * @param {number} cnP50
+ * @param {number} chP50
+ * @param {number} lcP50
+ * @param {number} mtP50
+ * @returns {number}
+ */
+export function calcularMedia4Obj(cnP50, chP50, lcP50, mtP50) {
+  const entries = [
+    ["CN", cnP50],
+    ["CH", chP50],
+    ["LC", lcP50],
+    ["MT", mtP50],
+  ];
+  for (const [name, val] of entries) {
+    if (!isStrictInt(val) || val < 0 || val > 1000) {
+      throw new Error(`Mediana inválida para ${name}: ${String(val)}.`);
+    }
+  }
+  return Number(divHalfUpBigInt(BigInt(cnP50 + chP50 + lcP50 + mtP50), 4n));
+}
+
+/**
+ * Decodifica e valida estritamente o payload `col_delta_p50_iqr_v1` de `shard.enem`.
+ * @param {unknown} enemObj
+ */
+export function decodeEnemEscolasPayload(enemObj) {
+  if (!isPlainObject(enemObj)) {
+    throw new Error("Bloco 'enem' inválido: esperado objeto JSON.");
+  }
+
+  const keys = Object.keys(enemObj);
+  const extraKeys = keys.filter((k) => !ALLOWED_ENEM_KEYS.has(k)).sort();
+  if (extraKeys.length > 0) {
+    throw new Error(`Chaves não permitidas em shard['enem']: ${extraKeys.join(", ")}.`);
+  }
+  const missingKeys = [...ALLOWED_ENEM_KEYS].filter((k) => !Object.prototype.hasOwnProperty.call(enemObj, k)).sort();
+  if (missingKeys.length > 0) {
+    throw new Error(`Chaves obrigatórias ausentes em shard['enem']: ${missingKeys.join(", ")}.`);
+  }
+
+  const fmt = enemObj.format;
+  if (fmt !== ENEM_ESCOLAS_FORMAT) {
+    throw new Error(`Formato ENEM inválido: ${String(fmt)} (esperado ${ENEM_ESCOLAS_FORMAT}).`);
+  }
+
+  const minN = enemObj.min_n;
+  if (!isStrictInt(minN) || minN < MIN_ENEM_ESCOLA_N) {
+    throw new Error(`Violação k-anonymity em shard['enem']: min_n=${String(minN)} < 10.`);
+  }
+
+  const areas = enemObj.areas;
+  if (
+    !Array.isArray(areas) ||
+    areas.length !== ENEM_ESCOLAS_AREAS.length ||
+    !ENEM_ESCOLAS_AREAS.every((area, idx) => areas[idx] === area)
+  ) {
+    throw new Error(
+      `Áreas ENEM inválidas: ${String(areas)} (esperado ${ENEM_ESCOLAS_AREAS.join(",")}).`,
+    );
+  }
+
+  if (enemObj.red_inclui_zeros !== true) {
+    throw new Error(
+      `Campo obrigatório 'red_inclui_zeros' deve ser true: ${String(enemObj.red_inclui_zeros)}.`,
+    );
+  }
+
+  const anos = enemObj.anos;
+  const yearKeys = isPlainObject(anos) ? Object.keys(anos) : [];
+  if (!isPlainObject(anos) || yearKeys.length === 0) {
+    throw new Error("Campo 'anos' ausente ou inválido em shard['enem'].");
+  }
+
+  const expectedCols = ENEM_ESCOLAS_AREAS.length * 3;
+  const decodedAnos = {};
+
+  for (const yearKey of [...yearKeys].sort()) {
+    if (!ALLOWED_ENEM_YEARS_SET.has(yearKey)) {
+      throw new Error(
+        `Ano ENEM não permitido em shard['enem']: ${yearKey} (permitidos: ${ENEM_ESCOLAS_ALLOWED_YEARS.join(", ")}).`,
+      );
+    }
+    const block = anos[yearKey];
+    if (!isPlainObject(block)) {
+      throw new Error(`Bloco ENEM inválido para o ano ${yearKey}.`);
+    }
+    const blockKeys = Object.keys(block);
+    const blockExtra = blockKeys.filter((k) => !ALLOWED_ENEM_BLOCK_KEYS.has(k)).sort();
+    if (blockExtra.length > 0) {
+      throw new Error(
+        `Chaves não permitidas em shard['enem'].anos['${yearKey}']: ${blockExtra.join(", ")}.`,
+      );
+    }
+    const blockMissing = [...ALLOWED_ENEM_BLOCK_KEYS]
+      .filter((k) => !Object.prototype.hasOwnProperty.call(block, k))
+      .sort();
+    if (blockMissing.length > 0) {
+      throw new Error(
+        `Chaves obrigatórias ausentes em shard['enem'].anos['${yearKey}']: ${blockMissing.join(", ")}.`,
+      );
+    }
+
+    const eCol = block.e;
+    const nCol = block.n;
+    const cols = block.c;
+    if (!Array.isArray(eCol) || !Array.isArray(nCol) || !Array.isArray(cols)) {
+      throw new Error(`Colunas e/n/c inválidas em shard['enem'].anos['${yearKey}'].`);
+    }
+    const rowCount = eCol.length;
+    if (rowCount === 0) {
+      throw new Error(`Bloco vazio em shard['enem'].anos['${yearKey}'].`);
+    }
+    if (nCol.length !== rowCount) {
+      throw new Error(
+        `Tamanho divergente entre e (${rowCount}) e n (${nCol.length}) em ${yearKey}.`,
+      );
+    }
+    if (cols.length !== expectedCols) {
+      throw new Error(
+        `Quantidade de colunas inválida em ${yearKey}.c: ${cols.length} (esperado ${expectedCols}).`,
+      );
+    }
+    for (let cIdx = 0; cIdx < cols.length; cIdx += 1) {
+      if (!Array.isArray(cols[cIdx]) || cols[cIdx].length !== rowCount) {
+        throw new Error(`Coluna ${cIdx} com tamanho inválido em ${yearKey}.c.`);
+      }
+    }
+
+    const yearRecords = new Map();
+    let coAcc = 0;
+    for (let idx = 0; idx < rowCount; idx += 1) {
+      const delta = eCol[idx];
+      if (!isStrictInt(delta) || delta <= 0) {
+        throw new Error(`Delta de código escolar inválido em ${yearKey}[${idx}]: ${String(delta)}.`);
+      }
+      coAcc = idx === 0 ? delta : coAcc + delta;
+      if (coAcc < 10_000_000 || coAcc > 99_999_999) {
+        throw new Error(
+          `Código INEP fora da faixa de 8 dígitos em ${yearKey}[${idx}]: ${coAcc}.`,
+        );
+      }
+
+      const nVal = nCol[idx];
+      if (!isStrictInt(nVal) || nVal < minN) {
+        throw new Error(
+          `Violação k-anonymity em ${yearKey}[${idx}] (escola ${coAcc}): n=${String(nVal)} < ${minN}.`,
+        );
+      }
+
+      const rec = { n: nVal, CN: null, CH: null, LC: null, MT: null, RED: null };
+      for (let areaIdx = 0; areaIdx < ENEM_ESCOLAS_AREAS.length; areaIdx += 1) {
+        const areaName = ENEM_ESCOLAS_AREAS[areaIdx];
+        const base = areaIdx * 3;
+        const p50 = cols[base][idx];
+        const lo = cols[base + 1][idx];
+        const hi = cols[base + 2][idx];
+        if (p50 === null && lo === null && hi === null) {
+          if (areaIdx !== 4) {
+            throw new Error(`Área objetiva ${areaName} ausente em ${yearKey}[${idx}] (escola ${coAcc}).`);
+          }
+          rec[areaName] = null;
+          continue;
+        }
+        if (
+          p50 === null ||
+          p50 === undefined ||
+          lo === null ||
+          lo === undefined ||
+          hi === null ||
+          hi === undefined
+        ) {
+          throw new Error(
+            `Tripla parcialmente nula em ${yearKey}[${idx}].${areaName}: p50=${String(p50)}, lo=${String(lo)}, hi=${String(hi)}.`,
+          );
+        }
+        if (!isStrictInt(p50) || !isStrictInt(lo) || !isStrictInt(hi)) {
+          throw new Error(
+            `Valores não-inteiros em ${yearKey}[${idx}].${areaName}: p50=${String(p50)}, lo=${String(lo)}, hi=${String(hi)}.`,
+          );
+        }
+        if (lo < 0 || hi < 0) {
+          throw new Error(
+            `Deltas IQR negativos em ${yearKey}[${idx}].${areaName}: lo=${lo}, hi=${hi}.`,
+          );
+        }
+        const p25 = p50 - lo;
+        const p75 = p50 + hi;
+        if (p25 < 0 || p25 > p50 || p75 < p50 || p75 > 1000) {
+          throw new Error(
+            `Faixa IQR inválida em ${yearKey}[${idx}].${areaName}: p25=${p25}, p50=${p50}, p75=${p75}.`,
+          );
+        }
+        rec[areaName] = [p25, p50, p75];
+      }
+
+      yearRecords.set(coAcc, rec);
+    }
+
+    decodedAnos[yearKey] = yearRecords;
+  }
+
+  return {
+    format: ENEM_ESCOLAS_FORMAT,
+    min_n: minN,
+    areas: [...ENEM_ESCOLAS_AREAS],
+    red_inclui_zeros: true,
+    anos: decodedAnos,
+  };
+}
+
+function formatPeerGroupLabel(uf, rede, faixaIdebEm) {
+  let redePlural = REDE_PLURAL_LABELS[rede] || "privadas";
+  if (uf === "DF" && rede === "estadual") {
+    redePlural = "estaduais/distritais";
+  }
+  const prepUf = UF_PREP[uf] || `de ${uf}`;
+  if (faixaIdebEm === "sem_ideb_em") {
+    return `escolas ${redePlural} ${prepUf} sem IDEB EM 2025 divulgado`;
+  }
+  return `escolas ${redePlural} ${prepUf} na faixa ${FAIXA_IDEB_EM_LABELS[faixaIdebEm]}`;
+}
+
+function buildEnemAnoObj(rawRec) {
+  const cnT = rawRec.CN;
+  const chT = rawRec.CH;
+  const lcT = rawRec.LC;
+  const mtT = rawRec.MT;
+  const redT = rawRec.RED;
+  return {
+    n: rawRec.n,
+    cn: { p25: cnT[0], p50: cnT[1], p75: cnT[2] },
+    ch: { p25: chT[0], p50: chT[1], p75: chT[2] },
+    lc: { p25: lcT[0], p50: lcT[1], p75: lcT[2] },
+    mt: { p25: mtT[0], p50: mtT[1], p75: mtT[2] },
+    red: redT !== null ? { p25: redT[0], p50: redT[1], p75: redT[2] } : null,
+    media_4obj: calcularMedia4Obj(cnT[1], chT[1], lcT[1], mtT[1]),
+  };
+}
+
+function computeTendencia(enemAnosMap) {
+  const y24 = enemAnosMap["2024"];
+  const y25 = enemAnosMap["2025"];
+  if (!y24 || !y25) return null;
+  const deltaRed = y24.red !== null && y25.red !== null ? y25.red.p50 - y24.red.p50 : null;
+  return {
+    n_2024: y24.n,
+    n_2025: y25.n,
+    media_4obj_2024: y24.media_4obj,
+    media_4obj_2025: y25.media_4obj,
+    delta_media_4obj: y25.media_4obj - y24.media_4obj,
+    delta_cn: y25.cn.p50 - y24.cn.p50,
+    delta_ch: y25.ch.p50 - y24.ch.p50,
+    delta_lc: y25.lc.p50 - y24.lc.p50,
+    delta_mt: y25.mt.p50 - y24.mt.p50,
+    delta_red: deltaRed,
+  };
+}
+
+function buildPeerBenchmarks(rows, shardUf, decodedAnos) {
+  const groups = new Map();
+  const yearKeys = Object.keys(decodedAnos);
+
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length < 10) continue;
+    const coEnt = Number(row[0]);
+    const rede = REDE_BY_CODE[Number(row[4])] || "privada";
+    const ideb = row[9];
+    const idebEm2025 = Array.isArray(ideb) && ideb.length > 4 ? ideb[4] : null;
+    const faixa = classificarFaixaIdebEm(idebEm2025);
+
+    for (const yearKey of yearKeys) {
+      const yearMap = decodedAnos[yearKey];
+      const rawRec = yearMap.get(coEnt);
+      if (!rawRec) continue;
+      const gKey = `${yearKey}|${shardUf}|${rede}|${faixa}`;
+      let bucket = groups.get(gKey);
+      if (!bucket) {
+        bucket = { media_4obj: [], CN: [], CH: [], LC: [], MT: [], RED: [] };
+        groups.set(gKey, bucket);
+      }
+      const cnP50 = rawRec.CN[1];
+      const chP50 = rawRec.CH[1];
+      const lcP50 = rawRec.LC[1];
+      const mtP50 = rawRec.MT[1];
+      bucket.media_4obj.push(calcularMedia4Obj(cnP50, chP50, lcP50, mtP50));
+      bucket.CN.push(cnP50);
+      bucket.CH.push(chP50);
+      bucket.LC.push(lcP50);
+      bucket.MT.push(mtP50);
+      if (rawRec.RED !== null) {
+        bucket.RED.push(rawRec.RED[1]);
+      }
+    }
+  }
+
+  const benchmarks = new Map();
+  for (const [gKey, bucket] of groups.entries()) {
+    const peerCount = bucket.media_4obj.length;
+    if (peerCount < MIN_PEER_GROUP_ESCOLAS) {
+      benchmarks.set(gKey, {
+        status: "pares_insuficientes",
+        peer_count: peerCount,
+        mediana_media_4obj: null,
+        mediana_por_area: {},
+      });
+      continue;
+    }
+    const medianaPorArea = {
+      CN: medianIntHalfUp(bucket.CN),
+      CH: medianIntHalfUp(bucket.CH),
+      LC: medianIntHalfUp(bucket.LC),
+      MT: medianIntHalfUp(bucket.MT),
+      RED: bucket.RED.length >= MIN_PEER_GROUP_ESCOLAS ? medianIntHalfUp(bucket.RED) : null,
+    };
+    benchmarks.set(gKey, {
+      status: "ok",
+      peer_count: peerCount,
+      mediana_media_4obj: medianIntHalfUp(bucket.media_4obj),
+      mediana_por_area: medianaPorArea,
+    });
+  }
+  return benchmarks;
+}
+
+function buildDeltaParesObj(yearKey, uf, rede, faixaIdebEm, enemAno, benchmark) {
+  const groupLabel = formatPeerGroupLabel(uf, rede, faixaIdebEm);
+  const faixaLabel = FAIXA_IDEB_EM_LABELS[faixaIdebEm];
+  if (!benchmark || benchmark.status !== "ok") {
+    const peerCount = benchmark ? benchmark.peer_count : 0;
+    return {
+      status: "pares_insuficientes",
+      ano_referencia: yearKey,
+      uf,
+      rede,
+      faixa_ideb_em: faixaIdebEm,
+      faixa_ideb_label: faixaLabel,
+      peer_count: peerCount,
+      min_pares_exigido: MIN_PEER_GROUP_ESCOLAS,
+      escola_media_4obj: enemAno.media_4obj,
+      mediana_pares_media_4obj: null,
+      delta_media_4obj: null,
+      direcao: null,
+      mediana_pares_por_area: {},
+      delta_por_area: {},
+      resumo: `Grupo de pares insuficiente (${peerCount} ${groupLabel}; mínimo exigido: ${MIN_PEER_GROUP_ESCOLAS}, ENEM ${yearKey}).`,
+    };
+  }
+
+  const med4 = benchmark.mediana_media_4obj;
+  const peerCount = benchmark.peer_count;
+  const delta4 = enemAno.media_4obj - med4;
+  const medAreas = { ...benchmark.mediana_por_area };
+  const schoolP50 = {
+    CN: enemAno.cn.p50,
+    CH: enemAno.ch.p50,
+    LC: enemAno.lc.p50,
+    MT: enemAno.mt.p50,
+    RED: enemAno.red !== null ? enemAno.red.p50 : null,
+  };
+  const deltaAreas = {};
+  for (const area of ENEM_ESCOLAS_AREAS) {
+    const sVal = schoolP50[area];
+    const bVal = Object.prototype.hasOwnProperty.call(medAreas, area) ? medAreas[area] : null;
+    deltaAreas[area] = sVal !== null && bVal !== null ? sVal - bVal : null;
+  }
+
+  let direcao;
+  let resumo;
+  if (delta4 > 0) {
+    direcao = "acima";
+    resumo = `${formatSignedDelta(delta4)} acima da mediana das ${groupLabel} (grupo de ${peerCount} escolas, ENEM ${yearKey})`;
+  } else if (delta4 < 0) {
+    direcao = "abaixo";
+    resumo = `${formatSignedDelta(delta4)} abaixo da mediana das ${groupLabel} (grupo de ${peerCount} escolas, ENEM ${yearKey})`;
+  } else {
+    direcao = "na_mediana";
+    resumo = `= 0 pts (na mediana das ${groupLabel}; grupo de ${peerCount} escolas, ENEM ${yearKey})`;
+  }
+
+  return {
+    status: "ok",
+    ano_referencia: yearKey,
+    uf,
+    rede,
+    faixa_ideb_em: faixaIdebEm,
+    faixa_ideb_label: faixaLabel,
+    peer_count: peerCount,
+    min_pares_exigido: MIN_PEER_GROUP_ESCOLAS,
+    escola_media_4obj: enemAno.media_4obj,
+    mediana_pares_media_4obj: med4,
+    delta_media_4obj: delta4,
+    direcao,
+    mediana_pares_por_area: medAreas,
+    delta_por_area: deltaAreas,
+    resumo,
+  };
 }
 
 function decodeEtapas(mask) {
@@ -259,6 +775,14 @@ export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {
   const tBairros = tables.bairros || [];
   const rows = shardData.escolas || [];
 
+  const hasEnem = Object.prototype.hasOwnProperty.call(shardData, "enem");
+  const decodedEnem = hasEnem ? decodeEnemEscolasPayload(shardData.enem) : null;
+  const decodedAnos = decodedEnem ? decodedEnem.anos : {};
+  const enemAnosDisponiveis = Object.keys(decodedAnos).sort();
+  const enemMinN = decodedEnem ? decodedEnem.min_n : MIN_ENEM_ESCOLA_N;
+  const enemRedZeros = decodedEnem ? decodedEnem.red_inclui_zeros : false;
+  const peerBenchmarks = decodedEnem ? buildPeerBenchmarks(rows, shardUf, decodedAnos) : new Map();
+
   const munFold = entrada.municipio_busca ? foldText(entrada.municipio_busca) : null;
   const munIdxSet = munFold !== null ? new Set() : null;
   if (munIdxSet) {
@@ -368,30 +892,89 @@ export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {
   });
 
   const escolas = matched.slice(0, limite).map((item) => {
-    const { row, bairroVal, max2025, ideb } = item;
+    const { row, bairroVal, max2025, ideb, coEnt } = item;
+    const rede = REDE_BY_CODE[Number(row[4])] || "privada";
+    const etapasMask = Number(row[6]);
+    const idebEm2025 = Array.isArray(ideb) && ideb.length > 4 ? ideb[4] : null;
+    const faixaIdebEm = classificarFaixaIdebEm(idebEm2025);
+
+    let enemStatus = "sem_dados_enem_no_shard";
+    const enemAnosMap = {};
+    let enemTendencia = null;
+    let enemDeltaPares = null;
+    const enemDeltaPorAno = {};
+
+    if (decodedEnem !== null) {
+      const presentYears = [];
+      for (const yearKey of enemAnosDisponiveis) {
+        const rawRec = decodedAnos[yearKey].get(coEnt);
+        if (rawRec) {
+          const enemAnoObj = buildEnemAnoObj(rawRec);
+          enemAnosMap[yearKey] = enemAnoObj;
+          const bench = peerBenchmarks.get(`${yearKey}|${shardUf}|${rede}|${faixaIdebEm}`) || null;
+          enemDeltaPorAno[yearKey] = buildDeltaParesObj(
+            yearKey,
+            shardUf,
+            rede,
+            faixaIdebEm,
+            enemAnoObj,
+            bench,
+          );
+          presentYears.push(yearKey);
+        }
+      }
+      if (presentYears.length > 0) {
+        enemStatus = "disponivel";
+        enemTendencia = computeTendencia(enemAnosMap);
+        const latestYear = presentYears[presentYears.length - 1];
+        enemDeltaPares = enemDeltaPorAno[latestYear];
+      } else if ((etapasMask & BIT_MED) === 0) {
+        enemStatus = "sem_ensino_medio";
+      } else {
+        enemStatus = "amostra_insuficiente";
+      }
+    }
+
     return {
-      co_entidade: Number(row[0]),
+      co_entidade: coEnt,
       escola: String(row[1]),
       municipio: tMuns[Number(row[2])],
       bairro: bairroVal,
       uf: shardUf,
-      rede: REDE_BY_CODE[Number(row[4])] || "privada",
+      rede,
       localizacao: LOC_BY_CODE[Number(row[5])] || "urbana",
-      etapas: decodeEtapas(Number(row[6])),
+      etapas: decodeEtapas(etapasMask),
       recursos: decodeRecursos(Number(row[7])),
       matriculas_basica: Number(row[8]),
       ideb_ai_2025: ideb && ideb.length > 0 ? ideb[0] : null,
       ideb_ai_2023: ideb && ideb.length > 1 ? ideb[1] : null,
       ideb_af_2025: ideb && ideb.length > 2 ? ideb[2] : null,
       ideb_af_2023: ideb && ideb.length > 3 ? ideb[3] : null,
-      ideb_em_2025: ideb && ideb.length > 4 ? ideb[4] : null,
+      ideb_em_2025: idebEm2025,
       ideb_em_2023: ideb && ideb.length > 5 ? ideb[5] : null,
       ideb_melhor_2025: max2025,
       possui_ideb: ideb !== null && ideb !== undefined,
+      faixa_ideb_em: faixaIdebEm,
+      enem_status: enemStatus,
+      enem_red_inclui_zeros: decodedEnem !== null ? true : null,
+      enem_anos: enemAnosMap,
+      enem_tendencia_2024_2025: enemTendencia,
+      enem_delta_pares: enemDeltaPares,
+      enem_delta_pares_por_ano: enemDeltaPorAno,
     };
   });
 
   const totalComIdeb = matched.filter((item) => item.ideb !== null && item.ideb !== undefined).length;
+  let totalComEnem = 0;
+  if (decodedEnem !== null) {
+    const allEnemIds = new Set();
+    for (const yearKey of enemAnosDisponiveis) {
+      for (const coEnt of decodedAnos[yearKey].keys()) {
+        allEnemIds.add(coEnt);
+      }
+    }
+    totalComEnem = matched.filter((item) => allEnemIds.has(item.coEnt)).length;
+  }
 
   const alertas = [];
   if (escolas.length === 0) {
@@ -407,6 +990,11 @@ export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {
     total_escolas_uf: rows.length,
     total_escolas_filtradas: matched.length,
     total_com_ideb: totalComIdeb,
+    enem_disponivel_no_shard: decodedEnem !== null,
+    enem_anos_disponiveis: enemAnosDisponiveis,
+    enem_min_n: enemMinN,
+    enem_red_inclui_zeros: enemRedZeros,
+    total_com_enem: totalComEnem,
     escolas,
     alertas,
     aviso_legal: AVISO_LEGAL_CATALOGOS,
