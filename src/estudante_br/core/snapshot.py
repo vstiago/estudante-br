@@ -16,7 +16,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 logger = logging.getLogger(__name__)
 
@@ -75,8 +75,8 @@ class EscolasUfEntry(BaseModel):
     size_bytes: int
     total_escolas: int
     escolas_com_ideb: int
-    escolas_com_enem: int | None = None
-    enem_escolas_por_ano: dict[str, int] | None = None
+    escolas_com_enem: StrictInt | None = Field(default=None, ge=0)
+    enem_escolas_por_ano: dict[str, StrictInt] | None = None
 
 
 class EscolasManifest(BaseModel):
@@ -92,10 +92,10 @@ class EscolasManifest(BaseModel):
     total_escolas: int
     total_ufs: int
     fonte: str
-    enem_anos: list[int] | None = None
-    enem_min_n: int | None = None
-    enem_escolas_total: int | None = None
-    enem_escolas_por_ano: dict[str, int] | None = None
+    enem_anos: list[StrictInt] | None = None
+    enem_min_n: StrictInt | None = None
+    enem_escolas_total: StrictInt | None = Field(default=None, ge=0)
+    enem_escolas_por_ano: dict[str, StrictInt] | None = None
     ufs: dict[str, EscolasUfEntry]
 
 
