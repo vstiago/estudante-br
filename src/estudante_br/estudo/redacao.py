@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import tomllib
 import unicodedata
@@ -10,9 +11,16 @@ from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from estudante_br.core.citations import ActionStep, LegalCitation
 from estudante_br.core.zero_pii import StrictZeroPIIModel
@@ -623,8 +631,23 @@ def _is_strict_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _round_dec2_float(value: Decimal) -> float:
-    return float(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+def _require_strict_int(value: Any) -> int:
+    if not _is_strict_int(value):
+        raise ValueError(f"Valor deve ser inteiro estrito (não bool/float): {value!r}.")
+    return int(value)
+
+
+def _require_finite_float(value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"Valor deve ser número finito (não bool): {value!r}.")
+    fval = float(value)
+    if not math.isfinite(fval):
+        raise ValueError(f"Valor numérico não finito rejeitado: {value!r}.")
+    return fval
+
+
+_StrictIntField = Annotated[int, BeforeValidator(_require_strict_int)]
+_FiniteFloatField = Annotated[float, BeforeValidator(_require_finite_float)]
 
 
 def _round_dec4_float(value: Decimal) -> float:
@@ -635,11 +658,21 @@ class RedacaoMeta2025(_StrictFrozenZeroPIIModel):
     """Metadados agregados e garantia Zero-PII da tabela de Redação ENEM."""
 
     schema_version: str
-    min_group_n: int = Field(ge=10)
-    ano_referencia: int = Field(ge=2009)
-    total_registros: int = Field(ge=10)
-    redacoes_validas_n: int = Field(ge=0)
-    media_geral: float = Field(ge=0.0, le=1000.0)
+    min_group_n: _StrictIntField = Field(ge=10)
+    ano_referencia: _StrictIntField = Field(ge=2009)
+    total_registros: _StrictIntField = Field(
+        ge=10,
+        description="Total de inscritos no ENEM (inclui ausentes/sem status de redação).",
+    )
+    redacoes_validas_n: _StrictIntField = Field(
+        ge=0,
+        description="Total de redações válidas sem problemas (status == '1').",
+    )
+    media_geral: _FiniteFloatField = Field(
+        ge=0.0,
+        le=1000.0,
+        description="Média da nota total sobre meta.redacoes_validas_n (status == '1').",
+    )
     nota_zero_pii: str
 
 
@@ -647,39 +680,130 @@ class RedacaoAvaliadoresStats(_StrictFrozenZeroPIIModel):
     """Estatísticas de discrepância e acionamento de avaliadores (AV1-AV4)."""
 
     disponivel: bool
-    avaliadas_n: int = Field(ge=0)
-    av3_n: int = Field(ge=0)
-    av4_n: int = Field(ge=0)
-    div_total_gt_100_n: int = Field(ge=0)
-    div_status_n: int = Field(ge=0)
-    av3_pct: float = Field(ge=0.0, le=100.0)
-    av4_pct: float = Field(ge=0.0, le=100.0)
-    div_total_gt_100_pct: float = Field(ge=0.0, le=100.0)
-    div_status_pct: float = Field(ge=0.0, le=100.0)
-    media_av1: float = Field(ge=0.0, le=1000.0)
-    media_av2: float = Field(ge=0.0, le=1000.0)
-    media_av3: float = Field(ge=0.0, le=1000.0)
-    media_av4: float = Field(ge=0.0, le=1000.0)
+    avaliadas_n: _StrictIntField = Field(
+        ge=0,
+        description="Redações efetivamente corrigidas (exclui ausentes/sem status).",
+    )
+    av3_n: _StrictIntField = Field(
+        ge=0,
+        description="Casos que acionaram 3º avaliador (AV3); não exclusivo em relação a AV4.",
+    )
+    av4_n: _StrictIntField = Field(
+        ge=0,
+        description="Casos que acionaram 4º avaliador (AV4); subconjunto de casos com AV3.",
+    )
+    div_total_gt_100_n: _StrictIntField = Field(
+        ge=0,
+        description=(
+            "Casos com divergência total > 100 pts entre AV1 e AV2; "
+            "pode se sobrepor a div_status_n."
+        ),
+    )
+    div_status_n: _StrictIntField = Field(
+        ge=0,
+        description=(
+            "Casos com divergência de status/anulação entre AV1 e AV2; "
+            "pode se sobrepor a div_total_gt_100_n."
+        ),
+    )
+    av3_pct: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Percentual de acionamento de AV3 sobre avaliadores.avaliadas_n (exclui ausentes); "
+            "não exclusivo (AV4 incide sobre casos com AV3)."
+        ),
+    )
+    av4_pct: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Percentual de acionamento de AV4 sobre avaliadores.avaliadas_n (exclui ausentes); "
+            "subconjunto não exclusivo dos casos com AV3."
+        ),
+    )
+    div_total_gt_100_pct: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Percentual com divergência total > 100 pts sobre avaliadores.avaliadas_n "
+            "(exclui ausentes); sobrepõe-se de forma não exclusiva a div_status_pct."
+        ),
+    )
+    div_status_pct: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Percentual com divergência de status entre AV1 e AV2 sobre avaliadores.avaliadas_n "
+            "(exclui ausentes); sobrepõe-se de forma não exclusiva a div_total_gt_100_pct."
+        ),
+    )
+    media_av1: _FiniteFloatField = Field(ge=0.0, le=1000.0)
+    media_av2: _FiniteFloatField = Field(ge=0.0, le=1000.0)
+    media_av3: _FiniteFloatField = Field(ge=0.0, le=1000.0)
+    media_av4: _FiniteFloatField = Field(ge=0.0, le=1000.0)
 
 
 class RedacaoStatusStats(_StrictFrozenZeroPIIModel):
     """Contagem e percentual agregado de um status da Redação ENEM."""
 
     descricao: str
-    n: int = Field(ge=0)
-    pct: float = Field(ge=0.0, le=100.0)
+    n: _StrictIntField = Field(ge=0)
+    pct: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description="Percentual sobre meta.total_registros (inclui ausentes).",
+    )
 
 
 class RedacaoCompetenciaStats(_StrictFrozenZeroPIIModel):
     """Estatísticas agregadas por competência (C1-C5) e divergência AV1-AV2."""
 
-    media: float = Field(ge=0.0, le=200.0)
-    pct_200: float = Field(ge=0.0, le=100.0)
-    pct_0: float = Field(ge=0.0, le=100.0)
-    div_av1_av2_n: int = Field(ge=0)
-    div_av1_av2_pct: float = Field(ge=0.0, le=100.0)
-    div_av1_av2_pairs_n: int = Field(ge=0)
-    distribuicao_0_200: list[int] = Field(min_length=11, max_length=11)
+    media: _FiniteFloatField = Field(
+        ge=0.0,
+        le=200.0,
+        description="Média da competência sobre meta.redacoes_validas_n (status == '1').",
+    )
+    pct_200: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Percentual com nota 200 na competência sobre meta.redacoes_validas_n (status == '1')."
+        ),
+    )
+    pct_0: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Percentual com nota 0 na competência sobre meta.redacoes_validas_n (status == '1')."
+        ),
+    )
+    div_av1_av2_n: _StrictIntField = Field(
+        ge=0,
+        description=(
+            "Contagem de pares com divergência crítica |AV1 - AV2| > 80 pts nesta competência."
+        ),
+    )
+    div_av1_av2_pct: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Percentual de pares com divergência crítica |AV1 - AV2| > 80 pts "
+            "sobre div_av1_av2_pairs_n."
+        ),
+    )
+    div_av1_av2_pairs_n: _StrictIntField = Field(
+        ge=0,
+        description="Total de pares AV1-AV2 avaliados e comparáveis nesta competência.",
+    )
+    distribuicao_0_200: list[int] = Field(
+        min_length=11,
+        max_length=11,
+        description=(
+            "Histograma de meta.redacoes_validas_n (status == '1') em 11 bins "
+            "[0, 20, 40, ..., 200] (passo 20 pts)."
+        ),
+    )
 
     @field_validator("distribuicao_0_200", mode="before")
     @classmethod
@@ -698,13 +822,13 @@ class RedacaoGargaloFaixa(_StrictFrozenZeroPIIModel):
     """Médias nacionais de C1-C5 e gargalo empírico por faixa de nota total."""
 
     faixa: str
-    n: int = Field(ge=10)
+    n: _StrictIntField = Field(ge=10)
     gargalo: CompetenciaCodigo
-    media_c1: float = Field(ge=0.0, le=200.0)
-    media_c2: float = Field(ge=0.0, le=200.0)
-    media_c3: float = Field(ge=0.0, le=200.0)
-    media_c4: float = Field(ge=0.0, le=200.0)
-    media_c5: float = Field(ge=0.0, le=200.0)
+    media_c1: _FiniteFloatField = Field(ge=0.0, le=200.0)
+    media_c2: _FiniteFloatField = Field(ge=0.0, le=200.0)
+    media_c3: _FiniteFloatField = Field(ge=0.0, le=200.0)
+    media_c4: _FiniteFloatField = Field(ge=0.0, le=200.0)
+    media_c5: _FiniteFloatField = Field(ge=0.0, le=200.0)
 
     def media_competencia(self, codigo: CompetenciaCodigo) -> float:
         """Retorna a média empírica da competência informada nesta faixa."""
@@ -720,7 +844,10 @@ class RedacaoGargaloFaixa(_StrictFrozenZeroPIIModel):
 
 
 class RedacaoEstatisticas2025(_StrictFrozenZeroPIIModel):
-    """Schema completo de ``src/estudante_br/data/redacao_2025_estatisticas.toml``."""
+    """Schema completo de ``src/estudante_br/data/redacao_2025_estatisticas.toml``.
+
+    Assume agregado nacional completo do ENEM 2025 sem células suprimidas.
+    """
 
     meta: RedacaoMeta2025
     avaliadores: RedacaoAvaliadoresStats
@@ -765,7 +892,11 @@ class RedacaoEstatisticas2025(_StrictFrozenZeroPIIModel):
                         f"Violação k-anonymity em competencias.{comp_code}"
                         f".distribuicao_0_200[{b_idx}]: n={b_count}."
                     )
+        seen_faixas: set[str] = set()
         for g in self.gargalos_por_faixa:
+            if g.faixa in seen_faixas:
+                raise ValueError(f"Faixa duplicada em gargalos_por_faixa: {g.faixa!r}.")
+            seen_faixas.add(g.faixa)
             if g.n < min_n:
                 raise ValueError(f"Violação k-anonymity em gargalos_por_faixa[{g.faixa}]: n={g.n}.")
         return self
@@ -775,20 +906,48 @@ class GapCompetenciaRedacao(_StrictFrozenZeroPIIModel):
     """Gap de uma competência frente à média nacional da faixa de referência."""
 
     codigo: CompetenciaCodigo
-    nota_simulada: int = Field(ge=0, le=200)
-    media_referencia: float = Field(ge=0.0, le=200.0)
-    gap_vs_referencia: float
-    media_nacional: float = Field(ge=0.0, le=200.0)
-    div_av1_av2_pct: float = Field(ge=0.0, le=100.0)
-    pct_200_nacional: float = Field(ge=0.0, le=100.0)
-    pct_0_nacional: float = Field(ge=0.0, le=100.0)
+    nota_simulada: _StrictIntField = Field(ge=0, le=200)
+    media_referencia: _FiniteFloatField = Field(ge=0.0, le=200.0)
+    gap_vs_referencia: _FiniteFloatField
+    media_nacional: _FiniteFloatField = Field(
+        ge=0.0,
+        le=200.0,
+        description="Média nacional sobre meta.redacoes_validas_n (status == '1').",
+    )
+    div_av1_av2_pct: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Percentual de pares com divergência crítica |AV1 - AV2| > 80 pts "
+            "sobre div_av1_av2_pairs_n."
+        ),
+    )
+    pct_200_nacional: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Percentual nacional com nota 200 sobre meta.redacoes_validas_n (status == '1')."
+        ),
+    )
+    pct_0_nacional: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Percentual nacional com nota 0 sobre meta.redacoes_validas_n (status == '1')."
+        ),
+    )
 
 
 class ComparativoGargaloRedacao(_StrictFrozenZeroPIIModel):
-    """Comparativo determinístico de gargalos C1-C5 contra a próxima faixa do ENEM 2025."""
+    """Comparativo determinístico de gargalos C1-C5 contra a faixa de referência do ENEM 2025.
 
-    ano_referencia: int
-    nota_total: int = Field(ge=0, le=1000)
+    Para notas em ``[0, 760]``, compara contra a média empírica da próxima faixa.
+    Para notas dentro de ``800+`` (``[800, 960]``), a referência é a média empírica da própria
+    faixa ``800+``; para ``1000``, marca ``teto_atingido=True`` e ``gargalo_principal=None``.
+    """
+
+    ano_referencia: _StrictIntField
+    nota_total: _StrictIntField = Field(ge=0, le=1000)
     faixa_atual: str
     proxima_faixa: str
     teto_atingido: bool
@@ -803,9 +962,21 @@ class RedacaoStatusNotaZero(_StrictFrozenZeroPIIModel):
 
     codigo: str
     descricao: str
-    n: int = Field(ge=0)
-    pct: float = Field(ge=0.0, le=100.0)
-    pct_sobre_avaliadas: float | None = Field(default=None, ge=0.0, le=100.0)
+    n: _StrictIntField = Field(ge=0)
+    pct: _FiniteFloatField = Field(
+        ge=0.0,
+        le=100.0,
+        description="Percentual sobre meta.total_registros (inclui ausentes).",
+    )
+    pct_sobre_avaliadas: _FiniteFloatField | None = Field(
+        default=None,
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Percentual sobre avaliadores.avaliadas_n (exclui ausentes; "
+            "None para 'ausente' ou quando avaliadas_n == 0)."
+        ),
+    )
 
 
 def _parse_redacao_toml_bytes(raw_bytes: bytes, source_label: str) -> RedacaoEstatisticas2025:
@@ -833,6 +1004,12 @@ def load_redacao_2025_estatisticas(
     if path is None:
         return _load_redacao_2025_cached()
     target = Path(path)
+    file_size = target.stat().st_size
+    if file_size > REDACAO_MAX_TOML_BYTES:
+        raise ValueError(
+            f"Tabela {target.name} excede o limite de {REDACAO_MAX_TOML_BYTES} bytes: "
+            f"{file_size} bytes."
+        )
     return _parse_redacao_toml_bytes(target.read_bytes(), target.name)
 
 
@@ -905,7 +1082,12 @@ def comparar_gargalos_redacao(
     *,
     stats: RedacaoEstatisticas2025 | None = None,
 ) -> ComparativoGargaloRedacao:
-    """Compara notas C1-C5 frente à média nacional da próxima faixa e ranqueia gargalos."""
+    """Compara notas C1-C5 frente à média empírica da faixa de referência e ranqueia gargalos.
+
+    Para notas em ``[0, 760]``, usa a média da próxima faixa; dentro de ``800+`` (``[800, 960]``),
+    usa a média empírica da própria faixa ``800+``; para ``1000``, retorna ``teto_atingido=True``
+    e ``gargalo_principal=None``.
+    """
     scores = _normalizar_competencias_input(competencias)
     data = stats if stats is not None else load_redacao_2025_estatisticas()
     faixas_map = {item.faixa: item for item in data.gargalos_por_faixa}
@@ -932,7 +1114,7 @@ def comparar_gargalos_redacao(
     for cod in REDACAO_COMPETENCIAS_ORDEM:
         nota = scores[cod]
         media_ref = row_ref.media_competencia(cod)
-        gap_val = _round_dec2_float(Decimal(nota) - Decimal(str(media_ref)))
+        gap_val = float(_quant2(Decimal(nota) - Decimal(str(media_ref))))
         comp_stats = data.competencias[cod]
         gaps.append(
             GapCompetenciaRedacao(
