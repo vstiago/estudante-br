@@ -58,7 +58,7 @@ def test_enem_habilidades_empacotado_sha256_zero_pii_e_zero_copyright() -> None:
     assert skills_meta["count"] == 120
 
     summary = validate_enem_artifacts(ENEM_MANIFEST, root_dir=ROOT)
-    assert summary["verified_artifacts"] == 5
+    assert summary["verified_artifacts"] == 7
     assert summary["total_gzip_bytes"] == 240_473
     assert summary["total_gzip_bytes"] < 409_600
 
