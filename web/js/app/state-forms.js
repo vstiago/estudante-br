@@ -253,8 +253,15 @@ export async function clearLocalData(app) {
   app.sisuPinned = { opt1: null, opt2: null };
   app.lastRedacaoResult = null;
   app.lastAutopsiaResult = null;
+  app.lastGpsResult = null;
   const autopsiaOut = $("tri-autopsia-result");
   if (autopsiaOut) autopsiaOut.innerHTML = "";
+  const gpsOut = $("tri-gps-result");
+  if (gpsOut) gpsOut.innerHTML = "";
+  const gpsFormStatus = $("gps-form-status");
+  if (gpsFormStatus) gpsFormStatus.textContent = "";
+  const estrategiaOut = $("tri-estrategia-result");
+  if (estrategiaOut) estrategiaOut.innerHTML = "";
   const autopsiaSm2Status = $("autopsia-sm2-status");
   if (autopsiaSm2Status) {
     autopsiaSm2Status.textContent = "";

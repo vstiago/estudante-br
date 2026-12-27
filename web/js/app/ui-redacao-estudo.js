@@ -1196,7 +1196,8 @@ export function renderEstudoPacotesStage(app, stage) {
 }
 
 export async function runTriCronograma(app) {
-  await initTriAutopsia(app);
+  void initTriAutopsia(app);
+  void initTriGps(app);
   const out = document.getElementById("tri-cronograma-result");
   if (!out || !app.paramsData?.tri_enem_faixas) return;
 
@@ -1547,6 +1548,8 @@ export async function syncAutopsiaCadernos(app) {
 
   const targetKey = `${ano}|${area}`;
   if (cadEl.dataset.syncedKey === targetKey && cadEl.options.length > 0 && cadEl.value !== "") {
+    app._autopsiaSyncSeq = (app._autopsiaSyncSeq || 0) + 1;
+    if (runBtn) runBtn.disabled = false;
     return;
   }
 
@@ -1801,4 +1804,239 @@ export async function initTriAutopsia(app) {
     });
   }
   await syncAutopsiaCadernos(app);
+}
+
+/**
+ * Formata número com vírgula decimal ou traço em caso de ausência/supressão.
+ * @param {unknown} v
+ * @param {number} digits
+ * @returns {string}
+ */
+function fmtGpsNum(v, digits) {
+  return typeof v === "number" && Number.isFinite(v)
+    ? v.toFixed(digits).replace(".", ",")
+    : "—";
+}
+
+/**
+ * Renderiza o diagnóstico GPS de Habilidades (H1–H30) em `/tri-cronograma/`.
+ * @param {any} app
+ */
+export async function runTriGps(app) {
+  const out = document.getElementById("tri-gps-result");
+  const areaEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("gps-area"));
+  const atualEl = /** @type {HTMLInputElement | null} */ (document.getElementById("gps-nota-atual"));
+  const alvoEl = /** @type {HTMLInputElement | null} */ (document.getElementById("gps-nota-alvo"));
+  const limEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("gps-limite"));
+  const statusEl = document.getElementById("gps-form-status");
+  if (!out || !areaEl || !atualEl || !alvoEl || !limEl) return;
+
+  const tabSeq = app._tabSeq;
+  const runSeq = (app._gpsSeq = (app._gpsSeq || 0) + 1);
+  const isStale = () =>
+    app._gpsSeq !== runSeq ||
+    app._tabSeq !== tabSeq ||
+    app.viewMode !== "tool" ||
+    app.activeTab !== "tri-cronograma";
+
+  if (statusEl) statusEl.textContent = "Carregando habilidades…";
+  try {
+    const area = String(areaEl.value || "MT").trim().toUpperCase();
+    const rawAtual = atualEl.value.trim();
+    const rawAlvo = alvoEl.value.trim();
+    const notaAtual = rawAtual === "" ? Number.NaN : Number(rawAtual);
+    const notaAlvo = rawAlvo === "" ? Number.NaN : Number(rawAlvo);
+    const limite = Number(limEl.value || "10");
+
+    const gpsMod = await loadEngine("tri-habilidades");
+    const data = await gpsMod.loadEnemHabilidades(`${app.basePath}data/enem-habilidades.json.gz`);
+    if (isStale()) return;
+
+    const res = gpsMod.diagnosticarHabilidadesEnem(area, notaAtual, notaAlvo, {
+      limite,
+      data,
+    });
+    app.lastGpsResult = res;
+
+    const rows = res.habilidades
+      .map((item) => {
+        const freqAnos = Object.keys(item.frequencia_por_ano)
+          .sort()
+          .map((yr) => `${yr}: ${item.frequencia_por_ano[yr]}`)
+          .join(" · ");
+        const freqTxt = freqAnos
+          ? `${item.frequencia_total} itens (${freqAnos})`
+          : `${item.frequencia_total} itens`;
+        const deltaSign = item.delta_pp >= 0 ? "+" : "";
+        return `<tr><th scope="row">${esc(item.habilidade)}</th><td>${esc(freqTxt)}</td><td>${esc(fmtGpsNum(item.b_medio, 2))}</td><td>${esc(fmtGpsNum(item.taxa_atual, 1))}%</td><td>${esc(fmtGpsNum(item.taxa_alvo, 1))}%</td><td><strong>${esc(`${deltaSign}${fmtGpsNum(item.delta_pp, 2)}`)} pp</strong></td></tr>`;
+      })
+      .join("");
+
+    const avisoFaixaHtml = res.aviso_faixa
+      ? `<div class="alert-box alert-amber" role="note" style="margin-bottom:0.55rem">${esc(res.aviso_faixa)}</div>`
+      : "";
+    const supBadge =
+      res.habilidades_suprimidas > 0
+        ? `<span class="badge badge-amber">${res.habilidades_suprimidas} habilidade(s) sem dado na faixa</span>`
+        : "";
+
+    const bodyHtml =
+      res.habilidades.length === 0
+        ? `<div class="alert-box alert-amber">Nenhuma habilidade disponível para comparar ${esc(res.faixa_atual)} → ${esc(res.faixa_alvo)} nesta área.</div>`
+        : `<div class="table-scroll" style="margin:0.55rem 0">
+            <table class="data-table">
+              <caption class="sr-only">Habilidades de ${esc(res.area)} com maior salto condicional de acerto entre ${esc(res.faixa_atual)} e ${esc(res.faixa_alvo)}</caption>
+              <thead><tr><th scope="col">Habilidade</th><th scope="col">Freq. 2023–2025</th><th scope="col">b médio</th><th scope="col">Taxa (${esc(res.faixa_atual)})</th><th scope="col">Taxa (${esc(res.faixa_alvo)})</th><th scope="col">Salto (pp)</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>`;
+
+    out.innerHTML = `
+      <div class="badges-row" style="margin-bottom:0.45rem">
+        <span class="badge badge-blue">${esc(res.area)} · Faixa ${esc(res.faixa_atual)} → ${esc(res.faixa_alvo)}</span>
+        <span class="badge badge-green">Top ${res.habilidades.length} de ${res.total_avaliadas} avaliadas</span>
+        ${supBadge}
+      </div>
+      ${avisoFaixaHtml}
+      ${bodyHtml}
+      <p class="disclaimer" style="margin-top:0.35rem">Ordenado pelo maior degrau (pontos percentuais de acerto entre faixas) nos microdados oficiais INEP (${esc(res.anos.join(", "))}).</p>
+    `;
+    if (statusEl) statusEl.textContent = "";
+  } catch (err) {
+    if (isStale()) return;
+    if (statusEl) statusEl.textContent = "";
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
+}
+
+/**
+ * Renderiza a curva de fadiga por terço e o comparativo Inglês vs. Espanhol (LC).
+ * @param {any} app
+ */
+export async function renderTriEstrategia(app) {
+  const out = document.getElementById("tri-estrategia-result");
+  const anoEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("gps-estrategia-ano"));
+  if (!out) return;
+
+  const tabSeq = app._tabSeq;
+  const runSeq = (app._estrategiaSeq = (app._estrategiaSeq || 0) + 1);
+  const isStale = () =>
+    app._estrategiaSeq !== runSeq ||
+    app._tabSeq !== tabSeq ||
+    app.viewMode !== "tool" ||
+    app.activeTab !== "tri-cronograma";
+
+  try {
+    const gpsMod = await loadEngine("tri-habilidades");
+    const data = await gpsMod.loadEnemHabilidades(`${app.basePath}data/enem-habilidades.json.gz`);
+    if (isStale()) return;
+
+    const estrategia = gpsMod.obterEstrategiaProva(data);
+    const anosDisp = Object.keys(estrategia.fadiga_por_ano).sort();
+    const selectedAno =
+      anoEl && anosDisp.includes(anoEl.value)
+        ? anoEl.value
+        : anosDisp[anosDisp.length - 1] || "2025";
+    const areasFadiga = estrategia.fadiga_por_ano[selectedAno] || {};
+
+    const fadigaRows = Object.keys(areasFadiga)
+      .map((areaCode) => {
+        const blocks = areasFadiga[areaCode] || [];
+        /** @type {Record<string, any>} */
+        const byBloco = Object.create(null);
+        for (const blk of blocks) byBloco[blk.bloco] = blk;
+        const fmtCell = (blocoName) => {
+          const blk = byBloco[blocoName];
+          if (!blk || blk.suppressed) return "Suprimido";
+          return `${fmtGpsNum(blk.pct_branco, 2)}% (dupla ${fmtGpsNum(blk.pct_dupla, 2)}%)`;
+        };
+        const b1 = byBloco["1-15"];
+        const b3 = byBloco["31-45"];
+        let deltaTxt = "—";
+        if (
+          b1 &&
+          b3 &&
+          !b1.suppressed &&
+          !b3.suppressed &&
+          typeof b1.pct_branco === "number" &&
+          typeof b3.pct_branco === "number"
+        ) {
+          const diff = b3.pct_branco - b1.pct_branco;
+          deltaTxt = `${diff >= 0 ? "+" : ""}${fmtGpsNum(diff, 2)} pp`;
+        }
+        return `<tr><th scope="row">${esc(areaCode)}</th><td>${esc(fmtCell("1-15"))}</td><td>${esc(fmtCell("16-30"))}</td><td>${esc(fmtCell("31-45"))}</td><td><strong>${esc(deltaTxt)}</strong></td></tr>`;
+      })
+      .join("");
+
+    const linguaRows = Object.keys(estrategia.comparativo_lingua_lc)
+      .sort()
+      .flatMap((yr) => {
+        const langs = estrategia.comparativo_lingua_lc[yr] || {};
+        return Object.keys(langs).map((langName) => {
+          const entry = langs[langName];
+          if (!entry || entry.suppressed) {
+            return `<tr><th scope="row">${esc(yr)}</th><td>${esc(langName)}</td><td>Suprimido</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>`;
+          }
+          const nTxt =
+            typeof entry.n === "number" ? entry.n.toLocaleString("pt-BR") : "—";
+          return `<tr><th scope="row">${esc(yr)}</th><td>${esc(langName)}</td><td>${esc(nTxt)}</td><td>${esc(fmtGpsNum(entry.media_nota_lc, 1))}</td><td>${esc(fmtGpsNum(entry.p50_nota_lc, 1))}</td><td>${esc(fmtGpsNum(entry.p90_nota_lc, 1))}</td><td>${esc(fmtGpsNum(entry.media_acertos, 2))}</td><td>${esc(fmtGpsNum(entry.param_b_medio_lingua, 2))}</td></tr>`;
+        });
+      })
+      .join("");
+
+    out.innerHTML = `
+      <p style="margin:0 0 0.4rem;font-size:0.84rem;color:var(--ink-muted)">Percentual de respostas em branco (<code>.</code>) e dupla marcação (<code>*</code>) por terço do caderno na edição ${esc(selectedAno)}.</p>
+      <div class="table-scroll" style="margin-bottom:0.85rem">
+        <table class="data-table">
+          <caption class="sr-only">Curva de fadiga por terço da prova na edição ${esc(selectedAno)}: percentual de respostas em branco e dupla marcação</caption>
+          <thead><tr><th scope="col">Área</th><th scope="col">Itens 1–15</th><th scope="col">Itens 16–30</th><th scope="col">Itens 31–45</th><th scope="col">Δ 31–45 vs. 1–15</th></tr></thead>
+          <tbody>${fadigaRows}</tbody>
+        </table>
+      </div>
+      <h4 style="margin:0.4rem 0 0.35rem;font-size:0.93rem">Comparativo Inglês vs. Espanhol (LC, 2023–2025)</h4>
+      <div class="alert-box alert-amber" role="note" style="margin-bottom:0.55rem"><strong>Nota metodológica:</strong> ${esc(estrategia.nota_metodologica)}</div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <caption class="sr-only">Comparativo descritivo entre Inglês e Espanhol em Linguagens (LC) nas edições 2023 a 2025</caption>
+          <thead><tr><th scope="col">Edição</th><th scope="col">Língua</th><th scope="col">Participantes (n)</th><th scope="col">Média LC</th><th scope="col">P50</th><th scope="col">P90</th><th scope="col">Média acertos</th><th scope="col">b médio (língua)</th></tr></thead>
+          <tbody>${linguaRows}</tbody>
+        </table>
+      </div>
+    `;
+  } catch (err) {
+    if (isStale()) return;
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
+}
+
+/**
+ * Inicializa eventos e carregamento sob demanda da seção GPS de Habilidades.
+ * @param {any} app
+ */
+export async function initTriGps(app) {
+  const details = /** @type {HTMLDetailsElement | null} */ (
+    document.getElementById("tri-gps-details")
+  );
+  const form = document.getElementById("form-tri-gps");
+  if (!form) return;
+
+  if (!app._gpsEventsBound) {
+    app._gpsEventsBound = true;
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      void runTriGps(app);
+    });
+    document.getElementById("gps-estrategia-ano")?.addEventListener("change", () => {
+      void renderTriEstrategia(app);
+    });
+    details?.addEventListener("toggle", () => {
+      if (details.open) {
+        void renderTriEstrategia(app);
+      }
+    });
+  }
+
+  if (details?.open) {
+    await renderTriEstrategia(app);
+  }
 }

@@ -2639,6 +2639,62 @@
           </form>
           <div id="tri-autopsia-result" aria-live="polite" style="margin-top:0.85rem"></div>
         </details>
+        <details id="tri-gps-details" class="sheet advanced-details" style="margin-top:1rem">
+          <summary><strong>GPS de Habilidades (H1–H30), Curva de Fadiga &amp; Inglês vs. Espanhol</strong></summary>
+          <p class="sheet-lead" style="margin-top:0.5rem">
+            Compare duas faixas de nota (2023–2025) para descobrir quais habilidades da Matriz de Referência
+            apresentam o maior salto condicional de acerto. Veja também a curva de fadiga por posição
+            e o comparativo de línguas em Linguagens (LC).
+          </p>
+          <form id="form-tri-gps" class="calc-form" style="margin-top:0.65rem">
+            <div class="form-grid">
+              <div class="field">
+                <label for="gps-area">Área</label>
+                <select id="gps-area">
+                  <option value="LC">Linguagens (LC)</option>
+                  <option value="CH">Humanas (CH)</option>
+                  <option value="CN">Natureza (CN)</option>
+                  <option value="MT" selected>Matemática (MT)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="gps-nota-atual">Nota atual estimada (0–1000)</label>
+                <input id="gps-nota-atual" type="number" min="0" max="1000" step="1" value="550" required>
+              </div>
+              <div class="field">
+                <label for="gps-nota-alvo">Nota-alvo (0–1000)</label>
+                <input id="gps-nota-alvo" type="number" min="0" max="1000" step="1" value="750" required>
+              </div>
+              <div class="field">
+                <label for="gps-limite">Exibir top habilidades</label>
+                <select id="gps-limite">
+                  <option value="5">Top 5</option>
+                  <option value="10" selected>Top 10</option>
+                  <option value="15">Top 15</option>
+                  <option value="30">Todas (até 30)</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:0.65rem;display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+              <button type="submit" id="btn-gps-run" class="btn btn-sm btn-primary">Mapear habilidades de virada</button>
+              <span id="gps-form-status" class="field-hint" role="status" aria-live="polite"></span>
+            </div>
+          </form>
+          <div id="tri-gps-result" aria-live="polite" style="margin-top:0.85rem"></div>
+          <hr style="margin:1rem 0;border:0;border-top:1px solid var(--border)">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap">
+            <h3 style="margin:0;font-size:0.98rem">Estratégia de Prova: Fadiga &amp; Inglês vs. Espanhol</h3>
+            <div class="field" style="flex-direction:row;align-items:center;gap:0.4rem;margin:0">
+              <label for="gps-estrategia-ano" style="font-size:0.85rem;margin:0">Edição (fadiga):</label>
+              <select id="gps-estrategia-ano" style="width:auto;min-width:5.5rem">
+                <option value="2025" selected>2025</option>
+                <option value="2024">2024</option>
+                <option value="2023">2023</option>
+              </select>
+            </div>
+          </div>
+          <div id="tri-estrategia-result" aria-live="polite" style="margin-top:0.65rem"></div>
+        </details>
       </section>
 
       <aside id="companion-links-slot" class="companion-strip no-print" aria-label="Próximos passos e ecossistema irmão" hidden></aside>
