@@ -1,14 +1,19 @@
-"""Validador determinístico dos catálogos Técnico/CNCT e Escolas Básicas por UF."""
+"""Validador determinístico dos catálogos Técnico/CNCT, Escolas por UF e ENEM."""
 
 from __future__ import annotations
 
 import argparse
 import gzip
 import json
+import re
 import sys
-from pathlib import Path
+import tomllib
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from estudante_br.core.params import TriEnemFaixasData
 from estudante_br.core.snapshot import (
     ESCOLAS_MANIFEST_FILENAME,
     TECNICO_CATALOG_FILENAME,
@@ -17,9 +22,696 @@ from estudante_br.core.snapshot import (
     TecnicoManifest,
     compute_bytes_sha256,
 )
+from etl.schema import assert_zero_pii as _assert_zero_pii
 
 MAX_TECNICO_GZIP_BYTES = 350_000
 MAX_ESCOLA_SHARD_BYTES = 1_048_576
+ENEM_MANIFEST_FILENAME = "enem-manifest.json"
+MIN_ENEM_GROUP_N = 10
+MAX_ENEM_OFFLINE_GZIP_BYTES = 409_600  # 400 KB (estritamente menor)
+
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}\Z")
+_GABARITO_CODE_RE = re.compile(r"^[A-EX]?\Z")
+_VALID_ENEM_AREAS: frozenset[str] = frozenset({"LC", "CH", "CN", "MT"})
+_TRI_QUANTILE_KEYS: tuple[str, ...] = ("min", "p10", "p25", "p50", "p75", "p90", "max")
+# Nos CSVs reais INEP 2023-2025 há 7 valores distintos de TX_MOTIVO_ABAN; o maior tem 36 chars
+# ('Bis<0,01 e Problemas na convergência'). Margem de 64 chars mantém rótulos curtos e barra textos.
+_MAX_SHORT_LABEL_LEN = 64
+_MAX_COR_LEN = 32
+_MAX_ITEM_STR_LEN = 80
+
+# Chaves proibidas que indicam reprodução de enunciados ou alternativas (Zero-Copyright).
+FORBIDDEN_COPYRIGHT_KEYS: frozenset[str] = frozenset(
+    {
+        "ENUNCIADO",
+        "STEM",
+        "ALTERNATIVAS",
+        "ALTERNATIVAS_TEXTO",
+        "ALTERNATIVA_A",
+        "ALTERNATIVA_B",
+        "ALTERNATIVA_C",
+        "ALTERNATIVA_D",
+        "ALTERNATIVA_E",
+        "ALT_A",
+        "ALT_B",
+        "ALT_C",
+        "ALT_D",
+        "ALT_E",
+        "TEXTO_BASE",
+        "TEXTO_APOIO",
+        "TEXTO_MOTIVADOR",
+        "QUESTAO_TEXTO",
+        "PROMPT",
+        "BODY",
+        "COMANDO",
+        "DISTRATOR_TEXTO",
+        "OPCOES_TEXTO",
+    }
+)
+
+
+class EnemArtifactMeta(BaseModel):
+    """Metadados SHA-256 e tamanhos de um artefato compilado ENEM."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    filename: str
+    sha256: str
+    size_bytes_raw: int = Field(ge=0)
+    size_bytes_gzip: int | None = Field(default=None, ge=0)
+    count: int | None = Field(default=None, ge=0)
+
+    @field_validator("filename")
+    @classmethod
+    def _validate_filename(cls, value: str) -> str:
+        if not value or value != value.strip():
+            raise ValueError(f"filename inválido ou vazio no manifesto ENEM: {value!r}.")
+        if "\x00" in value or "\\" in value:
+            raise ValueError(f"filename inseguro no manifesto ENEM: {value!r}.")
+        win_path = PureWindowsPath(value)
+        if win_path.drive or win_path.is_absolute():
+            raise ValueError(f"filename absoluto/drive proibido no manifesto ENEM: {value!r}.")
+        posix_path = PurePosixPath(value)
+        if posix_path.is_absolute():
+            raise ValueError(f"filename absoluto proibido no manifesto ENEM: {value!r}.")
+        raw_parts = value.split("/")
+        if any(part in {"", ".", ".."} for part in raw_parts):
+            raise ValueError(f"filename não-canônico/inseguro no manifesto ENEM: {value!r}.")
+        return value
+
+    @field_validator("sha256")
+    @classmethod
+    def _validate_sha256(cls, value: str) -> str:
+        if not _SHA256_RE.fullmatch(value):
+            raise ValueError(f"SHA-256 inválido no manifesto ENEM: {value!r}.")
+        return value
+
+
+class EnemAlignmentSummary(BaseModel):
+    """Resumo auditável de alinhamento ITENS_PROVA <-> TX_GABARITO."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    year: int
+    checked_rows: int = Field(ge=0)
+    checked_positions: int = Field(ge=0)
+    abandoned_mismatches: int = Field(ge=0)
+    known_override_mismatches: int = Field(ge=0)
+    real_mismatches: int = Field(ge=0)
+    missing_prova_lookups: int = Field(ge=0)
+    samples: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class EnemNotas(BaseModel):
+    """Notas obrigatórias de conformidade do manifesto ENEM."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    zero_pii: str
+    zero_copyright: str
+    schema_change: str
+    filtro_anuladas: str
+
+
+class EnemManifest(BaseModel):
+    """Schema Pydantic estrito para ``web/data/enem-manifest.json``."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: str
+    edicoes: list[int] = Field(min_length=1)
+    generated_at: str | None = None
+    min_group_n: int = Field(ge=MIN_ENEM_GROUP_N)
+    fonte: str
+    notas: EnemNotas
+    linhas_processadas: dict[str, int]
+    alinhamento: dict[str, EnemAlignmentSummary]
+    artefatos: dict[str, EnemArtifactMeta] = Field(min_length=1)
+
+    @field_validator("linhas_processadas")
+    @classmethod
+    def _validate_linhas_processadas(cls, value: dict[str, int]) -> dict[str, int]:
+        for year, count in value.items():
+            if count < 0:
+                raise ValueError(f"linhas_processadas[{year!r}] não pode ser negativo: {count}.")
+        return value
+
+
+def _is_strict_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _assert_zero_copyright(obj: Any, *, context: str) -> None:
+    """Bloqueia recursivamente chaves de enunciado/alternativas textuais."""
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if str(key).upper() in FORBIDDEN_COPYRIGHT_KEYS:
+                raise ValueError(f"Violação Zero-Copyright em {context}: chave proibida {key!r}.")
+            _assert_zero_copyright(value, context=context)
+    elif isinstance(obj, (list, tuple)):
+        for item in obj:
+            _assert_zero_copyright(item, context=context)
+
+
+def _check_min_group_header(data: dict[str, Any], min_n: int, context: str) -> None:
+    if "min_group_n" in data:
+        declared = data["min_group_n"]
+        if not _is_strict_int(declared) or declared < min_n:
+            raise ValueError(
+                f"Violação k-anonymity em {context}: min_group_n={declared!r} < {min_n}."
+            )
+
+
+def _check_count(value: Any, min_n: int, context: str, *, allow_zero: bool = False) -> None:
+    if not _is_strict_int(value):
+        raise ValueError(f"Contagem inválida em {context}: {value!r}.")
+    if allow_zero and value == 0:
+        return
+    if value < min_n:
+        raise ValueError(
+            f"Violação k-anonymity em {context}: n={value} abaixo do mínimo ({min_n})."
+        )
+
+
+def _validate_tri_curves_detail(data: dict[str, Any], min_n: int, context: str) -> int:
+    """Valida k-anonymity em ``enem-tri-curvas.json.gz``."""
+    _check_min_group_header(data, min_n, context)
+    faixas = data.get("faixas")
+    if not isinstance(faixas, list):
+        raise ValueError(f"Campo 'faixas' ausente ou inválido em {context}.")
+    suppressed = 0
+    for idx, entry in enumerate(faixas):
+        cell_ctx = f"{context}.faixas[{idx}]"
+        if not isinstance(entry, dict):
+            raise ValueError(f"Entrada inválida em {cell_ctx}.")
+        if entry.get("suppressed") is True:
+            if entry.get("n") is not None:
+                raise ValueError(f"Célula suprimida expõe n em {cell_ctx}: {entry.get('n')!r}.")
+            for q_key in _TRI_QUANTILE_KEYS:
+                if entry.get(q_key) is not None:
+                    raise ValueError(f"Célula suprimida expõe '{q_key}' em {cell_ctx}.")
+            suppressed += 1
+        else:
+            _check_count(entry.get("n"), min_n, cell_ctx)
+    return suppressed
+
+
+def _validate_percentiles(data: dict[str, Any], min_n: int, context: str) -> int:
+    """Valida k-anonymity e proteção contra subtração em ``enem-percentis.json.gz``."""
+    _check_min_group_header(data, min_n, context)
+    anos = data.get("anos")
+    if not isinstance(anos, dict):
+        raise ValueError(f"Campo 'anos' ausente ou inválido em {context}.")
+    suppressed = 0
+    for year, metrics in anos.items():
+        if not isinstance(metrics, dict):
+            raise ValueError(f"Métricas inválidas em {context}.anos[{year!r}].")
+        for metric, scopes in metrics.items():
+            if not isinstance(scopes, dict):
+                raise ValueError(f"Escopos inválidos em {context}.anos[{year!r}].{metric}.")
+
+            suppressed_ufs = 0
+            for scope, entry in scopes.items():
+                cell_ctx = f"{context}.anos.{year}.{metric}.{scope}"
+                if not isinstance(entry, dict):
+                    raise ValueError(f"Célula inválida em {cell_ctx}.")
+                if scope == "BR":
+                    continue
+                if "n_omitted_differencing" in entry:
+                    raise ValueError(
+                        f"n_omitted_differencing só é permitido no escopo BR em {cell_ctx}."
+                    )
+                if entry.get("suppressed") is True:
+                    if entry.get("n") is not None or entry.get("q") is not None:
+                        raise ValueError(f"Célula suprimida expõe dados em {cell_ctx}.")
+                    suppressed_ufs += 1
+                    suppressed += 1
+                else:
+                    _check_count(entry.get("n"), min_n, cell_ctx)
+
+            if "BR" in scopes:
+                br_ctx = f"{context}.anos.{year}.{metric}.BR"
+                br_entry = scopes["BR"]
+                has_diff_flag = "n_omitted_differencing" in br_entry
+                if has_diff_flag and not isinstance(br_entry["n_omitted_differencing"], bool):
+                    raise ValueError(
+                        f"n_omitted_differencing deve ser bool em {br_ctx}: "
+                        f"{br_entry['n_omitted_differencing']!r}."
+                    )
+                diff_flag = br_entry.get("n_omitted_differencing") is True
+                if br_entry.get("suppressed") is True:
+                    if br_entry.get("n") is not None or br_entry.get("q") is not None or diff_flag:
+                        raise ValueError(f"Célula suprimida expõe dados em {br_ctx}.")
+                    suppressed += 1
+                elif suppressed_ufs == 1:
+                    if br_entry.get("n") is not None or not diff_flag:
+                        raise ValueError(
+                            f"Com 1 UF suprimida, BR.n deve ser None e "
+                            f"n_omitted_differencing=True em {br_ctx}."
+                        )
+                elif diff_flag:
+                    raise ValueError(
+                        f"n_omitted_differencing=True inconsistente com "
+                        f"suppressed_ufs={suppressed_ufs} em {br_ctx}."
+                    )
+                else:
+                    _check_count(br_entry.get("n"), min_n, br_ctx)
+    return suppressed
+
+
+def _validate_item_strings(item: dict[str, Any], ctx: str) -> None:
+    area = item.get("area")
+    if area not in _VALID_ENEM_AREAS:
+        raise ValueError(f"Área inválida em {ctx}: {area!r}.")
+
+    gab = item.get("gabarito")
+    if not isinstance(gab, str) or not _GABARITO_CODE_RE.fullmatch(gab.upper()):
+        raise ValueError(f"Violação Zero-Copyright em {ctx}.gabarito: {gab!r}.")
+
+    tp_lingua = item.get("tp_lingua")
+    if tp_lingua is not None and tp_lingua not in {"0", "1"}:
+        raise ValueError(f"tp_lingua inválido em {ctx}: {tp_lingua!r}.")
+
+    motivo = item.get("motivo_aban")
+    if motivo is not None and (
+        not isinstance(motivo, str)
+        or len(motivo) > _MAX_SHORT_LABEL_LEN
+        or "\n" in motivo
+        or "\r" in motivo
+    ):
+        raise ValueError(f"Violação Zero-Copyright em {ctx}.motivo_aban: texto longo/inválido.")
+
+    for key, val in item.items():
+        if key in {"area", "gabarito", "tp_lingua", "motivo_aban"}:
+            continue
+        if isinstance(val, str) and (len(val) > _MAX_ITEM_STR_LEN or "\n" in val or "\r" in val):
+            raise ValueError(
+                f"Violação Zero-Copyright em {ctx}.{key}: texto longo ou multilinha não permitido."
+            )
+
+
+def _validate_items(data: dict[str, Any], min_n: int, context: str) -> int:
+    """Valida k-anonymity e Zero-Copyright em ``enem-itens-2023-2025.json.gz``."""
+    _check_min_group_header(data, min_n, context)
+    anos = data.get("anos")
+    if not isinstance(anos, dict):
+        raise ValueError(f"Campo 'anos' ausente ou inválido em {context}.")
+    suppressed = 0
+    for year, yr_data in anos.items():
+        if not isinstance(yr_data, dict):
+            raise ValueError(f"Dados inválidos em {context}.anos[{year!r}].")
+        provas = yr_data.get("provas", {})
+        if not isinstance(provas, dict):
+            raise ValueError(f"Campo 'provas' inválido em {context}.anos[{year!r}].")
+        for co_prova, p_meta in provas.items():
+            p_ctx = f"{context}.anos.{year}.provas.{co_prova}"
+            if not isinstance(p_meta, dict):
+                raise ValueError(f"Prova inválida em {p_ctx}.")
+            if p_meta.get("area") not in _VALID_ENEM_AREAS:
+                raise ValueError(f"Área inválida em {p_ctx}: {p_meta.get('area')!r}.")
+            cor = p_meta.get("cor")
+            if not isinstance(cor, str) or len(cor) > _MAX_COR_LEN or "\n" in cor or "\r" in cor:
+                raise ValueError(f"Cor de caderno inválida em {p_ctx}: {cor!r}.")
+
+        itens = yr_data.get("itens")
+        if not isinstance(itens, list):
+            raise ValueError(f"Campo 'itens' ausente ou inválido em {context}.anos[{year!r}].")
+        for idx, item in enumerate(itens):
+            i_ctx = f"{context}.anos.{year}.itens[{idx}]"
+            if not isinstance(item, dict):
+                raise ValueError(f"Item inválido em {i_ctx}.")
+            _validate_item_strings(item, i_ctx)
+
+            faixas = item.get("faixas", {})
+            if not isinstance(faixas, dict):
+                raise ValueError(f"Campo 'faixas' inválido em {i_ctx}.")
+
+            suppressed_bands = 0
+            for band_name, band_entry in faixas.items():
+                b_ctx = f"{i_ctx}.faixas[{band_name!r}]"
+                if not isinstance(band_entry, dict):
+                    raise ValueError(f"Faixa inválida em {b_ctx}.")
+                if band_entry.get("suppressed") is True:
+                    if band_entry.get("n") is not None or band_entry.get("pct") is not None:
+                        raise ValueError(f"Faixa suprimida expõe dados em {b_ctx}.")
+                    suppressed_bands += 1
+                    suppressed += 1
+                else:
+                    _check_count(band_entry.get("n"), min_n, b_ctx)
+
+            if "n_omitted_differencing" in item and not isinstance(
+                item["n_omitted_differencing"], bool
+            ):
+                raise ValueError(
+                    f"n_omitted_differencing deve ser bool em {i_ctx}: "
+                    f"{item['n_omitted_differencing']!r}."
+                )
+            diff_flag = item.get("n_omitted_differencing") is True
+
+            if item.get("suppressed") is True:
+                if item.get("n_respostas") is not None or faixas or diff_flag:
+                    raise ValueError(f"Item suprimido expõe dados em {i_ctx}.")
+                suppressed += 1
+            elif suppressed_bands == 1:
+                if item.get("n_respostas") is not None or not diff_flag:
+                    raise ValueError(
+                        f"Com 1 faixa suprimida, n_respostas deve ser None e "
+                        f"n_omitted_differencing=True em {i_ctx}."
+                    )
+            elif diff_flag:
+                raise ValueError(
+                    f"n_omitted_differencing=True inconsistente com "
+                    f"suppressed_bands={suppressed_bands} em {i_ctx}."
+                )
+            else:
+                _check_count(
+                    item.get("n_respostas"), min_n, f"{i_ctx}.n_respostas", allow_zero=True
+                )
+    return suppressed
+
+
+def _validate_skills(data: dict[str, Any], min_n: int, context: str) -> int:
+    """Valida k-anonymity e ausência de textos longos em ``enem-habilidades.json.gz``."""
+    _check_min_group_header(data, min_n, context)
+    suppressed = 0
+
+    if "fadiga_por_ano" not in data or not isinstance(data["fadiga_por_ano"], dict):
+        raise ValueError(f"Campo 'fadiga_por_ano' ausente ou inválido em {context}.")
+    fadiga = data["fadiga_por_ano"]
+    for year, areas_map in fadiga.items():
+        if not isinstance(areas_map, dict):
+            raise ValueError(f"Fadiga inválida em {context}.fadiga_por_ano[{year!r}].")
+        for area, blocks in areas_map.items():
+            if not isinstance(blocks, list):
+                raise ValueError(f"Blocos inválidos em {context}.fadiga_por_ano.{year}.{area}.")
+            for idx, blk in enumerate(blocks):
+                b_ctx = f"{context}.fadiga_por_ano.{year}.{area}[{idx}]"
+                if not isinstance(blk, dict):
+                    raise ValueError(f"Bloco inválido em {b_ctx}.")
+                if blk.get("suppressed") is True:
+                    if (
+                        blk.get("n") is not None
+                        or blk.get("pct_branco") is not None
+                        or blk.get("pct_dupla") is not None
+                    ):
+                        raise ValueError(f"Bloco suprimido expõe dados em {b_ctx}.")
+                    suppressed += 1
+                else:
+                    _check_count(blk.get("n"), min_n, b_ctx, allow_zero=True)
+
+    comp_lc = data.get("comparativo_lingua_lc")
+    if not isinstance(comp_lc, dict) or "por_ano" not in comp_lc:
+        raise ValueError(f"Campo 'comparativo_lingua_lc.por_ano' ausente em {context}.")
+    por_ano = comp_lc["por_ano"]
+    if not isinstance(por_ano, dict):
+        raise ValueError(f"Campo 'comparativo_lingua_lc.por_ano' inválido em {context}.")
+    for year, langs in por_ano.items():
+        if not isinstance(langs, dict):
+            raise ValueError(f"Comparativo inválido em {context}.comparativo_lingua_lc.{year}.")
+        for label, entry in langs.items():
+            l_ctx = f"{context}.comparativo_lingua_lc.{year}.{label}"
+            if not isinstance(entry, dict):
+                raise ValueError(f"Entrada inválida em {l_ctx}.")
+            if entry.get("suppressed") is True:
+                for hidden_key in (
+                    "n",
+                    "media_nota_lc",
+                    "p50_nota_lc",
+                    "p90_nota_lc",
+                    "media_acertos",
+                ):
+                    if entry.get(hidden_key) is not None:
+                        raise ValueError(f"Língua suprimida expõe '{hidden_key}' em {l_ctx}.")
+                suppressed += 1
+            else:
+                _check_count(entry.get("n"), min_n, l_ctx, allow_zero=True)
+
+    if "habilidades" not in data or not isinstance(data["habilidades"], list):
+        raise ValueError(f"Campo 'habilidades' ausente ou inválido em {context}.")
+    habilidades = data["habilidades"]
+    for idx, hab in enumerate(habilidades):
+        h_ctx = f"{context}.habilidades[{idx}]"
+        if not isinstance(hab, dict):
+            raise ValueError(f"Habilidade inválida em {h_ctx}.")
+        if hab.get("area") not in _VALID_ENEM_AREAS:
+            raise ValueError(f"Área inválida em {h_ctx}: {hab.get('area')!r}.")
+        for key, val in hab.items():
+            if isinstance(val, str) and (
+                len(val) > _MAX_ITEM_STR_LEN or "\n" in val or "\r" in val
+            ):
+                raise ValueError(f"Violação Zero-Copyright em {h_ctx}.{key}: texto longo.")
+    return suppressed
+
+
+def _validate_redacao_toml(data: dict[str, Any], min_n: int, context: str) -> int:
+    """Valida k-anonymity em ``redacao_*_estatisticas.toml``."""
+    meta = data.get("meta")
+    if not isinstance(meta, dict):
+        raise ValueError(f"Seção [meta] ausente ou inválida em {context}.")
+    _check_min_group_header(meta, min_n, f"{context}.meta")
+    if "total_registros" in meta:
+        _check_count(meta["total_registros"], min_n, f"{context}.meta.total_registros")
+    if "redacoes_validas_n" in meta:
+        _check_count(
+            meta["redacoes_validas_n"], min_n, f"{context}.meta.redacoes_validas_n", allow_zero=True
+        )
+
+    suppressed = 0
+    if "avaliadores" in data:
+        avaliadores = data["avaliadores"]
+        if not isinstance(avaliadores, dict):
+            raise ValueError(f"Seção [avaliadores] inválida em {context}.")
+        for av_key in ("avaliadas_n", "av3_n", "av4_n", "div_total_gt_100_n", "div_status_n"):
+            if av_key in avaliadores:
+                _check_count(
+                    avaliadores[av_key], min_n, f"{context}.avaliadores.{av_key}", allow_zero=True
+                )
+        for n_key, pct_key in (
+            ("av3_n", "av3_pct"),
+            ("av4_n", "av4_pct"),
+            ("div_total_gt_100_n", "div_total_gt_100_pct"),
+            ("div_status_n", "div_status_pct"),
+        ):
+            if pct_key in avaliadores and n_key not in avaliadores:
+                raise ValueError(
+                    f"Campo '{pct_key}' exposto sem '{n_key}' em {context}.avaliadores."
+                )
+
+    status = data.get("status", {})
+    if not isinstance(status, dict):
+        raise ValueError(f"Seção [status] inválida em {context}.")
+    suppressed_statuses = 0
+    for code, st in status.items():
+        s_ctx = f"{context}.status.{code}"
+        if not isinstance(st, dict):
+            raise ValueError(f"Status inválido em {s_ctx}.")
+        if st.get("suppressed") is True:
+            if "n" in st or "pct" in st:
+                raise ValueError(f"Status suprimido expõe n/pct em {s_ctx}.")
+            suppressed_statuses += 1
+            suppressed += 1
+        else:
+            _check_count(st.get("n"), min_n, s_ctx, allow_zero=True)
+
+    if suppressed_statuses == 1 and "total_registros" in meta:
+        raise ValueError(
+            f"Com 1 status suprimido, meta.total_registros deve ser omitido "
+            f"contra inferência por subtração em {context}."
+        )
+
+    competencias = data.get("competencias", {})
+    if not isinstance(competencias, dict):
+        raise ValueError(f"Seção [competencias] inválida em {context}.")
+    for comp, cs in competencias.items():
+        c_ctx = f"{context}.competencias.{comp}"
+        if not isinstance(cs, dict):
+            raise ValueError(f"Competência inválida em {c_ctx}.")
+        if cs.get("div_suppressed") is True and ("div_av1_av2_n" in cs or "div_av1_av2_pct" in cs):
+            raise ValueError(f"Competência com div_suppressed=True expõe divergência em {c_ctx}.")
+        for c_key in ("div_av1_av2_n", "div_av1_av2_pairs_n"):
+            if c_key in cs:
+                _check_count(cs[c_key], min_n, f"{c_ctx}.{c_key}", allow_zero=True)
+        if cs.get("distribuicao_suppressed") is True and "distribuicao_0_200" in cs:
+            raise ValueError(
+                f"Competência com distribuicao_suppressed=True expõe histograma em {c_ctx}."
+            )
+        dist = cs.get("distribuicao_0_200")
+        if dist is not None:
+            if not isinstance(dist, list):
+                raise ValueError(f"distribuicao_0_200 inválida em {c_ctx}.")
+            for b_idx, b_count in enumerate(dist):
+                _check_count(
+                    b_count, min_n, f"{c_ctx}.distribuicao_0_200[{b_idx}]", allow_zero=True
+                )
+
+    gargalos = data.get("gargalos_por_faixa", [])
+    if not isinstance(gargalos, list):
+        raise ValueError(f"Seção [[gargalos_por_faixa]] inválida em {context}.")
+    for idx, g in enumerate(gargalos):
+        g_ctx = f"{context}.gargalos_por_faixa[{idx}]"
+        if not isinstance(g, dict):
+            raise ValueError(f"Gargalo inválido em {g_ctx}.")
+        _check_count(g.get("n"), min_n, g_ctx)
+    return suppressed
+
+
+def _validate_tri_faixas_toml(data: dict[str, Any], context: str) -> None:
+    """Valida compatibilidade estrita de ``tri_enem_faixas.toml`` contra ``TriEnemFaixasData``."""
+    TriEnemFaixasData.model_validate(data)
+    _assert_zero_pii(data, context=context)
+    _assert_zero_copyright(data, context=context)
+
+
+def _infer_root_dir(manifest_path: Path) -> Path:
+    parts = manifest_path.resolve().parts
+    if len(parts) >= 3 and parts[-2] == "data" and parts[-3] == "web":
+        return manifest_path.resolve().parent.parent.parent
+    return manifest_path.resolve().parent
+
+
+def validate_enem_artifacts(
+    manifest_path: Path,
+    *,
+    root_dir: Path | None = None,
+    min_group_n: int = MIN_ENEM_GROUP_N,
+    max_gzip_bytes: int = MAX_ENEM_OFFLINE_GZIP_BYTES,
+) -> dict[str, Any]:
+    """Audita manifesto e artefatos ENEM (SHA-256, budget, Zero-PII, Zero-Copyright, n>=10)."""
+    if not manifest_path.exists():
+        raise FileNotFoundError(f"Manifesto ENEM não encontrado: {manifest_path}")
+    if min_group_n < MIN_ENEM_GROUP_N:
+        raise ValueError(f"min_group_n ({min_group_n}) não pode ser menor que {MIN_ENEM_GROUP_N}.")
+
+    raw_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(raw_manifest, dict):
+        raise ValueError(f"Manifesto ENEM inválido (esperado objeto JSON): {manifest_path}")
+    _assert_zero_pii(raw_manifest, context=manifest_path.name)
+    _assert_zero_copyright(raw_manifest, context=manifest_path.name)
+    manifest = EnemManifest.model_validate(raw_manifest)
+
+    effective_min_n = max(min_group_n, manifest.min_group_n)
+    resolved_root = (root_dir or _infer_root_dir(manifest_path)).resolve()
+
+    for year_key, summary in sorted(manifest.alinhamento.items()):
+        if summary.real_mismatches > 0:
+            raise ValueError(
+                f"Alinhamento com divergências reais em {year_key}: "
+                f"real_mismatches={summary.real_mismatches}."
+            )
+
+    total_gzip_bytes = 0
+    suppressed_cells = 0
+    verified_artifacts = 0
+    validated_tri_toml = False
+
+    for key, meta in sorted(manifest.artefatos.items()):
+        artifact_path = (resolved_root / meta.filename).resolve()
+        if not artifact_path.is_relative_to(resolved_root):
+            raise ValueError(f"Caminho fora de root_dir no manifesto ENEM: {meta.filename!r}.")
+        if not artifact_path.exists():
+            raise FileNotFoundError(f"Artefato ENEM ausente ({key}): {artifact_path}")
+
+        canonical_rel = artifact_path.relative_to(resolved_root).as_posix()
+        canonical_lower = canonical_rel.lower()
+
+        disk_bytes = artifact_path.read_bytes()
+        actual_sha = compute_bytes_sha256(disk_bytes)
+        if actual_sha != meta.sha256:
+            raise ValueError(
+                f"SHA-256 divergente em {key} ({meta.filename}): "
+                f"manifesto={meta.sha256}, atual={actual_sha}."
+            )
+
+        is_gz = canonical_lower.endswith(".gz")
+        if is_gz and meta.size_bytes_gzip is None:
+            raise ValueError(
+                f"Artefato gzipado {key} ({meta.filename}) deve declarar size_bytes_gzip."
+            )
+        if not is_gz and meta.size_bytes_gzip is not None:
+            raise ValueError(
+                f"Artefato não-gzipado {key} ({meta.filename}) não deve declarar size_bytes_gzip."
+            )
+
+        if is_gz:
+            assert meta.size_bytes_gzip is not None
+            if len(disk_bytes) != meta.size_bytes_gzip:
+                raise ValueError(
+                    f"size_bytes_gzip divergente em {key} ({meta.filename}): "
+                    f"manifesto={meta.size_bytes_gzip}, real={len(disk_bytes)}."
+                )
+            raw_bytes = gzip.decompress(disk_bytes)
+            if len(raw_bytes) != meta.size_bytes_raw:
+                raise ValueError(
+                    f"size_bytes_raw divergente em {key} ({meta.filename}): "
+                    f"manifesto={meta.size_bytes_raw}, real={len(raw_bytes)}."
+                )
+            if canonical_lower.startswith("web/data/"):
+                total_gzip_bytes += len(disk_bytes)
+        else:
+            raw_bytes = disk_bytes
+            if len(raw_bytes) != meta.size_bytes_raw:
+                raise ValueError(
+                    f"size_bytes_raw divergente em {key} ({meta.filename}): "
+                    f"manifesto={meta.size_bytes_raw}, real={len(raw_bytes)}."
+                )
+
+        if canonical_lower.endswith(".toml"):
+            parsed_toml = tomllib.loads(raw_bytes.decode("utf-8"))
+            _assert_zero_pii(parsed_toml, context=meta.filename)
+            _assert_zero_copyright(parsed_toml, context=meta.filename)
+            if key == "curves" or artifact_path.name == "tri_enem_faixas.toml":
+                _validate_tri_faixas_toml(parsed_toml, meta.filename)
+                validated_tri_toml = True
+            elif key == "redacao" or artifact_path.name.startswith("redacao_"):
+                suppressed_cells += _validate_redacao_toml(
+                    parsed_toml, effective_min_n, meta.filename
+                )
+        elif canonical_lower.endswith(".json.gz") or canonical_lower.endswith(".json"):
+            parsed_json = json.loads(raw_bytes.decode("utf-8"))
+            if not isinstance(parsed_json, dict):
+                raise ValueError(f"Payload JSON inválido em {meta.filename}: esperado objeto.")
+            _assert_zero_pii(parsed_json, context=meta.filename)
+            _assert_zero_copyright(parsed_json, context=meta.filename)
+            if key == "curves_detail" or artifact_path.name == "enem-tri-curvas.json.gz":
+                suppressed_cells += _validate_tri_curves_detail(
+                    parsed_json, effective_min_n, meta.filename
+                )
+            elif key == "percentiles" or artifact_path.name == "enem-percentis.json.gz":
+                suppressed_cells += _validate_percentiles(
+                    parsed_json, effective_min_n, meta.filename
+                )
+            elif key == "items" or artifact_path.name.startswith("enem-itens-"):
+                suppressed_cells += _validate_items(parsed_json, effective_min_n, meta.filename)
+            elif key == "skills" or artifact_path.name == "enem-habilidades.json.gz":
+                suppressed_cells += _validate_skills(parsed_json, effective_min_n, meta.filename)
+        else:
+            raise ValueError(f"Extensão não suportada para artefato ENEM: {meta.filename!r}.")
+
+        verified_artifacts += 1
+
+    if total_gzip_bytes >= max_gzip_bytes:
+        raise ValueError(
+            f"Budget offline ENEM excedido: {total_gzip_bytes:,} bytes >= "
+            f"{max_gzip_bytes:,} bytes ({max_gzip_bytes // 1024} KB)."
+        )
+
+    tri_toml_path = resolved_root / "src" / "estudante_br" / "data" / "tri_enem_faixas.toml"
+    if not validated_tri_toml and tri_toml_path.exists():
+        _validate_tri_faixas_toml(
+            tomllib.loads(tri_toml_path.read_text(encoding="utf-8")),
+            "src/estudante_br/data/tri_enem_faixas.toml",
+        )
+        validated_tri_toml = True
+
+    return {
+        "edicoes": list(manifest.edicoes),
+        "min_group_n": effective_min_n,
+        "verified_artifacts": verified_artifacts,
+        "total_gzip_bytes": total_gzip_bytes,
+        "max_gzip_bytes": max_gzip_bytes,
+        "suppressed_cells": suppressed_cells,
+        "tri_toml_validated": validated_tri_toml,
+    }
 
 
 def validate_tecnico_files(
@@ -159,7 +851,7 @@ def validate_escolas_files(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Valida catálogos Técnico/CNCT e Escolas Básicas por UF."
+        description="Valida catálogos Técnico/CNCT, Escolas Básicas por UF e artefatos ENEM."
     )
     parser.add_argument(
         "--catalogs-dir",
@@ -171,6 +863,26 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help="Diretório opcional contendo todos os 27 arquivos escolas-{UF}.json.gz.",
+    )
+    parser.add_argument(
+        "--root-dir",
+        type=Path,
+        default=None,
+        help="Diretório raiz opcional para resolução dos artefatos ENEM.",
+    )
+    parser.add_argument(
+        "--enem-manifest",
+        type=Path,
+        default=None,
+        help=(
+            "Caminho opcional para enem-manifest.json "
+            "(default: <root>/web/data/enem-manifest.json)."
+        ),
+    )
+    parser.add_argument(
+        "--require-enem",
+        action="store_true",
+        help="Falha se enem-manifest.json estiver ausente (default: modo progressivo).",
     )
     args = parser.parse_args(argv)
 
@@ -184,19 +896,55 @@ def main(argv: list[str] | None = None) -> int:
         else args.catalogs_dir / ESCOLAS_MANIFEST_FILENAME
     )
     esc_summary = validate_escolas_files(esc_man, escolas_dir=args.escolas_dir)
+
+    if args.enem_manifest is not None:
+        enem_manifest_path = args.enem_manifest
+        enem_root_dir: Path | None = args.root_dir
+    else:
+        enem_root_dir = args.root_dir if args.root_dir is not None else Path(".")
+        enem_manifest_path = enem_root_dir / "web" / "data" / ENEM_MANIFEST_FILENAME
+    if enem_manifest_path.exists():
+        enem_summary = validate_enem_artifacts(enem_manifest_path, root_dir=enem_root_dir)
+        enem_status = (
+            f"ENEM OK ({enem_summary['verified_artifacts']} artefatos, "
+            f"{enem_summary['total_gzip_bytes']:,}/{enem_summary['max_gzip_bytes']:,} B gzip, "
+            f"min_n={enem_summary['min_group_n']}, "
+            f"suprimidas={enem_summary['suppressed_cells']})"
+        )
+    elif args.require_enem:
+        raise FileNotFoundError(f"Manifesto ENEM obrigatório ausente: {enem_manifest_path}")
+    else:
+        tri_root = enem_root_dir if enem_root_dir is not None else Path(".")
+        tri_toml_path = tri_root / "src" / "estudante_br" / "data" / "tri_enem_faixas.toml"
+        if tri_toml_path.exists():
+            _validate_tri_faixas_toml(
+                tomllib.loads(tri_toml_path.read_text(encoding="utf-8")),
+                "src/estudante_br/data/tri_enem_faixas.toml",
+            )
+        enem_status = "ENEM OK (manifesto ausente — aguardando compilação)"
+
     print(
         f"Técnico OK ({tec_summary['total_ofertas']:,} ofertas, "
         f"{tec_summary['size_bytes']:,} bytes) | Escolas OK "
         f"({esc_summary['total_escolas']:,} escolas em {esc_summary['total_ufs']} UFs, "
         f"maior shard={esc_summary['max_shard_bytes']:,} bytes, "
-        f"shards verificados={esc_summary['verified_shards']})"
+        f"shards verificados={esc_summary['verified_shards']}) | {enem_status}"
     )
     return 0
 
 
 __all__ = [
+    "ENEM_MANIFEST_FILENAME",
+    "FORBIDDEN_COPYRIGHT_KEYS",
+    "MAX_ENEM_OFFLINE_GZIP_BYTES",
     "MAX_ESCOLA_SHARD_BYTES",
     "MAX_TECNICO_GZIP_BYTES",
+    "MIN_ENEM_GROUP_N",
+    "EnemAlignmentSummary",
+    "EnemArtifactMeta",
+    "EnemManifest",
+    "EnemNotas",
+    "validate_enem_artifacts",
     "validate_escolas_files",
     "validate_tecnico_files",
 ]

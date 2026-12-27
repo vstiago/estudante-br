@@ -25,7 +25,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from etl.schema import parse_int, write_manifest
+from etl.schema import (
+    FORBIDDEN_PII_KEYS,
+    parse_int,
+    write_manifest,
+)
+from etl.schema import (
+    assert_zero_pii as _assert_zero_pii,
+)
 
 ENEM_SCHEMA_VERSION = "1.0"
 AREAS: tuple[str, ...] = ("LC", "CH", "CN", "MT")
@@ -95,41 +102,6 @@ UFS_BR: tuple[str, ...] = (
     "TO",
 )
 UFS_BR_SET: frozenset[str] = frozenset(UFS_BR)
-
-# Colunas de identificação / questionário socioeconômico proibidas em qualquer saída.
-FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
-    {
-        "NU_INSCRICAO",
-        "NU_SEQUENCIAL",
-        "CO_ESCOLA",
-        "NO_ESCOLA",
-        "CO_MUNICIPIO_ESC",
-        "NO_MUNICIPIO_ESC",
-        "SG_UF_ESC",
-        "CO_MUNICIPIO_PROVA",
-        "NO_MUNICIPIO_PROVA",
-        "CO_UF_PROVA",
-        "NU_IDADE",
-        "TP_FAIXA_ETARIA",
-        "TP_SEXO",
-        "IN_TREINEIRO",
-        "CPF",
-        "NOME",
-        *[f"Q{i:03d}" for i in range(1, 26)],
-    }
-)
-
-
-def _assert_zero_pii(obj: Any, *, context: str = "payload") -> None:
-    """Guarda de runtime que bloqueia qualquer chave PII proibida antes da serialização."""
-    if isinstance(obj, dict):
-        for key, value in obj.items():
-            if str(key).upper() in FORBIDDEN_PII_KEYS:
-                raise ValueError(f"Violação Zero-PII em {context}: chave proibida {key!r}.")
-            _assert_zero_pii(value, context=context)
-    elif isinstance(obj, (list, tuple)):
-        for item in obj:
-            _assert_zero_pii(item, context=context)
 
 
 KnownMismatchKey = tuple[int, str, int]  # (year, area, co_item)
@@ -1488,6 +1460,8 @@ def build_items_payload(
             }
             if item_suppressed:
                 item_entry["suppressed"] = True
+            elif suppressed_bands == 1:
+                item_entry["n_omitted_differencing"] = True
             itens_list.append(item_entry)
 
         anos_out[str(acc.year)] = {
@@ -2239,7 +2213,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--min-group-n",
         type=int,
         default=MIN_AGG_COUNT,
-        help="Corte mínimo para agregados estaduais Zero-PII (default: 10).",
+        help=(
+            "Corte mínimo global Zero-PII "
+            "(curvas, percentis, itens, habilidades e redação; default: 10)."
+        ),
     )
     parser.add_argument(
         "--generated-at",
