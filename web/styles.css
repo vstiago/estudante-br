@@ -104,8 +104,8 @@ body.is-tool-mode .site-header > .wrap {
   padding-block: 0.55rem;
 }
 
-body.is-tool-mode .brand-sub,
-body.is-tool-mode .badges-row {
+body.is-tool-mode .site-header .brand-sub,
+body.is-tool-mode .site-header .badges-row {
   display: none;
 }
 
