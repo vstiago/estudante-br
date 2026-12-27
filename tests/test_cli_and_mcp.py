@@ -763,7 +763,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
 
     async def _run() -> dict[str, Any]:
         tools = await server.list_tools()
-        assert len(tools) == 36
+        assert len(tools) == 40
         names = {t.name for t in tools}
         assert {
             "simular_prouni_elegibilidade",
@@ -778,6 +778,10 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
             "estimar_tri_e_cronograma",
             "consultar_acessibilidade_provas",
             "avaliar_creche_transporte_merenda",
+            "estimar_tri_3pl_enem",
+            "diagnosticar_habilidades_enem",
+            "consultar_percentil_enem",
+            "estatisticas_redacao_enem",
         }.issubset(names)
         for tool in tools:
             assert tool.annotations is not None
@@ -961,7 +965,11 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
         "consultar_catalogo_sucupira",
         "consultar_catalogo_tecnico",
         "consultar_meia_entrada_e_passe_livre",
+        "consultar_percentil_enem",
         "consultar_vagas_olimpicas",
+        "diagnosticar_habilidades_enem",
+        "estatisticas_redacao_enem",
+        "estimar_tri_3pl_enem",
         "estimar_tri_e_cronograma",
         "gerar_e_validar_abnt",
         "orientar_rotas_eja",
@@ -996,7 +1004,7 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert init_res.server_info.name == "estudante-br"
 
             tools_res = await session.list_tools()
-            assert len(tools_res.tools) == 36
+            assert len(tools_res.tools) == 40
 
             prompts_res = await session.list_prompts()
             assert len(prompts_res.prompts) == 7

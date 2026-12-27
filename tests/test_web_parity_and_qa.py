@@ -1053,7 +1053,7 @@ assert.equal(
 );
 
 const tools = buildWebMcpTools({{ paramsData }});
-assert.equal(tools.length, 36);
+assert.equal(tools.length, 40);
 for (const t of tools) {{
   assert.equal(t.annotations.readOnlyHint, true);
 }}
@@ -1235,7 +1235,7 @@ assert.equal(bothBelow.risco_lista_espera, false);
 
 // 3. webmcp upgraded descriptions
 const tools = buildWebMcpTools({{ paramsData }});
-assert.equal(tools.length, 36);
+assert.equal(tools.length, 40);
 for (const tool of tools) {{
   assert.ok(tool.description.length >= 60, tool.name);
 }}
