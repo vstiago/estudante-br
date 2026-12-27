@@ -316,10 +316,10 @@ def test_validate_enem_artifacts_passes_compiled_fixture(
     out_dir, manifest_path = compiled_enem
     manifest = EnemManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
     assert manifest.edicoes == [2024]
-    assert len(manifest.artefatos) == 6
+    assert len(manifest.artefatos) == 7
 
     summary = validate_enem_artifacts(manifest_path, root_dir=out_dir)
-    assert summary["verified_artifacts"] == 6
+    assert summary["verified_artifacts"] == 7
     assert summary["min_group_n"] == 10
     assert summary["total_gzip_bytes"] > 0
     assert summary["total_gzip_bytes"] < MAX_ENEM_OFFLINE_GZIP_BYTES
@@ -808,7 +808,7 @@ def test_cli_progressive_vs_require_enem(
     )
     assert rc_ok == 0
     captured_ok = capsys.readouterr()
-    assert "ENEM OK (6 artefatos" in captured_ok.out
+    assert "ENEM OK (7 artefatos" in captured_ok.out
 
     rc_infer = main(
         [
@@ -821,4 +821,4 @@ def test_cli_progressive_vs_require_enem(
     )
     assert rc_infer == 0
     captured_infer = capsys.readouterr()
-    assert "ENEM OK (6 artefatos" in captured_infer.out
+    assert "ENEM OK (7 artefatos" in captured_infer.out
