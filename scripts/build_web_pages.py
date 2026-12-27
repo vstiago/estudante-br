@@ -304,7 +304,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         slug="cr-ira",
         short_title="CR / IRA / CRA, Escalas & Jubilamento",
         category="Ensino Superior & Pós",
-        title="Calculadora de CR/IRA, Conversor de Escalas e Jubilamento — estudante-br",
+        title="Calculadora de CR/IRA, Escalas e Jubilamento — estudante-br",
         description=(
             "Converta notas entre 0-10, 0-100, menções UnB, conceitos A-F e GPA 4.0, "
             "calcule a média necessária nos próximos créditos e cheque o risco de jubilamento."
@@ -506,7 +506,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         slug="frequencia",
         short_title="Frequência Escolar (60%/75%/80%), Afastamentos & Novo EM",
         category="Educação Básica",
-        title="Frequência Escolar (60%/75%/80%), Afastamentos e Novo Ensino Médio — estudante-br",
+        title="Frequência Escolar (60%/75%/80%) e Novo EM — estudante-br",
         description=(
             "Compare os pisos de frequência escolar (60%, 75% LDB e 80% Pé-de-Meia), confira "
             "afastamentos amparados por lei e valide carga horária da Lei nº 14.945/2024."
@@ -547,7 +547,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         slug="basica",
         short_title="Corte Etário (31/03), Vaga, Inclusão/AEE & Lei 15.100",
         category="Educação Básica",
-        title="Corte Etário (31/03), Vaga, Inclusão/AEE (LBI) e Lei do Celular — estudante-br",
+        title="Corte Etário, Vaga, Inclusão/AEE e Lei do Celular — estudante-br",
         description=(
             "Consulte corte etário de 31/03 sem dados pessoais, exigibilidade de vaga "
             "(STF Tema 548), direitos de Educação Inclusiva/AEE (ADI 5357) e "
@@ -615,7 +615,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         slug="material-escolar",
         short_title="Auditor de Lista de Material (12.886) & Escola Privada (9.870)",
         category="Educação Básica",
-        title="Auditor de Lista de Material (Lei 12.886) e Escudo Escola Privada — estudante-br",
+        title="Auditor de Material Escolar e Escola Privada — estudante-br",
         description=(
             "Audite offline listas de material escolar contra itens de uso coletivo e práticas "
             "abusivas do CDC, e consulte direitos em escolas privadas pela Lei nº 9.870/1999."
@@ -647,7 +647,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         slug="estagio",
         short_title="Lei do Estágio (11.788/2008): Jornada, Recesso & Fraude CLT",
         category="Estágio & Direitos",
-        title="Lei do Estágio (Lei nº 11.788/2008): Recesso e Fraude CLT — estudante-br",
+        title="Lei do Estágio (11.788/2008): Recesso e CLT — estudante-br",
         description=(
             "Calcule limite de jornada (4h/6h/8h), redução de 50% em provas, recesso remunerado "
             "proporcional e checklist de 8 sinais de fraude trabalhista no estágio."
@@ -680,7 +680,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         slug="aprendiz",
         short_title="Jovem Aprendiz (CLT 428-433): Piso, FGTS 2% & BPC/PBF",
         category="Estágio & Direitos",
-        title="Jovem Aprendiz: Salário-Hora, FGTS 2% e BPC/Bolsa Família — estudante-br",
+        title="Jovem Aprendiz: Salário-Hora, FGTS e BPC — estudante-br",
         description=(
             "Confira salário-hora mínimo nacional, FGTS de 2%, férias escolares e impacto "
             "diferenciado da renda de aprendiz no BPC/LOAS e no Programa Bolsa Família."
@@ -818,7 +818,7 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         slug="creche-transporte",
         short_title="Creche (Tema 548 STF), Transporte (PNATE) & Merenda (PNAE)",
         category="Educação Básica",
-        title="Vaga em Creche (Tema 548 STF), Transporte PNATE e Merenda PNAE - estudante-br",
+        title="Creche (Tema 548), Transporte PNATE e PNAE — estudante-br",
         description=(
             "Consulte o direito imediato a vaga em creche e pré-escola (STF Tema 548), "
             "transporte escolar gratuito (LDB/PNATE) e merenda adaptada (PNAE)."
@@ -1246,8 +1246,20 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
     target_span = find_element_span(out, element_id=panel_id, tag="section")
     if target_span is None:
         raise ValueError(f"Painel SSR não localizado para slug {page.slug!r}")
+    panel_inner = out[target_span.start_tag_end : target_span.inner_end]
+    promoted_inner, h1_replacements = re.subn(
+        r"<h2(\b[^>]*)>(.*?)</h2>",
+        r"<h1\1>\2</h1>",
+        panel_inner,
+        count=1,
+        flags=re.DOTALL,
+    )
+    if h1_replacements != 1:
+        raise ValueError(f"Cabeçalho <h2> principal não localizado no painel {panel_id!r}")
     faq_html = _render_route_faq_html(page)
-    out = out[: target_span.inner_end] + faq_html + out[target_span.inner_end :]
+    out = (
+        out[: target_span.start_tag_end] + promoted_inner + faq_html + out[target_span.inner_end :]
+    )
 
     inactive_ids = [f"panel-{other.slug}" for other in TOOL_PAGES if other.slug != page.slug]
     out = remove_elements_by_id(out, inactive_ids, tag="section")

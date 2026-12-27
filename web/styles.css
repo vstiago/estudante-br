@@ -346,6 +346,7 @@ main {
   box-shadow: var(--shadow-sheet);
 }
 
+.sheet h1,
 .sheet h2 {
   margin: 0 0 0.35rem;
   font-family: var(--font-serif);
@@ -362,6 +363,7 @@ main {
   margin-bottom: 0.35rem;
 }
 
+.sheet-head h1,
 .sheet-head h2 {
   margin: 0;
 }
