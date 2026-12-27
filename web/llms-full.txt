@@ -8,7 +8,7 @@
 - Pacote PyPI / CLI: `uvx estudante-br --help` (`estudante-br`)
 - Servidor MCP (`stdio`): `uvx estudante-br serve` / `estudante-br-mcp`
 - Official MCP Registry: `io.github.vstiago/estudante-br`
-- WebMCP no navegador: `navigator.modelContext` (36 tools `readOnlyHint: true`)
+- WebMCP no navegador: `navigator.modelContext` (40 tools `readOnlyHint: true`)
 
 ---
 
@@ -61,7 +61,7 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 
 ---
 
-## 5. Catálogo Completo das 24 Tools Read-Only
+## 5. Catálogo Completo das 40 Tools Read-Only
 
 > Nota para clientes MCP `stdio`: toda tool recebe um único parâmetro objeto `entrada` seguindo estritamente o esquema Pydantic abaixo. No WebMCP do navegador (`navigator.modelContext`), o adaptador aceita tanto o objeto direto quanto `{ "entrada": { ... } }`.
 
@@ -184,7 +184,7 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 - **Opcionais:** `dias_antecedencia_planilha`, `valor_pago_antecipado`, `percentual_retencao_exigido`, `inadimplencia_no_ano_anterior`, `competencia`.
 
 #### 19. `buscar_escolas_educacao_basica`
-- **Use quando:** localizar escolas públicas/privadas por UF usando dados do Censo Escolar + IDEB observado com filtros de AEE, acessibilidade física, biblioteca, internet para alunos, quadra e equipe psicossocial (`Lei nº 13.935/2019`).
+- **Use quando:** localizar escolas públicas/privadas por UF usando dados do Censo Escolar + IDEB observado (e, quando o shard inclui bloco `enem`, medianas/IQR ENEM 2024–2025, tendência, *Delta vs. Pares*, `enem_status` e `alertas` LGPD/RED; shards legados sem bloco `enem` seguem compatíveis) com filtros de AEE, acessibilidade física, biblioteca, internet para alunos, quadra e equipe psicossocial (`Lei nº 13.935/2019`).
 - **Requisito operacional (CLI/MCP):** requer shard da UF baixado com `estudante-br update-data --catalog escolas --uf <UF>` (no PWA o navegador baixa o shard sob demanda e valida via SHA-256).
 - **Obrigatórios:** `uf` (2 letras, ex.: `"DF"`, `"SP"`).
 - **Opcionais:** `municipio_busca`, `termo_busca`, `rede` (`todas|federal|estadual|municipal|privada`), `etapa` (`todas|creche|pre_escola|fund_ai|fund_af|medio|eja|profissional|especial|noturno|integral`), `localizacao` (`todas|urbana|rural`), flags `apenas_*`, `ordenar_por` (`relevancia|ideb_em|ideb_af|ideb_ai|matriculas|nome`), `limite`.
@@ -222,3 +222,29 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 - **Use quando:** calcular a próxima data de revisão espaçada via algoritmo clássico SuperMemo **SM-2**, atualizar Ease Factor (`>= 1.30`) e decidir encaminhamento ao Caderno de Erros local quando `qualidade < 3`.
 - **Obrigatórios:** `qualidade` (inteiro `0..5`).
 - **Opcionais:** `repeticoes_anteriores`, `intervalo_anterior_dias`, `fator_facilidade_anterior` (`1.30..4.00`), `data_revisao` (`YYYY-MM-DD`).
+
+---
+
+### Grupo F — Inteligência Empírica ENEM 2023–2025 (TRI 3PL, GPS H1–H30, Percentis & Redação)
+
+#### 25. `estimar_tri_3pl_enem` (CLI: `estudante-br tri-3pl`)
+- **Use quando:** calcular nota TRI EAP 3PL exata (`D=1.0`) a partir de 45 respostas em um caderno oficial ENEM 2023–2025, medir coerência pedagógica/custo de incoerência e obter resumo agregado de distratores/pegadinhas (**Zero-Copyright**: zero enunciados ou alternativas textuais).
+- **Obrigatórios:** `ano` (`2023|2024|2025`), `area` (`LC|CH|CN|MT`), `respostas` (45 marcações `A-E`, `.` branco ou `*` dupla), e `co_prova` ou `cor` (`AZUL|AMARELA|BRANCA|ROSA`).
+- **Opcionais:** `tp_lingua` (obrigatório em `LC`: `'0'` Inglês, `'1'` Espanhol).
+
+#### 26. `diagnosticar_habilidades_enem` (CLI: `estudante-br habilidades-enem`)
+- **Use quando:** ranquear as habilidades `H1–H30` com maior salto condicional de acerto entre `nota_atual` e `nota_alvo`, com frequência empírica 2023–2025, curva de fadiga opcional e nota metodológica de viés de autosseleção Inglês vs. Espanhol.
+- **Obrigatórios:** `area` (`LC|CH|CN|MT`), `nota_atual` (`0..1000`), `nota_alvo` (`> nota_atual`).
+- **Opcionais:** `limite` (`1..30`, padrão `10`), `ano` (`2023|2024|2025`), `incluir_estrategia` (bool).
+
+#### 27. `consultar_percentil_enem` (CLI: `estudante-br percentil-enem`)
+- **Use quando:** consultar percentil e `Top X%` na ECDF real ENEM 2023–2025 (Brasil e UF com k-anonymity `n >= 10`) e comparar a força relativa da mesma nota entre edições Multi-ENEM.
+- **Obrigatórios:** `nota` (`0..1000`), `prova` (`LC|CH|CN|MT|RED|MEDIA_5`), `ano` (`2023|2024|2025`).
+- **Opcionais:** `uf` (sigla de 2 letras ou `"BR"`).
+
+#### 28. `estatisticas_redacao_enem` (CLI: `estudante-br redacao-stats`)
+- **Use quando:** consultar subjetividade real `AV1–AV4` (`|AV1 − AV2| > 80` pts por competência, `AV4` subconjunto não exclusivo de `AV3`), taxas reais de Nota Zero explicitando os **3 denominadores** (`total_registros`, `avaliadas_n`, `redacoes_validas_n`) e, opcionalmente, comparar gargalos empíricos para `C1–C5`.
+- **Obrigatórios:** nenhum.
+- **Opcionais:** `competencias` (`{C1, C2, C3, C4, C5}` em múltiplos de 40), `faixa` (`<500|500-600|600-700|700-800|800+`), `incluir_sem_problemas`, `incluir_ausente`.
+
+> Demais 12 tools registradas no mesmo servidor MCP/WebMCP (40 no total): `simular_prouni_elegibilidade`, `calcular_vestibular_seriado`, `consultar_vagas_olimpicas`, `calcular_cr_ira_e_jubilamento`, `avaliar_extensao_e_acc`, `auditar_direitos_ies_privada`, `gerar_e_validar_abnt`, `avaliar_pos_graduacao_bolsas`, `consultar_catalogo_sucupira`, `estimar_tri_e_cronograma`, `consultar_acessibilidade_provas`, `avaliar_creche_transporte_merenda`.
