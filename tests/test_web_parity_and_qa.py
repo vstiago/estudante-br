@@ -1666,13 +1666,25 @@ def test_eco_wbs_1_2_wave1_regressions() -> None:
     companion_script = """
 import assert from "node:assert/strict";
 import { getCompanionLinks } from "./web/js/report-tools.js";
-for (const slug of ["tecnico", "basica", "redacao", "estudo"]) {
+for (const slug of ["tecnico", "basica", "redacao", "estudo", "creche-transporte"]) {
   const urls = getCompanionLinks(slug).external.map((item) => item.url);
   assert.ok(
     urls.includes("https://vstiago.github.io/direitos-br/bolsa-familia/"),
     `Expected bolsa-familia link for ${slug}, got ${JSON.stringify(urls)}`,
   );
 }
+const crecheUrls = getCompanionLinks("creche-transporte").external.map((item) => item.url);
+assert.ok(crecheUrls.includes("https://vstiago.github.io/campo-br/compras-publicas/"));
+assert.ok(crecheUrls.includes("https://vstiago.github.io/saude-br/vacinas/"));
+for (const slug of ["tecnico", "catalogo-tecnico"]) {
+  const urls = getCompanionLinks(slug).external.map((item) => item.url);
+  assert.ok(urls.includes("https://vstiago.github.io/campo-br/"));
+}
+assert.ok(
+  getCompanionLinks("escolas")
+    .external.map((item) => item.url)
+    .includes("https://vstiago.github.io/atlas-risco-br/"),
+);
 """
     subprocess.run(
         ["node", "--input-type=module", "-e", companion_script],
