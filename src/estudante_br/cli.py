@@ -2880,6 +2880,14 @@ def cmd_redacao_stats(
     except (ValidationError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
+    top_div_comps = sorted(
+        res.competencias_stats.items(),
+        key=lambda item: (-item[1].div_av1_av2_pct, item[0]),
+    )[:2]
+    top_div_txt = ", ".join(
+        f"{codigo} {stats.div_av1_av2_pct:.2f}%".replace(".", ",")
+        for codigo, stats in top_div_comps
+    )
     lines = [
         f"Redação ENEM {res.ano_referencia} | média geral={res.media_geral}",
         f"Denominadores: total_registros={res.denominadores.total_registros} | "
@@ -2888,7 +2896,7 @@ def cmd_redacao_stats(
         f"AV3={res.avaliadores.av3_pct}% | AV4={res.avaliadores.av4_pct}% "
         f"(subconjunto não exclusivo de AV3) | "
         f"|AV1-AV2|>100={res.avaliadores.div_total_gt_100_pct}% | "
-        f"Divergência |AV1 - AV2| > 80 pts por competência",
+        f"Divergência |AV1 - AV2| > 80 pts (top 2): {top_div_txt}",
     ]
     if res.comparativo_gargalos is not None:
         g = res.comparativo_gargalos.gargalo_principal

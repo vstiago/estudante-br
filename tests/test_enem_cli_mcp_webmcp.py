@@ -424,6 +424,7 @@ def test_cli_habilidades_percentil_e_redacao_stats() -> None:
     assert red_txt.exit_code == 0, red_txt.output
     assert "subconjunto não exclusivo de AV3" in red_txt.output
     assert "|AV1 - AV2| > 80" in red_txt.output
+    assert "Divergência |AV1 - AV2| > 80 pts (top 2): C5 2,78%, C2 1,33%" in red_txt.output
 
     red_partial = runner.invoke(main, ["redacao-stats", "--c1", "160"])
     assert red_partial.exit_code != 0
