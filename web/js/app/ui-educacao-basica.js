@@ -488,7 +488,13 @@ export async function runEscolas(app, forceDownload = false) {
     return;
   }
 
-  const { buscarEscolasBasica, isEscolasUfCached, loadEscolasUf } = await loadEngine("escolas");
+  const {
+    AVISO_LGPD_ENEM_ESCOLAS,
+    NOTA_METODOLOGICA_RED_ZEROS,
+    buscarEscolasBasica,
+    isEscolasUfCached,
+    loadEscolasUf,
+  } = await loadEngine("escolas");
   if (isStale()) return;
 
   const kb = Math.max(1, Math.round(Number(entry.size_bytes || 0) / 1024));
@@ -575,6 +581,134 @@ export async function runEscolas(app, forceDownload = false) {
       privada: ["PRIVADA", "badge-neutral"],
     };
 
+    const fmtDeltaTrend = (val) => {
+      if (val === null || val === undefined) return "—";
+      if (val > 0) return `+${val}`;
+      if (val < 0) return `\u2212${Math.abs(val)}`;
+      return "= 0";
+    };
+
+    const fmtAreaCell = (areaObj, isRed = false) => {
+      if (!areaObj) return isRed ? `n &lt; ${esc(String(res.enem_min_n))}` : "—";
+      return `<strong>${esc(String(areaObj.p50))}</strong> <small>(${esc(String(areaObj.p25))}\u2013${esc(String(areaObj.p75))})</small>`;
+    };
+
+    const renderEnemEscolaSection = (e) => {
+      if (!res.enem_disponivel_no_shard || e.enem_status === "sem_dados_enem_no_shard") {
+        return `<div class="badges-row" style="margin-top:0.4rem"><span class="badge badge-neutral">ENEM 2024\u20132025 não incluído neste pacote estadual</span></div>`;
+      }
+      if (e.enem_status === "sem_ensino_medio") {
+        return `<div class="alert-box alert-blue" style="margin-top:0.5rem"><strong>ENEM não aplicável:</strong> esta unidade não oferta Ensino Médio no Censo Escolar ${esc(String(res.ano_censo))}.</div>`;
+      }
+      if (e.enem_status === "amostra_insuficiente") {
+        return `<div class="alert-box alert-amber" style="margin-top:0.5rem"><strong>Amostra insuficiente no ENEM 2024\u20132025:</strong> esta escola oferta Ensino Médio, mas não atingiu o corte mínimo de <strong>${esc(String(res.enem_min_n))}</strong> estudantes presentes nas 4 provas objetivas (corte mínimo de privacidade).</div>`;
+      }
+
+      const y24 = e.enem_anos?.["2024"] || null;
+      const y25 = e.enem_anos?.["2025"] || null;
+      const tend = e.enem_tendencia_2024_2025 || null;
+      const dp = e.enem_delta_pares || null;
+
+      let deltaHtml = "";
+      if (dp) {
+        if (dp.status === "ok") {
+          const dVal = Number(dp.delta_media_4obj ?? 0);
+          const alertCls = dVal > 0 ? "alert-green" : dVal < 0 ? "alert-amber" : "alert-blue";
+          const badgeCls = dVal > 0 ? "badge-green" : dVal < 0 ? "badge-amber" : "badge-blue";
+          const badgeTxt =
+            dVal > 0
+              ? `+${dVal} pts acima`
+              : dVal < 0
+                ? `\u2212${Math.abs(dVal)} pts abaixo`
+                : "= 0 pts (na mediana)";
+          deltaHtml = `
+            <div class="alert-box ${alertCls}" style="margin-top:0.5rem">
+              <div class="badges-row" style="margin-bottom:0.25rem">
+                <span class="badge ${badgeCls}">${esc(badgeTxt)}</span>
+                <span class="badge badge-neutral">Delta vs. Pares · ${esc(dp.faixa_ideb_label)}</span>
+              </div>
+              <span>${esc(dp.resumo)}</span>
+            </div>`;
+        } else {
+          deltaHtml = `
+            <div class="alert-box alert-blue" style="margin-top:0.5rem">
+              <div class="badges-row" style="margin-bottom:0.25rem">
+                <span class="badge badge-neutral">Pares insuficientes</span>
+                <span class="badge badge-neutral">Delta vs. Pares · ${esc(dp.faixa_ideb_label)}</span>
+              </div>
+              <span>${esc(dp.resumo)}</span>
+            </div>`;
+        }
+      }
+
+      const areaRows = [
+        { label: "CN (Natureza)", key: "cn", trendKey: "delta_cn", isRed: false },
+        { label: "CH (Humanas)", key: "ch", trendKey: "delta_ch", isRed: false },
+        { label: "LC (Linguagens)", key: "lc", trendKey: "delta_lc", isRed: false },
+        { label: "MT (Matemática)", key: "mt", trendKey: "delta_mt", isRed: false },
+        {
+          label: "Média 4 objetivas",
+          key: "media_4obj",
+          trendKey: "delta_media_4obj",
+          isMedia: true,
+        },
+        {
+          label: res.enem_red_inclui_zeros ? "RED (inclui zeros*)" : "RED (Redação)",
+          key: "red",
+          trendKey: "delta_red",
+          isRed: true,
+        },
+      ];
+
+      const bodyHtml = areaRows
+        .map((rowMeta) => {
+          const td24 = y24
+            ? `<td class="num">${rowMeta.isMedia ? `<strong>${esc(String(y24.media_4obj))}</strong>` : fmtAreaCell(y24[rowMeta.key], Boolean(rowMeta.isRed))}</td>`
+            : "";
+          const td25 = y25
+            ? `<td class="num">${rowMeta.isMedia ? `<strong>${esc(String(y25.media_4obj))}</strong>` : fmtAreaCell(y25[rowMeta.key], Boolean(rowMeta.isRed))}</td>`
+            : "";
+          const tdTend = tend
+            ? `<td class="num">${esc(fmtDeltaTrend(tend[rowMeta.trendKey]))}</td>`
+            : "";
+          return `
+            <tr>
+              <th scope="row">${esc(rowMeta.label)}</th>
+              ${td24}${td25}${tdTend}
+            </tr>`;
+        })
+        .join("");
+
+      const sampleParts = [];
+      if (y24) sampleParts.push(`2024: n = ${esc(y24.n.toLocaleString("pt-BR"))}`);
+      if (y25) sampleParts.push(`2025: n = ${esc(y25.n.toLocaleString("pt-BR"))}`);
+      const redFoot = res.enem_red_inclui_zeros
+        ? " · *RED inclui notas zero e em branco dos presentes nas 4 objetivas."
+        : "";
+
+      return `
+        ${deltaHtml}
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Resultados ENEM de ${esc(e.escola)}" style="margin-top:0.5rem">
+          <table class="data-table">
+            <caption class="sr-only">
+              Resultados ENEM por área para ${esc(e.escola)}: mediana, faixa P25 a P75 e tendência 2024 para 2025
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Área ENEM</th>
+                ${y24 ? '<th scope="col" class="num">2024 Mediana (P25\u2013P75)</th>' : ""}
+                ${y25 ? '<th scope="col" class="num">2025 Mediana (P25\u2013P75)</th>' : ""}
+                ${tend ? '<th scope="col" class="num">Tend. 2024\u21922025</th>' : ""}
+              </tr>
+            </thead>
+            <tbody>${bodyHtml}</tbody>
+          </table>
+        </div>
+        <p style="margin:0.35rem 0 0;font-size:0.78rem;color:var(--ink-muted)">
+          Amostra válida (4 provas objetivas): ${sampleParts.join(" · ")}. P25\u2013P75 indica a faixa dos 50% centrais dos participantes.${esc(redFoot)}
+        </p>`;
+    };
+
     const cards = res.escolas
       .map((e) => {
         const [rLbl, rCls] = redeStyle[e.rede] || [e.rede.toUpperCase(), "badge-neutral"];
@@ -617,6 +751,7 @@ export async function runEscolas(app, forceDownload = false) {
             </div>
             ${etapasHtml ? `<div class="badges-row" style="margin-bottom:0.4rem">${etapasHtml}</div>` : ""}
             ${idebHtml}
+            ${renderEnemEscolaSection(e)}
             ${recHtml ? `<div class="badges-row" style="margin-top:0.45rem">${recHtml}</div>` : ""}
           </article>`;
       })
@@ -640,6 +775,37 @@ export async function runEscolas(app, forceDownload = false) {
     const totalComIdeb = Number(
       res.total_com_ideb ?? res.escolas.filter((e) => e.possui_ideb).length,
     );
+    const totalComEnem = Number(res.total_com_enem ?? 0);
+
+    const extraAlertas = (res.alertas || []).filter(
+      (a) => a !== AVISO_LGPD_ENEM_ESCOLAS && a !== NOTA_METODOLOGICA_RED_ZEROS,
+    );
+
+    const enemBannerHtml = res.enem_disponivel_no_shard
+      ? res.total_escolas_filtradas > 0
+        ? `
+        <div class="alert-box alert-blue">
+          <strong>Comparação contextual (não é ranking):</strong> o <em>Delta vs. Pares</em>
+          compara cada escola apenas com unidades da mesma UF, rede e faixa de IDEB EM 2025
+          (mínimo de 5 escolas, incluindo a própria escola). Não constitui ranking nacional
+          nem avaliação punitiva.
+        </div>
+        <div class="alert-box alert-blue">
+          <strong>Aviso LGPD / Desacoplamento:</strong> ${esc(AVISO_LGPD_ENEM_ESCOLAS)}
+        </div>
+        ${
+          res.enem_red_inclui_zeros
+            ? `<div class="alert-box alert-amber"><strong>Nota metodológica — Redação (RED):</strong> ${esc(NOTA_METODOLOGICA_RED_ZEROS)}</div>`
+            : ""
+        }`
+        : ""
+      : `
+        <div class="alert-box alert-blue">
+          <strong>ENEM por escola ainda não disponível neste arquivo de dados de ${esc(res.uf)}.</strong>
+          Os dados do Censo Escolar e do IDEB continuam completos. Quando o pacote estadual de dados incluir
+          os agregados ENEM 2024\u20132025 (n ≥ ${esc(String(res.enem_min_n))}), as medianas, a tendência e o Delta vs. Pares
+          aparecerão automaticamente aqui.
+        </div>`;
 
     out.innerHTML = `
       <div class="kpi-strip">
@@ -647,8 +813,14 @@ export async function runEscolas(app, forceDownload = false) {
         <div class="kpi-box"><div class="kpi-label">Total em ${esc(res.uf)}</div><div class="kpi-val">${esc(res.total_escolas_uf.toLocaleString("pt-BR"))}</div></div>
         <div class="kpi-box"><div class="kpi-label">Censo / IDEB</div><div class="kpi-val">${esc(String(res.ano_censo))} / ${esc(String(res.ano_ideb))}</div></div>
         <div class="kpi-box"><div class="kpi-label">Com nota IDEB</div><div class="kpi-val">${esc(totalComIdeb.toLocaleString("pt-BR"))}</div></div>
+        ${
+          res.enem_disponivel_no_shard
+            ? `<div class="kpi-box"><div class="kpi-label">Com ENEM (n≥${esc(String(res.enem_min_n))})</div><div class="kpi-val">${esc(totalComEnem.toLocaleString("pt-BR"))}</div></div>`
+            : ""
+        }
       </div>
-      ${renderAlerts(res.alertas, "alert-amber")}
+      ${enemBannerHtml}
+      ${renderAlerts(extraAlertas, "alert-amber")}
       <div class="offer-list">${cards}</div>
       ${renderCitations(escCitacoes, res.aviso_legal)}
     `;
