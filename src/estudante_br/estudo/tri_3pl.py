@@ -17,7 +17,9 @@ Especificação validada contra os Microdados do ENEM 2023-2025:
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from decimal import ROUND_HALF_UP, Decimal
+from types import MappingProxyType
 from typing import Any, Literal
 
 from pydantic import field_validator, model_validator
@@ -36,16 +38,24 @@ _LOGIT_CLIP: float = 35.0
 _PROB_MIN: float = 1e-12
 _PROB_MAX: float = 1.0 - 1e-12
 _ONE_DEC = Decimal("0.1")
+_FOUR_DEC = Decimal("0.0001")
+_SIX_DEC = Decimal("0.000001")
+_MAX_POSICAO: int = 180
 _VALID_AREAS: frozenset[str] = frozenset({"CN", "CH", "LC", "MT"})
 _VALID_GAB: frozenset[str] = frozenset({"A", "B", "C", "D", "E", "X"})
 _VALID_RESP: frozenset[str] = frozenset({"A", "B", "C", "D", "E", ".", "*"})
+_EXTRA_MICRODATA_PII_KEYS: frozenset[str] = frozenset(
+    {"nu_inscricao", "nu_sequencial", "co_escola"}
+)
 
-ESCALAS_TRI_INEP: dict[AreaTriCode, dict[str, float]] = {
-    "CN": {"alpha": 501.15, "beta": 113.09},
-    "CH": {"alpha": 501.49, "beta": 112.30},
-    "LC": {"alpha": 499.98, "beta": 108.08},
-    "MT": {"alpha": 500.03, "beta": 129.62},
-}
+ESCALAS_TRI_INEP: Mapping[AreaTriCode, Mapping[str, float]] = MappingProxyType(
+    {
+        "CN": MappingProxyType({"alpha": 501.15, "beta": 113.09}),
+        "CH": MappingProxyType({"alpha": 501.49, "beta": 112.30}),
+        "LC": MappingProxyType({"alpha": 499.98, "beta": 108.08}),
+        "MT": MappingProxyType({"alpha": 500.03, "beta": 129.62}),
+    }
+)
 
 _THETA_GRID: tuple[float, ...] = tuple(
     THETA_GRID_MIN + idx * THETA_GRID_STEP for idx in range(THETA_GRID_POINTS)
@@ -62,15 +72,33 @@ def _validate_strict_float(val: Any, label: str) -> float:
     return out
 
 
-def _round_half_up_1(val: float) -> float:
-    quantized = Decimal(f"{val:.12f}").quantize(_ONE_DEC, rounding=ROUND_HALF_UP)
-    out = float(quantized)
+def _reject_microdata_pii_keys(data: Any) -> Any:
+    if isinstance(data, dict):
+        for raw_key in data:
+            if str(raw_key).strip().lower() in _EXTRA_MICRODATA_PII_KEYS:
+                raise ValueError(
+                    f"Campo identificador de microdados ({raw_key!r}) rejeitado pela política "
+                    "zero-PII. Nunca informe NU_INSCRICAO, NU_SEQUENCIAL ou CO_ESCOLA."
+                )
+    return data
+
+
+def _round_half_up(val: float, quant: Decimal) -> float:
+    out = float(Decimal(f"{val:.12f}").quantize(quant, rounding=ROUND_HALF_UP))
     return 0.0 if out == 0.0 else out
+
+
+def _round_half_up_1(val: float) -> float:
+    return _round_half_up(val, _ONE_DEC)
 
 
 def _round_fixed(val: float, digits: int) -> float:
-    out = round(val, digits)
-    return 0.0 if out == 0.0 else out
+    if digits == 4:
+        return _round_half_up(val, _FOUR_DEC)
+    if digits == 6:
+        return _round_half_up(val, _SIX_DEC)
+    quant = Decimal("1") if digits == 0 else Decimal(f"1e-{digits}")
+    return _round_half_up(val, quant)
 
 
 def _compute_item_log_pq(a: float, b: float, c: float) -> tuple[list[float], list[float]]:
@@ -113,6 +141,11 @@ class ItemTri3pl(StrictZeroPIIModel):
     aban: bool = False
     gab: str
     posicao: int | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_item_microdata_keys(cls, data: Any) -> Any:
+        return _reject_microdata_pii_keys(data)
 
     @field_validator("a", mode="before")
     @classmethod
@@ -163,8 +196,10 @@ class ItemTri3pl(StrictZeroPIIModel):
     def _validate_posicao(cls, val: Any) -> int | None:
         if val is None:
             return None
-        if isinstance(val, bool) or not isinstance(val, int) or val < 1:
-            raise ValueError(f"Posição deve ser inteiro >= 1 (recebido: {val!r}).")
+        if isinstance(val, bool) or not isinstance(val, int) or val < 1 or val > _MAX_POSICAO:
+            raise ValueError(
+                f"Posição deve ser inteiro entre 1 e {_MAX_POSICAO} (recebido: {val!r})."
+            )
         return val
 
     @model_validator(mode="after")
@@ -190,6 +225,11 @@ class Tri3plInput(StrictZeroPIIModel):
     area: AreaTriCode
     respostas: str
     itens: list[ItemTri3pl]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_input_microdata_keys(cls, data: Any) -> Any:
+        return _reject_microdata_pii_keys(data)
 
     @field_validator("area", mode="before")
     @classmethod
@@ -259,7 +299,13 @@ class Tri3plResult(StrictZeroPIIModel):
 
 
 def estimar_tri_3pl(data: Tri3plInput) -> Tri3plResult:
-    """Executa estimativa EAP 3PL exata (D = 1.0) e calcula impacto marginal dos erros."""
+    """Executa estimativa EAP 3PL exata (D = 1.0) e calcula impacto marginal dos erros.
+
+    Nota de borda: aplica apenas a regra oficial INEP ``acertos == 0`` (ou
+    ``itens_validos == 0``) -> ``nota_estimada = 0.0``. Não há piso artificial
+    adicional: entradas sintéticas adversariais (ex.: ``b`` muito negativo com
+    acerto em item extremo) podem produzir ``nota_estimada < 0.0``.
+    """
     escala = ESCALAS_TRI_INEP[data.area]
     alpha = escala["alpha"]
     beta = escala["beta"]

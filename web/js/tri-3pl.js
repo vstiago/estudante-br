@@ -12,6 +12,8 @@
  * - Zero WASM, zero dependências externas, validação estrita zero-PII.
  */
 
+import { FORBIDDEN_PII_KEYS as BASE_FORBIDDEN_PII_KEYS } from "../vendor/ecobr/pii-guard.js";
+
 export const MODELO_D = 1.0;
 export const THETA_GRID_MIN = -4.0;
 export const THETA_GRID_MAX = 4.0;
@@ -30,6 +32,7 @@ export const ESCALAS_TRI_INEP = Object.freeze({
   MT: Object.freeze({ alpha: 500.03, beta: 129.62 }),
 });
 
+const MAX_POSICAO = 180;
 const VALID_AREAS = new Set(["CN", "CH", "LC", "MT"]);
 const VALID_GAB = new Set(["A", "B", "C", "D", "E", "X"]);
 const VALID_RESP = new Set(["A", "B", "C", "D", "E", ".", "*"]);
@@ -37,40 +40,10 @@ const ALLOWED_INPUT_KEYS = new Set(["area", "respostas", "itens"]);
 const ALLOWED_ITEM_KEYS = new Set(["a", "b", "c", "aban", "gab", "posicao"]);
 
 const FORBIDDEN_PII_KEYS = new Set([
-  "cpf",
-  "nis",
-  "pis",
-  "pasep",
-  "nit",
-  "nome",
-  "nome_completo",
-  "nome_estudante",
-  "nome_aluno",
-  "name",
-  "full_name",
-  "endereco",
-  "address",
-  "cep",
-  "rg",
-  "telefone",
-  "celular",
-  "phone",
-  "email",
-  "data_nascimento",
-  "birth_date",
-  "numero_inscricao_enem",
-  "inscricao_enem",
-  "numero_enem",
+  ...BASE_FORBIDDEN_PII_KEYS,
   "nu_inscricao",
   "nu_sequencial",
   "co_escola",
-  "matricula",
-  "ra",
-  "cid",
-  "cid10",
-  "cid11",
-  "senha",
-  "token",
 ]);
 
 const THETA_GRID = new Float64Array(THETA_GRID_POINTS);
@@ -159,27 +132,60 @@ function assertAllowedKeys(obj, allowed, ctx) {
 }
 
 /**
+ * Arredondamento decimal ROUND_HALF_UP exato a partir de `toFixed(12)` usando BigInt.
+ * Espelha `Decimal(f"{val:.12f}").quantize(..., rounding=ROUND_HALF_UP)` do Python.
+ * @param {number} val
+ * @param {number} digits
+ * @returns {number}
+ */
+export function roundHalfUpDigits(val, digits) {
+  if (!Number.isFinite(val)) {
+    throw new Error(`Valor não finito para arredondamento: ${String(val)}.`);
+  }
+  if (!Number.isInteger(digits) || digits < 0 || digits > 12) {
+    throw new Error(`Casas decimais inválidas para arredondamento: ${String(digits)}.`);
+  }
+  const neg = val < 0;
+  const fixed = Math.abs(val).toFixed(12);
+  const dot = fixed.indexOf(".");
+  const intPart = dot >= 0 ? fixed.slice(0, dot) : fixed;
+  const fracPart = dot >= 0 ? fixed.slice(dot + 1) : "";
+  const scale = 10n ** BigInt(12 - digits);
+  const scaled = BigInt(intPart + fracPart);
+  let q = scaled / scale;
+  const rem = scaled % scale;
+  if (rem * 2n >= scale) {
+    q += 1n;
+  }
+  if (q === 0n) {
+    return 0.0;
+  }
+  const digitsStr = q.toString().padStart(digits + 1, "0");
+  const outInt = digitsStr.slice(0, digitsStr.length - digits);
+  const outFrac = digitsStr.slice(digitsStr.length - digits);
+  const formatted =
+    digits > 0 ? `${neg ? "-" : ""}${outInt}.${outFrac}` : `${neg ? "-" : ""}${outInt}`;
+  const out = Number(formatted);
+  return out === 0 ? 0.0 : out;
+}
+
+/**
  * Arredondamento ROUND_HALF_UP para 1 casa decimal.
  * @param {number} val
  * @returns {number}
  */
 function roundHalfUp1(val) {
-  const sign = val < 0 ? -1 : 1;
-  const abs = Math.abs(val);
-  const out = (sign * Math.floor(abs * 10 + 0.5 + 1e-12)) / 10;
-  return out === 0 ? 0.0 : out;
+  return roundHalfUpDigits(val, 1);
 }
 
 /**
- * Arredonda para `digits` casas decimais evitando `-0`.
+ * Arredonda para `digits` casas decimais com ROUND_HALF_UP evitando `-0`.
  * @param {number} val
  * @param {number} digits
  * @returns {number}
  */
 function roundFixed(val, digits) {
-  const factor = 10 ** digits;
-  const out = Math.round(val * factor) / factor;
-  return out === 0 ? 0.0 : out;
+  return roundHalfUpDigits(val, digits);
 }
 
 /**
@@ -331,8 +337,13 @@ function validateInput(raw) {
     /** @type {number | null} */
     let posicao = null;
     if (it.posicao !== undefined && it.posicao !== null) {
-      if (typeof it.posicao !== "number" || !Number.isInteger(it.posicao) || it.posicao < 1) {
-        throw new Error(`Posição em itens[${idx}] deve ser inteiro >= 1.`);
+      if (
+        typeof it.posicao !== "number" ||
+        !Number.isInteger(it.posicao) ||
+        it.posicao < 1 ||
+        it.posicao > MAX_POSICAO
+      ) {
+        throw new Error(`Posição em itens[${idx}] deve ser inteiro entre 1 e ${MAX_POSICAO}.`);
       }
       posicao = it.posicao;
     }
