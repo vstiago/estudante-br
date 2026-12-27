@@ -117,7 +117,8 @@ def test_roi_marginal_fallback_agregado_e_misto() -> None:
         curvas_data=empty_curvas,
     )
     assert res_fb.fonte_dados == "fallback_agregado"
-    assert len(res_fb.alertas) >= 1
+    assert any("tabela histórica agregada" in a for a in res_fb.alertas)
+    assert all("tri_enem_faixas.toml" not in a for a in res_fb.alertas)
     for item in res_fb.ranking:
         assert item.fonte == "fallback_agregado"
         assert item.ano_usado is None
@@ -161,9 +162,104 @@ def test_roi_marginal_fallback_agregado_e_misto() -> None:
         curvas_data=only_mt_curvas,
     )
     assert res_misto.fonte_dados == "misto"
+    assert any("tabela histórica agregada" in a for a in res_misto.alertas)
+    assert all("tri_enem_faixas.toml" not in a for a in res_misto.alertas)
     by_area = {item.area: item for item in res_misto.ranking}
     assert by_area["MT"].fonte == "curvas_reais"
     assert by_area["LC"].fonte == "fallback_agregado"
+
+
+def test_roi_marginal_passo_aliases_fracionarios_empate_e_curva_invertida() -> None:
+    acertos = {"LC": 25, "CH": 25, "CN": 25, "MT": 25}
+
+    # passo != 5
+    res_p3 = calcular_roi_marginal_sisu(
+        acertos, {"LC": 1, "CH": 1, "CN": 1, "MT": 1, "RED": 1}, ano=2025, passo=3
+    )
+    assert res_p3.passo == 3
+    assert all(item.acertos_alvo == 28 and item.delta_acertos == 3 for item in res_p3.ranking)
+
+    # RED omitido -> soma apenas LC+CH+CN+MT; alias REDACAO funciona igual a RED
+    res_no_red = calcular_roi_marginal_sisu(acertos, {"LC": 1, "CH": 1, "CN": 1, "MT": 3}, ano=2025)
+    assert res_no_red.soma_pesos == Decimal("6")
+    res_alias = calcular_roi_marginal_sisu(
+        acertos, {"LC": 1.25, "CH": 1, "CN": 2.5, "MT": 3, "REDACAO": 1.25}, ano=2025
+    )
+    res_red = calcular_roi_marginal_sisu(
+        acertos, {"LC": 1.25, "CH": 1, "CN": 2.5, "MT": 3, "RED": 1.25}, ano=2025
+    )
+    assert res_alias == res_red
+    assert res_alias.soma_pesos == Decimal("9.00")
+
+    # Desempate determinístico MT > CN > CH > LC com ganhos e pesos idênticos
+    curvas_empate: dict[str, Any] = {
+        "min_group_n": 10,
+        "faixas": [
+            {
+                "area": area,
+                "acertos": ac,
+                "ano": 2025,
+                "n": 500,
+                "min": p50 - 20,
+                "p10": p50 - 10,
+                "p25": p50 - 5,
+                "p50": p50,
+                "p75": p50 + 5,
+                "p90": p50 + 10,
+                "max": p50 + 20,
+            }
+            for area in ("LC", "CH", "CN", "MT")
+            for ac, p50 in ((25, 600.0), (30, 640.0))
+        ],
+    }
+    res_empate = calcular_roi_marginal_sisu(
+        acertos,
+        {"LC": 1, "CH": 1, "CN": 1, "MT": 1, "RED": 1},
+        curvas_data=curvas_empate,
+    )
+    assert [item.area for item in res_empate.ranking] == ["MT", "CN", "CH", "LC"]
+
+    # Curva invertida (ganho_ponderado < 0) -> melhor_area None e fallback no cronograma
+    curvas_invertida: dict[str, Any] = {
+        "min_group_n": 10,
+        "faixas": [
+            {
+                "area": area,
+                "acertos": ac,
+                "ano": 2025,
+                "n": 500,
+                "min": p50 - 20,
+                "p10": p50 - 10,
+                "p25": p50 - 5,
+                "p50": p50,
+                "p75": p50 + 5,
+                "p90": p50 + 10,
+                "max": p50 + 20,
+            }
+            for area in ("LC", "CH", "CN", "MT")
+            for ac, p50 in ((25, 650.0), (30, 630.0))
+        ],
+    }
+    res_inv = calcular_roi_marginal_sisu(
+        acertos,
+        {"LC": 1, "CH": 1, "CN": 1, "MT": 1, "RED": 1},
+        curvas_data=curvas_invertida,
+    )
+    assert res_inv.melhor_area is None
+    assert all(item.ganho_ponderado == Decimal("-4.00") for item in res_inv.ranking)
+    cron_inv = estimar_tri_e_cronograma(
+        TriCronogramaInput(
+            acertos_lc=25,
+            acertos_ch=25,
+            acertos_cn=25,
+            acertos_mt=25,
+            horas_estudo_semana=Decimal("20"),
+            modo_priorizacao="roi_marginal",
+        ),
+        curvas_data=curvas_invertida,
+    )
+    assert any("pesos do edital" in a for a in cron_inv.alertas)
+    assert "pesos do curso + SM-2" in cron_inv.ics_conteudo
 
 
 def test_cronograma_ics_modo_roi_marginal_e_fallback_45() -> None:
@@ -194,9 +290,67 @@ def test_cronograma_ics_modo_roi_marginal_e_fallback_45() -> None:
     assert horas_roi["Redação"] == horas_edital["Redação"]
     assert horas_roi["Revisão Espaçada SM-2"] == horas_edital["Revisão Espaçada SM-2"]
     assert "pesos do curso + SM-2" in res_edital.ics_conteudo
-    assert "ROI marginal +5 acertos x pesos + SM-2" in res_roi.ics_conteudo
+    assert "ROI marginal +5 x pesos + SM-2" in res_roi.ics_conteudo
+    for linha in res_roi.ics_conteudo.splitlines():
+        if linha.startswith("DESCRIPTION:"):
+            assert len(linha.encode("utf-8")) <= 75
+    assert sum((b.horas_semana for b in res_roi.cronograma_semanal), Decimal("0")) == Decimal("20")
     assert res_roi.roi_marginal_sisu is not None
     assert res_roi.roi_marginal_sisu.melhor_area == "MT"
+
+    # Casos que sem absorção de resíduo teriam desvio de ±0.01h..±0.02h
+    for horas_tot, pesos_t in (
+        (Decimal("15"), (Decimal("1"), Decimal("1"), Decimal("1"), Decimal("1"), Decimal("1"))),
+        (Decimal("17.5"), (Decimal("1"), Decimal("2"), Decimal("1"), Decimal("3"), Decimal("1"))),
+        (
+            Decimal("10"),
+            (Decimal("1.25"), Decimal("1.5"), Decimal("2.5"), Decimal("2"), Decimal("1")),
+        ),
+    ):
+        inp_res = TriCronogramaInput(
+            acertos_lc=25,
+            acertos_ch=25,
+            acertos_cn=25,
+            acertos_mt=25,
+            peso_lc=pesos_t[0],
+            peso_ch=pesos_t[1],
+            peso_cn=pesos_t[2],
+            peso_mt=pesos_t[3],
+            peso_redacao=pesos_t[4],
+            horas_estudo_semana=horas_tot,
+            semanas_ate_prova=12,
+            modo_priorizacao="roi_marginal",
+        )
+        r_res = estimar_tri_e_cronograma(inp_res)
+        assert sum((b.horas_semana for b in r_res.cronograma_semanal), Decimal("0")) == horas_tot
+
+    # Teto parcial: 3 áreas em 45/45 e apenas LC em 25/45 -> horas objetivas vão todas para LC
+    res_parcial = estimar_tri_e_cronograma(
+        TriCronogramaInput(
+            acertos_lc=25,
+            acertos_ch=45,
+            acertos_cn=45,
+            acertos_mt=45,
+            peso_lc=Decimal("1"),
+            peso_ch=Decimal("2"),
+            peso_cn=Decimal("2"),
+            peso_mt=Decimal("3"),
+            peso_redacao=Decimal("1"),
+            horas_estudo_semana=Decimal("20"),
+            semanas_ate_prova=16,
+            modo_priorizacao="roi_marginal",
+        )
+    )
+    h_parcial = {b.disciplina: b.horas_semana for b in res_parcial.cronograma_semanal}
+    assert h_parcial["Humanas (CH)"] == Decimal("0.00")
+    assert h_parcial["Natureza (CN)"] == Decimal("0.00")
+    assert h_parcial["Matemática (MT)"] == Decimal("0.00")
+    assert h_parcial["Linguagens (LC)"] > Decimal("14.00")
+    assert sum((b.horas_semana for b in res_parcial.cronograma_semanal), Decimal("0")) == Decimal(
+        "20"
+    )
+    assert res_parcial.roi_marginal_sisu is not None
+    assert res_parcial.roi_marginal_sisu.melhor_area == "LC"
 
     # Todas as áreas em 45 -> sem ganho positivo -> fallback transparente para pesos do edital
     inp_45_kwargs: dict[str, Any] = {
@@ -261,6 +415,14 @@ def test_roi_marginal_validacoes_estritas_e_zero_pii() -> None:
         PesosCursoSisu.model_validate({"LC": float("nan")})
     with pytest.raises(ValidationError):
         PesosCursoSisu.model_validate({"LC": -1})
+    with pytest.raises(ValidationError):
+        PesosCursoSisu(
+            LC=Decimal("0"),
+            CH=Decimal("0"),
+            CN=Decimal("0"),
+            MT=Decimal("0"),
+            RED=Decimal("0"),
+        )
 
     # PesosCursoSisu válido é aceito diretamente
     pesos_model = PesosCursoSisu(LC=Decimal("1"), CH=Decimal("1"), CN=Decimal("2"), MT=Decimal("3"))
