@@ -310,7 +310,7 @@ def test_gps_ui_sw_loaders_e_sem_deps_pesadas() -> None:
     assert "new Blob([/** @type {BlobPart} */ (uint8Array)])" in gps_js
 
     sw = (ROOT / "web" / "sw.js").read_text(encoding="utf-8")
-    assert 'const CACHE_NAME = "estudante-br-v0.12.1-eco1-' in sw
+    assert 'const CACHE_NAME = "estudante-br-v0.13.0-eco1' in sw
     assert '"./js/tri-habilidades.js"' in sw
     assert '"./data/enem-habilidades.json.gz"' in sw
 

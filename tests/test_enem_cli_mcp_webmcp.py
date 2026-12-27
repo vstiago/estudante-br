@@ -694,7 +694,7 @@ def test_cross_surface_parity_and_wiring() -> None:
     assert len(server_data["description"]) <= 100
 
     sw_text = SW_JS.read_text(encoding="utf-8")
-    assert 'CACHE_NAME = "estudante-br-v0.12.1-eco1-mcp1"' in sw_text
+    assert 'CACHE_NAME = "estudante-br-v0.13.0-eco1"' in sw_text
     assert '"./js/webmcp.js"' in sw_text
 
     # Cabeamento dos loaders ENEM lazy em app.js e webmcp.js
