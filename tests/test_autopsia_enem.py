@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from etl.compile_enem import ONLY_CHOICES, ItemMeta, build_cadernos_payload
 from etl.schema import assert_zero_pii
-from etl.validate_catalogs import _assert_zero_copyright
+from etl.validate_catalogs import _assert_zero_copyright, _validate_cadernos
 
 from estudante_br.estudo import (
     EXPECTED_QUESTOES_AREA,
@@ -191,12 +192,13 @@ def test_detector_pegadinha_classica_mt_2025_co_item_141568() -> None:
     assert err.distrator_principal_pct == 57.84
     assert err.pegadinha_classica is True
 
-    # Marcando '.' (branco), não dispara pegadinha clássica
-    resp_branco = _build_answers(2025, "MT", "1471", overrides_by_co_item={141568: "."})
-    res_branco = executar_autopsia_prova(2025, "MT", "1471", resp_branco)
-    assert res_branco.total_pegadinhas == 0
-    assert res_branco.top5_erros[0].pegadinha_classica is False
-    assert res_branco.top5_erros[0].faixa_distrator is None
+    # Marcando '.' (branco) ou '*' (dupla marcação), não dispara pegadinha clássica
+    for blank_mark in (".", "*"):
+        resp_mark = _build_answers(2025, "MT", "1471", overrides_by_co_item={141568: blank_mark})
+        res_mark = executar_autopsia_prova(2025, "MT", "1471", resp_mark)
+        assert res_mark.total_pegadinhas == 0
+        assert res_mark.top5_erros[0].pegadinha_classica is False
+        assert res_mark.top5_erros[0].faixa_distrator is None
 
 
 def test_exportacao_cards_sm2_zero_copyright_e_zero_pii() -> None:
@@ -224,6 +226,17 @@ def test_exportacao_cards_sm2_zero_copyright_e_zero_pii() -> None:
     assert dumped["pegadinha"] is True
     assert_zero_pii(dumped, context="cards_sm2")
     _assert_zero_copyright(dumped, context="cards_sm2")
+
+    # LC inclui o código da língua (l0 vs l1) para evitar colisão de card.id
+    resp_lc_en = _build_answers(2024, "LC", "1353", tp_lingua="0", all_wrong=True)
+    resp_lc_es = _build_answers(2024, "LC", "1353", tp_lingua="1", all_wrong=True)
+    res_en = executar_autopsia_prova(2024, "LC", "1353", resp_lc_en, tp_lingua="0")
+    res_es = executar_autopsia_prova(2024, "LC", "1353", resp_lc_es, tp_lingua="1")
+    ids_en = {c.id for c in res_en.cards_sm2}
+    ids_es = {c.id for c in res_es.cards_sm2}
+    assert all("-l0-q" in cid for cid in ids_en)
+    assert all("-l1-q" in cid for cid in ids_es)
+    assert ids_en.isdisjoint(ids_es)
 
 
 def test_autopsia_validacoes_negativas_e_suppressed() -> None:
@@ -270,6 +283,89 @@ def test_autopsia_validacoes_negativas_e_suppressed() -> None:
     assert res_low_n.total_pegadinhas == 0
     assert res_low_n.top5_erros[0].pegadinha_classica is False
 
+    # Item inteiro suprimido também não expõe distrator nem marca pegadinha
+    raw_item_sup = json.loads(json.dumps(load_enem_itens()))
+    for entry in raw_item_sup["anos"]["2025"]["itens"]:
+        if entry["area"] == "MT" and entry["co_item"] == 141568:
+            entry["suppressed"] = True
+            entry["n_respostas"] = None
+            entry["faixas"] = {}
+    res_item_sup = executar_autopsia_prova(2025, "MT", "1471", resp, data=raw_item_sup)
+    assert res_item_sup.total_pegadinhas == 0
+    assert res_item_sup.top5_erros[0].faixa_distrator is None
+    assert res_item_sup.top5_erros[0].pegadinha_classica is False
+
+    # Posição duplicada no caderno deve ser rejeitada
+    raw_dup_cad = json.loads(json.dumps(load_enem_cadernos()))
+    o_idx = raw_dup_cad["anos"]["2025"]["1471"]["o"]
+    raw_dup_cad["ordens"][o_idx][1][0] = raw_dup_cad["ordens"][o_idx][0][0]
+    with pytest.raises(ValueError, match="duplicada"):
+        executar_autopsia_prova(2025, "MT", "1471", valid_mt, cadernos_data=raw_dup_cad)
+
+
+def test_build_cadernos_payload_e_validate_cadernos_negativos() -> None:
+    assert "cadernos" in ONLY_CHOICES
+
+    def _meta(area: str, co_prova: str, cor: str, pos: int, co_item: int) -> ItemMeta:
+        offset = {"LC": 1, "CH": 46, "CN": 91, "MT": 136}[area]
+        return ItemMeta(
+            area=area,
+            co_prova=co_prova,
+            co_posicao=pos,
+            rel_index=pos - offset,
+            tp_lingua="",
+            co_item=co_item,
+            tx_gabarito="A",
+            co_habilidade=1,
+            in_item_aban=False,
+            tx_motivo_aban="",
+            param_a=1.0,
+            param_b=0.0,
+            param_c=0.2,
+            tx_cor=cor,
+            in_item_adaptado=False,
+        )
+
+    ok_map = {
+        ("MT", "1001"): {(i, ""): _meta("MT", "1001", "AZUL", 136 + i, 500 + i) for i in range(45)},
+        ("MT", "1002"): {(i, ""): _meta("MT", "1002", "ROSA", 136 + i, 500 + i) for i in range(45)},
+    }
+    payload = build_cadernos_payload({2025: ok_map})
+    assert len(payload["ordens"]) == 1  # deduplicado
+    assert set(payload["anos"]["2025"].keys()) == {"1001", "1002"}
+    _validate_cadernos(payload, "cadernos-ok")
+
+    # Conflito: mesmo CO_PROVA em duas áreas
+    conflict_map = {
+        ("MT", "1001"): {(0, ""): _meta("MT", "1001", "AZUL", 136, 500)},
+        ("CN", "1001"): {(0, ""): _meta("CN", "1001", "AZUL", 91, 600)},
+    }
+    with pytest.raises(ValueError, match="Conflito"):
+        build_cadernos_payload({2025: conflict_map})
+
+    # Cor vazia
+    bad_cor = json.loads(json.dumps(payload))
+    bad_cor["anos"]["2025"]["1001"]["c"] = "   "
+    with pytest.raises(ValueError, match="Cor inválida"):
+        _validate_cadernos(bad_cor, "bad-cor")
+
+    # Duplicata (pos, tp_lingua)
+    bad_dup = json.loads(json.dumps(payload))
+    bad_dup["ordens"][0][1][0] = bad_dup["ordens"][0][0][0]
+    with pytest.raises(ValueError, match="Duplicata"):
+        _validate_cadernos(bad_dup, "bad-dup")
+
+    # Tamanho != 45 em não-LC e != 50 em LC
+    bad_len = json.loads(json.dumps(payload))
+    bad_len["ordens"][0].pop()
+    with pytest.raises(ValueError, match="Tamanho inválido"):
+        _validate_cadernos(bad_len, "bad-len")
+
+    bad_lc_len = json.loads(json.dumps(payload))
+    bad_lc_len["anos"]["2025"]["1001"]["a"] = "LC"
+    with pytest.raises(ValueError, match="Tamanho inválido"):
+        _validate_cadernos(bad_lc_len, "bad-lc-len")
+
 
 def test_ui_sw_loaders_e_sem_dependencias_pesadas() -> None:
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
@@ -277,6 +373,19 @@ def test_ui_sw_loaders_e_sem_dependencias_pesadas() -> None:
     assert 'id="autopsia-respostas" data-no-persist="true"' in html
     assert 'id="tri-autopsia-result"' in html
     assert 'for="autopsia-caderno"' in html
+    assert "itens 1 a 5 da prova de LC" in html
+
+    css = (ROOT / "web" / "styles.css").read_text(encoding="utf-8")
+    assert "textarea:focus-visible" in css
+
+    ui_js = (ROOT / "web" / "js" / "app" / "ui-redacao-estudo.js").read_text(encoding="utf-8")
+    assert 'else if (!pack && app.estudoMode === "simulado")' in ui_js
+    assert 'store.listCards("autopsia-enem")' in ui_js
+    assert "cadEl.dataset.syncedKey" in ui_js
+
+    state_js = (ROOT / "web" / "js" / "app" / "state-forms.js").read_text(encoding="utf-8")
+    assert "app.lastAutopsiaResult = null" in state_js
+    assert '$("tri-autopsia-result")' in state_js
 
     sw = (ROOT / "web" / "sw.js").read_text(encoding="utf-8")
     assert 'const CACHE_NAME = "estudante-br-v0.12.1-eco1-autopsia1";' in sw
@@ -298,14 +407,38 @@ def test_autopsia_python_js_exact_parity() -> None:
 
     py_cads = [c.model_dump(mode="json") for c in listar_cadernos_disponiveis(2025, "MT")]
     resp_mt = _build_answers(2025, "MT", "1471", overrides_by_co_item={141568: "A"})
+    resp_zero = _build_answers(2025, "CH", "1447", all_wrong=True)
     resp_lc_en = _build_answers(2024, "LC", "1353", tp_lingua="0")
     resp_lc_es = _build_answers(2024, "LC", "1353", tp_lingua="1")
+
+    raw_itens_sup = json.loads(json.dumps(itens_data))
+    for entry in raw_itens_sup["anos"]["2025"]["itens"]:
+        if entry["area"] == "MT" and entry["co_item"] == 141568:
+            entry["faixas"]["600-700"] = {"n": None, "suppressed": True, "pct": None}
 
     py_mt = executar_autopsia_prova(
         2025,
         "MT",
         "1471",
         resp_mt,
+        data=itens_data,
+        cadernos_data=cad_data,
+        curvas_data=curvas_data,
+    ).model_dump(mode="json")
+    py_mt_sup = executar_autopsia_prova(
+        2025,
+        "MT",
+        "1471",
+        resp_mt,
+        data=raw_itens_sup,
+        cadernos_data=cad_data,
+        curvas_data=curvas_data,
+    ).model_dump(mode="json")
+    py_zero = executar_autopsia_prova(
+        2025,
+        "CH",
+        "1447",
+        resp_zero,
         data=itens_data,
         cadernos_data=cad_data,
         curvas_data=curvas_data,
@@ -333,9 +466,11 @@ def test_autopsia_python_js_exact_parity() -> None:
 
     payload = {
         "itens_data": itens_data,
+        "itens_sup": raw_itens_sup,
         "cad_data": cad_data,
         "curvas_data": curvas_data,
         "resp_mt": resp_mt,
+        "resp_zero": resp_zero,
         "resp_lc_en": resp_lc_en,
         "resp_lc_es": resp_lc_es,
     }
@@ -356,6 +491,8 @@ assert.throws(() => executarAutopsiaProva(2025, "MT", "1471", "ABCDE", opts));
 console.log(JSON.stringify({
   cads: listarCadernosDisponiveis(2025, "MT", p.cad_data),
   mt: executarAutopsiaProva(2025, "MT", "1471", p.resp_mt, opts),
+  mt_sup: executarAutopsiaProva(2025, "MT", "1471", p.resp_mt, { ...opts, data: p.itens_sup }),
+  zero: executarAutopsiaProva(2025, "CH", "1447", p.resp_zero, opts),
   lc_en: executarAutopsiaProva(2024, "LC", "1353", p.resp_lc_en, { ...opts, tp_lingua: "0" }),
   lc_es: executarAutopsiaProva(2024, "LC", "1353", p.resp_lc_es, { ...opts, tp_lingua: "1" }),
 }));
@@ -365,5 +502,7 @@ console.log(JSON.stringify({
 
     assert js_out["cads"] == py_cads
     assert js_out["mt"] == py_mt
+    assert js_out["mt_sup"] == py_mt_sup
+    assert js_out["zero"] == py_zero
     assert js_out["lc_en"] == py_lc_en
     assert js_out["lc_es"] == py_lc_es
