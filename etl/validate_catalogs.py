@@ -390,6 +390,49 @@ def _validate_items(data: dict[str, Any], min_n: int, context: str) -> int:
     return suppressed
 
 
+def _validate_cadernos(data: dict[str, Any], context: str) -> None:
+    """Valida Zero-Copyright e integridade estrutural de ``enem-cadernos-*.json.gz``."""
+    ordens = data.get("ordens")
+    if not isinstance(ordens, list) or not ordens:
+        raise ValueError(f"Campo 'ordens' ausente ou inválido em {context}.")
+    for o_idx, seq in enumerate(ordens):
+        o_ctx = f"{context}.ordens[{o_idx}]"
+        if not isinstance(seq, list) or not seq:
+            raise ValueError(f"Ordenação inválida ou vazia em {o_ctx}.")
+        for r_idx, row in enumerate(seq):
+            r_ctx = f"{o_ctx}[{r_idx}]"
+            if not isinstance(row, list) or len(row) != 3:
+                raise ValueError(f"Tupla de item inválida em {r_ctx}: esperado [pos, co_item, tp].")
+            pos, co_item, tp_lingua = row
+            if not _is_strict_int(pos) or pos < 1 or pos > 180:
+                raise ValueError(f"CO_POSICAO inválido em {r_ctx}: {pos!r}.")
+            if not _is_strict_int(co_item) or co_item <= 0:
+                raise ValueError(f"CO_ITEM inválido em {r_ctx}: {co_item!r}.")
+            if tp_lingua is not None and tp_lingua not in {"0", "1"}:
+                raise ValueError(f"TP_LINGUA inválido em {r_ctx}: {tp_lingua!r}.")
+
+    anos = data.get("anos")
+    if not isinstance(anos, dict) or not anos:
+        raise ValueError(f"Campo 'anos' ausente ou inválido em {context}.")
+    for year, provas in anos.items():
+        if not isinstance(provas, dict):
+            raise ValueError(f"Provas inválidas em {context}.anos[{year!r}].")
+        for co_prova, meta in provas.items():
+            p_ctx = f"{context}.anos.{year}.{co_prova}"
+            if not isinstance(meta, dict):
+                raise ValueError(f"Caderno inválido em {p_ctx}.")
+            if meta.get("a") not in _VALID_ENEM_AREAS:
+                raise ValueError(f"Área inválida em {p_ctx}: {meta.get('a')!r}.")
+            cor = meta.get("c")
+            if not isinstance(cor, str) or len(cor) > _MAX_COR_LEN or "\n" in cor or "\r" in cor:
+                raise ValueError(f"Cor inválida em {p_ctx}: {cor!r}.")
+            if not isinstance(meta.get("ad"), bool):
+                raise ValueError(f"Campo 'ad' deve ser bool em {p_ctx}: {meta.get('ad')!r}.")
+            o_ref = meta.get("o")
+            if not _is_strict_int(o_ref) or o_ref < 0 or o_ref >= len(ordens):
+                raise ValueError(f"Índice de ordem inválido em {p_ctx}: {o_ref!r}.")
+
+
 def _validate_skills(data: dict[str, Any], min_n: int, context: str) -> int:
     """Valida k-anonymity e ausência de textos longos em ``enem-habilidades.json.gz``."""
     _check_min_group_header(data, min_n, context)
@@ -682,6 +725,8 @@ def validate_enem_artifacts(
                 )
             elif key == "items" or artifact_path.name.startswith("enem-itens-"):
                 suppressed_cells += _validate_items(parsed_json, effective_min_n, meta.filename)
+            elif key == "cadernos" or artifact_path.name.startswith("enem-cadernos-"):
+                _validate_cadernos(parsed_json, meta.filename)
             elif key == "skills" or artifact_path.name == "enem-habilidades.json.gz":
                 suppressed_cells += _validate_skills(parsed_json, effective_min_n, meta.filename)
         else:

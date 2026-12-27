@@ -96,6 +96,12 @@ def export_web_assets(
             cat_dir / "enem-tri-curvas.json.gz"
         ).read_bytes(),
         web_data_dir / "enem-percentis.json.gz": (cat_dir / "enem-percentis.json.gz").read_bytes(),
+        web_data_dir / "enem-itens-2023-2025.json.gz": (
+            cat_dir / "enem-itens-2023-2025.json.gz"
+        ).read_bytes(),
+        web_data_dir / "enem-cadernos-2023-2025.json.gz": (
+            cat_dir / "enem-cadernos-2023-2025.json.gz"
+        ).read_bytes(),
         web_data_dir / "demo-pack.estudante-pack.json.gz": demo_pack_gz,
         web_data_dir / "demo-pack-manifest.json": demo_manifest_bytes,
     }

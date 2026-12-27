@@ -65,6 +65,20 @@
       "size_bytes_raw": 314957,
       "size_bytes_gzip": 84571,
       "count": 504
+    },
+    "items": {
+      "filename": "web/data/enem-itens-2023-2025.json.gz",
+      "sha256": "b25c7bcf761594f0db1d2fd5a842d4bf0698fba4d6fb41f70cdb415171103c92",
+      "size_bytes_raw": 710174,
+      "size_bytes_gzip": 111603,
+      "count": 1327
+    },
+    "cadernos": {
+      "filename": "web/data/enem-cadernos-2023-2025.json.gz",
+      "sha256": "61d319fd287ca37329715a6bf6873857ec6473372f1aa097cb0f2d4a8845fb2a",
+      "size_bytes_raw": 122172,
+      "size_bytes_gzip": 21870,
+      "count": 372
     }
   }
 }

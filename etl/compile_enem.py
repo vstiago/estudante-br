@@ -21,7 +21,7 @@ import math
 import sys
 import time
 from array import array
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -1686,6 +1686,67 @@ def build_items_payload(
             "(parâmetros TRI, gabarito, habilidade e distribuição % de marcações). "
             "Zero enunciados ou textos de alternativas."
         ),
+        "anos": anos_out,
+    }
+
+
+def build_cadernos_payload(
+    itens_maps_by_year: Mapping[int, ItensProvaMap],
+) -> dict[str, Any]:
+    """Constrói mapa compacto e deduplicado ``CO_PROVA -> posições/CO_ITEM``.
+
+    Preserva integralmente ``enem-itens-2023-2025.json.gz`` e seus hashes;
+    exporta apenas metadados públicos (``area``, ``cor``, ``adaptada``,
+    ``CO_POSICAO``, ``CO_ITEM`` e ``TP_LINGUA``). Zero-PII e Zero-Copyright.
+    """
+    ordens: list[list[list[int | str | None]]] = []
+    ordem_idx: dict[tuple[tuple[int, int, str | None], ...], int] = {}
+    anos_out: dict[str, dict[str, dict[str, Any]]] = {}
+
+    for year in sorted(itens_maps_by_year):
+        itens_map = itens_maps_by_year[year]
+        provas_raw: dict[str, dict[str, Any]] = {}
+        for (area, co_prova), pos_map in itens_map.items():
+            entry = provas_raw.setdefault(
+                co_prova,
+                {"area": area, "cor": "", "adaptada": False, "itens": []},
+            )
+            for meta in pos_map.values():
+                if not entry["cor"] and meta.tx_cor:
+                    entry["cor"] = meta.tx_cor.strip().upper()
+                if meta.in_item_adaptado:
+                    entry["adaptada"] = True
+                entry["itens"].append((meta.co_posicao, meta.co_item, meta.tp_lingua or None))
+
+        yr_out: dict[str, dict[str, Any]] = {}
+        for co_prova in sorted(
+            provas_raw,
+            key=lambda cp: (0, int(cp)) if cp.isdigit() else (1, cp),
+        ):
+            info = provas_raw[co_prova]
+            seq = sorted(info["itens"], key=lambda t: (t[0], t[2] or "", t[1]))
+            sig = tuple(seq)
+            idx = ordem_idx.get(sig)
+            if idx is None:
+                idx = len(ordens)
+                ordem_idx[sig] = idx
+                ordens.append([[pos, co_item, tp_l] for pos, co_item, tp_l in seq])
+            yr_out[co_prova] = {
+                "a": info["area"],
+                "c": info["cor"],
+                "ad": bool(info["adaptada"]),
+                "o": idx,
+            }
+        anos_out[str(year)] = yr_out
+
+    return {
+        "schema_version": ENEM_SCHEMA_VERSION,
+        "nota_zero_copyright": (
+            "Contém exclusivamente o mapeamento público INEP de cadernos "
+            "(CO_PROVA, cor, CO_POSICAO, CO_ITEM e TP_LINGUA). "
+            "Zero enunciados ou textos de alternativas."
+        ),
+        "ordens": ordens,
         "anos": anos_out,
     }
 

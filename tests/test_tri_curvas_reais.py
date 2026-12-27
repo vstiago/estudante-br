@@ -273,11 +273,17 @@ console.log(JSON.stringify({
 
 def test_enem_manifest_artefatos_promovidos_e_validos() -> None:
     manifest = json.loads(ENEM_MANIFEST.read_text(encoding="utf-8"))
-    assert list(manifest["artefatos"].keys()) == ["curves_detail", "percentiles"]
+    assert sorted(manifest["artefatos"].keys()) == [
+        "cadernos",
+        "curves_detail",
+        "items",
+        "percentiles",
+    ]
     summary = validate_enem_artifacts(ENEM_MANIFEST, root_dir=ROOT)
-    assert summary["verified_artifacts"] == 2
+    assert summary["verified_artifacts"] == 4
+    assert summary["total_gzip_bytes"] == 234_723
     assert summary["total_gzip_bytes"] < 409_600
-    assert summary["suppressed_cells"] == 2
+    assert summary["suppressed_cells"] == 300
     assert summary["tri_toml_validated"] is True
 
 
