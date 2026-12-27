@@ -131,7 +131,7 @@ def _extract_optional_finite(raw: Any, context: str) -> float | None:
 
 
 def classificar_faixa_nota_enem(nota: float) -> str:
-    """Mapeia uma nota ENEM (0–1000) para uma das 5 faixas empíricas."""
+    """Mapeia uma nota ENEM (0-1000) para uma das 5 faixas empíricas."""
     val = _validate_nota(nota, "nota")
     if val < 500.0:
         return "<500"
@@ -146,9 +146,7 @@ def classificar_faixa_nota_enem(nota: float) -> str:
 
 @lru_cache(maxsize=1)
 def _load_enem_habilidades_cached() -> dict[str, Any]:
-    resource = resources.files("estudante_br.data.catalogs").joinpath(
-        _HABILIDADES_CATALOG_FILENAME
-    )
+    resource = resources.files("estudante_br.data.catalogs").joinpath(_HABILIDADES_CATALOG_FILENAME)
     raw = gzip.decompress(resource.read_bytes())
     payload = json.loads(raw.decode("utf-8"))
     if not isinstance(payload, dict):
