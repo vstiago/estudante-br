@@ -1351,7 +1351,10 @@ export function buildWebMcpTools(runtime) {
               `faixa inválida: ${String(inp.faixa)}. Use uma de ${FAIXAS_REDACAO_ORDEM.join(", ")}.`,
             );
           }
-          faixaSel = stats.gargalos_por_faixa.find((item) => item.faixa === inp.faixa) || null;
+          faixaSel =
+            stats.gargalos_por_faixa.find(
+              (/** @type {{ faixa?: string }} */ item) => item.faixa === inp.faixa,
+            ) || null;
         }
         const faixasOut = faixaSel ? [faixaSel] : stats.gargalos_por_faixa;
         return {
