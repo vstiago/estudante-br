@@ -275,13 +275,15 @@ def test_enem_manifest_artefatos_promovidos_e_validos() -> None:
     manifest = json.loads(ENEM_MANIFEST.read_text(encoding="utf-8"))
     assert sorted(manifest["artefatos"].keys()) == [
         "cadernos",
+        "curves",
         "curves_detail",
         "items",
         "percentiles",
+        "redacao",
         "skills",
     ]
     summary = validate_enem_artifacts(ENEM_MANIFEST, root_dir=ROOT)
-    assert summary["verified_artifacts"] == 5
+    assert summary["verified_artifacts"] == 7
     assert summary["total_gzip_bytes"] == 240_473
     assert summary["total_gzip_bytes"] < 409_600
     assert summary["suppressed_cells"] == 300

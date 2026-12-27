@@ -1,0 +1,166 @@
+# Estatísticas agregadas de Redação ENEM (compilado via etl/compile_enem.py)
+
+[meta]
+schema_version = "1.0"
+min_group_n = 10
+ano_referencia = 2025
+total_registros = 4810772
+redacoes_validas_n = 3245696
+media_geral = 618.72
+nota_zero_pii = "Estatísticas agregadas de Redação (INEP) com supressão n >= 10. Zero textos ou identificadores."
+
+[avaliadores]
+disponivel = true
+avaliadas_n = 3457555
+av3_n = 1144614
+av4_n = 185926
+div_total_gt_100_n = 1121964
+div_status_n = 61639
+av3_pct = 33.1047
+av4_pct = 5.3774
+div_total_gt_100_pct = 32.4496
+div_status_pct = 1.7827
+media_av1 = 578.29
+media_av2 = 577.84
+media_av3 = 585.69
+media_av4 = 568.18
+
+[status."1"]
+descricao = "Sem problemas"
+n = 3245696
+pct = 67.4673
+
+[status."2"]
+descricao = "Anulada"
+n = 3070
+pct = 0.0638
+
+[status."3"]
+descricao = "Cópia texto motivador"
+n = 54840
+pct = 1.1399
+
+[status."4"]
+descricao = "Em branco"
+n = 114329
+pct = 2.3765
+
+[status."6"]
+descricao = "Fuga ao tema"
+n = 13576
+pct = 0.2822
+
+[status."7"]
+descricao = "Não atendimento ao tipo textual"
+n = 5661
+pct = 0.1177
+
+[status."8"]
+descricao = "Texto insuficiente"
+n = 16975
+pct = 0.3529
+
+[status."9"]
+descricao = "Parte desconectada"
+n = 3408
+pct = 0.0708
+
+[status."ausente"]
+descricao = "Ausente/sem status"
+n = 1353217
+pct = 28.1289
+
+[competencias.C1]
+media = 120.62
+pct_200 = 0.0450
+pct_0 = 0.0181
+div_av1_av2_n = 33593
+div_av1_av2_pct = 0.9716
+div_av1_av2_pairs_n = 3457555
+distribuicao_0_200 = [589, 549, 13131, 55458, 371542, 570338, 1191429, 480040, 530017, 31144, 1459]
+
+[competencias.C2]
+media = 136.97
+pct_200 = 6.9046
+pct_0 = 0.0000
+div_av1_av2_n = 46134
+div_av1_av2_pct = 1.3343
+div_av1_av2_pairs_n = 3457555
+distribuicao_0_200 = [0, 0, 18459, 21908, 115110, 228189, 1365613, 415800, 529735, 326780, 224102]
+
+[competencias.C3]
+media = 119.63
+pct_200 = 1.1717
+pct_0 = 0.0330
+div_av1_av2_n = 28819
+div_av1_av2_pct = 0.8335
+div_av1_av2_pairs_n = 3457555
+distribuicao_0_200 = [1072, 1103, 22947, 60292, 443905, 524564, 1288161, 375922, 359900, 129801, 38029]
+
+[competencias.C4]
+media = 127.35
+pct_200 = 5.8582
+pct_0 = 0.0369
+div_av1_av2_n = 36628
+div_av1_av2_pct = 1.0594
+div_av1_av2_pairs_n = 3457555
+distribuicao_0_200 = [1199, 2304, 22528, 81374, 365580, 474656, 1030694, 406750, 427825, 242647, 190139]
+
+[competencias.C5]
+media = 114.15
+pct_200 = 12.0448
+pct_0 = 9.4128
+div_av1_av2_n = 96186
+div_av1_av2_pct = 2.7819
+div_av1_av2_pairs_n = 3457555
+distribuicao_0_200 = [305510, 111817, 149119, 134364, 334555, 332255, 512761, 334440, 374929, 265008, 390938]
+
+[[gargalos_por_faixa]]
+faixa = "<500"
+n = 714175
+gargalo = "C5"
+media_c1 = 93.63
+media_c2 = 106.73
+media_c3 = 87.27
+media_c4 = 88.58
+media_c5 = 35.11
+
+[[gargalos_por_faixa]]
+faixa = "500-600"
+n = 743325
+gargalo = "C5"
+media_c1 = 109.62
+media_c2 = 122.52
+media_c3 = 108.48
+media_c4 = 111.25
+media_c5 = 91.50
+
+[[gargalos_por_faixa]]
+faixa = "600-700"
+n = 773212
+gargalo = "C3"
+media_c1 = 121.46
+media_c2 = 137.52
+media_c3 = 120.52
+media_c4 = 126.96
+media_c5 = 129.74
+
+[[gargalos_por_faixa]]
+faixa = "700-800"
+n = 463062
+gargalo = "C3"
+media_c1 = 136.56
+media_c2 = 155.46
+media_c3 = 134.38
+media_c4 = 150.83
+media_c5 = 160.21
+
+[[gargalos_por_faixa]]
+faixa = "800+"
+n = 551922
+gargalo = "C1"
+media_c1 = 155.81
+media_c2 = 179.27
+media_c3 = 162.91
+media_c4 = 180.01
+media_c5 = 186.43

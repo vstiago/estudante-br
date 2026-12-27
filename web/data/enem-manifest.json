@@ -52,6 +52,13 @@
     }
   },
   "artefatos": {
+    "curves": {
+      "filename": "src/estudante_br/data/tri_enem_faixas.toml",
+      "sha256": "cb45eb6eb47fafee64eedbe3cb6de5ce2287d3fd8c54ffd75733727543b67b0e",
+      "size_bytes_raw": 7649,
+      "size_bytes_gzip": null,
+      "count": 46
+    },
     "curves_detail": {
       "filename": "web/data/enem-tri-curvas.json.gz",
       "sha256": "b5bda36f722422f6d0e3afb4958b072b2bfd0b106e9d8fa1daec51175ea3152e",
@@ -86,6 +93,13 @@
       "size_bytes_raw": 34438,
       "size_bytes_gzip": 5750,
       "count": 120
+    },
+    "redacao": {
+      "filename": "src/estudante_br/data/redacao_2025_estatisticas.toml",
+      "sha256": "57ceaf5cba9c89ca564d4e97c3b4f8c5f6d27837f3358a8087d2b6b6926d2396",
+      "size_bytes_raw": 3286,
+      "size_bytes_gzip": null,
+      "count": 3245696
     }
   }
 }
