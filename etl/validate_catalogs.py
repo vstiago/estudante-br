@@ -9,7 +9,7 @@ import re
 import sys
 import tomllib
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any
+from typing import Any, TypeGuard
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -157,7 +157,7 @@ class EnemManifest(BaseModel):
         return value
 
 
-def _is_strict_int(value: Any) -> bool:
+def _is_strict_int(value: Any) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
