@@ -186,7 +186,7 @@ class ResumoDistratoresTri(StrictZeroPIIModel):
 
 
 class Tri3plEnemResult(StrictZeroPIIModel):
-    """Saída determinística da estimativa TRI 3PL exata com autópsia Zero-Copyright."""
+    """Saída determinística da estimativa EAP 3PL (não oficial INEP) e autópsia Zero-Copyright."""
 
     ano: int
     area: AreaTriCode

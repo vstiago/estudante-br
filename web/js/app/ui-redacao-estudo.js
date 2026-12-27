@@ -1879,7 +1879,7 @@ export async function runTriAutopsia(app, curvasDetailOverride = undefined) {
 
     out.innerHTML = `
       <div class="kpi-strip">
-        <div class="kpi-box"><div class="kpi-label">Nota TRI 3PL exata</div><div class="kpi-val">${esc(fmt1(res.nota_estimada))}</div></div>
+        <div class="kpi-box"><div class="kpi-label">TRI EAP 3PL (não oficial INEP)</div><div class="kpi-val">${esc(fmt1(res.nota_estimada))}</div></div>
         <div class="kpi-box"><div class="kpi-label">Acertos válidos</div><div class="kpi-val">${res.acertos}/${res.itens_validos}${res.itens_anulados > 0 ? ` (${res.itens_anulados} anul.)` : ""}</div></div>
         <div class="kpi-box"><div class="kpi-label">Faixa P10–P90</div><div class="kpi-val">${esc(faixaTxt)}</div></div>
         <div class="kpi-box"><div class="kpi-label">Pegadinhas clássicas</div><div class="kpi-val">${res.total_pegadinhas}</div></div>
@@ -1892,7 +1892,7 @@ export async function runTriAutopsia(app, curvasDetailOverride = undefined) {
       </div>
       ${emptyMsg}
       ${sendBtnHtml}
-      <p class="disclaimer" style="margin-top:0.35rem">${esc(res.nota_zero_copyright)}</p>
+      <p class="disclaimer" style="margin-top:0.35rem">Estimativa EAP 3PL não oficial do INEP — não substitui a nota oficial divulgada pelo INEP. ${esc(res.nota_zero_copyright)}</p>
     `;
 
     const sendBtn = /** @type {HTMLButtonElement | null} */ (

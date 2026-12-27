@@ -254,6 +254,10 @@ export async function clearLocalData(app) {
   app.lastRedacaoResult = null;
   app.lastAutopsiaResult = null;
   app.lastGpsResult = null;
+  app._autopsiaSeq = (app._autopsiaSeq || 0) + 1;
+  app._autopsiaSyncSeq = (app._autopsiaSyncSeq || 0) + 1;
+  app._gpsSeq = (app._gpsSeq || 0) + 1;
+  app._estrategiaSeq = (app._estrategiaSeq || 0) + 1;
   const autopsiaOut = $("tri-autopsia-result");
   if (autopsiaOut) autopsiaOut.innerHTML = "";
   const gpsOut = $("tri-gps-result");
@@ -271,6 +275,10 @@ export async function clearLocalData(app) {
   }
   const autopsiaFormStatus = $("autopsia-form-status");
   if (autopsiaFormStatus) autopsiaFormStatus.textContent = "";
+  const autopsiaLinguaWrap = $("autopsia-lingua-wrap");
+  if (autopsiaLinguaWrap) autopsiaLinguaWrap.hidden = true;
+  const autopsiaLinguaEl = $("autopsia-lingua");
+  if (autopsiaLinguaEl) autopsiaLinguaEl.disabled = true;
   const autopsiaCadEl = $("autopsia-caderno");
   if (autopsiaCadEl?.dataset) delete autopsiaCadEl.dataset.syncedKey;
   app.enemEditions = app._defaultEnemEditions();

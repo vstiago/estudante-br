@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes deste projeto seguem [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e Versionamento Semântico (`SemVer`).
 
-## [0.13.0] — 2026-12-27
+## [0.13.0] - 2026-12-27
 
 ### Adicionado
 - **WBS 19 (`#82`–`#101`, Milestone `#15`) — Inteligência Empírica ENEM 2023–2025:**
@@ -11,7 +11,7 @@ Todas as mudanças relevantes deste projeto seguem [Keep a Changelog](https://ke
   - **Motor TRI 3PL EAP, autópsia de distratores & GPS H1–H30 (`#90`–`#92`):** motor determinístico em Python `Decimal` ↔ ES2022 JS ([`src/estudante_br/estudo/tri_3pl.py`](src/estudante_br/estudo/tri_3pl.py) / [`web/js/tri-3pl.js`](web/js/tri-3pl.js)) — **estimativa não oficial INEP** (`MAE = 0.0083 pt`, `R² = 0.99999999`); autópsia agregada de distratores (`enem-itens-2023-2025.json.gz`: `111.603 B` / `1.327` itens; `enem-cadernos-2023-2025.json.gz`: `21.870 B` / `372` cadernos, Zero-Copyright) com exportação ao Caderno de Erros SM-2; e **GPS de Habilidades H1–H30** (`enem-habilidades.json.gz`: `5.750 B`, 120 habilidades) com fadiga por terço e comparativo Inglês vs. Espanhol.
   - **Orçamento offline ENEM (Service Worker):** **`240.473 / 409.600 B` (`58,7%`)** somando os 5 artefatos `.json.gz` pré-cacheados em `web/sw.js` (`CACHE_NAME = "estudante-br-v0.13.0-eco1"`).
   - **Redação ENEM 2025 (`#94`, `#95`):** [`src/estudante_br/data/redacao_2025_estatisticas.toml`](src/estudante_br/data/redacao_2025_estatisticas.toml) exportado em `params.json` (`total_registros = 4.810.772`, `avaliadas_n = 3.457.555`, `redacoes_validas_n = 3.245.696`, `AV3 = 33,1%`, `AV4 = 5,4%` subconjunto não exclusivo de AV3), comparador de gargalos por faixa, subjetividade `|AV1 − AV2| > 80 pts`, taxas de Nota Zero sobre redações avaliadas e resumo no card PNG.
-  - **ENEM por escola (*Delta vs. Pares*, `#97`, `#98`):** enriquecimento opcional nos 27 *shards* por UF (`compile_escolas_uf.py`, `23.023 / 23.570 / 25.252` escolas em `n >= 10`), codificação `col_delta_p50_iqr_v1` e UI em `/escolas/`. **Nota empírica real:** o overhead de `col_delta_p50_iqr_v1` somou **`944.364 B` (`922,23 KB`, média `34,16 KB/UF`, SP `996.458 B` = `973,10 KB < 1 MiB`)** — acima da estimativa teórica inicial (`~71,4 KB`) pela entropia de Shannon de `46.593` registros escola-ano × 5 áreas × 3 quantis.
+  - **ENEM por escola (*Delta vs. Pares*, `#97`, `#98`):** enriquecimento opcional nos 27 *shards* por UF (`compile_escolas_uf.py`, `23.023 / 23.570 / 25.252` escolas em `n >= 10`), codificação `col_delta_p50_iqr_v1` e UI em `/escolas/`. **Nota empírica real:** o overhead de `col_delta_p50_iqr_v1` somou **`944.364 B` (`922,23 KiB`, média `34,16 KiB/UF`, SP `996.458 B` = `973,10 KiB < 1 MiB`)** — acima da estimativa teórica inicial (`~71,4 KiB`) pela entropia de Shannon de `46.593` registros escola-ano × 5 áreas × 3 quantis.
   - **CLI, MCP v2 & WebMCP (`#100`):** 4 novos comandos CLI (`tri-3pl`, `habilidades-enem`, `percentil-enem`, `redacao-stats`) e 4 novas tools `read_only` Zero-PII (`estimar_tri_3pl_enem`, `diagnosticar_habilidades_enem`, `consultar_percentil_enem`, `estatisticas_redacao_enem`), elevando o servidor para **40 tools MCP/WebMCP**.
 
 ### Corrigido & Alterado

@@ -57,7 +57,7 @@ jobs:
       - name: Build sdist and wheel
         run: uv build
 
-      - name: Verify wheel contents and size under 1.5 MB
+      - name: Verify wheel contents and size under 1.5 MiB
         run: |
           python3 - <<'PY'
           import glob
