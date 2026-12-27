@@ -238,6 +238,7 @@ export const SHARED_CONTROL_IDS = new Set([
   "eja-rotas-uf",
   "cattec-uf",
   "esc-uf",
+  "tri-uf",
   "cotas-renda",
   "fies-renda",
   "bolsas-renda",

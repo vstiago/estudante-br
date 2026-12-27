@@ -37,6 +37,7 @@ export const SHARED_FIELD_LINKS = Object.freeze({
       "eja-rotas-uf",
       "cattec-uf",
       "esc-uf",
+      "tri-uf",
     ],
   },
   renda_familiar: {

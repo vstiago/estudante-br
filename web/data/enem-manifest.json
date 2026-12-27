@@ -58,6 +58,13 @@
       "size_bytes_raw": 71805,
       "size_bytes_gzip": 16679,
       "count": 545
+    },
+    "percentiles": {
+      "filename": "web/data/enem-percentis.json.gz",
+      "sha256": "51f1f76ad6b26a14d335b8e23ceff84507dc4a09334ec98120a6b976c0d87ebe",
+      "size_bytes_raw": 314957,
+      "size_bytes_gzip": 84571,
+      "count": 504
     }
   }
 }
