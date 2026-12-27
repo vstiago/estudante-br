@@ -255,7 +255,7 @@ function gerarIcs(blocos, semanas, modoPriorizacao = "pesos_edital") {
   const diasEnd = ["20270302", "20270303", "20270304", "20270305", "20270306", "20270307"];
   const desc =
     modoPriorizacao === "roi_marginal"
-      ? "DESCRIPTION:Bloco offline estudante-br (ROI marginal +5 acertos x pesos + SM-2)."
+      ? "DESCRIPTION:Bloco offline estudante-br (ROI marginal +5 x pesos + SM-2)."
       : "DESCRIPTION:Bloco gerado offline pelo estudante-br (pesos do curso + SM-2).";
   blocos.forEach((b, i) => {
     const dt = diasDt[i % diasDt.length];
@@ -550,12 +550,12 @@ export function calcularRoiMarginalSisu(acertosPorArea, pesosCurso, options = {}
     fonteDados = "fallback_agregado";
     alertas.push(
       "Curvas empíricas indisponíveis para os extremos informados; " +
-        "ROI marginal calculado com fallback dos marcos agregados (tri_enem_faixas.toml).",
+        "ROI marginal calculado com fallback da tabela histórica agregada.",
     );
   } else if (fontesUsadas.size > 1) {
     fonteDados = "misto";
     alertas.push(
-      "Parte das áreas usou fallback dos marcos agregados (tri_enem_faixas.toml) " +
+      "Parte das áreas usou fallback da tabela histórica agregada " +
         "por ausência de células não suprimidas em comum.",
     );
   }
@@ -597,7 +597,7 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
     mt: checkIntRange(entrada.acertos_mt ?? 30, "Acertos MT", 0, 45),
   };
   const redNum = checkNumRange(entrada.nota_redacao_estimada ?? 800, "Nota da redação", 0, 1000);
-  const redBig = roundScaledToQ2(parseBigScaled(redNum, SCALE), SCALE).bigQ2 * 10n ** BigInt(SCALE - 2);
+  const redBig = roundScaledToQ2(parseBigScaledSafe(redNum), SCALE).bigQ2 * 10n ** BigInt(SCALE - 2);
   const pesos = {
     lc: checkNumRange(entrada.peso_lc ?? 1, "Peso LC", 0, 10, true),
     ch: checkNumRange(entrada.peso_ch ?? 1, "Peso CH", 0, 10, true),
@@ -606,14 +606,14 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
     redacao: checkNumRange(entrada.peso_redacao ?? 1, "Peso Redação", 0, 10, true),
   };
   const pesosBig = {
-    lc: parseBigScaled(pesos.lc, SCALE),
-    ch: parseBigScaled(pesos.ch, SCALE),
-    cn: parseBigScaled(pesos.cn, SCALE),
-    mt: parseBigScaled(pesos.mt, SCALE),
-    redacao: parseBigScaled(pesos.redacao, SCALE),
+    lc: parseBigScaledSafe(pesos.lc),
+    ch: parseBigScaledSafe(pesos.ch),
+    cn: parseBigScaledSafe(pesos.cn),
+    mt: parseBigScaledSafe(pesos.mt),
+    redacao: parseBigScaledSafe(pesos.redacao),
   };
   const horasSemanaNum = checkNumRange(entrada.horas_estudo_semana ?? 15, "Horas de estudo/semana", 1, 70);
-  const horasSemanaBig = parseBigScaled(horasSemanaNum, SCALE);
+  const horasSemanaBig = parseBigScaledSafe(horasSemanaNum);
   const semanas = checkIntRange(entrada.semanas_ate_prova ?? 20, "Semanas até a prova", 1, 104);
   const modoPriorizacao = entrada.modo_priorizacao ?? "pesos_edital";
   if (modoPriorizacao !== "pesos_edital" && modoPriorizacao !== "roi_marginal") {
@@ -726,6 +726,27 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
   const horasRedRoi = divBigToQ2(horasConteudoBig * pesosBig.redacao, somaPesosBig * SCALE_MULT);
   const horasRedRoiBig = horasRedRoi.bigQ2 * 10n ** BigInt(SCALE - 2);
   const horasObjRoiBig = horasConteudoBig - horasRedRoiBig;
+  /** @type {Record<string, number>} */
+  const objHorasNum = {};
+  if (usarRoi) {
+    /** @type {Record<string, bigint>} */
+    const objHorasQ2 = {};
+    let somaObjQ2 = 0n;
+    for (const code of ["lc", "ch", "cn", "mt"]) {
+      const item = divBigToQ2(horasObjRoiBig * roiPorAreaBigQ2[code], somaRoiBigQ2 * SCALE_MULT);
+      objHorasQ2[code] = item.bigQ2;
+      somaObjQ2 += item.bigQ2;
+    }
+    const horasObjQ2 = roundScaledToQ2(horasObjRoiBig, SCALE).bigQ2;
+    const residuoQ2 = horasObjQ2 - somaObjQ2;
+    if (residuoQ2 !== 0n && roiRes.ranking.length > 0) {
+      const lider = roiRes.ranking[0].area.toLowerCase();
+      objHorasQ2[lider] += residuoQ2;
+    }
+    for (const code of ["lc", "ch", "cn", "mt"]) {
+      objHorasNum[code] = Number(objHorasQ2[code]) / 100;
+    }
+  }
 
   const dias = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
   const rotulos = [
@@ -738,10 +759,7 @@ export function estimarTriECronograma(entrada, triFaixas, curvasDetail = null) {
   const blocos = rotulos.map(([k, label], idx) => {
     let horasSemana;
     if (usarRoi) {
-      horasSemana =
-        k === "redacao"
-          ? horasRedRoi.num
-          : divBigToQ2(horasObjRoiBig * roiPorAreaBigQ2[k], somaRoiBigQ2 * SCALE_MULT).num;
+      horasSemana = k === "redacao" ? horasRedRoi.num : objHorasNum[k];
     } else {
       horasSemana = divScaledToQ2(horasConteudoBig * pesosBig[k], somaPesosBig * SCALE_MULT);
     }

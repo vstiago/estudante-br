@@ -11,7 +11,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from estudante_br.core.citations import AVISO_LEGAL_ESTUDO, LegalCitation
 from estudante_br.core.params import TriEnemFaixasData, load_tri_enem_faixas
@@ -109,6 +109,13 @@ class PesosCursoSisu(StrictZeroPIIModel):
     @classmethod
     def _reject_invalid_peso_types(cls, val: Any) -> Decimal:
         return _validate_peso_decimal(val, "Peso")
+
+    @model_validator(mode="after")
+    def _check_soma_positiva(self) -> PesosCursoSisu:
+        total = self.LC + self.CH + self.CN + self.MT + self.RED
+        if total <= Decimal("0"):
+            raise ValueError("A soma dos pesos do curso SISU deve ser maior que zero.")
+        return self
 
 
 class RoiMarginalArea(BaseModel):
@@ -263,7 +270,7 @@ def _gerar_ics(
     dias_dt = ["20270301", "20270302", "20270303", "20270304", "20270305", "20270306"]
     dias_end = ["20270302", "20270303", "20270304", "20270305", "20270306", "20270307"]
     desc = (
-        "DESCRIPTION:Bloco offline estudante-br (ROI marginal +5 acertos x pesos + SM-2)."
+        "DESCRIPTION:Bloco offline estudante-br (ROI marginal +5 x pesos + SM-2)."
         if modo_priorizacao == "roi_marginal"
         else "DESCRIPTION:Bloco gerado offline pelo estudante-br (pesos do curso + SM-2)."
     )
@@ -516,12 +523,12 @@ def calcular_roi_marginal_sisu(
         fonte_dados = "fallback_agregado"
         alertas.append(
             "Curvas empíricas indisponíveis para os extremos informados; "
-            "ROI marginal calculado com fallback dos marcos agregados (tri_enem_faixas.toml)."
+            "ROI marginal calculado com fallback da tabela histórica agregada."
         )
     else:
         fonte_dados = "misto"
         alertas.append(
-            "Parte das áreas usou fallback dos marcos agregados (tri_enem_faixas.toml) "
+            "Parte das áreas usou fallback da tabela histórica agregada "
             "por ausência de células não suprimidas em comum."
         )
 
@@ -770,15 +777,19 @@ def estimar_tri_e_cronograma(
     usar_roi = inp.modo_priorizacao == "roi_marginal" and soma_roi > Decimal("0")
     horas_red_roi = _q2((horas_conteudo * pesos["redacao"]) / soma_pesos)
     horas_obj_roi = horas_conteudo - horas_red_roi
+    obj_horas: dict[str, Decimal] = {}
+    if usar_roi:
+        for code in ("lc", "ch", "cn", "mt"):
+            obj_horas[code] = _q2((horas_obj_roi * roi_por_area[code]) / soma_roi)
+        residuo = horas_obj_roi - sum(obj_horas.values(), Decimal("0"))
+        if residuo != Decimal("0") and roi_res.ranking:
+            lider = roi_res.ranking[0].area.lower()
+            obj_horas[lider] = obj_horas[lider] + residuo
 
     blocos: list[BlocoCronograma] = []
     for idx, (k, label) in enumerate(rotulos):
         if usar_roi:
-            h = (
-                horas_red_roi
-                if k == "redacao"
-                else _q2((horas_obj_roi * roi_por_area[k]) / soma_roi)
-            )
+            h = horas_red_roi if k == "redacao" else obj_horas[k]
         else:
             h = _q2((horas_conteudo * pesos[k]) / soma_pesos)
         blocos.append(BlocoCronograma(disciplina=label, horas_semana=h, dia_sugerido=dias[idx]))

@@ -1192,11 +1192,13 @@ export async function runTriCronograma(app) {
     app.activeTab !== "tri-cronograma";
 
   try {
-    const [triMod, curvasDetail, pctBundle] = await Promise.all([
-      loadEngine("tri-cronograma"),
-      loadEngine("tri-cronograma")
-        .then((m) => m.loadEnemTriCurvas(`${app.basePath}data/enem-tri-curvas.json.gz`))
-        .catch(() => null),
+    const [triBundle, pctBundle] = await Promise.all([
+      loadEngine("tri-cronograma").then(async (mod) => ({
+        mod,
+        curvasDetail: await mod
+          .loadEnemTriCurvas(`${app.basePath}data/enem-tri-curvas.json.gz`)
+          .catch(() => null),
+      })),
       loadEngine("enem-percentis")
         .then(async (mod) => ({
           mod,
@@ -1206,7 +1208,8 @@ export async function runTriCronograma(app) {
     ]);
     if (isStale()) return;
 
-    const { estimarTriECronograma } = triMod;
+    const { estimarTriECronograma } = triBundle.mod;
+    const curvasDetail = triBundle.curvasDetail;
     const percentisMod = pctBundle?.mod ?? null;
     const percentisData = pctBundle?.data ?? null;
 
@@ -1395,21 +1398,27 @@ export async function runTriCronograma(app) {
       const roiRows = roi.ranking
         .map((item) => {
           const alvoTxt =
-            item.delta_acertos < roi.passo
-              ? `${item.acertos_atuais} → ${item.acertos_alvo} (+${item.delta_acertos})`
-              : `${item.acertos_atuais} → ${item.acertos_alvo}`;
+            item.delta_acertos === 0
+              ? `${item.acertos_atuais}/45 (teto)`
+              : item.delta_acertos < roi.passo
+                ? `${item.acertos_atuais} → ${item.acertos_alvo} (+${item.delta_acertos})`
+                : `${item.acertos_atuais} → ${item.acertos_alvo}`;
           const porAcertoHtml =
             item.delta_acertos > 0
               ? `<div class="field-hint">${fmtSigned2(item.ganho_ponderado_por_acerto)} pts/acerto</div>`
               : `<div class="field-hint">teto 45/45</div>`;
+          const pesoTxt =
+            Math.abs(item.peso_area * 10 - Math.round(item.peso_area * 10)) < 1e-9
+              ? item.peso_area.toFixed(1)
+              : item.peso_area.toFixed(2);
           const refBase =
             item.fonte === "curvas_reais" && item.ano_usado !== null
-              ? `${item.ano_usado}${item.suppressed_fallback ? " (fallback)" : ""}`
+              ? `${item.ano_usado}${item.suppressed_fallback ? " (ano alternativo)" : ""}`
               : "Marcos agregados";
           const tetoBadge = item.alerta_teto
             ? ` <span class="badge badge-amber">Alerta teto</span>`
             : "";
-          return `<tr><td>${item.posicao}º</td><th scope="row">${esc(item.area_nome)}</th><td>${esc(alvoTxt)}</td><td>${fmtSigned2(item.ganho_p50_bruto)} pts</td><td>${item.peso_area.toFixed(1)}</td><td><strong>${fmtSigned2(item.ganho_ponderado)} pts</strong>${porAcertoHtml}</td><td>${esc(refBase)}${tetoBadge}</td></tr>`;
+          return `<tr><td>${item.posicao}º</td><th scope="row">${esc(item.area_nome)}</th><td>${esc(alvoTxt)}</td><td>${fmtSigned2(item.ganho_p50_bruto)} pts</td><td>${pesoTxt}</td><td><strong>${fmtSigned2(item.ganho_ponderado)} pts</strong>${porAcertoHtml}</td><td>${esc(refBase)}${tetoBadge}</td></tr>`;
         })
         .join("");
 
@@ -1434,7 +1443,7 @@ export async function runTriCronograma(app) {
       res.modo_priorizacao === "roi_marginal" &&
       Boolean(roi && roi.ranking.some((item) => item.ganho_ponderado > 0));
     const cronHeading = cronUsesRoi
-      ? "Cronograma semanal (ROI marginal +5 acertos × pesos)"
+      ? `Cronograma semanal (ROI marginal +${roi ? roi.passo : 5} acertos × pesos)`
       : "Cronograma semanal ponderado (pesos do edital)";
 
     const cronRows = res.cronograma_semanal
