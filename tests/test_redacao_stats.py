@@ -76,6 +76,17 @@ def test_redacao_toml_integridade_manifesto_zero_pii_e_k_anonymity(tmp_path: Pat
     with pytest.raises(ValueError, match="limite"):
         load_redacao_2025_estatisticas(oversized)
 
+    # TOML malformado e UTF-8 inválido devem falhar explicitamente
+    bad_toml = tmp_path / "bad.toml"
+    bad_toml.write_text("[meta\nmin_group_n = 10", encoding="utf-8")
+    with pytest.raises(tomllib.TOMLDecodeError):
+        load_redacao_2025_estatisticas(bad_toml)
+
+    bad_utf8 = tmp_path / "bad_utf8.toml"
+    bad_utf8.write_bytes(b"\xff\xfe\x00\x01")
+    with pytest.raises(UnicodeDecodeError):
+        load_redacao_2025_estatisticas(bad_utf8)
+
     # Violações de schema, k-anonymity e Zero-PII devem falhar
     bad_k = json.loads(json.dumps(parsed))
     bad_k["status"]["2"]["n"] = 9
@@ -101,6 +112,50 @@ def test_redacao_toml_integridade_manifesto_zero_pii_e_k_anonymity(tmp_path: Pat
     del bad_missing_comp["competencias"]["C5"]
     with pytest.raises(ValidationError, match="competencias"):
         RedacaoEstatisticas2025.model_validate(bad_missing_comp)
+
+    bad_dup_faixa = json.loads(json.dumps(parsed))
+    bad_dup_faixa["gargalos_por_faixa"].append(bad_dup_faixa["gargalos_por_faixa"][0])
+    with pytest.raises(ValidationError, match="duplicada"):
+        RedacaoEstatisticas2025.model_validate(bad_dup_faixa)
+
+    # Rejeição estrita de bool/float em campos inteiros escalares e bool/NaN/Inf em floats
+    for section, field, bad_val in (
+        ("meta", "min_group_n", True),
+        ("meta", "ano_referencia", 2025.0),
+        ("meta", "total_registros", False),
+        ("meta", "redacoes_validas_n", 100.5),
+        ("avaliadores", "avaliadas_n", True),
+        ("avaliadores", "av3_n", 10.0),
+        ("avaliadores", "av3_pct", True),
+        ("avaliadores", "media_av1", float("nan")),
+        ("avaliadores", "media_av2", float("inf")),
+        ("avaliadores", "media_av3", float("-inf")),
+        ("meta", "media_geral", False),
+    ):
+        bad_scalar = json.loads(json.dumps(parsed))
+        bad_scalar[section][field] = bad_val
+        with pytest.raises(ValidationError):
+            RedacaoEstatisticas2025.model_validate(bad_scalar)
+
+    bad_st = json.loads(json.dumps(parsed))
+    bad_st["status"]["1"]["n"] = True
+    with pytest.raises(ValidationError):
+        RedacaoEstatisticas2025.model_validate(bad_st)
+
+    bad_st_pct = json.loads(json.dumps(parsed))
+    bad_st_pct["status"]["1"]["pct"] = float("nan")
+    with pytest.raises(ValidationError):
+        RedacaoEstatisticas2025.model_validate(bad_st_pct)
+
+    bad_g_n = json.loads(json.dumps(parsed))
+    bad_g_n["gargalos_por_faixa"][0]["n"] = 1000.0
+    with pytest.raises(ValidationError):
+        RedacaoEstatisticas2025.model_validate(bad_g_n)
+
+    # int finito em campo float continua aceito (comum em literais TOML)
+    int_as_float = json.loads(json.dumps(parsed))
+    int_as_float["meta"]["media_geral"] = 600
+    assert RedacaoEstatisticas2025.model_validate(int_as_float).meta.media_geral == 600.0
 
 
 def test_redacao_2025_metricas_empiricas_reais() -> None:
@@ -175,12 +230,41 @@ def test_comparar_gargalos_redacao_perfis_e_desempate() -> None:
     assert r920.gargalo_principal.codigo == "C3"
     assert r920.gargalo_principal.gap_vs_referencia == pytest.approx(-2.91)
 
+    # 0 (<500) -> próxima faixa 500-600
+    r0 = comparar_gargalos_redacao([0, 0, 0, 0, 0])
+    assert r0.nota_total == 0
+    assert r0.faixa_atual == "<500"
+    assert r0.proxima_faixa == "500-600"
+    assert r0.teto_atingido is False
+    assert r0.gargalo_principal is not None
+    assert r0.gargalo_principal.codigo == "C2"  # maior média em 500-600 (122.52 -> gap -122.52)
+
+    # 960 (800+) -> teto ainda não atingido; compara contra média da faixa 800+
+    r960 = comparar_gargalos_redacao([160, 200, 200, 200, 200])
+    assert r960.nota_total == 960
+    assert r960.faixa_atual == "800+"
+    assert r960.proxima_faixa == "800+"
+    assert r960.teto_atingido is False
+    assert r960.gargalo_principal is not None
+    assert r960.gargalo_principal.codigo == "C1"
+
     # 1000 -> teto atingido
     r1000 = comparar_gargalos_redacao([200, 200, 200, 200, 200])
     assert r1000.nota_total == 1000
     assert r1000.teto_atingido is True
     assert r1000.gargalo_principal is None
     assert all(c.gap_vs_referencia > 0 for c in r1000.competencias)
+
+    # Faixa ausente em gargalos_por_faixa deve falhar explicitamente
+    missing_faixa_payload = load_redacao_2025_estatisticas().model_dump()
+    missing_faixa_payload["gargalos_por_faixa"] = [
+        row for row in missing_faixa_payload["gargalos_por_faixa"] if row["faixa"] != "600-700"
+    ]
+    missing_faixa_stats = RedacaoEstatisticas2025.model_validate(missing_faixa_payload)
+    with pytest.raises(ValueError, match="ausente"):
+        comparar_gargalos_redacao([120, 120, 120, 120, 80], stats=missing_faixa_stats)
+    with pytest.raises(ValueError, match="ausente"):
+        comparar_gargalos_redacao([120, 120, 120, 120, 120], stats=missing_faixa_stats)
 
     # Desempate determinístico: menor nota e depois ordem C1..C5
     base_payload = load_redacao_2025_estatisticas().model_dump()
@@ -263,6 +347,14 @@ def test_obter_estatisticas_nota_zero() -> None:
     por_cod_all = {c.codigo: c for c in com_todos}
     assert por_cod_all["1"].pct_sobre_avaliadas is not None
     assert por_cod_all["ausente"].pct_sobre_avaliadas is None
+
+    # Quando avaliadas_n == 0, pct_sobre_avaliadas deve ser None sem divisão por zero
+    zero_av_payload = load_redacao_2025_estatisticas().model_dump()
+    zero_av_payload["avaliadores"]["avaliadas_n"] = 0
+    zero_av_stats = RedacaoEstatisticas2025.model_validate(zero_av_payload)
+    causas_zero_av = obter_estatisticas_nota_zero(stats=zero_av_stats)
+    assert len(causas_zero_av) == 7
+    assert all(c.pct_sobre_avaliadas is None for c in causas_zero_av)
 
 
 def test_redacao_stats_sem_dependencias_pesadas() -> None:
