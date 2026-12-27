@@ -143,7 +143,10 @@ estudante-br
     │   └── 19.5.2 `col_delta_p50_iqr_v1`, *Delta vs. Pares* & UI `/escolas/` ...... [#98 ✅]
     └── 19.6 CLI/MCP/WebMCP, QA, Acessibilidade & Release `v0.13.0` ................. [#99 ✅]
         ├── 19.6.1 4 tools ENEM na CLI/MCP/WebMCP (total: 40 tools `read_only`) ... [#100 ✅]
-        └── 19.6.2 QA completo, A11y WAI-ARIA, `docs/WBS.md` & prep. `v0.13.0` .... [#101 ✅]
+        ├── 19.6.2 QA completo, A11y WAI-ARIA, `docs/WBS.md` & prep. `v0.13.0` .... [#101 ✅]
+        ├── 19.6.3 Testes Node `stdin` UTF-8 & auditoria Zero-Copyright canônica .. [#116 ✅]
+        ├── 19.6.4 Hardening menor (validação ETL, `escolas` & CLI redação) ....... [#117 ✅]
+        └── 19.6.5 `// @ts-check` em `redacao`/`escolas`/`webmcp.js` & `WBS.md` ... [#118 ✅]
 ```
 
 ---
@@ -228,10 +231,13 @@ estudante-br
 | **19.6** | [#99](https://github.com/vstiago/estudante-br/issues/99) | ✅ | *(Épico)* CLI/MCP/WebMCP, QA, Acessibilidade & Release `v0.13.0` | `v0.13.0` ([M15](https://github.com/vstiago/estudante-br/milestone/15)) | Alta | [#85](https://github.com/vstiago/estudante-br/issues/85), [#89](https://github.com/vstiago/estudante-br/issues/89), [#93](https://github.com/vstiago/estudante-br/issues/93), [#96](https://github.com/vstiago/estudante-br/issues/96) |
 | **19.6.1** | [#100](https://github.com/vstiago/estudante-br/issues/100) | ✅ | CLI (`tri-3pl`, `habilidades-enem`, `percentil-enem`, `redacao-stats`), MCP & WebMCP (40 tools) | `v0.13.0` ([M15](https://github.com/vstiago/estudante-br/milestone/15)) | Alta | [#99](https://github.com/vstiago/estudante-br/issues/99) |
 | **19.6.2** | [#101](https://github.com/vstiago/estudante-br/issues/101) | ✅ | QA completo, acessibilidade WAI-ARIA, `docs/WBS.md` & preparação da release `v0.13.0` | `v0.13.0` ([M15](https://github.com/vstiago/estudante-br/milestone/15)) | Alta | [#100](https://github.com/vstiago/estudante-br/issues/100) |
+| **19.6.3** | [#116](https://github.com/vstiago/estudante-br/issues/116) | ✅ | Testes Node via `stdin` UTF-8 & auditoria Zero-Copyright recursiva com `FORBIDDEN_COPYRIGHT_KEYS` canônica | `v0.13.0` ([M15](https://github.com/vstiago/estudante-br/milestone/15)) | Média | [#101](https://github.com/vstiago/estudante-br/issues/101) |
+| **19.6.4** | [#117](https://github.com/vstiago/estudante-br/issues/117) | ✅ | Hardening menor: validação de anos em `ufs[*].enem_escolas_por_ano`, anotação `object` em `classificar_faixa_ideb_em` e top 2 competências divergentes em `redacao-stats` | `v0.13.0` ([M15](https://github.com/vstiago/estudante-br/milestone/15)) | Baixa | [#116](https://github.com/vstiago/estudante-br/issues/116) |
+| **19.6.5** | [#118](https://github.com/vstiago/estudante-br/issues/118) | ✅ | Habilitar `// @ts-check` com JSDoc limpo em `redacao.js`, `escolas.js` e `webmcp.js`, polimentos de `#95` & atualizar `docs/WBS.md` | `v0.13.0` ([M15](https://github.com/vstiago/estudante-br/milestone/15)) | Baixa | [#117](https://github.com/vstiago/estudante-br/issues/117) |
 
 > **Nota Empírica Transparente — WBS 19 (`v0.13.0`):**
 > - **Orçamento offline ENEM (Service Worker):** `240.473 / 409.600 B` (**`58,7%`** do teto de `400 KiB`) somando os 5 artefatos `.json.gz`: `enem-tri-curvas.json.gz` (`16.679 B`), `enem-percentis.json.gz` (`84.571 B`), `enem-itens-2023-2025.json.gz` (`111.603 B`), `enem-cadernos-2023-2025.json.gz` (`21.870 B`) e `enem-habilidades.json.gz` (`5.750 B`).
-> - **Achado empírico real de `col_delta_p50_iqr_v1` (shards por UF):** o acréscimo real dos agregados ENEM nos 27 *shards* estaduais foi **`944.364 B` (`922,23 KiB`), média `34,16 KiB/UF`, com SP totalizando `996.458 B` (`973,10 KiB < 1 MiB`)**. A estimativa teórica inicial de `~71,4 KiB` ficou abaixo da entropia de Shannon para `46.593` registros escola-ano × 5 áreas × 3 quantis. Os *shards* base continuam publicados separadamente no GitHub Releases (`data-escolas-2025`), fora do wheel PyPI e do pré-cache do Service Worker.
+> - **Achado empírico real de `col_delta_p50_iqr_v1` (shards por UF):** o acréscimo real dos agregados ENEM nos 27 *shards* estaduais foi **`944.364 B` (`922,23 KiB`), média `34,16 KiB/UF`, com SP totalizando `996.458 B` (`973,10 KiB < 1 MiB`)**. A estimativa teórica inicial de `~71,4 KiB` ficou abaixo da entropia de Shannon para `46.593` registros escola-ano × 5 áreas × 3 quantis. Os *shards* base continuam publicados separadamente no GitHub Releases (`data-escolas-2025`), fora do wheel PyPI e do pré-cache do Service Worker. Acompanhamento futuro: [#119](https://github.com/vstiago/estudante-br/issues/119) (`[Roadmap v0.14+] Estratégia < 1 MiB para shards ENEM por escola no ciclo 2026+`).
 > - **Desacoplamento LGPD 2024–2025 & `red_inclui_zeros`:** `PARTICIPANTES_*.csv` e `RESULTADOS_*.csv` são processados **sem join**, preservando a desidentificação original do INEP; nos agregados escolares, a flag `red_inclui_zeros` sinaliza explicitamente quando médias/quantis de Redação incluem notas zero.
 > - **Acurácia TRI 3PL EAP (não oficial INEP):** `MAE = 0.0083 pt` e `R² = 0.99999999` frente às notas publicadas pelo INEP, com `real_mismatches = 0` no alinhamento de gabaritos 2023–2025.
 

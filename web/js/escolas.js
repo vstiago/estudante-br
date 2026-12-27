@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Consulta determinística offline às Escolas de Educação Básica por UF (Censo + IDEB + ENEM).
  * Baixa o shard estadual sob demanda, verifica SHA-256 antes de descomprimir e nunca armazena PII.
@@ -8,6 +9,19 @@ import { AVISO_LEGAL_CATALOGOS, foldText } from "./money.js";
 import { decompressCatalogBytes } from "./sisu-simulador.js";
 import { divHalfUpBigInt } from "../vendor/ecobr/decimal-math.js";
 
+/**
+ * @typedef {"CN" | "CH" | "LC" | "MT" | "RED"} EnemAreaKey
+ * @typedef {readonly [number, number, number]} EnemIqrTuple
+ * @typedef {{ n: number, CN: EnemIqrTuple | null, CH: EnemIqrTuple | null, LC: EnemIqrTuple | null, MT: EnemIqrTuple | null, RED: EnemIqrTuple | null }} DecodedEnemSchoolRec
+ * @typedef {{ p25: number, p50: number, p75: number }} EnemIqrObj
+ * @typedef {{ n: number, cn: EnemIqrObj, ch: EnemIqrObj, lc: EnemIqrObj, mt: EnemIqrObj, red: EnemIqrObj | null, media_4obj: number }} EnemAnoObj
+ * @typedef {{ n_2024: number, n_2025: number, media_4obj_2024: number, media_4obj_2025: number, delta_media_4obj: number, delta_cn: number, delta_ch: number, delta_lc: number, delta_mt: number, delta_red: number | null }} EnemTendenciaObj
+ * @typedef {{ status: "pares_insuficientes", peer_count: number, mediana_media_4obj: null, mediana_por_area: Record<string, number | null> } | { status: "ok", peer_count: number, mediana_media_4obj: number, mediana_por_area: Record<string, number | null> }} PeerBenchmark
+ * @typedef {{ filename: string, sha256: string, [key: string]: any }} EscolasManifestEntry
+ * @typedef {{ urls?: string[], baseUrl?: string, allowExternalFallback?: boolean, repo?: string, releaseTag?: string }} LoadEscolasOptions
+ */
+
+/** @type {Readonly<Record<number, string>>} */
 export const REDE_BY_CODE = {
   1: "federal",
   2: "estadual",
@@ -15,6 +29,7 @@ export const REDE_BY_CODE = {
   4: "privada",
 };
 
+/** @type {Readonly<Record<string, number>>} */
 const CODE_BY_REDE = {
   federal: 1,
   estadual: 2,
@@ -22,16 +37,19 @@ const CODE_BY_REDE = {
   privada: 4,
 };
 
+/** @type {Readonly<Record<number, string>>} */
 const LOC_BY_CODE = {
   1: "urbana",
   2: "rural",
 };
 
+/** @type {Readonly<Record<string, number>>} */
 const CODE_BY_LOC = {
   urbana: 1,
   rural: 2,
 };
 
+/** @type {ReadonlyArray<readonly [string, number, string]>} */
 export const ETAPA_BIT_LABELS = [
   ["creche", 1, "Creche"],
   ["pre_escola", 2, "Pré-escola"],
@@ -45,8 +63,10 @@ export const ETAPA_BIT_LABELS = [
   ["integral", 512, "Tempo Integral"],
 ];
 
+/** @type {Record<string, number>} */
 const ETAPA_MASK_BY_KEY = Object.fromEntries(ETAPA_BIT_LABELS.map(([key, bit]) => [key, bit]));
 
+/** @type {ReadonlyArray<readonly [number, string]>} */
 export const RECURSO_BIT_LABELS = [
   [1, "Sala de Atendimento Educacional Especializado (AEE)"],
   [2, "Acessibilidade física"],
@@ -70,6 +90,7 @@ export const BIT_PSICOLOGO = 64;
 export const BIT_ASSIST_SOCIAL = 128;
 
 export const ENEM_ESCOLAS_FORMAT = "col_delta_p50_iqr_v1";
+/** @type {EnemAreaKey[]} */
 export const ENEM_ESCOLAS_AREAS = ["CN", "CH", "LC", "MT", "RED"];
 export const ENEM_ESCOLAS_ALLOWED_YEARS = ["2024", "2025"];
 export const MIN_ENEM_ESCOLA_N = 10;
@@ -79,6 +100,7 @@ const ALLOWED_ENEM_KEYS = new Set(["format", "min_n", "areas", "red_inclui_zeros
 const ALLOWED_ENEM_BLOCK_KEYS = new Set(["e", "n", "c"]);
 const ALLOWED_ENEM_YEARS_SET = new Set(ENEM_ESCOLAS_ALLOWED_YEARS);
 
+/** @type {Readonly<Record<string, string>>} */
 export const FAIXA_IDEB_EM_LABELS = {
   ate_3_9: "IDEB EM < 4,0",
   "4_0_a_4_9": "IDEB EM 4,0\u20134,9",
@@ -87,6 +109,7 @@ export const FAIXA_IDEB_EM_LABELS = {
   sem_ideb_em: "Sem IDEB EM 2025",
 };
 
+/** @type {Readonly<Record<string, string>>} */
 const REDE_PLURAL_LABELS = {
   federal: "federais",
   estadual: "estaduais",
@@ -94,6 +117,7 @@ const REDE_PLURAL_LABELS = {
   privada: "privadas",
 };
 
+/** @type {Readonly<Record<string, string>>} */
 const UF_PREP = {
   AC: "do AC",
   AL: "de AL",
@@ -134,16 +158,29 @@ export const AVISO_LGPD_ENEM_ESCOLAS =
   "(desacoplamento LGPD/INEP).";
 
 const ESCOLAS_SHARD_CACHE_NAME = "estudante-br-escolas-shards-v1";
+/** @type {Map<string, Record<string, any>>} */
 const _ufMemoryCache = new Map();
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is number}
+ */
 function isStrictInt(value) {
   return Number.isSafeInteger(value);
 }
 
+/**
+ * @param {readonly number[]} values
+ * @returns {number}
+ */
 function medianIntHalfUp(values) {
   if (!Array.isArray(values) || values.length === 0) {
     throw new Error("Não é possível calcular mediana de lista vazia.");
@@ -157,12 +194,21 @@ function medianIntHalfUp(values) {
   return Number(divHalfUpBigInt(BigInt(ordered[mid - 1] + ordered[mid]), 2n));
 }
 
+/**
+ * @param {number} value
+ * @returns {string}
+ */
 function formatSignedDelta(value) {
   if (value > 0) return `+${value} pts`;
   if (value < 0) return `\u2212${Math.abs(value)} pts`;
   return "= 0 pts";
 }
 
+/**
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
 function compareAscii(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -266,6 +312,7 @@ export function decodeEnemEscolasPayload(enemObj) {
   }
 
   const expectedCols = ENEM_ESCOLAS_AREAS.length * 3;
+  /** @type {Record<string, Map<number, DecodedEnemSchoolRec>>} */
   const decodedAnos = {};
 
   for (const yearKey of [...yearKeys].sort()) {
@@ -320,6 +367,7 @@ export function decodeEnemEscolasPayload(enemObj) {
       }
     }
 
+    /** @type {Map<number, DecodedEnemSchoolRec>} */
     const yearRecords = new Map();
     let coAcc = 0;
     for (let idx = 0; idx < rowCount; idx += 1) {
@@ -341,6 +389,7 @@ export function decodeEnemEscolasPayload(enemObj) {
         );
       }
 
+      /** @type {DecodedEnemSchoolRec} */
       const rec = { n: nVal, CN: null, CH: null, LC: null, MT: null, RED: null };
       for (let areaIdx = 0; areaIdx < ENEM_ESCOLAS_AREAS.length; areaIdx += 1) {
         const areaName = ENEM_ESCOLAS_AREAS[areaIdx];
@@ -384,7 +433,7 @@ export function decodeEnemEscolasPayload(enemObj) {
             `Faixa IQR inválida em ${yearKey}[${idx}].${areaName}: p25=${p25}, p50=${p50}, p75=${p75}.`,
           );
         }
-        rec[areaName] = [p25, p50, p75];
+        rec[areaName] = /** @type {EnemIqrTuple} */ ([p25, p50, p75]);
       }
 
       yearRecords.set(coAcc, rec);
@@ -402,6 +451,12 @@ export function decodeEnemEscolasPayload(enemObj) {
   };
 }
 
+/**
+ * @param {string} uf
+ * @param {string} rede
+ * @param {string} faixaIdebEm
+ * @returns {string}
+ */
 function formatPeerGroupLabel(uf, rede, faixaIdebEm) {
   let redePlural = REDE_PLURAL_LABELS[rede] || "privadas";
   if (uf === "DF" && rede === "estadual") {
@@ -414,12 +469,19 @@ function formatPeerGroupLabel(uf, rede, faixaIdebEm) {
   return `escolas ${redePlural} ${prepUf} na faixa ${FAIXA_IDEB_EM_LABELS[faixaIdebEm]}`;
 }
 
+/**
+ * @param {DecodedEnemSchoolRec} rawRec
+ * @returns {EnemAnoObj}
+ */
 function buildEnemAnoObj(rawRec) {
   const cnT = rawRec.CN;
   const chT = rawRec.CH;
   const lcT = rawRec.LC;
   const mtT = rawRec.MT;
   const redT = rawRec.RED;
+  if (cnT === null || chT === null || lcT === null || mtT === null) {
+    throw new Error("Áreas objetivas obrigatórias ausentes no registro ENEM da escola.");
+  }
   return {
     n: rawRec.n,
     cn: { p25: cnT[0], p50: cnT[1], p75: cnT[2] },
@@ -431,6 +493,10 @@ function buildEnemAnoObj(rawRec) {
   };
 }
 
+/**
+ * @param {Record<string, EnemAnoObj>} enemAnosMap
+ * @returns {EnemTendenciaObj | null}
+ */
 function computeTendencia(enemAnosMap) {
   const y24 = enemAnosMap["2024"];
   const y25 = enemAnosMap["2025"];
@@ -454,14 +520,20 @@ function computeTendencia(enemAnosMap) {
  * Agrupa todas as escolas da UF com ENEM em (ano, uf, rede, faixa_ideb_em).
  * A mediana do grupo inclui a própria escola; grupos com menos de MIN_PEER_GROUP_ESCOLAS
  * escolas ficam marcados como "pares_insuficientes".
+ * @param {readonly any[]} rows
+ * @param {string} shardUf
+ * @param {Record<string, Map<number, DecodedEnemSchoolRec>>} decodedAnos
+ * @returns {Map<string, PeerBenchmark>}
  */
 function buildPeerBenchmarks(rows, shardUf, decodedAnos) {
+  /** @type {Map<string, { media_4obj: number[], CN: number[], CH: number[], LC: number[], MT: number[], RED: number[] }>} */
   const groups = new Map();
   const yearKeys = Object.keys(decodedAnos);
 
   for (const row of rows) {
     if (!Array.isArray(row) || row.length < 10) continue;
     const coEnt = Number(row[0]);
+    /** @type {Array<[string, DecodedEnemSchoolRec]>} */
     const presentRecs = [];
     for (const yearKey of yearKeys) {
       const rawRec = decodedAnos[yearKey].get(coEnt);
@@ -476,6 +548,9 @@ function buildPeerBenchmarks(rows, shardUf, decodedAnos) {
     const faixa = classificarFaixaIdebEm(idebEm2025);
 
     for (const [yearKey, rawRec] of presentRecs) {
+      if (rawRec.CN === null || rawRec.CH === null || rawRec.LC === null || rawRec.MT === null) {
+        throw new Error("Áreas objetivas obrigatórias ausentes no registro ENEM da escola.");
+      }
       const gKey = `${yearKey}|${shardUf}|${rede}|${faixa}`;
       let bucket = groups.get(gKey);
       if (!bucket) {
@@ -497,6 +572,7 @@ function buildPeerBenchmarks(rows, shardUf, decodedAnos) {
     }
   }
 
+  /** @type {Map<string, PeerBenchmark>} */
   const benchmarks = new Map();
   for (const [gKey, bucket] of groups.entries()) {
     const peerCount = bucket.media_4obj.length;
@@ -526,6 +602,14 @@ function buildPeerBenchmarks(rows, shardUf, decodedAnos) {
   return benchmarks;
 }
 
+/**
+ * @param {string} yearKey
+ * @param {string} uf
+ * @param {string} rede
+ * @param {string} faixaIdebEm
+ * @param {EnemAnoObj} enemAno
+ * @param {PeerBenchmark | null} benchmark
+ */
 function buildDeltaParesObj(yearKey, uf, rede, faixaIdebEm, enemAno, benchmark) {
   const groupLabel = formatPeerGroupLabel(uf, rede, faixaIdebEm);
   const faixaLabel = FAIXA_IDEB_EM_LABELS[faixaIdebEm];
@@ -558,6 +642,7 @@ function buildDeltaParesObj(yearKey, uf, rede, faixaIdebEm, enemAno, benchmark) 
   const peerCount = benchmark.peer_count;
   const delta4 = enemAno.media_4obj - med4;
   const medAreas = { ...benchmark.mediana_por_area };
+  /** @type {Record<EnemAreaKey, number | null>} */
   const schoolP50 = {
     CN: enemAno.cn.p50,
     CH: enemAno.ch.p50,
@@ -565,6 +650,7 @@ function buildDeltaParesObj(yearKey, uf, rede, faixaIdebEm, enemAno, benchmark) 
     MT: enemAno.mt.p50,
     RED: enemAno.red !== null ? enemAno.red.p50 : null,
   };
+  /** @type {Record<string, number | null>} */
   const deltaAreas = {};
   for (const area of ENEM_ESCOLAS_AREAS) {
     const sVal = schoolP50[area];
@@ -604,7 +690,12 @@ function buildDeltaParesObj(yearKey, uf, rede, faixaIdebEm, enemAno, benchmark) 
   };
 }
 
+/**
+ * @param {number} mask
+ * @returns {string[]}
+ */
 function decodeEtapas(mask) {
+  /** @type {string[]} */
   const out = [];
   for (const [, bit, label] of ETAPA_BIT_LABELS) {
     if ((mask & bit) !== 0) out.push(label);
@@ -612,7 +703,12 @@ function decodeEtapas(mask) {
   return out;
 }
 
+/**
+ * @param {number} mask
+ * @returns {string[]}
+ */
 function decodeRecursos(mask) {
+  /** @type {string[]} */
   const out = [];
   for (const [bit, label] of RECURSO_BIT_LABELS) {
     if ((mask & bit) !== 0) out.push(label);
@@ -620,8 +716,13 @@ function decodeRecursos(mask) {
   return out;
 }
 
+/**
+ * @param {unknown} ideb
+ * @returns {number | null}
+ */
 function extractIdebMax2025(ideb) {
   if (!Array.isArray(ideb) || ideb.length === 0) return null;
+  /** @type {number | null} */
   let best = null;
   for (const idx of [0, 2, 4]) {
     const val = idx < ideb.length ? ideb[idx] : null;
@@ -632,20 +733,34 @@ function extractIdebMax2025(ideb) {
   return best;
 }
 
+/**
+ * @param {Uint8Array} uint8Bytes
+ * @returns {Promise<string>}
+ */
 export async function computeSha256Hex(uint8Bytes) {
   if (!globalThis.crypto?.subtle) {
     throw new Error("Web Crypto SubtleCrypto indisponível para verificação SHA-256.");
   }
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", uint8Bytes);
+  const digest = await globalThis.crypto.subtle.digest(
+    "SHA-256",
+    /** @type {BufferSource} */ (uint8Bytes),
+  );
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
 
+/**
+ * @param {EscolasManifestEntry} entry
+ * @param {string} releaseTag
+ * @param {LoadEscolasOptions} [options]
+ * @returns {string[]}
+ */
 function _buildShardCandidateUrls(entry, releaseTag, options = {}) {
   if (Array.isArray(options.urls) && options.urls.length > 0) {
     return options.urls;
   }
+  /** @type {string[]} */
   const urls = [];
   if (options.baseUrl) {
     const base = String(options.baseUrl).replace(/\/$/, "");
@@ -664,6 +779,11 @@ function _buildShardCandidateUrls(entry, releaseTag, options = {}) {
   return urls;
 }
 
+/**
+ * @param {unknown} uf
+ * @param {Record<string, any> | null | undefined} manifest
+ * @returns {Promise<boolean>}
+ */
 export async function isEscolasUfCached(uf, manifest) {
   const ufCode = String(uf || "").trim().toUpperCase();
   const entry = manifest?.ufs?.[ufCode];
@@ -680,6 +800,11 @@ export async function isEscolasUfCached(uf, manifest) {
   }
 }
 
+/**
+ * @param {unknown} uf
+ * @param {Record<string, any>} manifest
+ * @param {LoadEscolasOptions} [options]
+ */
 export async function loadEscolasUf(uf, manifest, options = {}) {
   const ufCode = String(uf || "").trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(ufCode)) {
@@ -700,7 +825,9 @@ export async function loadEscolasUf(uf, manifest, options = {}) {
   }
 
   const releaseTag = options.releaseTag || manifest.release_tag || "data-escolas-2025";
+  /** @type {Cache | null} */
   let cacheHandle = null;
+  /** @type {string | null} */
   let cacheKeyUrl = null;
   if (typeof caches !== "undefined") {
     try {
@@ -730,6 +857,7 @@ export async function loadEscolasUf(uf, manifest, options = {}) {
   }
 
   const candidateUrls = _buildShardCandidateUrls(entry, releaseTag, options);
+  /** @type {unknown} */
   let lastError = null;
   for (const url of candidateUrls) {
     try {
@@ -753,7 +881,7 @@ export async function loadEscolasUf(uf, manifest, options = {}) {
         try {
           await cacheHandle.put(
             cacheKeyUrl,
-            new Response(rawBytes, {
+            new Response(/** @type {BodyInit} */ (rawBytes), {
               headers: { "Content-Type": "application/gzip" },
             }),
           );
@@ -774,6 +902,12 @@ export async function loadEscolasUf(uf, manifest, options = {}) {
   throw lastError || new Error(`Não foi possível baixar o shard de escolas de ${ufCode}.`);
 }
 
+/**
+ * @param {Record<string, any>} entrada
+ * @param {Record<string, any>} shardData
+ * @param {Record<string, any> | null} [ufEntry]
+ * @param {Record<string, any>} [meta]
+ */
 export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {}) {
   const ufTarget = String(entrada.uf || "").trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(ufTarget)) {
@@ -791,25 +925,31 @@ export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {
 
   const hasEnem = Object.prototype.hasOwnProperty.call(shardData, "enem");
   const decodedEnem = hasEnem ? decodeEnemEscolasPayload(shardData.enem) : null;
+  /** @type {Record<string, Map<number, DecodedEnemSchoolRec>>} */
   const decodedAnos = decodedEnem ? decodedEnem.anos : {};
   const enemAnosDisponiveis = Object.keys(decodedAnos).sort();
   const enemMinN = decodedEnem ? decodedEnem.min_n : MIN_ENEM_ESCOLA_N;
   const enemRedZeros = decodedEnem ? decodedEnem.red_inclui_zeros : false;
+  /** @type {Map<string, PeerBenchmark>} */
   const peerBenchmarks = decodedEnem ? buildPeerBenchmarks(rows, shardUf, decodedAnos) : new Map();
 
   const munFold = entrada.municipio_busca ? foldText(entrada.municipio_busca) : null;
+  /** @type {Set<number> | null} */
   const munIdxSet = munFold !== null ? new Set() : null;
-  if (munIdxSet) {
-    tMuns.forEach((m, idx) => {
-      if (foldText(m).includes(munFold)) munIdxSet.add(idx);
+  if (munIdxSet && munFold !== null) {
+    const targetMun = munFold;
+    tMuns.forEach((/** @type {unknown} */ m, /** @type {number} */ idx) => {
+      if (foldText(m).includes(targetMun)) munIdxSet.add(idx);
     });
   }
 
   const termoFold = entrada.termo_busca ? foldText(entrada.termo_busca) : null;
+  /** @type {Set<number> | null} */
   const bairroIdxSet = termoFold !== null ? new Set() : null;
-  if (bairroIdxSet) {
-    tBairros.forEach((b, idx) => {
-      if (foldText(b).includes(termoFold)) bairroIdxSet.add(idx);
+  if (bairroIdxSet && termoFold !== null) {
+    const targetTermo = termoFold;
+    tBairros.forEach((/** @type {unknown} */ b, /** @type {number} */ idx) => {
+      if (foldText(b).includes(targetTermo)) bairroIdxSet.add(idx);
     });
   }
 
@@ -834,6 +974,7 @@ export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {
   const ordenarPor = entrada.ordenar_por || "relevancia";
   const limite = Math.max(1, Math.min(100, Number(entrada.limite || 20)));
 
+  /** @type {Array<{ row: any[], coEnt: number, rawName: string, foldedName: string, bairroVal: any, qtMat: number, ideb: any, max2025: number | null }>} */
   const matched = [];
   for (const row of rows) {
     if (!Array.isArray(row) || row.length < 10) continue;
@@ -913,12 +1054,17 @@ export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {
     const faixaIdebEm = classificarFaixaIdebEm(idebEm2025);
 
     let enemStatus = "sem_dados_enem_no_shard";
+    /** @type {Record<string, EnemAnoObj>} */
     const enemAnosMap = {};
+    /** @type {EnemTendenciaObj | null} */
     let enemTendencia = null;
+    /** @type {Record<string, any> | null} */
     let enemDeltaPares = null;
+    /** @type {Record<string, Record<string, any>>} */
     const enemDeltaPorAno = {};
 
     if (decodedEnem !== null) {
+      /** @type {string[]} */
       const presentYears = [];
       for (const yearKey of enemAnosDisponiveis) {
         const rawRec = decodedAnos[yearKey].get(coEnt);
@@ -981,6 +1127,7 @@ export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {
   const totalComIdeb = matched.filter((item) => item.ideb !== null && item.ideb !== undefined).length;
   let totalComEnem = 0;
   if (decodedEnem !== null) {
+    /** @type {Set<number>} */
     const allEnemIds = new Set();
     for (const yearKey of enemAnosDisponiveis) {
       for (const coEnt of decodedAnos[yearKey].keys()) {
@@ -990,6 +1137,7 @@ export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {
     totalComEnem = matched.filter((item) => allEnemIds.has(item.coEnt)).length;
   }
 
+  /** @type {string[]} */
   const alertas = [];
   if (escolas.length === 0) {
     alertas.push(`Nenhuma escola encontrada em ${shardUf} para os filtros informados.`);
