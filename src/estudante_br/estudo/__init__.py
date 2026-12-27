@@ -1,6 +1,7 @@
 """Domínio Estudo Offline: Redação INEP Zero-AI, Agendador SM-2 e Pacotes Opt-In."""
 
 from estudante_br.estudo.enem_tools import (
+    NOTA_METODOLOGICA_TRI_3PL,
     AnoEnemCatalogo,
     EstatisticasRedacaoEnemInput,
     EstatisticasRedacaoEnemResult,
@@ -160,6 +161,7 @@ __all__ = [
     "LIMITE_HABILIDADES_MAX",
     "MODELO_D",
     "NOTA_METODOLOGICA_LINGUA",
+    "NOTA_METODOLOGICA_TRI_3PL",
     "NOTA_ZERO_COPYRIGHT_AUTOPSIA",
     "PACK_SCHEMA_VERSION",
     "REDACAO_COMPETENCIAS_ORDEM",

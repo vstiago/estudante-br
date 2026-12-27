@@ -9,6 +9,7 @@ Reutiliza exclusivamente os motores determinísticos em Python 3.12 puro:
 
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
@@ -70,6 +71,19 @@ _VALID_LINGUA_ALIASES: dict[str, Literal["0", "1"]] = {
     "espanhol": "1",
     "es": "1",
 }
+
+
+NOTA_METODOLOGICA_TRI_3PL: str = (
+    "Estimativa empírica EAP 3PL sobre parâmetros públicos de referência (não oficial INEP); "
+    "não substitui nem equivale à nota oficial emitida pelo INEP."
+)
+
+_TWO_DEC = Decimal("0.01")
+
+
+def _round_half_up_2(val: float) -> float:
+    out = float(Decimal(f"{val:.12f}").quantize(_TWO_DEC, rounding=ROUND_HALF_UP))
+    return 0.0 if out == 0.0 else out
 
 
 class Tri3plEnemInput(StrictZeroPIIModel):
@@ -199,12 +213,13 @@ class Tri3plEnemResult(StrictZeroPIIModel):
     resumo_distratores: ResumoDistratoresTri
     top5_erros: list[ErroAutopsiaItem]
     erros: list[ErroAutopsiaItem]
+    nota_metodologica: str = NOTA_METODOLOGICA_TRI_3PL
     nota_zero_copyright: str = NOTA_ZERO_COPYRIGHT_AUTOPSIA
 
 
 def _build_coerencia_resumo(autopsia: AutopsiaProvaResult) -> str:
     if autopsia.b_medio_acertos is not None and autopsia.b_medio_erros is not None:
-        diff = round(autopsia.b_medio_erros - autopsia.b_medio_acertos, 2)
+        diff = _round_half_up_2(autopsia.b_medio_erros - autopsia.b_medio_acertos)
         if diff >= 0.35:
             perfil = "Padrão altamente coerente (acertos mais fáceis que erros)."
         elif diff >= 0.0:
@@ -256,7 +271,7 @@ def estimar_tri_3pl_enem(entrada: Tri3plEnemInput) -> Tri3plEnemResult:
         tp_lingua=entrada.tp_lingua,
     )
     erros_com_dist = sum(1 for e in aut.erros if e.distrator_principal is not None)
-    custo_top5 = round(sum(e.delta_se_acertar for e in aut.top5_erros), 2)
+    custo_top5 = _round_half_up_2(sum(e.delta_se_acertar for e in aut.top5_erros))
     resumo = ResumoDistratoresTri(
         total_erros=len(aut.erros),
         total_pegadinhas=aut.total_pegadinhas,
@@ -290,6 +305,7 @@ def estimar_tri_3pl_enem(entrada: Tri3plEnemInput) -> Tri3plEnemResult:
         resumo_distratores=resumo,
         top5_erros=aut.top5_erros,
         erros=aut.erros,
+        nota_metodologica=NOTA_METODOLOGICA_TRI_3PL,
         nota_zero_copyright=aut.nota_zero_copyright,
     )
 
@@ -514,7 +530,15 @@ class EstatisticasRedacaoEnemInput(StrictZeroPIIModel):
     def _norm_comp_keys(cls, val: object) -> object:
         if val is None or not isinstance(val, dict):
             return val
-        return {str(k).strip().upper(): v for k, v in val.items()}
+        normalized: dict[str, object] = {}
+        for k, v in val.items():
+            if not isinstance(k, str):
+                raise ValueError(f"Chave de competência inválida (esperado texto): {k!r}.")
+            key = k.strip().upper()
+            if key in normalized:
+                raise ValueError(f"Chave de competência duplicada após normalização: '{key}'.")
+            normalized[key] = v
+        return normalized
 
 
 class EstatisticasRedacaoEnemResult(StrictZeroPIIModel):
@@ -610,6 +634,7 @@ def estatisticas_redacao_enem(
 
 
 __all__ = [
+    "NOTA_METODOLOGICA_TRI_3PL",
     "AnoEnemCatalogo",
     "EstatisticasRedacaoEnemInput",
     "EstatisticasRedacaoEnemResult",

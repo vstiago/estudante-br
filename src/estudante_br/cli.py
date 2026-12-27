@@ -2671,9 +2671,9 @@ def cmd_creche_transporte(
 @click.option("--cor", default=None, help="Cor do caderno (ex.: AZUL, AMARELA, BRANCA, ROSA).")
 @click.option(
     "--lingua",
-    type=click.Choice(["0", "1", "ingles", "espanhol"], case_sensitive=False),
+    type=click.Choice(["0", "1", "ingles", "inglês", "en", "espanhol", "es"], case_sensitive=False),
     default=None,
-    help="Obrigatório para LC: 0/ingles ou 1/espanhol.",
+    help="Obrigatório para LC: 0/ingles/inglês/en ou 1/espanhol/es.",
 )
 @click.option(
     "--respostas",
@@ -2690,11 +2690,11 @@ def cmd_tri_3pl(
     respostas: str,
     as_json: bool,
 ) -> None:
-    """Estima nota TRI EAP 3PL exata e distratores (Zero-Copyright) ENEM 2023-2025."""
+    """Estima nota TRI via EAP 3PL (não oficial INEP) e distratores ENEM 2023-2025."""
     lingua_norm: Literal["0", "1"] | None = None
     if lingua is not None:
         l_low = lingua.strip().lower()
-        lingua_norm = "0" if l_low in {"0", "ingles"} else "1"
+        lingua_norm = "0" if l_low in {"0", "ingles", "inglês", "en"} else "1"
     try:
         entrada = Tri3plEnemInput(
             ano=cast(AnoEnemCatalogo, int(ano)),
@@ -2716,6 +2716,7 @@ def cmd_tri_3pl(
         f"Erros={res.resumo_distratores.total_erros} | "
         f"Pegadinhas={res.resumo_distratores.total_pegadinhas} | "
         f"Custo top 5=+{res.resumo_distratores.custo_total_top5_pts} pts",
+        f"Nota metodológica: {res.nota_metodologica}",
         res.nota_zero_copyright,
     ]
     _emit_model(res, as_json, lines)
@@ -2822,6 +2823,7 @@ def cmd_percentil_enem(
         f"Referência BR {res.brasil.ano}: percentil={res.brasil.percentil} | "
         f"top={res.brasil.top_pct}%",
         f"Melhor edição Multi-ENEM: {res.comparativo_multi_enem.melhor_ano}",
+        f"Nota metodológica: {res.nota_metodologica}",
     ]
     _emit_model(res, as_json, lines)
 
@@ -2884,7 +2886,9 @@ def cmd_redacao_stats(
         f"avaliadas_n={res.denominadores.avaliadas_n} | "
         f"redacoes_validas_n={res.denominadores.redacoes_validas_n}",
         f"AV3={res.avaliadores.av3_pct}% | AV4={res.avaliadores.av4_pct}% "
-        f"(subconjunto de AV3) | |AV1-AV2|>100={res.avaliadores.div_total_gt_100_pct}%",
+        f"(subconjunto não exclusivo de AV3) | "
+        f"|AV1-AV2|>100={res.avaliadores.div_total_gt_100_pct}% | "
+        f"Divergência |AV1 - AV2| > 80 pts por competência",
     ]
     if res.comparativo_gargalos is not None:
         g = res.comparativo_gargalos.gargalo_principal

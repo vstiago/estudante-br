@@ -883,16 +883,16 @@ def create_mcp_server() -> MCPServer:
 
     @server.tool(
         name="estimar_tri_3pl_enem",
-        title="Estimar Nota TRI 3PL Exata & Distratores ENEM",
+        title="Estimar Nota TRI 3PL (Não Oficial INEP) & Distratores ENEM",
         description=(
-            "Calcula nota TRI EAP 3PL exata (D=1.0) sobre cadernos oficiais do ENEM 2023-2025, "
-            "coerência pedagógica, custo de incoerência e resumo de distratores/pegadinhas "
+            "Estima nota TRI via EAP 3PL (não oficial INEP, D=1.0) sobre cadernos oficiais do ENEM "
+            "2023-2025, coerência pedagógica, custo de incoerência e resumo de distratores "
             "(estritamente Zero-Copyright: zero enunciados ou alternativas textuais)."
         ),
         annotations=_READ_ONLY_ANNOTATIONS,
     )
     def estimar_tri_3pl_enem(entrada: Tri3plEnemInput) -> Tri3plEnemResult:
-        """Estima TRI 3PL exata e autópsia Zero-Copyright de cadernos ENEM 2023-2025."""
+        """Estima TRI EAP 3PL (não oficial INEP) e autópsia Zero-Copyright de cadernos ENEM."""
         return _estimar_tri_3pl_enem(entrada)
 
     @server.tool(
@@ -926,9 +926,9 @@ def create_mcp_server() -> MCPServer:
         name="estatisticas_redacao_enem",
         title="Estatísticas da Redação ENEM 2025 (AV1-AV4 & Nota Zero)",
         description=(
-            "Retorna subjetividade de correção AV1-AV4 (|AV1 - AV2| > 80 pts, AV4 subconjunto de "
-            "AV3), taxas reais de Nota Zero com os 3 denominadores explícitos e, quando C1-C5 são "
-            "informadas, compara gargalos empíricos frente à faixa de referência."
+            "Retorna subjetividade de correção AV1-AV4 (|AV1 - AV2| > 80 pts, AV4 subconjunto não "
+            "exclusivo de AV3), taxas reais de Nota Zero com os 3 denominadores explícitos e, "
+            "quando C1-C5 são informadas, compara gargalos empíricos frente à faixa de referência."
         ),
         annotations=_READ_ONLY_ANNOTATIONS,
     )
