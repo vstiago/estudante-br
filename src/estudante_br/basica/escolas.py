@@ -521,7 +521,11 @@ class EscolaEnemTendencia(BaseModel):
 
 
 class EscolaEnemDeltaPares(BaseModel):
-    """Comparação determinística da escola frente aos pares (UF x Rede x Faixa IDEB EM)."""
+    """Comparação determinística da escola frente aos pares (UF x Rede x Faixa IDEB EM).
+
+    O benchmark é a mediana inteira (``ROUND_HALF_UP``) do grupo de pares no mesmo ano,
+    incluindo a própria escola, exigindo ao menos ``MIN_PEER_GROUP_ESCOLAS`` (5) escolas.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -711,7 +715,11 @@ def _build_peer_benchmarks(
     shard_uf: str,
     decoded_anos: Mapping[str, Mapping[int, Mapping[str, Any]]],
 ) -> dict[tuple[str, str, str, FaixaIdebEm], dict[str, Any]]:
-    """Agrupa todas as escolas da UF com ENEM em (ano, uf, rede, faixa_ideb_em)."""
+    """Agrupa todas as escolas da UF com ENEM em (ano, uf, rede, faixa_ideb_em).
+
+    A mediana do grupo inclui a própria escola; grupos com menos de
+    ``MIN_PEER_GROUP_ESCOLAS`` escolas ficam marcados como ``pares_insuficientes``.
+    """
     groups: dict[tuple[str, str, str, FaixaIdebEm], dict[str, list[int]]] = defaultdict(
         lambda: {
             "media_4obj": [],
@@ -727,14 +735,18 @@ def _build_peer_benchmarks(
         if len(row) < 10:
             continue
         co_ent = int(row[0])
+        present_recs = [
+            (year_key, year_map[co_ent])
+            for year_key, year_map in decoded_anos.items()
+            if co_ent in year_map
+        ]
+        if not present_recs:
+            continue
         rede = _REDE_BY_CODE.get(int(row[4]), "privada")
         ideb = row[9]
         ideb_em_2025: float | None = ideb[4] if ideb and len(ideb) > 4 else None
         faixa = classificar_faixa_ideb_em(ideb_em_2025)
-        for year_key, year_map in decoded_anos.items():
-            raw_rec = year_map.get(co_ent)
-            if raw_rec is None:
-                continue
+        for year_key, raw_rec in present_recs:
             bucket = groups[(year_key, shard_uf, rede, faixa)]
             cn_p50 = raw_rec["CN"][1]
             ch_p50 = raw_rec["CH"][1]
@@ -793,6 +805,16 @@ def _build_delta_pares_model(
     faixa_lbl = FAIXA_IDEB_EM_LABELS[faixa_ideb_em]
     if benchmark is None or benchmark["status"] != "ok":
         peer_count = int(benchmark["peer_count"]) if benchmark is not None else 0
+        if peer_count == 1:
+            resumo_insuf = (
+                f"Grupo de pares insuficiente (apenas 1 unidade entre as {group_label}; "
+                f"mínimo exigido: {MIN_PEER_GROUP_ESCOLAS}, ENEM {year_key})."
+            )
+        else:
+            resumo_insuf = (
+                f"Grupo de pares insuficiente ({peer_count} {group_label}; "
+                f"mínimo exigido: {MIN_PEER_GROUP_ESCOLAS}, ENEM {year_key})."
+            )
         return EscolaEnemDeltaPares(
             status="pares_insuficientes",
             ano_referencia=year_key,
@@ -808,10 +830,7 @@ def _build_delta_pares_model(
             direcao=None,
             mediana_pares_por_area={},
             delta_por_area={},
-            resumo=(
-                f"Grupo de pares insuficiente ({peer_count} {group_label}; "
-                f"mínimo exigido: {MIN_PEER_GROUP_ESCOLAS}, ENEM {year_key})."
-            ),
+            resumo=resumo_insuf,
         )
 
     med_4 = int(benchmark["mediana_media_4obj"])
@@ -1069,6 +1088,10 @@ def buscar_escolas_com_catalogo(
     alertas: list[str] = []
     if not items:
         alertas.append(f"Nenhuma escola encontrada em {shard_uf} para os filtros informados.")
+    if decoded_enem is not None:
+        alertas.append(AVISO_LGPD_ENEM_ESCOLAS)
+        if enem_red_zeros:
+            alertas.append(NOTA_METODOLOGICA_RED_ZEROS)
 
     total_com_ideb = sum(1 for row, *_ in matched if row[9] is not None)
     total_com_enem = 0

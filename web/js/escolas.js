@@ -141,7 +141,7 @@ function isPlainObject(value) {
 }
 
 function isStrictInt(value) {
-  return typeof value === "number" && Number.isInteger(value) && Number.isSafeInteger(value);
+  return Number.isSafeInteger(value);
 }
 
 function medianIntHalfUp(values) {
@@ -450,6 +450,11 @@ function computeTendencia(enemAnosMap) {
   };
 }
 
+/**
+ * Agrupa todas as escolas da UF com ENEM em (ano, uf, rede, faixa_ideb_em).
+ * A mediana do grupo inclui a própria escola; grupos com menos de MIN_PEER_GROUP_ESCOLAS
+ * escolas ficam marcados como "pares_insuficientes".
+ */
 function buildPeerBenchmarks(rows, shardUf, decodedAnos) {
   const groups = new Map();
   const yearKeys = Object.keys(decodedAnos);
@@ -457,15 +462,20 @@ function buildPeerBenchmarks(rows, shardUf, decodedAnos) {
   for (const row of rows) {
     if (!Array.isArray(row) || row.length < 10) continue;
     const coEnt = Number(row[0]);
+    const presentRecs = [];
+    for (const yearKey of yearKeys) {
+      const rawRec = decodedAnos[yearKey].get(coEnt);
+      if (rawRec) {
+        presentRecs.push([yearKey, rawRec]);
+      }
+    }
+    if (presentRecs.length === 0) continue;
     const rede = REDE_BY_CODE[Number(row[4])] || "privada";
     const ideb = row[9];
     const idebEm2025 = Array.isArray(ideb) && ideb.length > 4 ? ideb[4] : null;
     const faixa = classificarFaixaIdebEm(idebEm2025);
 
-    for (const yearKey of yearKeys) {
-      const yearMap = decodedAnos[yearKey];
-      const rawRec = yearMap.get(coEnt);
-      if (!rawRec) continue;
+    for (const [yearKey, rawRec] of presentRecs) {
       const gKey = `${yearKey}|${shardUf}|${rede}|${faixa}`;
       let bucket = groups.get(gKey);
       if (!bucket) {
@@ -521,6 +531,10 @@ function buildDeltaParesObj(yearKey, uf, rede, faixaIdebEm, enemAno, benchmark) 
   const faixaLabel = FAIXA_IDEB_EM_LABELS[faixaIdebEm];
   if (!benchmark || benchmark.status !== "ok") {
     const peerCount = benchmark ? benchmark.peer_count : 0;
+    const resumoInsuf =
+      peerCount === 1
+        ? `Grupo de pares insuficiente (apenas 1 unidade entre as ${groupLabel}; mínimo exigido: ${MIN_PEER_GROUP_ESCOLAS}, ENEM ${yearKey}).`
+        : `Grupo de pares insuficiente (${peerCount} ${groupLabel}; mínimo exigido: ${MIN_PEER_GROUP_ESCOLAS}, ENEM ${yearKey}).`;
     return {
       status: "pares_insuficientes",
       ano_referencia: yearKey,
@@ -536,7 +550,7 @@ function buildDeltaParesObj(yearKey, uf, rede, faixaIdebEm, enemAno, benchmark) 
       direcao: null,
       mediana_pares_por_area: {},
       delta_por_area: {},
-      resumo: `Grupo de pares insuficiente (${peerCount} ${groupLabel}; mínimo exigido: ${MIN_PEER_GROUP_ESCOLAS}, ENEM ${yearKey}).`,
+      resumo: resumoInsuf,
     };
   }
 
@@ -979,6 +993,12 @@ export function buscarEscolasBasica(entrada, shardData, ufEntry = null, meta = {
   const alertas = [];
   if (escolas.length === 0) {
     alertas.push(`Nenhuma escola encontrada em ${shardUf} para os filtros informados.`);
+  }
+  if (decodedEnem !== null) {
+    alertas.push(AVISO_LGPD_ENEM_ESCOLAS);
+    if (enemRedZeros) {
+      alertas.push(NOTA_METODOLOGICA_RED_ZEROS);
+    }
   }
 
   return {
