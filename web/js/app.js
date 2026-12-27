@@ -559,6 +559,11 @@ class EstudanteApp {
             get tecnicoCatalogData() { return appRef.tecnicoCatalog; },
             ensureSisuCatalog: async () => (await loadUiChunk("acesso-superior")).ensureSisuCatalog(this),
             ensureTecnicoCatalog: async () => (await loadUiChunk("tecnico-eja")).ensureTecnicoCatalog(this),
+            ensureEnemTriCurvas: async () => (await loadEngine("tri-cronograma")).loadEnemTriCurvas(`${this.basePath}data/enem-tri-curvas.json.gz`),
+            ensureEnemPercentis: async () => (await loadEngine("enem-percentis")).loadEnemPercentis(`${this.basePath}data/enem-percentis.json.gz`),
+            ensureEnemItens: async () => (await loadEngine("tri-autopsia")).loadEnemItens(`${this.basePath}data/enem-itens-2023-2025.json.gz`),
+            ensureEnemCadernos: async () => (await loadEngine("tri-autopsia")).loadEnemCadernos(`${this.basePath}data/enem-cadernos-2023-2025.json.gz`),
+            ensureEnemHabilidades: async () => (await loadEngine("tri-habilidades")).loadEnemHabilidades(`${this.basePath}data/enem-habilidades.json.gz`),
             ensureEscolasUf: async (uf) => {
               const ufCode = String(uf || "").toUpperCase();
               if (this.escolasShards?.[ufCode]) return this.escolasShards[ufCode];

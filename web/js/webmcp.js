@@ -1,5 +1,5 @@
 /**
- * Adaptador WebMCP Zero-PII (`navigator.modelContext`) expondo as 36 ferramentas
+ * Adaptador WebMCP Zero-PII (`navigator.modelContext`) expondo as 40 ferramentas
  * read-only determinísticas do estudante-br diretamente no navegador.
  */
 
@@ -42,7 +42,27 @@ import {
 import { auditarListaMaterial, verificarEscolaPrivada } from "./material-escolar.js";
 import { consultarMeiaEntradaEPasseLivre } from "./meia-entrada.js";
 import { detectPII } from "./money.js";
-import { avaliarRubricaRedacaoEnem } from "./redacao.js";
+import {
+  compararForcaRelativaMultiEnem,
+  consultarPercentilEnem,
+} from "./enem-percentis.js";
+import {
+  AVISO_LEGAL_REDACAO,
+  FAIXAS_REDACAO_ORDEM,
+  avaliarRubricaRedacaoEnem,
+  compararGargalosRedacao,
+  obterEstatisticasNotaZero,
+} from "./redacao.js";
+import { roundHalfUpDigits } from "./tri-3pl.js";
+import {
+  NOTA_ZERO_COPYRIGHT_AUTOPSIA,
+  executarAutopsiaProva,
+  listarCadernosDisponiveis,
+} from "./tri-autopsia.js";
+import {
+  diagnosticarHabilidadesEnem,
+  obterEstrategiaProva,
+} from "./tri-habilidades.js";
 import { simularSisuMultiEnem } from "./sisu-simulador.js";
 import { consultarCatalogoTecnico } from "./tecnico-catalogo.js";
 import {
@@ -72,27 +92,84 @@ function resolveParams(paramsData, competencia) {
 }
 
 const READ_ONLY_ANNOTATIONS = DEFAULT_READONLY_ANNOTATIONS;
+const DEFAULT_EXTRA_FORBIDDEN_KEYS = ["nu_inscricao", "nu_sequencial"];
+const ENEM_STRICT_PII_OPTIONS = {
+  extraForbiddenKeys: ["nu_inscricao", "nu_sequencial", "co_escola"],
+  rejectEmptyForbiddenKeys: true,
+};
+const VALID_ENEM_ANOS_SET = new Set([2023, 2024, 2025]);
+const NOTA_METODOLOGICA_TRI_3PL =
+  "Estimativa empírica EAP 3PL sobre parâmetros públicos de referência (não oficial INEP); não substitui nem equivale à nota oficial emitida pelo INEP.";
 
-function wrapToolExecute(fn, { piiOptions = {} } = {}) {
+function requireStrictEnemAno(val, label = "ano") {
+  if (typeof val !== "number" || !Number.isInteger(val) || !VALID_ENEM_ANOS_SET.has(val)) {
+    throw new Error(`${label} inválido: esperado inteiro em [2023, 2024, 2025].`);
+  }
+  return val;
+}
+
+function wrapToolExecute(fn, { piiOptions = {}, inputSchema = null } = {}) {
+  const mergedExtra = [
+    ...new Set([
+      ...DEFAULT_EXTRA_FORBIDDEN_KEYS,
+      ...(piiOptions?.extraForbiddenKeys ? Array.from(piiOptions.extraForbiddenKeys) : []),
+    ]),
+  ];
+  const mergedPiiOptions = {
+    ...piiOptions,
+    extraForbiddenKeys: mergedExtra,
+  };
   const safeExec = wrapSafeToolExecute(
     async (input = {}) => {
-      const safeInput = input && typeof input === "object" ? input : {};
-      const payload =
-        safeInput.entrada && typeof safeInput.entrada === "object" ? safeInput.entrada : safeInput;
+      const safeInput = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+      const hasEnvelope =
+        safeInput.entrada !== undefined &&
+        safeInput.entrada !== null &&
+        typeof safeInput.entrada === "object" &&
+        !Array.isArray(safeInput.entrada);
+      const payload = hasEnvelope ? safeInput.entrada : safeInput;
       return fn(payload);
     },
-    { returnEnvelope: true, piiOptions, throwOnPii: false },
+    { returnEnvelope: true, piiOptions: mergedPiiOptions, throwOnPii: false },
   );
   return async (input = {}, ctx = {}) => {
     if (ctx?.signal?.aborted) {
       return { ok: false, error: "Execução cancelada." };
     }
-    const piiReason = containsPiiInInput(input, new Set(), piiOptions);
+    const piiReason = containsPiiInInput(input, new Set(), mergedPiiOptions);
     if (piiReason) {
       return {
         ok: false,
         error: `Política Zero-PII: ${piiReason} Remova dados pessoais e informe apenas números/critérios anônimos.`,
       };
+    }
+    if (inputSchema?.additionalProperties === false) {
+      const safeInput = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+      const hasEnvelope =
+        safeInput.entrada !== undefined &&
+        safeInput.entrada !== null &&
+        typeof safeInput.entrada === "object" &&
+        !Array.isArray(safeInput.entrada);
+      if (hasEnvelope) {
+        for (const outerKey of Object.keys(safeInput)) {
+          if (outerKey !== "entrada") {
+            return {
+              ok: false,
+              error: `Campo não permitido ('${outerKey}') rejeitado pelo schema estrito (additionalProperties: false).`,
+            };
+          }
+        }
+      }
+      const payload = hasEnvelope ? safeInput.entrada : safeInput;
+      const allowed = new Set(Object.keys(inputSchema.properties || {}));
+      for (const key of Object.keys(payload)) {
+        if (!allowed.has(key)) {
+          return {
+            ok: false,
+            error: `Campo não permitido ('${key}') rejeitado pelo schema estrito (additionalProperties: false).`,
+          };
+        }
+      }
     }
     return safeExec(input, ctx);
   };
@@ -542,7 +619,7 @@ export function buildWebMcpTools(runtime) {
     {
       name: "buscar_escolas_educacao_basica",
       description:
-        "Busca escolas públicas e privadas de Educação Básica por UF no shard estadual verificado via SHA-256 (Censo Escolar + IDEB observado), com filtros de AEE, acessibilidade, internet e equipe psicossocial (Lei 13.935/2019).",
+        "Busca escolas públicas e privadas de Educação Básica por UF no shard estadual verificado via SHA-256 (Censo Escolar + IDEB observado + ENEM 2024-2025 e Delta vs. Pares quando presente no shard, com enem_status e alertas LGPD/RED), filtros de AEE, acessibilidade, internet e equipe psicossocial (Lei 13.935/2019). Shards legados sem bloco enem seguem compatíveis.",
       inputSchema: {
         type: "object",
         required: ["uf"],
@@ -862,9 +939,17 @@ export function buildWebMcpTools(runtime) {
           semanas_ate_prova: { type: "integer", minimum: 1, maximum: 104 },
         },
       },
-      run: (inp) => {
+      run: async (inp) => {
         const pd = getParamsData();
-        return estimarTriECronograma(inp, pd.tri_enem_faixas);
+        let curvasDetail = runtime.enemTriCurvasData || null;
+        if (!curvasDetail && runtime.ensureEnemTriCurvas) {
+          try {
+            curvasDetail = (await runtime.ensureEnemTriCurvas()) || null;
+          } catch {
+            curvasDetail = null;
+          }
+        }
+        return estimarTriECronograma(inp, pd.tri_enem_faixas, curvasDetail);
       },
     },
     {
@@ -913,6 +998,340 @@ export function buildWebMcpTools(runtime) {
       },
       run: (inp) => avaliarCrecheTransporteMerenda(inp),
     },
+    {
+      name: "estimar_tri_3pl_enem",
+      description:
+        "Estima nota TRI via EAP 3PL (não oficial INEP, D=1.0) sobre cadernos oficiais do ENEM 2023-2025, coerência pedagógica, custo de incoerência e resumo agregado de distratores/pegadinhas (estritamente Zero-Copyright: zero enunciados ou alternativas textuais).",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["ano", "area", "respostas"],
+        properties: {
+          ano: { type: "integer", enum: [2023, 2024, 2025] },
+          area: { type: "string", enum: ["LC", "CH", "CN", "MT"] },
+          co_prova: { type: "string", description: "Código INEP do caderno (opcional se 'cor' for informada)." },
+          cor: { type: "string", description: "Cor do caderno (AZUL, AMARELA, BRANCA, ROSA)." },
+          tp_lingua: { type: "string", enum: ["0", "1"], description: "Obrigatório para LC: '0' Inglês, '1' Espanhol." },
+          respostas: { type: "string", description: "45 marcações A-E, '.' (branco) ou '*' (dupla)." },
+        },
+      },
+      piiOptions: ENEM_STRICT_PII_OPTIONS,
+      run: async (inp) => {
+        const ano = requireStrictEnemAno(inp?.ano, "ano");
+        const area = String(inp?.area || "").trim().toUpperCase();
+        const respostas = inp?.respostas;
+        let tpLingua = inp?.tp_lingua ?? null;
+        if (typeof tpLingua === "string") {
+          const low = tpLingua.trim().toLowerCase();
+          if (low === "ingles" || low === "inglês" || low === "en") tpLingua = "0";
+          else if (low === "espanhol" || low === "es") tpLingua = "1";
+        }
+        const itensData = runtime.ensureEnemItens
+          ? await runtime.ensureEnemItens()
+          : runtime.enemItensData;
+        const cadernosData = runtime.ensureEnemCadernos
+          ? await runtime.ensureEnemCadernos()
+          : runtime.enemCadernosData;
+        if (!itensData || !cadernosData) {
+          throw new Error("Catálogos ENEM de itens/cadernos ainda não disponíveis.");
+        }
+        let curvasData = runtime.enemTriCurvasData || null;
+        if (!curvasData && runtime.ensureEnemTriCurvas) {
+          try {
+            curvasData = (await runtime.ensureEnemTriCurvas()) || null;
+          } catch {
+            curvasData = null;
+          }
+        }
+        let coProva = inp?.co_prova !== undefined && inp?.co_prova !== null ? String(inp.co_prova).trim() : "";
+        if (!coProva) {
+          const corAlvo = String(inp?.cor || "").trim().toUpperCase();
+          if (!corAlvo) {
+            throw new Error("Informe 'co_prova' ou 'cor' do caderno (ex.: cor='AZUL').");
+          }
+          const disponiveis = listarCadernosDisponiveis(ano, area, cadernosData);
+          const exatos = disponiveis.filter((c) => c.cor === corAlvo);
+          const regulares = exatos.filter((c) => !c.adaptada);
+          const escolhido = regulares[0] || exatos[0];
+          if (!escolhido) {
+            const cores = [...new Set(disponiveis.map((c) => c.cor))].sort();
+            throw new Error(
+              `Cor de caderno '${corAlvo}' não encontrada em ENEM ${ano} (${area}). Cores disponíveis: ${cores.join(", ")}.`,
+            );
+          }
+          coProva = escolhido.co_prova;
+        }
+        const aut = executarAutopsiaProva(ano, area, coProva, respostas, {
+          tp_lingua: tpLingua,
+          data: itensData,
+          cadernos_data: cadernosData,
+          curvas_data: curvasData,
+        });
+        const errosComDist = aut.erros.filter((e) => e.distrator_principal !== null).length;
+        const custoTop5 = roundHalfUpDigits(
+          aut.top5_erros.reduce((acc, e) => acc + e.delta_se_acertar, 0),
+          2,
+        );
+        let perfil = "Padrão sem erros válidos para contraste de dificuldade.";
+        if (aut.b_medio_acertos !== null && aut.b_medio_erros !== null) {
+          const diff = roundHalfUpDigits(aut.b_medio_erros - aut.b_medio_acertos, 2);
+          if (diff >= 0.35) perfil = "Padrão altamente coerente (acertos mais fáceis que erros).";
+          else if (diff >= 0) perfil = "Padrão coerente com a dificuldade média dos itens.";
+          else perfil = "Atenção à incoerência (errou itens mais fáceis que os acertados).";
+        } else if (aut.acertos === 0) {
+          perfil = "Nenhum acerto válido contabilizado (nota mínima 0,0).";
+        }
+        let coerenciaResumo = perfil;
+        if (aut.posicao_vs_faixa === "abaixo_p10") {
+          coerenciaResumo = `${perfil} Nota abaixo do P10 empírico para o mesmo número de acertos.`;
+        } else if (aut.posicao_vs_faixa === "acima_p90") {
+          coerenciaResumo = `${perfil} Nota acima do P90 empírico para o mesmo número de acertos.`;
+        } else if (aut.posicao_vs_faixa === "dentro_p10_p90") {
+          coerenciaResumo = `${perfil} Nota dentro da faixa empírica P10-P90 para o mesmo número de acertos.`;
+        }
+        return {
+          ano: aut.ano,
+          area: aut.area,
+          co_prova: aut.co_prova,
+          cor: aut.cor,
+          adaptada: aut.adaptada,
+          tp_lingua: aut.tp_lingua,
+          alpha: aut.alpha,
+          beta: aut.beta,
+          theta_hat: aut.theta_hat,
+          nota_estimada: aut.nota_estimada,
+          acertos: aut.acertos,
+          itens_validos: aut.itens_validos,
+          itens_anulados: aut.itens_anulados,
+          b_medio_acertos: aut.b_medio_acertos,
+          b_medio_erros: aut.b_medio_erros,
+          faixa_nota_estimada: aut.faixa_nota_estimada,
+          curva_ano_ref: aut.curva_ano_ref,
+          curva_n: aut.curva_n,
+          curva_p10: aut.curva_p10,
+          curva_p50: aut.curva_p50,
+          curva_p90: aut.curva_p90,
+          posicao_vs_faixa: aut.posicao_vs_faixa,
+          resumo_distratores: {
+            total_erros: aut.erros.length,
+            total_pegadinhas: aut.total_pegadinhas,
+            erros_com_distrator_observado: errosComDist,
+            custo_total_top5_pts: custoTop5,
+            coerencia_resumo: coerenciaResumo,
+          },
+          top5_erros: aut.top5_erros,
+          erros: aut.erros,
+          nota_metodologica: NOTA_METODOLOGICA_TRI_3PL,
+          nota_zero_copyright: aut.nota_zero_copyright,
+        };
+      },
+    },
+    {
+      name: "diagnosticar_habilidades_enem",
+      description:
+        "Identifica as habilidades H1-H30 com maior salto condicional de acerto entre a nota atual e a nota-alvo no ENEM (frequência empírica 2023-2025), curva de fadiga opcional e nota metodológica de viés de autosseleção Inglês vs. Espanhol.",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["area", "nota_atual", "nota_alvo"],
+        properties: {
+          area: { type: "string", enum: ["LC", "CH", "CN", "MT"] },
+          nota_atual: { type: "number", minimum: 0, maximum: 1000 },
+          nota_alvo: { type: "number", minimum: 0, maximum: 1000 },
+          limite: { type: "integer", minimum: 1, maximum: 30 },
+          ano: { type: "integer", enum: [2023, 2024, 2025] },
+          incluir_estrategia: { type: "boolean" },
+        },
+      },
+      piiOptions: ENEM_STRICT_PII_OPTIONS,
+      run: async (inp) => {
+        const area = String(inp?.area || "").trim().toUpperCase();
+        const anoFiltro =
+          inp?.ano !== undefined && inp?.ano !== null
+            ? requireStrictEnemAno(inp.ano, "ano")
+            : null;
+        const rawData = runtime.ensureEnemHabilidades
+          ? await runtime.ensureEnemHabilidades()
+          : runtime.enemHabilidadesData;
+        if (!rawData) {
+          throw new Error("Catálogo ENEM de habilidades ainda não disponível.");
+        }
+        const diag = diagnosticarHabilidadesEnem(area, inp?.nota_atual, inp?.nota_alvo, {
+          limite: inp?.limite ?? 10,
+          data: rawData,
+        });
+        const estrategia = obterEstrategiaProva(rawData);
+        let estrategiaFadiga = null;
+        let comparativoLinguaLc = null;
+        if (inp?.incluir_estrategia || anoFiltro !== null) {
+          if (anoFiltro !== null) {
+            const yrKey = String(anoFiltro);
+            const yrFad = Object.hasOwn(estrategia.fadiga_por_ano, yrKey)
+              ? estrategia.fadiga_por_ano[yrKey]
+              : {};
+            estrategiaFadiga = Object.hasOwn(yrFad, area) ? { [yrKey]: yrFad[area] } : {};
+            const yrLing = Object.hasOwn(estrategia.comparativo_lingua_lc, yrKey)
+              ? estrategia.comparativo_lingua_lc[yrKey]
+              : null;
+            comparativoLinguaLc = yrLing ? { [yrKey]: yrLing } : {};
+          } else {
+            estrategiaFadiga = {};
+            for (const [yr, areasMap] of Object.entries(estrategia.fadiga_por_ano)) {
+              if (Object.hasOwn(areasMap, area)) estrategiaFadiga[yr] = areasMap[area];
+            }
+            comparativoLinguaLc = estrategia.comparativo_lingua_lc;
+          }
+        }
+        return {
+          ...diag,
+          ano_filtro: anoFiltro,
+          nota_metodologica: estrategia.nota_metodologica,
+          estrategia_fadiga: estrategiaFadiga,
+          comparativo_lingua_lc: comparativoLinguaLc,
+          nota_zero_copyright: NOTA_ZERO_COPYRIGHT_AUTOPSIA,
+        };
+      },
+    },
+    {
+      name: "consultar_percentil_enem",
+      description:
+        "Consulta percentil e 'Top X%' via ECDF empírica real do ENEM 2023-2025 (Brasil e UF, k-anonymity n >= 10) e compara força relativa da mesma nota entre edições Multi-ENEM.",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["nota", "prova", "ano"],
+        properties: {
+          nota: { type: "number", minimum: 0, maximum: 1000 },
+          prova: { type: "string", enum: ["LC", "CH", "CN", "MT", "RED", "MEDIA_5"] },
+          ano: { type: "integer", enum: [2023, 2024, 2025] },
+          uf: { type: "string", description: "Sigla opcional de UF (2 letras) ou BR." },
+        },
+      },
+      piiOptions: ENEM_STRICT_PII_OPTIONS,
+      run: async (inp) => {
+        const ano = requireStrictEnemAno(inp?.ano, "ano");
+        const data = runtime.ensureEnemPercentis
+          ? await runtime.ensureEnemPercentis()
+          : runtime.enemPercentisData;
+        if (!data) {
+          throw new Error("Catálogo ENEM de percentis ainda não disponível.");
+        }
+        const ufNorm = inp?.uf ? String(inp.uf).trim().toUpperCase() : "BR";
+        const escopo = ufNorm && ufNorm !== "BR" ? ufNorm : "BR";
+        const brasilRes = consultarPercentilEnem(inp?.nota, inp?.prova, ano, "BR", data);
+        const ufRes =
+          escopo === "BR"
+            ? null
+            : consultarPercentilEnem(inp?.nota, inp?.prova, ano, escopo, data);
+        const edicaoRes = ufRes || brasilRes;
+        const comparativo = compararForcaRelativaMultiEnem(inp?.nota, inp?.prova, escopo, data);
+        return {
+          escopo_solicitado: escopo,
+          edicao: edicaoRes,
+          brasil: brasilRes,
+          uf_resultado: ufRes,
+          comparativo_multi_enem: comparativo,
+          nota_metodologica:
+            "Percentis calculados por interpolação ECDF contínua à direita sobre quantis reais ENEM 2023-2025 (k-anonymity n >= 10). No escopo BR, 'n' pode ser omitido por proteção contra differencing em relação às 27 UFs.",
+        };
+      },
+    },
+    {
+      name: "estatisticas_redacao_enem",
+      description:
+        "Retorna subjetividade de correção AV1-AV4 (|AV1 - AV2| > 80 pts, AV4 subconjunto não exclusivo de AV3), taxas reais de Nota Zero com os 3 denominadores explícitos e, quando C1-C5 são informadas, compara gargalos empíricos frente à faixa de referência.",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          competencias: {
+            type: "object",
+            additionalProperties: false,
+            required: ["C1", "C2", "C3", "C4", "C5"],
+            description: "Opcional: {C1, C2, C3, C4, C5} em múltiplos de 40 (0 a 200).",
+            properties: {
+              C1: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+              C2: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+              C3: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+              C4: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+              C5: { type: "integer", enum: [0, 40, 80, 120, 160, 200] },
+            },
+          },
+          faixa: { type: "string", enum: ["<500", "500-600", "600-700", "700-800", "800+"] },
+          incluir_sem_problemas: { type: "boolean" },
+          incluir_ausente: { type: "boolean" },
+        },
+      },
+      piiOptions: ENEM_STRICT_PII_OPTIONS,
+      run: (inp) => {
+        const pd = getParamsData();
+        const stats = pd.redacao_2025_estatisticas;
+        if (!stats) {
+          throw new Error("Estatísticas da Redação ENEM 2025 ainda não carregadas.");
+        }
+        let comparativo = null;
+        if (inp?.competencias !== undefined && inp?.competencias !== null) {
+          if (typeof inp.competencias !== "object" || Array.isArray(inp.competencias)) {
+            throw new Error("competencias inválido: esperado objeto {C1, C2, C3, C4, C5}.");
+          }
+          const normComps = {};
+          for (const [k, v] of Object.entries(inp.competencias)) {
+            if (typeof k !== "string") {
+              throw new Error(`Chave de competência inválida: ${String(k)}.`);
+            }
+            const key = k.trim().toUpperCase();
+            if (Object.hasOwn(normComps, key)) {
+              throw new Error(`Chave de competência duplicada após normalização: '${key}'.`);
+            }
+            normComps[key] = v;
+          }
+          comparativo = compararGargalosRedacao(normComps, stats);
+        }
+        const notaZero = obterEstatisticasNotaZero(stats, {
+          incluir_sem_problemas: Boolean(inp?.incluir_sem_problemas),
+          incluir_ausente: Boolean(inp?.incluir_ausente),
+        });
+        let faixaSel = null;
+        if (inp?.faixa !== undefined && inp?.faixa !== null) {
+          if (typeof inp.faixa !== "string" || !FAIXAS_REDACAO_ORDEM.includes(inp.faixa)) {
+            throw new Error(
+              `faixa inválida: ${String(inp.faixa)}. Use uma de ${FAIXAS_REDACAO_ORDEM.join(", ")}.`,
+            );
+          }
+          faixaSel = stats.gargalos_por_faixa.find((item) => item.faixa === inp.faixa) || null;
+        }
+        const faixasOut = faixaSel ? [faixaSel] : stats.gargalos_por_faixa;
+        return {
+          ano_referencia: stats.meta.ano_referencia,
+          min_group_n: stats.meta.min_group_n,
+          denominadores: {
+            total_registros: stats.meta.total_registros,
+            descricao_total_registros:
+              "Total de inscritos no ENEM (inclui ausentes/sem status); base de nota_zero[*].pct.",
+            avaliadas_n: stats.avaliadores.avaliadas_n,
+            descricao_avaliadas_n:
+              "Redações efetivamente corrigidas (exclui ausentes); base de av3_pct, av4_pct, div_total_gt_100_pct, div_status_pct e nota_zero[*].pct_sobre_avaliadas.",
+            redacoes_validas_n: stats.meta.redacoes_validas_n,
+            descricao_redacoes_validas_n:
+              "Redações válidas sem problemas (status == '1'); base de media_geral e estatísticas agregadas de competências C1-C5.",
+          },
+          media_geral: stats.meta.media_geral,
+          avaliadores: stats.avaliadores,
+          competencias_stats: stats.competencias,
+          nota_zero: notaZero,
+          gargalos_por_faixa: faixasOut,
+          faixa_selecionada: faixaSel,
+          comparativo_gargalos: comparativo,
+          notas_metodologicas: [
+            `Três denominadores distintos no ENEM ${stats.meta.ano_referencia}: total_registros=${stats.meta.total_registros} (inscritos), avaliadas_n=${stats.avaliadores.avaliadas_n} (corrigidas, sem ausentes) e redacoes_validas_n=${stats.meta.redacoes_validas_n} (status '1').`,
+            "Subjetividade AV1-AV4: div_av1_av2_pct mede divergência |AV1 - AV2| > 80 pontos por competência; div_total_gt_100_pct mede divergência total > 100 pontos (pode se sobrepor a div_status_pct).",
+            "AV4 é um subconjunto não exclusivo dos casos que acionaram AV3 (não some av3_pct + av4_pct).",
+          ],
+          nota_zero_pii: stats.meta.nota_zero_pii,
+          aviso_legal: AVISO_LEGAL_REDACAO,
+        };
+      },
+    },
   ];
 
   return specs.map((spec) => ({
@@ -920,7 +1339,10 @@ export function buildWebMcpTools(runtime) {
     description: spec.description,
     inputSchema: spec.inputSchema,
     annotations: READ_ONLY_ANNOTATIONS,
-    execute: wrapToolExecute(spec.run, { piiOptions: spec.piiOptions }),
+    execute: wrapToolExecute(spec.run, {
+      piiOptions: spec.piiOptions,
+      inputSchema: spec.inputSchema,
+    }),
   }));
 }
 
