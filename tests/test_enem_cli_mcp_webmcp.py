@@ -45,7 +45,19 @@ NEW_TOOL_NAMES = (
 )
 
 FORBIDDEN_COPYRIGHT_KEYS = frozenset(
-    {"enunciado", "texto_questao", "alternativas", "alternativa_a", "item_text", "stem"}
+    {
+        "enunciado",
+        "texto_questao",
+        "texto_base",
+        "alternativas",
+        "alternativa_a",
+        "alternativa_b",
+        "alternativa_c",
+        "alternativa_d",
+        "alternativa_e",
+        "item_text",
+        "stem",
+    }
 )
 
 
@@ -66,7 +78,7 @@ def _sample_respostas_45() -> str:
 def _write_enem_enriched_df_shard(
     shards_dir: Path,
 ) -> Path:
-    """Cria um shard CE/DF com bloco ENEM 2024-2025 e 6 pares para testar Delta vs. Pares."""
+    """Cria um shard DF com bloco ENEM 2024-2025 e 6 pares para testar Delta vs. Pares."""
     rows: list[list[Any]] = []
     enem_2024: dict[int, EnemSchoolStats] = {}
     enem_2025: dict[int, EnemSchoolStats] = {}
@@ -245,7 +257,26 @@ def test_cli_tri_3pl_real_catalog_and_errors() -> None:
     assert data["cor"] == "AZUL"
     assert 0.0 <= data["nota_estimada"] <= 1000.0
     assert data["resumo_distratores"]["total_erros"] == len(data["erros"])
+    assert "não oficial INEP" in data["nota_metodologica"]
     assert "PDF oficial do INEP" in data["nota_zero_copyright"]
+
+    # Modo texto exibe nota metodológica não oficial INEP
+    txt = runner.invoke(
+        main,
+        [
+            "tri-3pl",
+            "--ano",
+            "2025",
+            "--area",
+            "MT",
+            "--cor",
+            "AZUL",
+            "--respostas",
+            _sample_respostas_45(),
+        ],
+    )
+    assert txt.exit_code == 0, txt.output
+    assert "não oficial INEP" in txt.output
 
     # LC exige --lingua
     lc_missing = runner.invoke(
@@ -264,26 +295,26 @@ def test_cli_tri_3pl_real_catalog_and_errors() -> None:
     )
     assert lc_missing.exit_code != 0
 
-    lc_ok = runner.invoke(
-        main,
-        [
-            "tri-3pl",
-            "--ano",
-            "2025",
-            "--area",
-            "LC",
-            "--cor",
-            "AZUL",
-            "--lingua",
-            "ingles",
-            "--respostas",
-            _sample_respostas_45(),
-            "--json",
-        ],
-    )
-    assert lc_ok.exit_code == 0, lc_ok.output
-    lc_data = json.loads(lc_ok.output)
-    assert lc_data["tp_lingua"] == "0"
+    for alias, esperado in (("ingles", "0"), ("inglês", "0"), ("en", "0"), ("es", "1")):
+        lc_ok = runner.invoke(
+            main,
+            [
+                "tri-3pl",
+                "--ano",
+                "2025",
+                "--area",
+                "LC",
+                "--cor",
+                "AZUL",
+                "--lingua",
+                alias,
+                "--respostas",
+                _sample_respostas_45(),
+                "--json",
+            ],
+        )
+        assert lc_ok.exit_code == 0, lc_ok.output
+        assert json.loads(lc_ok.output)["tp_lingua"] == esperado
 
     # Menos de 45 marcações deve falhar
     bad_len = runner.invoke(
@@ -359,6 +390,13 @@ def test_cli_habilidades_percentil_e_redacao_stats() -> None:
     )
     assert pct_bad.exit_code != 0
 
+    pct_txt = runner.invoke(
+        main,
+        ["percentil-enem", "--nota", "720", "--prova", "MT", "--ano", "2025", "--uf", "SP"],
+    )
+    assert pct_txt.exit_code == 0, pct_txt.output
+    assert "Nota metodológica:" in pct_txt.output
+
     red = runner.invoke(
         main,
         [
@@ -386,8 +424,16 @@ def test_cli_habilidades_percentil_e_redacao_stats() -> None:
     }
     assert red_data["comparativo_gargalos"] is not None
     assert red_data["avaliadores"]["av4_n"] <= red_data["avaliadores"]["av3_n"]
-    assert any("AV4" in nota and "AV3" in nota for nota in red_data["notas_metodologicas"])
+    assert any(
+        "não exclusivo" in nota and "AV4" in nota for nota in red_data["notas_metodologicas"]
+    )
+    assert any("|AV1 - AV2| > 80" in nota for nota in red_data["notas_metodologicas"])
     assert any(item["codigo"] == "ausente" for item in red_data["nota_zero"])
+
+    red_txt = runner.invoke(main, ["redacao-stats"])
+    assert red_txt.exit_code == 0, red_txt.output
+    assert "subconjunto não exclusivo de AV3" in red_txt.output
+    assert "|AV1 - AV2| > 80" in red_txt.output
 
     red_partial = runner.invoke(main, ["redacao-stats", "--c1", "160"])
     assert red_partial.exit_code != 0
@@ -450,14 +496,16 @@ def test_mcp_four_new_tools_and_escolas_enem(
         tools = await server.list_tools()
         assert len(tools) == 40
         by_name = {t.name: t for t in tools}
+        # Annotations obrigatórias em TODAS as 40 tools MCP
+        for tool in tools:
+            ann = tool.annotations
+            assert ann is not None, tool.name
+            assert ann.read_only_hint is True, tool.name
+            assert ann.destructive_hint is False, tool.name
+            assert ann.idempotent_hint is True, tool.name
+            assert ann.open_world_hint is False, tool.name
         for name in NEW_TOOL_NAMES:
             assert name in by_name
-            ann = by_name[name].annotations
-            assert ann is not None
-            assert ann.read_only_hint is True
-            assert ann.destructive_hint is False
-            assert ann.idempotent_hint is True
-            assert ann.open_world_hint is False
 
         # 1. estimar_tri_3pl_enem
         tri_res = await server.call_tool(
@@ -476,23 +524,49 @@ def test_mcp_four_new_tools_and_escolas_enem(
         assert tri_res.structured_content is not None
         _assert_no_copyright_keys(tri_res.structured_content)
         assert tri_res.structured_content["co_prova"] == mt_cad.co_prova
+        assert "não oficial INEP" in tri_res.structured_content["nota_metodologica"]
 
-        # Rejeita chave extra / PII
-        with pytest.raises(ToolError):
-            await server.call_tool(
-                "estimar_tri_3pl_enem",
-                {
-                    "entrada": {
-                        "ano": 2025,
-                        "area": "MT",
-                        "cor": "AZUL",
-                        "respostas": _sample_respostas_45(),
-                        "cpf": "12345678901",
-                    }
-                },
-            )
+        # Rejeita chaves proibidas de PII e microdados
+        for bad_key, bad_val in (
+            ("cpf", "12345678901"),
+            ("NU_INSCRICAO", "251000123456"),
+            ("NU_SEQUENCIAL", "999999"),
+            ("nome", "Estudante Teste"),
+            ("CO_ESCOLA", "53000010"),
+        ):
+            with pytest.raises(ToolError):
+                await server.call_tool(
+                    "estimar_tri_3pl_enem",
+                    {
+                        "entrada": {
+                            "ano": 2025,
+                            "area": "MT",
+                            "cor": "AZUL",
+                            "respostas": _sample_respostas_45(),
+                            bad_key: bad_val,
+                        }
+                    },
+                )
 
-        # 2. diagnosticar_habilidades_enem
+        # 2. diagnosticar_habilidades_enem (LC sem estrategia ainda traz autosseleção)
+        hab_lc_res = await server.call_tool(
+            "diagnosticar_habilidades_enem",
+            {
+                "entrada": {
+                    "area": "LC",
+                    "nota_atual": 520,
+                    "nota_alvo": 710,
+                    "limite": 5,
+                    "incluir_estrategia": False,
+                }
+            },
+        )
+        assert isinstance(hab_lc_res, CallToolResult)
+        assert hab_lc_res.is_error is False
+        assert hab_lc_res.structured_content is not None
+        assert "autosseleção" in hab_lc_res.structured_content["nota_metodologica"].lower()
+        assert hab_lc_res.structured_content["estrategia_fadiga"] is None
+
         hab_res = await server.call_tool(
             "diagnosticar_habilidades_enem",
             {
@@ -549,10 +623,29 @@ def test_mcp_four_new_tools_and_escolas_enem(
         assert red_res.structured_content is not None
         assert red_res.structured_content["comparativo_gargalos"] is not None
         assert red_res.structured_content["faixa_selecionada"]["faixa"] == "600-700"
+        assert set(red_res.structured_content["denominadores"].keys()) >= {
+            "total_registros",
+            "avaliadas_n",
+            "redacoes_validas_n",
+        }
+        notas_red = red_res.structured_content["notas_metodologicas"]
+        assert any("|AV1 - AV2| > 80" in n for n in notas_red)
+        assert any("não exclusivo" in n and "AV4" in n for n in notas_red)
         assert (
             red_res.structured_content["avaliadores"]["av4_n"]
-            <= (red_res.structured_content["avaliadores"]["av3_n"])
+            <= red_res.structured_content["avaliadores"]["av3_n"]
         )
+
+        # Chaves duplicadas após normalização devem ser rejeitadas
+        with pytest.raises(ToolError):
+            await server.call_tool(
+                "estatisticas_redacao_enem",
+                {
+                    "entrada": {
+                        "competencias": {"c1": 160, "C1": 120, "C2": 160, "C3": 160, "C4": 160},
+                    }
+                },
+            )
 
         # 5. buscar_escolas_educacao_basica expandida com ENEM + Delta vs. Pares
         esc_res = await server.call_tool(
@@ -563,8 +656,10 @@ def test_mcp_four_new_tools_and_escolas_enem(
         assert esc_res.is_error is False
         assert esc_res.structured_content is not None
         assert esc_res.structured_content["enem_disponivel_no_shard"] is True
+        assert esc_res.structured_content["enem_red_inclui_zeros"] is True
         assert esc_res.structured_content["escolas"][0]["enem_delta_pares"] is not None
         assert any("LGPD" in a for a in esc_res.structured_content["alertas"])
+        assert any("zero" in a.lower() for a in esc_res.structured_content["alertas"])
 
     asyncio.run(_run())
 
@@ -577,11 +672,18 @@ def test_cross_surface_parity_and_wiring() -> None:
     webmcp_names = sorted(re.findall(r'^\s{6}name:\s*"([a-z0-9_]+)",', webmcp_text, re.M))
     assert webmcp_names == mcp_names
 
+    for path in (LLMS_TXT, LLMS_FULL_TXT, SERVER_JSON):
+        assert b"\r" not in path.read_bytes(), f"CRLF encontrado em {path.name}"
+
     llms_text = LLMS_TXT.read_text(encoding="utf-8")
     llms_full_text = LLMS_FULL_TXT.read_text(encoding="utf-8")
     assert "40 tools read-only" in llms_text
     assert "40 tools `readOnlyHint: true`" in llms_full_text
     assert "40 Tools Read-Only" in llms_full_text
+    assert "NU_INSCRICAO" in llms_full_text
+    assert "NU_SEQUENCIAL" in llms_full_text
+    assert "CO_ESCOLA" in llms_full_text
+    assert "não oficial INEP" in llms_full_text
     for name in mcp_names:
         assert f"`{name}`" in llms_text, f"{name} ausente em web/llms.txt"
         assert f"`{name}`" in llms_full_text, f"{name} ausente em web/llms-full.txt"
@@ -613,11 +715,43 @@ def test_cross_surface_parity_and_wiring() -> None:
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node ausente no ambiente local")
 def test_node_webmcp_new_enem_tools() -> None:
-    script = """
+    from estudante_br.estudo import (
+        EstatisticasRedacaoEnemInput,
+        HabilidadesEnemInput,
+        PercentilEnemInput,
+        Tri3plEnemInput,
+        consultar_percentil_enem_tool,
+        diagnosticar_habilidades_enem_tool,
+        estatisticas_redacao_enem,
+        estimar_tri_3pl_enem,
+    )
+
+    py_tri = estimar_tri_3pl_enem(
+        Tri3plEnemInput(ano=2025, area="MT", cor="AZUL", respostas=_sample_respostas_45())
+    )
+    py_gps = diagnosticar_habilidades_enem_tool(
+        HabilidadesEnemInput(area="MT", nota_atual=560, nota_alvo=740, limite=5)
+    )
+    py_pct = consultar_percentil_enem_tool(
+        PercentilEnemInput(nota=720, prova="MT", ano=2025, uf="SP")
+    )
+    py_red = estatisticas_redacao_enem(
+        EstatisticasRedacaoEnemInput(
+            competencias={"C1": 160, "C2": 120, "C3": 160, "C4": 160, "C5": 120}
+        )
+    )
+    py_pct_val = float(py_pct.edicao.percentil) if py_pct.edicao.percentil is not None else None
+    py_gargalo = (
+        py_red.comparativo_gargalos.gargalo_principal.codigo
+        if py_red.comparativo_gargalos and py_red.comparativo_gargalos.gargalo_principal
+        else ""
+    )
+
+    script = f"""
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import zlib from "node:zlib";
-import { buildWebMcpTools } from "./web/js/webmcp.js";
+import {{ buildWebMcpTools }} from "./web/js/webmcp.js";
 
 const loadGz = (p) => JSON.parse(zlib.gunzipSync(fs.readFileSync(p)).toString("utf8"));
 const paramsData = JSON.parse(fs.readFileSync("./web/data/params.json", "utf8"));
@@ -627,45 +761,118 @@ const enemItensData = loadGz("./web/data/enem-itens-2023-2025.json.gz");
 const enemCadernosData = loadGz("./web/data/enem-cadernos-2023-2025.json.gz");
 const enemHabilidadesData = loadGz("./web/data/enem-habilidades.json.gz");
 
-let curvasCalled = false;
-const tools = buildWebMcpTools({
+const calls = {{ curvas: 0, pct: 0, itens: 0, cadernos: 0, hab: 0 }};
+const tools = buildWebMcpTools({{
   paramsData,
-  enemPercentisData,
-  enemItensData,
-  enemCadernosData,
-  enemHabilidadesData,
-  ensureEnemTriCurvas: async () => { curvasCalled = true; return enemTriCurvasData; },
-});
+  ensureEnemTriCurvas: async () => {{ calls.curvas += 1; return enemTriCurvasData; }},
+  ensureEnemPercentis: async () => {{ calls.pct += 1; return enemPercentisData; }},
+  ensureEnemItens: async () => {{ calls.itens += 1; return enemItensData; }},
+  ensureEnemCadernos: async () => {{ calls.cadernos += 1; return enemCadernosData; }},
+  ensureEnemHabilidades: async () => {{ calls.hab += 1; return enemHabilidadesData; }},
+}});
 assert.equal(tools.length, 40);
+for (const t of tools) {{
+  assert.equal(t.annotations.readOnlyHint, true, t.name);
+  assert.equal(t.annotations.destructiveHint, false, t.name);
+  assert.equal(t.annotations.openWorldHint, false, t.name);
+}}
 
 const byName = new Map(tools.map((t) => [t.name, t]));
-const triCrono = await byName.get("estimar_tri_e_cronograma").execute({ acertos_mt: 30 });
+for (const n of [
+  "estimar_tri_3pl_enem",
+  "diagnosticar_habilidades_enem",
+  "consultar_percentil_enem",
+  "estatisticas_redacao_enem",
+]) {{
+  assert.equal(byName.get(n).inputSchema.additionalProperties, false, n);
+}}
+
+const triCrono = await byName.get("estimar_tri_e_cronograma").execute({{ acertos_mt: 30 }});
 assert.equal(triCrono.ok, true);
-assert.equal(curvasCalled, true);
+assert.ok(calls.curvas >= 1);
 
-const tri3pl = await byName.get("estimar_tri_3pl_enem").execute({
+const fallbackTools = buildWebMcpTools({{
+  paramsData,
+  ensureEnemTriCurvas: async () => {{ throw new Error("offline"); }},
+}});
+const fbTool = fallbackTools.find((t) => t.name === "estimar_tri_e_cronograma");
+const fbRes = await fbTool.execute({{ acertos_mt: 30 }});
+assert.equal(fbRes.ok, true);
+
+const tri3pl = await byName.get("estimar_tri_3pl_enem").execute({{
   ano: 2025, area: "MT", cor: "AZUL", respostas: "ABCDE".repeat(8) + "AB.D*",
-});
+}});
 assert.equal(tri3pl.ok, true);
-assert.equal(tri3pl.resultado.area, "MT");
+assert.equal(tri3pl.resultado.nota_estimada, {py_tri.nota_estimada});
+assert.equal(
+  tri3pl.resultado.resumo_distratores.custo_total_top5_pts,
+  {py_tri.resumo_distratores.custo_total_top5_pts},
+);
+assert.ok(tri3pl.resultado.nota_metodologica.includes("não oficial INEP"));
+assert.ok(calls.itens >= 1 && calls.cadernos >= 1);
 
-const gps = await byName.get("diagnosticar_habilidades_enem").execute({
+const lcNoLang = await byName.get("estimar_tri_3pl_enem").execute({{
+  ano: 2025, area: "LC", cor: "AZUL", respostas: "ABCDE".repeat(8) + "AB.D*",
+}});
+assert.equal(lcNoLang.ok, false);
+const lcOk = await byName.get("estimar_tri_3pl_enem").execute({{
+  ano: 2025, area: "LC", cor: "AZUL", tp_lingua: "0", respostas: "ABCDE".repeat(8) + "AB.D*",
+}});
+assert.equal(lcOk.ok, true);
+
+const r9 = "ABCDE".repeat(9);
+for (const badPayload of [
+  {{ ano: 2025, area: "MT", cor: "AZUL", respostas: r9, nu_inscricao: "251000123456" }},
+  {{ ano: 2025, area: "MT", cor: "AZUL", respostas: r9, nu_sequencial: "123" }},
+  {{ ano: 2025, area: "MT", cor: "AZUL", respostas: r9, co_escola: "53000010" }},
+  {{ ano: 2025, area: "MT", cor: "AZUL", respostas: r9, extra_key: 1 }},
+  {{ ano: 2025, area: "MT", cor: "AZUL", respostas: r9, cpf: "" }},
+  {{ ano: 2022, area: "MT", cor: "AZUL", respostas: r9 }},
+  {{ ano: "2025", area: "MT", cor: "AZUL", respostas: r9 }},
+  {{ ano: "abc", area: "MT", cor: "AZUL", respostas: r9 }},
+]) {{
+  const bad = await byName.get("estimar_tri_3pl_enem").execute(badPayload);
+  assert.equal(bad.ok, false, JSON.stringify(badPayload));
+}}
+
+const gps = await byName.get("diagnosticar_habilidades_enem").execute({{
   area: "MT", nota_atual: 560, nota_alvo: 740, limite: 5, incluir_estrategia: true,
-});
+}});
 assert.equal(gps.ok, true);
+assert.ok(calls.hab >= 1);
 assert.ok(gps.resultado.nota_metodologica.toLowerCase().includes("autosseleção"));
+assert.equal(gps.resultado.habilidades[0].habilidade, "{py_gps.habilidades[0].habilidade}");
+const gpsBadAno = await byName.get("diagnosticar_habilidades_enem").execute({{
+  area: "MT", nota_atual: 560, nota_alvo: 740, ano: "2025",
+}});
+assert.equal(gpsBadAno.ok, false);
 
-const pct = await byName.get("consultar_percentil_enem").execute({
+const pct = await byName.get("consultar_percentil_enem").execute({{
   nota: 720, prova: "MT", ano: 2025, uf: "SP",
-});
+}});
 assert.equal(pct.ok, true);
+assert.ok(calls.pct >= 1);
 assert.equal(pct.resultado.escopo_solicitado, "SP");
+assert.equal(pct.resultado.edicao.percentil, {json.dumps(py_pct_val)});
+const pctBadAno = await byName.get("consultar_percentil_enem").execute({{
+  nota: 720, prova: "MT", ano: "2025",
+}});
+assert.equal(pctBadAno.ok, false);
 
-const red = await byName.get("estatisticas_redacao_enem").execute({
-  competencias: { C1: 160, C2: 120, C3: 160, C4: 160, C5: 120 },
-});
+const red = await byName.get("estatisticas_redacao_enem").execute({{
+  competencias: {{ C1: 160, C2: 120, C3: 160, C4: 160, C5: 120 }},
+}});
 assert.equal(red.ok, true);
 assert.ok(red.resultado.comparativo_gargalos !== null);
+assert.equal(red.resultado.comparativo_gargalos.gargalo_principal.codigo, "{py_gargalo}");
+const redBadFaixa = await byName.get("estatisticas_redacao_enem").execute({{ faixa: "900+" }});
+assert.equal(redBadFaixa.ok, false);
+const redBadEmpty = await byName.get("estatisticas_redacao_enem").execute({{ competencias: "" }});
+assert.equal(redBadEmpty.ok, false);
+const redDup = await byName.get("estatisticas_redacao_enem").execute({{
+  competencias: {{ c1: 160, C1: 120, C2: 160, C3: 160, C4: 160 }},
+}});
+assert.equal(redDup.ok, false);
 console.log("WEBMCP_ENEM_NODE_OK");
 """
     proc = subprocess.run(
