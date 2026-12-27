@@ -18,7 +18,7 @@ from collections.abc import Mapping
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
-from typing import Any, Literal, TypeGuard
+from typing import Any, Literal, TypeGuard, cast
 
 from pydantic import Field
 
@@ -91,7 +91,7 @@ def _validate_area(area: Any) -> AreaTriCode:
     code = area.strip().upper()
     if code not in _VALID_AREAS_SET:
         raise ValueError(f"Área inválida: {area!r}. Use LC, CH, CN ou MT.")
-    return code  # type: ignore[return-value]
+    return cast(AreaTriCode, code)
 
 
 def _validate_co_prova(co_prova: Any) -> str:
@@ -103,9 +103,9 @@ def _validate_co_prova(co_prova: Any) -> str:
         return str(co_prova)
     if isinstance(co_prova, str):
         cleaned = co_prova.strip()
-        if not cleaned or not cleaned.isdigit() or int(cleaned) <= 0:
+        if not cleaned or not cleaned.isdigit() or not cleaned.isascii() or int(cleaned) <= 0:
             raise ValueError(f"CO_PROVA inválido: {co_prova!r}.")
-        return str(int(cleaned)) if cleaned.startswith("0") else cleaned
+        return cleaned.lstrip("0") or "0"
     raise ValueError(f"CO_PROVA inválido: {co_prova!r}.")
 
 
@@ -476,6 +476,14 @@ def _resolve_prova_sequence(
             filtered.append((int(pos), int(co_item)))
 
     filtered.sort(key=lambda pair: pair[0])
+    seen_positions: set[int] = set()
+    for pos, _ in filtered:
+        if pos in seen_positions:
+            raise ValueError(
+                f"Posição duplicada {pos} no caderno {ano}/{co_prova} "
+                f"({area}, tp_lingua={tp_lingua})."
+            )
+        seen_positions.add(pos)
     if len(filtered) != EXPECTED_QUESTOES_AREA:
         raise ValueError(
             f"Caderno {ano}/{co_prova} ({area}, tp_lingua={tp_lingua}) produziu "
@@ -624,9 +632,14 @@ def executar_autopsia_prova(
                 pegadinha_classica=is_pegadinha,
             )
         )
+        card_id = (
+            f"enem-{valid_ano}-lc-{valid_co_prova}-l{valid_tp}-q{imp.posicao}"
+            if valid_area == "LC"
+            else f"enem-{valid_ano}-{valid_area.lower()}-{valid_co_prova}-q{imp.posicao}"
+        )
         cards_sm2.append(
             CardErroSm2Export(
-                id=f"enem-{valid_ano}-{valid_area.lower()}-{valid_co_prova}-q{imp.posicao}",
+                id=card_id,
                 year=valid_ano,
                 area=valid_area,
                 co_prova=valid_co_prova,

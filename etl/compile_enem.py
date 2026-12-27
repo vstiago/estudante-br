@@ -68,6 +68,7 @@ ONLY_CHOICES: tuple[str, ...] = (
     "curves",
     "percentiles",
     "items",
+    "cadernos",
     "skills",
     "redacao",
     "manifest",
@@ -1707,6 +1708,11 @@ def build_cadernos_payload(
         itens_map = itens_maps_by_year[year]
         provas_raw: dict[str, dict[str, Any]] = {}
         for (area, co_prova), pos_map in itens_map.items():
+            if co_prova in provas_raw and provas_raw[co_prova]["area"] != area:
+                raise ValueError(
+                    f"Conflito de CO_PROVA={co_prova} em {year}: "
+                    f"áreas {provas_raw[co_prova]['area']} e {area}."
+                )
             entry = provas_raw.setdefault(
                 co_prova,
                 {"area": area, "cor": "", "adaptada": False, "itens": []},
@@ -2367,6 +2373,24 @@ def run_compile_enem(
                 "count": n_items,
             }
 
+        if "cadernos" in only:
+            itens_maps_by_year = {acc.year: acc.itens_map for acc in accs}
+            cadernos_payload = build_cadernos_payload(itens_maps_by_year)
+            _assert_zero_pii(cadernos_payload, context="enem-cadernos")
+            raw_b, gz_b = _serialize_json_gz(cadernos_payload)
+            rel = "web/data/enem-cadernos-2023-2025.json.gz"
+            if not dry_run:
+                web_data_dir.mkdir(parents=True, exist_ok=True)
+                (web_data_dir / "enem-cadernos-2023-2025.json.gz").write_bytes(gz_b)
+            n_cadernos = sum(len(yr_map) for yr_map in cadernos_payload["anos"].values())
+            artifacts_meta["cadernos"] = {
+                "filename": rel,
+                "sha256": _sha256_bytes(gz_b),
+                "size_bytes_raw": len(raw_b),
+                "size_bytes_gzip": len(gz_b),
+                "count": n_cadernos,
+            }
+
         if "skills" in only:
             skills_payload = build_skills_payload(accs, min_group_n=min_group_n)
             _assert_zero_pii(skills_payload, context="enem-habilidades")
@@ -2449,7 +2473,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default="all",
         help=(
             "Subconjunto de artefatos: all ou lista de "
-            "curves,percentiles,items,skills,redacao,manifest."
+            "curves,percentiles,items,cadernos,skills,redacao,manifest."
         ),
     )
     parser.add_argument(
@@ -2565,6 +2589,7 @@ __all__ = [
     "YearInputFiles",
     "assert_alignment",
     "build_arg_parser",
+    "build_cadernos_payload",
     "build_enem_manifest",
     "build_items_payload",
     "build_percentiles_payload",

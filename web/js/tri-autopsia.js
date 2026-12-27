@@ -179,10 +179,10 @@ function validateCoProva(coProva) {
   }
   if (typeof coProva === "string") {
     const cleaned = coProva.trim();
-    if (!/^\d+$/.test(cleaned) || Number(cleaned) <= 0) {
+    if (!/^\d+$/.test(cleaned) || /^0+$/.test(cleaned)) {
       throw new Error(`CO_PROVA inválido: ${coProva}.`);
     }
-    return cleaned.startsWith("0") ? String(Number(cleaned)) : cleaned;
+    return cleaned.replace(/^0+/, "") || "0";
   }
   throw new Error(`CO_PROVA inválido: ${String(coProva)}.`);
 }
@@ -379,13 +379,13 @@ export function listarCadernosDisponiveis(ano, area, cadernosData) {
   found.sort((x, y) => {
     const adDiff = (x.adaptada ? 1 : 0) - (y.adaptada ? 1 : 0);
     if (adDiff !== 0) return adDiff;
-    const cx = COLOR_ORDER[x.cor] ?? 50;
-    const cy = COLOR_ORDER[y.cor] ?? 50;
+    const cx = Object.hasOwn(COLOR_ORDER, x.cor) ? COLOR_ORDER[x.cor] : 50;
+    const cy = Object.hasOwn(COLOR_ORDER, y.cor) ? COLOR_ORDER[y.cor] : 50;
     if (cx !== cy) return cx - cy;
     const nx = /^\d+$/.test(x.co_prova) ? Number(x.co_prova) : 999999;
     const ny = /^\d+$/.test(y.co_prova) ? Number(y.co_prova) : 999999;
     if (nx !== ny) return nx - ny;
-    return x.co_prova.localeCompare(y.co_prova);
+    return x.co_prova < y.co_prova ? -1 : x.co_prova > y.co_prova ? 1 : 0;
   });
 
   return found;
@@ -563,6 +563,16 @@ export function executarAutopsiaProva(ano, area, coProva, respostas45, options) 
   }
 
   posItems.sort((x, y) => x[0] - y[0]);
+  /** @type {Set<number>} */
+  const seenPositions = new Set();
+  for (const [pos] of posItems) {
+    if (seenPositions.has(pos)) {
+      throw new Error(
+        `Posição duplicada ${pos} no caderno ${validAno}/${validCoProva} (${validArea}, tp_lingua=${String(validTp)}).`,
+      );
+    }
+    seenPositions.add(pos);
+  }
   if (posItems.length !== EXPECTED_QUESTOES_AREA) {
     throw new Error(
       `Caderno ${validAno}/${validCoProva} (${validArea}, tp_lingua=${String(validTp)}) produziu ${posItems.length} itens (esperado: ${EXPECTED_QUESTOES_AREA}).`,
@@ -642,7 +652,10 @@ export function executarAutopsiaProva(ano, area, coProva, respostas45, options) 
   /** @type {"abaixo_p10" | "dentro_p10_p90" | "acima_p90" | null} */
   let posicaoVsFaixa = null;
 
-  if (curvasData && Array.isArray(curvasData.faixas)) {
+  if (curvasData !== null && curvasData !== undefined) {
+    if (!curvasData || typeof curvasData !== "object" || !Array.isArray(curvasData.faixas)) {
+      throw new Error("Payload de curvas empíricas ENEM inválido.");
+    }
     const curvaComp = consultarCurvaEmpirica(validArea, triRes.acertos, curvasData);
     let refYrEntry = curvaComp.por_ano[String(validAno)] ?? null;
     if (!refYrEntry) {
@@ -707,8 +720,12 @@ export function executarAutopsiaProva(ano, area, coProva, respostas45, options) 
       pegadinha_classica: dist.pegadinha_classica,
     });
 
+    const cardId =
+      validArea === "LC"
+        ? `enem-${validAno}-lc-${validCoProva}-l${validTp}-q${imp.posicao}`
+        : `enem-${validAno}-${validArea.toLowerCase()}-${validCoProva}-q${imp.posicao}`;
     cardsSm2.push({
-      id: `enem-${validAno}-${validArea.toLowerCase()}-${validCoProva}-q${imp.posicao}`,
+      id: cardId,
       year: validAno,
       area: validArea,
       co_prova: validCoProva,
