@@ -2586,6 +2586,58 @@
           </form>
           <div id="tri-cronograma-result" class="sheet" aria-live="polite"></div>
         </div>
+        <details id="tri-autopsia-details" class="sheet advanced-details" style="margin-top:1rem" open>
+          <summary><strong>Autópsia de Prova Oficial (2023–2025) &amp; Detector de Distratores</strong></summary>
+          <p class="sheet-lead" style="margin-top:0.5rem">
+            Calcule sua nota TRI 3PL exata em um caderno oficial do INEP, identifique os erros que mais custaram pontos
+            por coerência e detecte &ldquo;pegadinhas clássicas&rdquo;.
+            Sem enunciados ou alternativas — consulte o PDF oficial do INEP pelo ano, cor do caderno e número da questão.
+          </p>
+          <form id="form-tri-autopsia" class="calc-form" style="margin-top:0.65rem">
+            <div class="form-grid">
+              <div class="field">
+                <label for="autopsia-ano">Ano da prova</label>
+                <select id="autopsia-ano" data-no-persist="true">
+                  <option value="2025" selected>2025</option>
+                  <option value="2024">2024</option>
+                  <option value="2023">2023</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="autopsia-area">Área</label>
+                <select id="autopsia-area" data-no-persist="true">
+                  <option value="LC">Linguagens (LC)</option>
+                  <option value="CH">Humanas (CH)</option>
+                  <option value="CN">Natureza (CN)</option>
+                  <option value="MT" selected>Matemática (MT)</option>
+                </select>
+              </div>
+              <div id="autopsia-lingua-wrap" class="field" hidden>
+                <label for="autopsia-lingua">Língua estrangeira (LC)</label>
+                <select id="autopsia-lingua" data-no-persist="true" disabled>
+                  <option value="0" selected>0 · Inglês</option>
+                  <option value="1">1 · Espanhol</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label for="autopsia-caderno">Caderno (CO_PROVA · cor)</label>
+                <select id="autopsia-caderno" data-no-persist="true">
+                  <option value="">Carregando cadernos…</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label for="autopsia-respostas">Suas 45 respostas (ordem do caderno)</label>
+                <textarea id="autopsia-respostas" data-no-persist="true" rows="2" placeholder="Cole as 45 marcações (ex.: ABCDE ABCDE... use . para branco e * para dupla marcação)" aria-describedby="autopsia-respostas-hint"></textarea>
+                <span id="autopsia-respostas-hint" class="field-hint">Espaços e quebras de linha são ignorados. Suas respostas ficam apenas nesta tela e não são salvas automaticamente.</span>
+              </div>
+            </div>
+            <div style="margin-top:0.65rem;display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+              <button type="submit" id="btn-autopsia-run" class="btn btn-sm btn-primary">Fazer autópsia da prova</button>
+              <span id="autopsia-form-status" class="field-hint" role="status" aria-live="polite"></span>
+            </div>
+          </form>
+          <div id="tri-autopsia-result" aria-live="polite" style="margin-top:0.85rem"></div>
+        </details>
       </section>
 
       <aside id="companion-links-slot" class="companion-strip no-print" aria-label="Próximos passos e ecossistema irmão" hidden></aside>
