@@ -407,7 +407,7 @@ def test_classificar_faixa_ideb_em_e_media_4obj_half_up() -> None:
     assert classificar_faixa_ideb_em(6.0) == "6_0_ou_mais"
     assert classificar_faixa_ideb_em(7.5) == "6_0_ou_mais"
 
-    for bad_ideb in (True, 0.0, -1.0, 10.1, float("nan"), float("inf")):
+    for bad_ideb in (True, "5.0", 0, -1.0, 10.1, float("nan"), float("inf")):
         with pytest.raises(ValueError, match="IDEB EM"):
             classificar_faixa_ideb_em(bad_ideb)
 

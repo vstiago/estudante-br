@@ -1057,6 +1057,9 @@ def validate_escolas_files(
             "Manifesto inconsistente: enem_escolas_por_ano declarado apenas para parte das UFs."
         )
 
+    declared_year_keys = (
+        {str(y) for y in manifest.enem_anos} if manifest.enem_anos is not None else None
+    )
     for uf, entry in sorted(manifest.ufs.items()):
         if entry.enem_escolas_por_ano is not None:
             _validate_enem_year_counts_map(
@@ -1064,6 +1067,13 @@ def validate_escolas_files(
                 allowed_year_keys=allowed_year_keys,
                 context=f"{manifest_path.name}.ufs.{uf}.enem_escolas_por_ano",
             )
+            if declared_year_keys is not None:
+                extra_uf_yr = set(entry.enem_escolas_por_ano) - declared_year_keys
+                if extra_uf_yr:
+                    raise ValueError(
+                        f"ufs.{uf}.enem_escolas_por_ano contém anos fora de enem_anos: "
+                        f"{sorted(extra_uf_yr)}."
+                    )
 
     if manifest.enem_escolas_total is not None and all(uf_enem_flags):
         sum_enem = sum(int(entry.escolas_com_enem or 0) for entry in manifest.ufs.values())

@@ -773,6 +773,16 @@ def test_attach_clears_stale_enem_and_validator_cross_checks(tmp_path: Path) -> 
     with pytest.raises(ValueError, match="duplicado"):
         validate_escolas_files(bad_dup_path, min_total_escolas=27)
 
+    # entry.enem_escolas_por_ano fora de manifest.enem_anos mesmo sem escolas_dir/manifest map
+    bad_uf_yr = copy.deepcopy(base_man)
+    bad_uf_yr["enem_anos"] = [2024]
+    bad_uf_yr["enem_escolas_por_ano"] = None
+    bad_uf_yr["ufs"]["DF"]["enem_escolas_por_ano"] = {"2025": 10}
+    bad_uf_yr_path = tmp_path / "bad_uf_yr.json"
+    bad_uf_yr_path.write_text(json.dumps(bad_uf_yr), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"ufs\.DF\.enem_escolas_por_ano.*fora de enem_anos"):
+        validate_escolas_files(bad_uf_yr_path, escolas_dir=None, min_total_escolas=27)
+
     # Path traversal em validate_escolas_files
     bad_trav = copy.deepcopy(base_man)
     bad_trav["ufs"]["AC"]["filename"] = "../outside.json.gz"
