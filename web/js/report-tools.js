@@ -7,6 +7,7 @@
 import {
   buildPlainTextSummary as coreBuildPlainTextSummary,
   collectPanelParameters as coreCollectPanelParameters,
+  escapeIcsText,
   extractResultLines as coreExtractResultLines,
   renderShareQrInto as coreRenderShareQrInto,
   triggerIcsDownload as coreTriggerIcsDownload,
@@ -457,14 +458,6 @@ export function renderShareQrInto(containerEl, shareUrl, { size = 160 } = {}) {
     "Configuração longa demais para QR Code único; utilize a cópia do link.";
   containerEl.replaceChildren();
   return { ok: false, error: msg };
-}
-
-function escapeIcsText(text) {
-  return String(text || "")
-    .replace(/\\/g, "\\\\")
-    .replace(/;/g, "\\;")
-    .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
 }
 
 function addOneDayIso(isoDate) {
