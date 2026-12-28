@@ -40,7 +40,7 @@ from ecobr_kit.web_builder import (
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 BASE_URL: Final[str] = "https://vstiago.github.io/estudante-br"
-SITEMAP_LASTMOD: Final[str] = "2026-12-25"
+SITEMAP_LASTMOD: Final[str] = "2026-12-28"
 OG_PNG_MAX_BYTES: Final[int] = 120_000
 
 
@@ -1274,7 +1274,7 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         f"        <p>{esc_desc}</p>\n"
         f"        <p><strong>Base legal:</strong> {html_lib.escape(page.legal_summary)}</p>\n"
         "        <p>Ative o JavaScript para simular offline no navegador ou volte para "
-        '<a href="../">todas as 27 ferramentas</a>.</p>\n'
+        '<a href="../">todas as 28 ferramentas</a>.</p>\n'
         "      </noscript>"
     )
     out = re.sub(
