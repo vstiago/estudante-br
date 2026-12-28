@@ -307,9 +307,7 @@ def _compile_seed_dict(seed: dict[str, Any]) -> tuple[dict[str, Any], dict[str, 
         elif is_active:
             raise ValueError(f"{ctx}.inscricoes_fim é obrigatório para instituição ativa.")
         if inicio_date is not None and fim_date is not None and inicio_date > fim_date:
-            raise ValueError(
-                f"Janela de inscrição inválida em {ctx}: {inicio_str} > {fim_str}."
-            )
+            raise ValueError(f"Janela de inscrição inválida em {ctx}: {inicio_str} > {fim_str}.")
 
         taxa = raw_inst["taxa_inscricao_centavos"]
         if taxa is None:

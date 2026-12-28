@@ -308,7 +308,8 @@ def validate_enem_proprio_files(
     raw_bytes = gzip.decompress(gz_bytes)
     if len(raw_bytes) != manifest.size_bytes_raw:
         raise ValueError(
-            f"size_bytes_raw divergente: manifesto={manifest.size_bytes_raw}, real={len(raw_bytes)}."
+            f"size_bytes_raw divergente: manifesto={manifest.size_bytes_raw}, "
+            f"real={len(raw_bytes)}."
         )
 
     data = json.loads(raw_bytes.decode("utf-8"))
@@ -388,7 +389,9 @@ def validate_enem_proprio_files(
         elif not _is_strict_int(vagas_total) or vagas_total < 0:
             raise ValueError(f"vagas_total inválido em {i_ctx}: {vagas_total!r}.")
 
-        inicio_s = _check_interned_str(strings, row[7], f"{i_ctx}.inscricoes_inicio", allow_none=True)
+        inicio_s = _check_interned_str(
+            strings, row[7], f"{i_ctx}.inscricoes_inicio", allow_none=True
+        )
         fim_s = _check_interned_str(strings, row[8], f"{i_ctx}.inscricoes_fim", allow_none=True)
         if inicio_s is not None and fim_s is not None:
             d_ini = date.fromisoformat(inicio_s)
@@ -514,17 +517,13 @@ def validate_enem_proprio_files(
         if not web_catalog_path.exists():
             raise FileNotFoundError(f"Cópia web ENEM-próprio ausente: {web_catalog_path}")
         if web_catalog_path.read_bytes() != gz_bytes:
-            raise ValueError(
-                f"Paridade src/ ↔ web/ violada para {ENEM_PROPRIO_CATALOG_FILENAME}."
-            )
+            raise ValueError(f"Paridade src/ ↔ web/ violada para {ENEM_PROPRIO_CATALOG_FILENAME}.")
         parity_checked = True
     if web_manifest_path is not None:
         if not web_manifest_path.exists():
             raise FileNotFoundError(f"Manifesto web ENEM-próprio ausente: {web_manifest_path}")
         if web_manifest_path.read_bytes() != manifest_path.read_bytes():
-            raise ValueError(
-                f"Paridade src/ ↔ web/ violada para {ENEM_PROPRIO_MANIFEST_FILENAME}."
-            )
+            raise ValueError(f"Paridade src/ ↔ web/ violada para {ENEM_PROPRIO_MANIFEST_FILENAME}.")
         parity_checked = True
 
     return {
@@ -538,7 +537,6 @@ def validate_enem_proprio_files(
         "sha256": actual_sha,
         "parity_checked": parity_checked,
     }
-
 
 
 def _assert_zero_copyright(obj: Any, *, context: str) -> None:
