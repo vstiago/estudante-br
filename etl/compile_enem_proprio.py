@@ -638,18 +638,24 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    if args.promote and args.output_gz is not None:
-        if args.output_gz.name != ENEM_PROPRIO_CATALOG_FILENAME:
-            raise ValueError(
-                f"--promote exige --output-gz com nome {ENEM_PROPRIO_CATALOG_FILENAME!r}, "
-                f"recebido {args.output_gz.name!r}."
-            )
-    if args.promote and args.output_manifest is not None:
-        if args.output_manifest.name != ENEM_PROPRIO_MANIFEST_FILENAME:
-            raise ValueError(
-                f"--promote exige --output-manifest com nome {ENEM_PROPRIO_MANIFEST_FILENAME!r}, "
-                f"recebido {args.output_manifest.name!r}."
-            )
+    if (
+        args.promote
+        and args.output_gz is not None
+        and args.output_gz.name != ENEM_PROPRIO_CATALOG_FILENAME
+    ):
+        raise ValueError(
+            f"--promote exige --output-gz com nome {ENEM_PROPRIO_CATALOG_FILENAME!r}, "
+            f"recebido {args.output_gz.name!r}."
+        )
+    if (
+        args.promote
+        and args.output_manifest is not None
+        and args.output_manifest.name != ENEM_PROPRIO_MANIFEST_FILENAME
+    ):
+        raise ValueError(
+            f"--promote exige --output-manifest com nome {ENEM_PROPRIO_MANIFEST_FILENAME!r}, "
+            f"recebido {args.output_manifest.name!r}."
+        )
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)

@@ -335,9 +335,7 @@ def validate_enem_proprio_files(
         raise ValueError(f"Tabela 'strings' inválida em {catalog_path.name}.")
     for s_idx, s_val in enumerate(strings):
         if not s_val or s_val != s_val.strip() or "\x00" in s_val:
-            raise ValueError(
-                f"String inválida em {catalog_path.name}.strings[{s_idx}]: {s_val!r}."
-            )
+            raise ValueError(f"String inválida em {catalog_path.name}.strings[{s_idx}]: {s_val!r}.")
     if len(strings) != manifest.unique_strings:
         raise ValueError(
             f"unique_strings divergente: manifesto={manifest.unique_strings}, real={len(strings)}."
@@ -1756,6 +1754,7 @@ __all__ = [
     "EnemArtifactMeta",
     "EnemManifest",
     "EnemNotas",
+    "_assert_zero_copyright",
     "validate_enem_artifacts",
     "validate_enem_proprio_files",
     "validate_escolas_enem_payload",
