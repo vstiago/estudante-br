@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, TypeGuard
 
-from etl.schema import assert_zero_pii
+from etl.schema import assert_zero_copyright, assert_zero_pii
 
 ENEM_PROPRIO_SCHEMA = "enem-proprio-v1"
 ENEM_PROPRIO_CATALOG_FILENAME = "enem-proprio-catalog.json.gz"
@@ -129,34 +129,6 @@ _SEED_OFERTA_KEYS: frozenset[str] = frozenset(
 _PESO_KEYS: tuple[str, ...] = ("cn", "ch", "lc", "mt", "red")
 _MINIMO_KEYS: tuple[str, ...] = ("cn", "ch", "lc", "mt", "red", "geral")
 
-_FORBIDDEN_COPYRIGHT_KEYS: frozenset[str] = frozenset(
-    {
-        "ENUNCIADO",
-        "STEM",
-        "ALTERNATIVAS",
-        "ALTERNATIVAS_TEXTO",
-        "ALTERNATIVA_A",
-        "ALTERNATIVA_B",
-        "ALTERNATIVA_C",
-        "ALTERNATIVA_D",
-        "ALTERNATIVA_E",
-        "ALT_A",
-        "ALT_B",
-        "ALT_C",
-        "ALT_D",
-        "ALT_E",
-        "TEXTO_BASE",
-        "TEXTO_APOIO",
-        "TEXTO_MOTIVADOR",
-        "QUESTAO_TEXTO",
-        "PROMPT",
-        "BODY",
-        "COMANDO",
-        "DISTRATOR_TEXTO",
-        "OPCOES_TEXTO",
-    }
-)
-
 
 def _is_strict_int(value: Any) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
@@ -164,17 +136,6 @@ def _is_strict_int(value: Any) -> TypeGuard[int]:
 
 def _is_strict_number(value: Any) -> TypeGuard[int | float]:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
-
-
-def _assert_zero_copyright(obj: Any, *, context: str) -> None:
-    if isinstance(obj, dict):
-        for key, value in obj.items():
-            if str(key).upper() in _FORBIDDEN_COPYRIGHT_KEYS:
-                raise ValueError(f"Violação Zero-Copyright em {context}: chave proibida {key!r}.")
-            _assert_zero_copyright(value, context=context)
-    elif isinstance(obj, (list, tuple)):
-        for item in obj:
-            _assert_zero_copyright(item, context=context)
 
 
 def _check_keys(obj: dict[str, Any], allowed: frozenset[str], context: str) -> None:
@@ -229,7 +190,7 @@ def _intern(table: list[str], index: dict[str, int], value: str) -> int:
 def _compile_seed_dict(seed: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Valida seed de entrada e constrói payload compacto enem-proprio-v1 + sumário."""
     assert_zero_pii(seed, context="enem_proprio_seed")
-    _assert_zero_copyright(seed, context="enem_proprio_seed")
+    assert_zero_copyright(seed, context="enem_proprio_seed")
     _check_keys(seed, _SEED_TOP_KEYS, "enem_proprio_seed")
 
     meta = seed["meta"]
@@ -504,7 +465,7 @@ def _compile_seed_dict(seed: dict[str, Any]) -> tuple[dict[str, Any], dict[str, 
         "ofertas": ofertas_rows,
     }
     assert_zero_pii(payload, context=ENEM_PROPRIO_CATALOG_FILENAME)
-    _assert_zero_copyright(payload, context=ENEM_PROPRIO_CATALOG_FILENAME)
+    assert_zero_copyright(payload, context=ENEM_PROPRIO_CATALOG_FILENAME)
 
     meta_summary: dict[str, Any] = {
         "schema_version": schema_version,

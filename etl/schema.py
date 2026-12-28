@@ -39,6 +39,35 @@ FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
     }
 )
 
+# Chaves proibidas que indicam reprodução de enunciados ou alternativas (Zero-Copyright).
+FORBIDDEN_COPYRIGHT_KEYS: frozenset[str] = frozenset(
+    {
+        "ENUNCIADO",
+        "STEM",
+        "ALTERNATIVAS",
+        "ALTERNATIVAS_TEXTO",
+        "ALTERNATIVA_A",
+        "ALTERNATIVA_B",
+        "ALTERNATIVA_C",
+        "ALTERNATIVA_D",
+        "ALTERNATIVA_E",
+        "ALT_A",
+        "ALT_B",
+        "ALT_C",
+        "ALT_D",
+        "ALT_E",
+        "TEXTO_BASE",
+        "TEXTO_APOIO",
+        "TEXTO_MOTIVADOR",
+        "QUESTAO_TEXTO",
+        "PROMPT",
+        "BODY",
+        "COMANDO",
+        "DISTRATOR_TEXTO",
+        "OPCOES_TEXTO",
+    }
+)
+
 
 def assert_zero_pii(obj: Any, *, context: str = "payload") -> None:
     """Guarda de runtime que bloqueia recursivamente qualquer chave PII proibida."""
@@ -50,6 +79,18 @@ def assert_zero_pii(obj: Any, *, context: str = "payload") -> None:
     elif isinstance(obj, (list, tuple)):
         for item in obj:
             assert_zero_pii(item, context=context)
+
+
+def assert_zero_copyright(obj: Any, *, context: str = "payload") -> None:
+    """Guarda de runtime que bloqueia recursivamente chaves de enunciado/alternativas textuais."""
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if str(key).upper() in FORBIDDEN_COPYRIGHT_KEYS:
+                raise ValueError(f"Violação Zero-Copyright em {context}: chave proibida {key!r}.")
+            assert_zero_copyright(value, context=context)
+    elif isinstance(obj, (list, tuple)):
+        for item in obj:
+            assert_zero_copyright(item, context=context)
 
 
 _KNOWN_FEDERAL_MODS: frozenset[str] = frozenset(
@@ -206,8 +247,10 @@ def write_manifest(manifest_path: Path, manifest: dict[str, Any]) -> None:
 
 
 __all__ = [
+    "FORBIDDEN_COPYRIGHT_KEYS",
     "FORBIDDEN_PII_KEYS",
     "SCHEMA_VERSION",
+    "assert_zero_copyright",
     "assert_zero_pii",
     "build_manifest",
     "compute_sha256",

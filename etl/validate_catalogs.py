@@ -42,7 +42,15 @@ from etl.compile_escolas_uf import (
     ENEM_ESCOLAS_FORMAT,
     MAX_ESCOLA_SHARD_BYTES,
 )
-from etl.schema import assert_zero_pii as _assert_zero_pii
+from etl.schema import (
+    FORBIDDEN_COPYRIGHT_KEYS,
+)
+from etl.schema import (
+    assert_zero_copyright as _assert_zero_copyright,
+)
+from etl.schema import (
+    assert_zero_pii as _assert_zero_pii,
+)
 
 MAX_TECNICO_GZIP_BYTES = 350_000
 ENEM_MANIFEST_FILENAME = "enem-manifest.json"
@@ -93,35 +101,6 @@ _TRI_QUANTILE_KEYS: tuple[str, ...] = ("min", "p10", "p25", "p50", "p75", "p90",
 _MAX_SHORT_LABEL_LEN = 64
 _MAX_COR_LEN = 32
 _MAX_ITEM_STR_LEN = 80
-
-# Chaves proibidas que indicam reprodução de enunciados ou alternativas (Zero-Copyright).
-FORBIDDEN_COPYRIGHT_KEYS: frozenset[str] = frozenset(
-    {
-        "ENUNCIADO",
-        "STEM",
-        "ALTERNATIVAS",
-        "ALTERNATIVAS_TEXTO",
-        "ALTERNATIVA_A",
-        "ALTERNATIVA_B",
-        "ALTERNATIVA_C",
-        "ALTERNATIVA_D",
-        "ALTERNATIVA_E",
-        "ALT_A",
-        "ALT_B",
-        "ALT_C",
-        "ALT_D",
-        "ALT_E",
-        "TEXTO_BASE",
-        "TEXTO_APOIO",
-        "TEXTO_MOTIVADOR",
-        "QUESTAO_TEXTO",
-        "PROMPT",
-        "BODY",
-        "COMANDO",
-        "DISTRATOR_TEXTO",
-        "OPCOES_TEXTO",
-    }
-)
 
 
 class EnemArtifactMeta(BaseModel):
@@ -537,18 +516,6 @@ def validate_enem_proprio_files(
         "sha256": actual_sha,
         "parity_checked": parity_checked,
     }
-
-
-def _assert_zero_copyright(obj: Any, *, context: str) -> None:
-    """Bloqueia recursivamente chaves de enunciado/alternativas textuais."""
-    if isinstance(obj, dict):
-        for key, value in obj.items():
-            if str(key).upper() in FORBIDDEN_COPYRIGHT_KEYS:
-                raise ValueError(f"Violação Zero-Copyright em {context}: chave proibida {key!r}.")
-            _assert_zero_copyright(value, context=context)
-    elif isinstance(obj, (list, tuple)):
-        for item in obj:
-            _assert_zero_copyright(item, context=context)
 
 
 def _check_min_group_header(data: dict[str, Any], min_n: int, context: str) -> None:
