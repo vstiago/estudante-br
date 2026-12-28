@@ -1053,7 +1053,7 @@ assert.equal(
 );
 
 const tools = buildWebMcpTools({{ paramsData }});
-assert.equal(tools.length, 40);
+assert.equal(tools.length, 41);
 for (const t of tools) {{
   assert.equal(t.annotations.readOnlyHint, true);
 }}
@@ -1237,7 +1237,7 @@ assert.equal(bothBelow.risco_lista_espera, false);
 
 // 3. webmcp upgraded descriptions
 const tools = buildWebMcpTools({{ paramsData }});
-assert.equal(tools.length, 40);
+assert.equal(tools.length, 41);
 for (const tool of tools) {{
   assert.ok(tool.description.length >= 60, tool.name);
 }}
@@ -1683,7 +1683,7 @@ for (const slug of ["tecnico", "basica", "redacao", "estudo"]) {
     )
 
     manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
-    assert "27 ferramentas" in manifest["description"]
+    assert "28 ferramentas" in manifest["description"]
 
     app_js = (WEB_DIR / "js" / "app.js").read_text(encoding="utf-8")
     assert 'updateViaCache: "none"' in app_js
@@ -2198,6 +2198,7 @@ def test_eco_wbs_4_2_modular_app_and_lazy_imports() -> None:
     visited_names = {p.name for p in visited}
     lazy_targets = {
         "sisu-simulador.js",
+        "enem-proprio.js",
         "cotas.js",
         "fies.js",
         "bolsas.js",
@@ -2255,7 +2256,7 @@ def test_eco_wbs_4_2_modular_app_and_lazy_imports() -> None:
 
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     assert "Carregando parâmetros locais…" in index_html
-    assert "27 ferramentas prontas · Offline" in app_txt
+    assert "28 ferramentas prontas · Offline" in app_txt
     assert "document.modelContext" in app_txt
     show_hub_block = app_txt.split("showHub(", 1)[1].split("async runModule(", 1)[0]
     assert "_tabSeq" in show_hub_block
@@ -2304,7 +2305,7 @@ const expectedSharedIds = new Set(
 );
 assert.deepEqual([...SHARED_CONTROL_IDS].sort(), [...expectedSharedIds].sort());
 
-assert.equal(TAB_SLUGS.length, 27);
+assert.equal(TAB_SLUGS.length, 28);
 for (const slug of TAB_SLUGS) {
   assert.ok(slug in ENGINE_LOADERS, `Missing ENGINE_LOADERS[${slug}]`);
   assert.ok(slug in SLUG_TO_UI_GROUP, `Missing SLUG_TO_UI_GROUP[${slug}]`);
@@ -2641,9 +2642,9 @@ def test_hub_filter_counts_and_vestibular_area() -> None:
     app_js = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
 
     cards = re.findall(r'class="hub-card"[^>]*data-group="([^"]+)"', html)
-    assert len(cards) == 27
+    assert len(cards) == 28
     group_counts = Counter(cards)
-    assert group_counts["vestibular"] == 6
+    assert group_counts["vestibular"] == 7
     assert group_counts["superior"] == 6
 
     sections = set(re.findall(r'data-group-section="([^"]+)"', html))
@@ -2706,4 +2707,4 @@ def test_hub_filter_counts_and_vestibular_area() -> None:
             f"Rodapé {heading!r} mostra {m.group(1)}, esperado {len(links)}"
         )
         footer_total += len(links)
-    assert footer_total == 27
+    assert footer_total == 28

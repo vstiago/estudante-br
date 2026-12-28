@@ -801,7 +801,7 @@ def test_smoke_ui_a11y_lgpd_red_e_sw_cache() -> None:
         assert cls in css, f"Classe CSS usada nao encontrada em web/styles.css: {cls}"
 
     # Bump do Service Worker e precache dos modulos de escolas
-    assert 'const CACHE_NAME = "estudante-br-v0.13.0-eco1' in sw
+    assert 'const CACHE_NAME = "estudante-br-v0.14.0-eco1' in sw
     assert '"./js/escolas.js"' in sw
     assert '"./js/app/ui-educacao-basica.js"' in sw
 
