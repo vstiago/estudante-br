@@ -8,10 +8,10 @@ import json
 import subprocess
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
-from etl.schema import assert_zero_copyright
+from etl.schema import assert_zero_copyright, assert_zero_pii
 from pydantic import ValidationError
 
 from estudante_br.acesso import (
@@ -22,6 +22,7 @@ from estudante_br.acesso import (
     load_enem_proprio_catalog,
     simular_enem_fora_sisu,
 )
+from estudante_br.core.citations import AVISO_LEGAL_ENEM_PROPRIO
 from estudante_br.core.snapshot import ENEM_PROPRIO_CATALOG_FILENAME
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -38,7 +39,7 @@ def _load_raw_catalog() -> dict[str, Any]:
 
 
 def _ed(
-    ano: int,
+    ano: Literal[2024, 2025, 2026],
     *,
     lc: str | Decimal = "700",
     ch: str | Decimal = "700",
@@ -48,7 +49,7 @@ def _ed(
     treineiro: bool = False,
 ) -> EnemEdicaoInput:
     return EnemEdicaoInput(
-        ano=ano,  # type: ignore[arg-type]
+        ano=ano,
         linguagens=Decimal(str(lc)),
         humanas=Decimal(str(ch)),
         natureza=Decimal(str(cn)),
@@ -94,6 +95,7 @@ def test_enem_usp_pesos_minimos_treineiro_e_trava() -> None:
     assert "2025" in usp.edicoes_descartadas
     assert any("AC" in a and "primeiro" in a for a in usp.alertas_instituicao)
     assert any("3 opções" in a and "FUVEST" in a for a in usp.alertas_instituicao)
+    assert res.aviso_legal == AVISO_LEGAL_ENEM_PROPRIO
 
     # Medicina FMUSP: (710*3 + 650*2 + 680*2 + 740*2 + 820*2) / 11 = 7910 / 11 = 719.0909...
     fmusp = _find_oferta(res.ofertas, "usp_med_sp")
@@ -107,10 +109,10 @@ def test_enem_usp_pesos_minimos_treineiro_e_trava() -> None:
     assert poli.nota_final == Decimal("719.00")
     assert poli.elegivel is True
 
-    # Eliminação < 500 em qualquer área (Medicina e Poli)
+    # Eliminação < 500 em qualquer área (Medicina e Poli), preservando >2 casas (499.995 < 500.00)
     res_low = simular_enem_fora_sisu(
         EnemProprioInput(
-            edicoes_enem=[_ed(2026, cn="499.99", ch="700", lc="700", mt="700", red="800")],
+            edicoes_enem=[_ed(2026, cn="499.995", ch="700", lc="700", mt="700", red="800")],
             instituicao="USP",
         )
     )
@@ -118,8 +120,29 @@ def test_enem_usp_pesos_minimos_treineiro_e_trava() -> None:
     assert fmusp_low.elegivel is False
     assert fmusp_low.elegivel_nota is False
     assert any(
-        "Ciências da Natureza" in m and "500.00" in m for m in fmusp_low.motivos_inelegibilidade
+        "Ciências da Natureza" in m and "499.995 < 500.00" in m
+        for m in fmusp_low.motivos_inelegibilidade
     )
+    assert any("FUVEST" in a for a in fmusp_low.alertas_oferta)
+
+    # USP sem min_*: redação 0 elimina, mas objetiva 0 não elimina automaticamente
+    res_red0 = simular_enem_fora_sisu(
+        EnemProprioInput(
+            edicoes_enem=[_ed(2026, cn="700", ch="700", lc="700", mt="700", red="0")],
+            instituicao="USP",
+        )
+    )
+    odonto_red0 = _find_oferta(res_red0.ofertas, "usp_odonto_sp")
+    assert odonto_red0.elegivel is False
+    assert any("Nota zero em Redação" in m for m in odonto_red0.motivos_inelegibilidade)
+
+    res_obj0 = simular_enem_fora_sisu(
+        EnemProprioInput(
+            edicoes_enem=[_ed(2026, cn="0", ch="700", lc="700", mt="700", red="700")],
+            instituicao="USP",
+        )
+    )
+    assert _find_oferta(res_obj0.ofertas, "usp_odonto_sp").elegivel is True
 
     # Treineiro em 2026 deixa USP sem edição válida
     res_tr = simular_enem_fora_sisu(
@@ -184,6 +207,29 @@ def test_enem_unicamp_afirmativas_padronizacao_redacao_e_zero() -> None:
     assert umed_low.elegivel is False
     assert any("Redação" in m and "700.00" in m for m in umed_low.motivos_inelegibilidade)
 
+    # Escola privada com autodeclarado_ppi=True (sem escola_publica_integral) segue inelegível
+    res_priv_ppi = simular_enem_fora_sisu(
+        EnemProprioInput(
+            edicoes_enem=[_ed(2026, cn="750", ch="750", lc="750", mt="750", red="850")],
+            autodeclarado_ppi=True,
+            instituicao="UNICAMP",
+        )
+    )
+    assert _find_inst(res_priv_ppi.instituicoes, "enem_unicamp").elegivel_modalidade is False
+    assert res_priv_ppi.total_ofertas_elegiveis == 0
+
+    # Zero em redação elimina na Unicamp mesmo sem min_red (ex.: farmácia)
+    res_uni_red0 = simular_enem_fora_sisu(
+        EnemProprioInput(
+            edicoes_enem=[_ed(2026, cn="750", ch="700", lc="700", mt="700", red="0")],
+            escola_publica_integral=True,
+            instituicao="UNICAMP",
+        )
+    )
+    ufarm_r0 = _find_oferta(res_uni_red0.ofertas, "unicamp_farm")
+    assert ufarm_r0.elegivel is False
+    assert any("Nota zero em Redação" in m for m in ufarm_r0.motivos_inelegibilidade)
+
     # Zero em objetiva elimina na Unicamp mesmo sem piso confirmado (ex.: farmácia)
     res_zero = simular_enem_fora_sisu(
         EnemProprioInput(
@@ -216,6 +262,7 @@ def test_unesp_melhor_edicao_empate_borda_1999_99_e_zero_objetiva() -> None:
     assert unesp.taxa_inscricao_centavos == 2000
     assert unesp.taxa_inscricao_brl == "R$ 20,00"
     assert unesp.modalidades_elegiveis == ["SU", "SRVEBP", "SRVEBP_PPI"]
+    assert any(">= 400" in a and "válidas" in a for a in unesp.alertas_instituicao)
     med_25 = _find_oferta(res_25.ofertas, "unesp_med_botucatu")
     assert med_25.melhor_edicao_ano == 2025
     assert med_25.elegivel is True
@@ -282,6 +329,40 @@ def test_unesp_melhor_edicao_empate_borda_1999_99_e_zero_objetiva() -> None:
 
 
 def test_filtros_guias_extensiveis_zero_pii_e_zero_copyright() -> None:
+    # Todas as 61 ofertas do catálogo devem ter referencia_corte_ac is None
+    decoded_full, _manifest = load_enem_proprio_catalog()
+    assert len(decoded_full.ofertas) == 61
+    assert all(of.referencia_corte_ac is None for of in decoded_full.ofertas)
+
+    # Zero-PII e Zero-Copyright no catálogo bruto e no resultado sem filtros (limite=200)
+    raw_cat = _load_raw_catalog()
+    assert_zero_pii(raw_cat, context="enem_proprio_catalog_raw")
+    assert_zero_copyright(raw_cat, context="enem_proprio_catalog_raw")
+
+    res_full = simular_enem_fora_sisu(
+        EnemProprioInput(
+            edicoes_enem=[_ed(2026, cn="720", ch="700", lc="710", mt="760", red="800")],
+            limite=200,
+        )
+    )
+    assert res_full.total_ofertas_avaliadas == 61
+    assert res_full.aviso_legal == AVISO_LEGAL_ENEM_PROPRIO
+    assert any(
+        "redação maior que zero" in (c.resumo or "")
+        for c in res_full.citacoes_legais
+        if "Unicamp" in c.norma
+    )
+    full_dump = res_full.model_dump(mode="json")
+    assert_zero_pii(full_dump, context="enem_proprio_result_full")
+    assert_zero_copyright(full_dump, context="enem_proprio_result_full")
+
+    # Guia extensível UnB traz alerta de taxa de referência R$ 0,00
+    unb = _find_inst(res_full.instituicoes, "acesso_enem_unb")
+    assert unb.taxa_inscricao_centavos == 0
+    assert unb.taxa_inscricao_brl == "R$ 0,00"
+    assert any("R$ 0,00" in a for a in unb.alertas_instituicao)
+
+    # Filtros combinados
     res = simular_enem_fora_sisu(
         EnemProprioInput(
             edicoes_enem=[_ed(2026, cn="720", ch="700", lc="710", mt="760", red="800")],
@@ -301,15 +382,16 @@ def test_filtros_guias_extensiveis_zero_pii_e_zero_copyright() -> None:
     # Guias extensíveis sempre presentes nos resumos institucionais
     ext_ids = {inst.id for inst in res.instituicoes if inst.status_catalogo == "guia_extensivel"}
     assert ext_ids == {"acesso_enem_unb", "ps_ufpa", "enem_uerj"}
-    unb = _find_inst(res.instituicoes, "acesso_enem_unb")
-    assert unb.taxa_inscricao_centavos == 0
-    assert unb.taxa_inscricao_brl == "R$ 0,00"
 
-    # Zero-Copyright no payload completo serializado
-    assert_zero_copyright(res.model_dump(mode="json"), context="enem_proprio_result")
-
-    # Zero-PII: rejeita chaves proibidas e anos duplicados
-    for bad_key in ("cpf", "nu_inscricao", "nu_sequencial", "nome"):
+    # Zero-PII: rejeita chaves proibidas, extras e anos duplicados
+    for bad_key in (
+        "cpf",
+        "nu_inscricao",
+        "nu_sequencial",
+        "co_escola",
+        "nome",
+        "extra_desconhecido",
+    ):
         with pytest.raises(ValidationError):
             EnemProprioInput.model_validate(
                 {"edicoes_enem": [_ed(2026).model_dump()], bad_key: "valor"}
@@ -318,6 +400,8 @@ def test_filtros_guias_extensiveis_zero_pii_e_zero_copyright() -> None:
         EnemProprioInput(edicoes_enem=[_ed(2026), _ed(2026)])
     with pytest.raises(ValidationError):
         EnemProprioInput(edicoes_enem=[_ed(2026)], curso_busca="123.456.789-01")
+    with pytest.raises(ValidationError):
+        EnemProprioInput(edicoes_enem=[_ed(2026)], campus_busca="teste@exemplo.com")
 
 
 def test_decode_catalog_defensive_bounds() -> None:
@@ -350,6 +434,45 @@ def test_decode_catalog_defensive_bounds() -> None:
     bad_bool["instituicoes"][0][12] = 1
     with pytest.raises(ValueError, match="bool"):
         decode_enem_proprio_catalog(bad_bool)
+
+    bad_meta = copy.deepcopy(raw)
+    bad_meta["nota"] = 123
+    with pytest.raises(ValueError, match="Metadado 'nota'"):
+        decode_enem_proprio_catalog(bad_meta)
+
+    bad_dup_det = copy.deepcopy(raw)
+    bad_dup_det["instituicoes"][0][19].append(list(bad_dup_det["instituicoes"][0][19][0]))
+    with pytest.raises(ValueError, match="Chave duplicada"):
+        decode_enem_proprio_catalog(bad_dup_det)
+
+    # Teste de of.min_geral ponderado independente (sem media_minima_geral_sem_pesos)
+    syn = copy.deepcopy(raw)
+    syn["instituicoes"][0][15] = None  # garantia sem_pesos = None
+    syn["ofertas"][0][17] = 600  # min_geral ponderado independente
+    syn_res = simular_enem_fora_sisu(
+        EnemProprioInput(
+            edicoes_enem=[_ed(2026, cn="599.99", ch="600", lc="600", mt="600", red="600")],
+            instituicao="USP",
+        ),
+        syn,
+    )
+    syn_med = _find_oferta(syn_res.ofertas, "usp_med_sp")
+    assert syn_med.elegivel_nota is False
+    assert any(
+        "Média ponderada abaixo do mínimo geral" in m for m in syn_med.motivos_inelegibilidade
+    )
+
+    # Teste de orientação genérica quando outra IES não permite AC
+    syn_no_ac = copy.deepcopy(raw)
+    syn_no_ac["instituicoes"][0][12] = False
+    syn_no_ac["instituicoes"][0][14] = []
+    syn_no_ac_res = simular_enem_fora_sisu(
+        EnemProprioInput(edicoes_enem=[_ed(2026)], instituicao="USP"),
+        syn_no_ac,
+    )
+    usp_no_ac = _find_inst(syn_no_ac_res.instituicoes, "enem_usp")
+    assert usp_no_ac.motivo_modalidade is not None
+    assert "consulte o vestibular tradicional oficial" in usp_no_ac.motivo_modalidade
 
 
 def test_round_half_up_dot_xx5_and_full_node_parity_stdin() -> None:
@@ -532,6 +655,21 @@ def test_round_half_up_dot_xx5_and_full_node_parity_stdin() -> None:
             "campus_busca": "poli",
             "limite": 10,
         },
+        # 11. Nota "700.125" x peso 2.5 (Poli) + mensagem >2 casas (499.995 < 500.00)
+        {
+            "edicoes_enem": [
+                {
+                    "ano": 2026,
+                    "linguagens": "700.125",
+                    "humanas": "700",
+                    "natureza": "499.995",
+                    "matematica": "700",
+                    "redacao": "700",
+                }
+            ],
+            "campus_busca": "poli",
+            "limite": 10,
+        },
     ]
 
     # Verifica explicitamente ROUND_HALF_UP .xx5 (divergiria de ROUND_HALF_EVEN)
@@ -590,12 +728,35 @@ const baseEd = {
   matematica: 600,
   redacao: 600,
 };
-for (const badKey of ['cpf', 'nu_inscricao', 'nu_sequencial', 'nome']) {
-  assert.throws(() => simularEnemForaSisu(
-    { edicoes_enem: [baseEd], [badKey]: 'teste' },
-    decoded,
-  ));
+for (const badKey of ['cpf', 'nu_inscricao', 'nu_sequencial', 'co_escola', 'nome']) {
+  assert.throws(
+    () => simularEnemForaSisu(
+      { edicoes_enem: [baseEd], [badKey]: 'teste' },
+      decoded,
+    ),
+    /zero-PII/i,
+  );
 }
+assert.throws(
+  () => simularEnemForaSisu(
+    { edicoes_enem: [baseEd], curso_busca: '123.456.789-01' },
+    decoded,
+  ),
+  /zero-PII/i,
+);
+assert.throws(
+  () => simularEnemForaSisu(
+    { edicoes_enem: [baseEd], campus_busca: 'teste@exemplo.com' },
+    decoded,
+  ),
+  /zero-PII/i,
+);
+// treineiro: undefined tratado como false + notação científica expandida sem float
+const resUndef = simularEnemForaSisu(
+  { edicoes_enem: [{ ...baseEd, natureza: '1e-2', treineiro: undefined }], instituicao: 'USP' },
+  decoded,
+);
+assert.equal(resUndef.edicoes_treineiro_descartadas.length, 0);
 assert.throws(() => simularEnemForaSisu(
   { edicoes_enem: [{ ...baseEd, linguagens: Number.NaN }] },
   decoded,
@@ -611,6 +772,22 @@ assert.throws(() => simularEnemForaSisu(
 const badCat = structuredClone(payload.catalog);
 badCat.ofertas[0][2] = badCat.strings.length;
 assert.throws(() => decodeEnemProprioCatalog(badCat));
+const badProto = structuredClone(payload.catalog);
+badProto.strings.push('__proto__');
+badProto.instituicoes[0][19].push([badProto.strings.length - 1, 0]);
+assert.throws(() => decodeEnemProprioCatalog(badProto));
+const badStrScore = structuredClone(payload.catalog);
+badStrScore.ofertas[0][12] = '500';
+assert.throws(() => decodeEnemProprioCatalog(badStrScore));
+const badStrPeso = structuredClone(payload.catalog);
+badStrPeso.ofertas[0][7] = '2.5';
+assert.throws(() => decodeEnemProprioCatalog(badStrPeso));
+const badMeta = structuredClone(payload.catalog);
+badMeta.fonte = null;
+assert.throws(() => decodeEnemProprioCatalog(badMeta));
+const badDupMod = structuredClone(payload.catalog);
+badDupMod.instituicoes[0][19].push([...badDupMod.instituicoes[0][19][0]]);
+assert.throws(() => decodeEnemProprioCatalog(badDupMod));
 
 console.log(`PARITY_OK:${payload.scenarios.length}`);
 """
