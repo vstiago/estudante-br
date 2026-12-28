@@ -104,7 +104,7 @@ class EscolasManifest(BaseModel):
 class EnemProprioManifest(BaseModel):
     """Metadados e integridade SHA-256 do catálogo ENEM fora do SISU (enem-proprio-v1)."""
 
-    model_config = ConfigDict(frozen=True, extra="ignore", populate_by_name=True)
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
 
     schema_version: str
     catalog_schema: str = Field(alias="schema")

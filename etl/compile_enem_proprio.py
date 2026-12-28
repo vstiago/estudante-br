@@ -7,17 +7,20 @@ import gzip
 import hashlib
 import json
 import math
-import shutil
+import os
 import tempfile
-from datetime import UTC, date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, TypeGuard
+from typing import Any, NoReturn, TypeGuard
+from urllib.parse import urlsplit
 
+from estudante_br.core.snapshot import (
+    ENEM_PROPRIO_CATALOG_FILENAME,
+    ENEM_PROPRIO_MANIFEST_FILENAME,
+)
 from etl.schema import assert_zero_copyright, assert_zero_pii
 
 ENEM_PROPRIO_SCHEMA = "enem-proprio-v1"
-ENEM_PROPRIO_CATALOG_FILENAME = "enem-proprio-catalog.json.gz"
-ENEM_PROPRIO_MANIFEST_FILENAME = "enem-proprio-manifest.json"
 DEFAULT_SEED_PATH = Path("etl/seeds/enem_proprio_seed.json")
 MAX_ENEM_PROPRIO_GZIP_BYTES = 15_360  # 15 KiB
 
@@ -161,6 +164,24 @@ def _validate_iso_date(value: Any, context: str) -> date:
         raise ValueError(f"Data ISO inválida em {context}: {value!r}.") from exc
 
 
+def _reject_json_constant(token: str) -> NoReturn:
+    raise ValueError(f"Constante JSON não permitida (NaN/Infinity): {token!r}.")
+
+
+def _validate_iso_utc(value: Any, context: str) -> str:
+    text = _require_non_empty_str(value, context)
+    normalized = f"{text[:-1]}+00:00" if text.endswith("Z") else text
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise ValueError(f"Timestamp ISO-8601 inválido em {context}: {value!r}.") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"Timestamp em {context} deve incluir fuso UTC (ex.: 'Z'): {value!r}.")
+    if parsed.utcoffset() != timedelta(0):
+        raise ValueError(f"Timestamp em {context} deve estar em UTC (+00:00 ou Z): {value!r}.")
+    return text
+
+
 def _validate_score_opt(value: Any, context: str) -> int | float | None:
     if value is None:
         return None
@@ -169,15 +190,26 @@ def _validate_score_opt(value: Any, context: str) -> int | float | None:
     return value
 
 
-def _validate_url_https(value: Any, context: str) -> str:
-    url = _require_non_empty_str(value, context)
-    if not url.startswith("https://") or len(url) <= len("https://"):
+def validate_url_https(value: Any, context: str) -> str:
+    """Valida URL oficial HTTPS estrita (sem credenciais, espaços ou caracteres de controle)."""
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise ValueError(f"URL oficial inválida ou com espaços nas pontas em {context}: {value!r}.")
+    if any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in value):
+        raise ValueError(f"URL oficial contém espaço ou caractere de controle em {context}.")
+    parts = urlsplit(value)
+    if parts.scheme != "https":
         raise ValueError(f"URL oficial deve usar https:// em {context}: {value!r}.")
-    return url
+    if not parts.hostname:
+        raise ValueError(f"URL oficial sem hostname válido em {context}: {value!r}.")
+    if parts.username is not None or parts.password is not None:
+        raise ValueError(f"URL oficial não pode conter credenciais em {context}.")
+    return value
 
 
 def _intern(table: list[str], index: dict[str, int], value: str) -> int:
     clean = value.strip()
+    if not clean or "\x00" in clean:
+        raise ValueError(f"String inválida para interning: {value!r}.")
     existing = index.get(clean)
     if existing is not None:
         return existing
@@ -198,9 +230,7 @@ def _compile_seed_dict(seed: dict[str, Any]) -> tuple[dict[str, Any], dict[str, 
         raise ValueError("Campo 'meta' deve ser um objeto JSON.")
     _check_keys(meta, _SEED_META_KEYS, "enem_proprio_seed.meta")
     schema_version = _require_non_empty_str(meta["schema_version"], "meta.schema_version")
-    generated_at = str(meta["generated_at"]).strip() if meta["generated_at"] else ""
-    if not generated_at:
-        generated_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    generated_at = _validate_iso_utc(meta["generated_at"], "meta.generated_at")
     fonte = _require_non_empty_str(meta["fonte"], "meta.fonte")
     nota = _require_non_empty_str(meta["nota"], "meta.nota")
 
@@ -326,17 +356,30 @@ def _compile_seed_dict(seed: dict[str, Any]) -> tuple[dict[str, Any], dict[str, 
                 raise ValueError(f"Modalidade duplicada em {ctx}: {mod_str!r}.")
             modalidades_clean.append(mod_str)
 
+        if not permite_ac and any(m in {"AC", "SU"} for m in modalidades_clean):
+            raise ValueError(
+                f"{ctx}: permite_ampla_concorrencia=False incompatível com "
+                f"modalidades {modalidades_clean!r}."
+            )
+
         mod_detalhes_raw = raw_inst["modalidades_detalhes"]
         if not isinstance(mod_detalhes_raw, dict):
             raise ValueError(f"{ctx}.modalidades_detalhes deve ser um objeto JSON.")
-        mod_detalhes_pairs: list[list[int]] = []
-        for m_key, m_desc in mod_detalhes_raw.items():
+        if is_active and not mod_detalhes_raw:
+            raise ValueError(
+                f"{ctx}.modalidades_detalhes não pode ser vazio para instituição ativa."
+            )
+        for m_key in mod_detalhes_raw:
             if m_key not in modalidades_clean:
                 raise ValueError(
                     f"{ctx}.modalidades_detalhes contém modalidade ausente em modalidades: "
                     f"{m_key!r}."
                 )
-            desc_str = _require_non_empty_str(m_desc, f"{ctx}.modalidades_detalhes[{m_key!r}]")
+        mod_detalhes_pairs: list[list[int]] = []
+        for m_key in [m for m in modalidades_clean if m in mod_detalhes_raw]:
+            desc_str = _require_non_empty_str(
+                mod_detalhes_raw[m_key], f"{ctx}.modalidades_detalhes[{m_key!r}]"
+            )
             mod_detalhes_pairs.append(
                 [_intern(strings, str_idx, m_key), _intern(strings, str_idx, desc_str)]
             )
@@ -345,7 +388,7 @@ def _compile_seed_dict(seed: dict[str, Any]) -> tuple[dict[str, Any], dict[str, 
             raw_inst["media_minima_geral_sem_pesos"],
             f"{ctx}.media_minima_geral_sem_pesos",
         )
-        url_oficial = _validate_url_https(raw_inst["url_oficial"], f"{ctx}.url_oficial")
+        url_oficial = validate_url_https(raw_inst["url_oficial"], f"{ctx}.url_oficial")
         notas_norm = _require_non_empty_str(raw_inst["notas_normativas"], f"{ctx}.notas_normativas")
 
         instituicoes_rows.append(
@@ -487,12 +530,17 @@ def compile_enem_proprio(
     output_manifest: Path,
 ) -> dict[str, Any]:
     """Compila seed JSON curado em catálogo compacto enem-proprio-v1 (.json.gz) + manifesto."""
-    raw_seed = json.loads(input_json.read_text(encoding="utf-8"))
+    raw_seed = json.loads(
+        input_json.read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+    )
     if not isinstance(raw_seed, dict):
         raise ValueError(f"Seed inválido (esperado objeto JSON): {input_json}")
 
     payload, meta_summary = _compile_seed_dict(raw_seed)
-    raw_bytes = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    raw_bytes = json.dumps(
+        payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
     gz_bytes = gzip.compress(raw_bytes, compresslevel=9, mtime=0)
     if len(gz_bytes) >= MAX_ENEM_PROPRIO_GZIP_BYTES:
         raise ValueError(
@@ -518,13 +566,24 @@ def compile_enem_proprio(
         "nota": meta_summary["nota"],
         "generated_at": meta_summary["generated_at"],
     }
+    assert_zero_pii(manifest, context=ENEM_PROPRIO_MANIFEST_FILENAME)
+    assert_zero_copyright(manifest, context=ENEM_PROPRIO_MANIFEST_FILENAME)
     output_manifest.parent.mkdir(parents=True, exist_ok=True)
     output_manifest.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
         newline="\n",
     )
     return manifest
+
+
+def _atomic_copy_bytes(src_path: Path, dst_path: Path) -> None:
+    dst_path.parent.mkdir(parents=True, exist_ok=True)
+    data = src_path.read_bytes()
+    with tempfile.NamedTemporaryFile(dir=dst_path.parent, delete=False) as tmp_fh:
+        tmp_fh.write(data)
+        tmp_path = Path(tmp_fh.name)
+    os.replace(tmp_path, dst_path)
 
 
 def promote_artifacts(
@@ -533,7 +592,17 @@ def promote_artifacts(
     *,
     root_dir: Path | None = None,
 ) -> tuple[list[Path], list[Path]]:
-    """Copia catálogo e manifesto byte-a-byte para src/estudante_br/data/catalogs/ e web/data/."""
+    """Copia catálogo e manifesto atomicamente para src/estudante_br/data/catalogs/ e web/data/."""
+    if catalog_gz.name != ENEM_PROPRIO_CATALOG_FILENAME:
+        raise ValueError(
+            f"--promote exige nome canônico {ENEM_PROPRIO_CATALOG_FILENAME!r}, "
+            f"recebido {catalog_gz.name!r}."
+        )
+    if manifest_json.name != ENEM_PROPRIO_MANIFEST_FILENAME:
+        raise ValueError(
+            f"--promote exige nome canônico {ENEM_PROPRIO_MANIFEST_FILENAME!r}, "
+            f"recebido {manifest_json.name!r}."
+        )
     root = root_dir or Path(__file__).resolve().parent.parent
     destinations = [
         root / "src" / "estudante_br" / "data" / "catalogs",
@@ -546,9 +615,9 @@ def promote_artifacts(
         dest_gz = dest_dir / ENEM_PROPRIO_CATALOG_FILENAME
         dest_man = dest_dir / ENEM_PROPRIO_MANIFEST_FILENAME
         if catalog_gz.resolve() != dest_gz.resolve():
-            shutil.copyfile(catalog_gz, dest_gz)
+            _atomic_copy_bytes(catalog_gz, dest_gz)
         if manifest_json.resolve() != dest_man.resolve():
-            shutil.copyfile(manifest_json, dest_man)
+            _atomic_copy_bytes(manifest_json, dest_man)
         copied_gz.append(dest_gz)
         copied_man.append(dest_man)
     return copied_gz, copied_man
@@ -568,6 +637,19 @@ def main(argv: list[str] | None = None) -> int:
         help="Copia artefatos byte-a-byte para src/estudante_br/data/catalogs/ e web/data/.",
     )
     args = parser.parse_args(argv)
+
+    if args.promote and args.output_gz is not None:
+        if args.output_gz.name != ENEM_PROPRIO_CATALOG_FILENAME:
+            raise ValueError(
+                f"--promote exige --output-gz com nome {ENEM_PROPRIO_CATALOG_FILENAME!r}, "
+                f"recebido {args.output_gz.name!r}."
+            )
+    if args.promote and args.output_manifest is not None:
+        if args.output_manifest.name != ENEM_PROPRIO_MANIFEST_FILENAME:
+            raise ValueError(
+                f"--promote exige --output-manifest com nome {ENEM_PROPRIO_MANIFEST_FILENAME!r}, "
+                f"recebido {args.output_manifest.name!r}."
+            )
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
@@ -610,6 +692,7 @@ __all__ = [
     "compile_enem_proprio",
     "main",
     "promote_artifacts",
+    "validate_url_https",
 ]
 
 

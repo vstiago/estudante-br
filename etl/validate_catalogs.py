@@ -11,7 +11,7 @@ import sys
 import tomllib
 from datetime import date
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any, TypeGuard
+from typing import Any, NoReturn, TypeGuard
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -35,6 +35,7 @@ from etl.compile_enem_proprio import (
     INSTITUICAO_FIELDS,
     MAX_ENEM_PROPRIO_GZIP_BYTES,
     OFERTA_FIELDS,
+    validate_url_https,
 )
 from etl.compile_escolas_uf import (
     ENEM_ESCOLAS_ALLOWED_YEARS,
@@ -215,6 +216,10 @@ def _check_interned_str(
     return strings[idx]
 
 
+def _reject_json_constant(token: str) -> NoReturn:
+    raise ValueError(f"Constante JSON não permitida (NaN/Infinity): {token!r}.")
+
+
 def _check_optional_score(value: Any, context: str) -> None:
     if value is None:
         return
@@ -236,7 +241,10 @@ def validate_enem_proprio_files(
     if not manifest_path.exists():
         raise FileNotFoundError(f"Manifesto ENEM-próprio não encontrado: {manifest_path}")
 
-    raw_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    raw_manifest = json.loads(
+        manifest_path.read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+    )
     if not isinstance(raw_manifest, dict):
         raise ValueError(f"Manifesto ENEM-próprio inválido (esperado objeto): {manifest_path}")
     _assert_zero_pii(raw_manifest, context=manifest_path.name)
@@ -291,7 +299,10 @@ def validate_enem_proprio_files(
             f"real={len(raw_bytes)}."
         )
 
-    data = json.loads(raw_bytes.decode("utf-8"))
+    data = json.loads(
+        raw_bytes.decode("utf-8"),
+        parse_constant=_reject_json_constant,
+    )
     if not isinstance(data, dict):
         raise ValueError(f"Payload inválido em {catalog_path.name}: esperado objeto JSON.")
     _assert_zero_pii(data, context=catalog_path.name)
@@ -308,6 +319,12 @@ def validate_enem_proprio_files(
 
     if data["schema"] != ENEM_PROPRIO_SCHEMA:
         raise ValueError(f"Schema interno inválido: {data['schema']!r}.")
+    for meta_key in ("schema_version", "generated_at", "fonte", "nota"):
+        if data[meta_key] != getattr(manifest, meta_key):
+            raise ValueError(
+                f"Metadado '{meta_key}' diverge entre catálogo e manifesto: "
+                f"catalogo={data[meta_key]!r}, manifesto={getattr(manifest, meta_key)!r}."
+            )
     if data["instituicao_fields"] != list(INSTITUICAO_FIELDS):
         raise ValueError(f"instituicao_fields divergente em {catalog_path.name}.")
     if data["oferta_fields"] != list(OFERTA_FIELDS):
@@ -316,6 +333,11 @@ def validate_enem_proprio_files(
     strings = data["strings"]
     if not isinstance(strings, list) or not all(isinstance(s, str) for s in strings):
         raise ValueError(f"Tabela 'strings' inválida em {catalog_path.name}.")
+    for s_idx, s_val in enumerate(strings):
+        if not s_val or s_val != s_val.strip() or "\x00" in s_val:
+            raise ValueError(
+                f"String inválida em {catalog_path.name}.strings[{s_idx}]: {s_val!r}."
+            )
     if len(strings) != manifest.unique_strings:
         raise ValueError(
             f"unique_strings divergente: manifesto={manifest.unique_strings}, real={len(strings)}."
@@ -372,13 +394,18 @@ def validate_enem_proprio_files(
             strings, row[7], f"{i_ctx}.inscricoes_inicio", allow_none=True
         )
         fim_s = _check_interned_str(strings, row[8], f"{i_ctx}.inscricoes_fim", allow_none=True)
-        if inicio_s is not None and fim_s is not None:
+        d_ini: date | None = None
+        d_fim: date | None = None
+        if inicio_s is not None:
             d_ini = date.fromisoformat(inicio_s)
-            d_fim = date.fromisoformat(fim_s)
-            if d_ini > d_fim:
-                raise ValueError(f"Janela de inscrição inválida em {i_ctx}: {inicio_s} > {fim_s}.")
         elif is_active:
-            raise ValueError(f"Datas de inscrição obrigatórias em {i_ctx}.")
+            raise ValueError(f"Data inscricoes_inicio obrigatória em {i_ctx}.")
+        if fim_s is not None:
+            d_fim = date.fromisoformat(fim_s)
+        elif is_active:
+            raise ValueError(f"Data inscricoes_fim obrigatória em {i_ctx}.")
+        if d_ini is not None and d_fim is not None and d_ini > d_fim:
+            raise ValueError(f"Janela de inscrição inválida em {i_ctx}: {inicio_s} > {fim_s}.")
 
         taxa = row[9]
         if taxa is None:
@@ -392,6 +419,8 @@ def validate_enem_proprio_files(
             _is_strict_int(y) and 2000 <= y <= 2100 for y in edicoes
         ):
             raise ValueError(f"edicoes_aceitas inválido em {i_ctx}: {edicoes!r}.")
+        if len(edicoes) != len(set(edicoes)):
+            raise ValueError(f"edicoes_aceitas contém duplicatas em {i_ctx}: {edicoes!r}.")
         if is_active and not edicoes:
             raise ValueError(f"edicoes_aceitas vazio em {i_ctx}.")
 
@@ -402,7 +431,8 @@ def validate_enem_proprio_files(
         elif not _is_strict_int(max_opcoes) or max_opcoes < 1:
             raise ValueError(f"max_opcoes inválido em {i_ctx}: {max_opcoes!r}.")
 
-        if not isinstance(row[12], bool):
+        permite_ac = row[12]
+        if not isinstance(permite_ac, bool):
             raise ValueError(f"permite_ampla_concorrencia deve ser bool em {i_ctx}.")
         if not isinstance(row[13], bool):
             raise ValueError(f"redacao_padronizada deve ser bool em {i_ctx}.")
@@ -410,29 +440,49 @@ def validate_enem_proprio_files(
         mods = row[14]
         if not isinstance(mods, list):
             raise ValueError(f"modalidades deve ser lista em {i_ctx}.")
+        if is_active and not mods:
+            raise ValueError(f"modalidades vazio em {i_ctx}.")
+        mod_values: list[str] = []
         for m_idx in mods:
             m_val = _check_interned_str(strings, m_idx, f"{i_ctx}.modalidades")
+            assert m_val is not None
             if m_val not in ALLOWED_MODALIDADES:
                 raise ValueError(f"Modalidade inválida em {i_ctx}: {m_val!r}.")
+            if m_val in mod_values:
+                raise ValueError(f"Modalidade duplicada em {i_ctx}: {m_val!r}.")
+            mod_values.append(m_val)
+        if not permite_ac and any(m in {"AC", "SU"} for m in mod_values):
+            raise ValueError(
+                f"{i_ctx}: permite_ampla_concorrencia=False incompatível com {mod_values!r}."
+            )
 
         _check_optional_score(row[15], f"{i_ctx}.media_minima_geral_sem_pesos")
         if not isinstance(row[16], bool):
             raise ValueError(f"exige_redacao_positiva deve ser bool em {i_ctx}.")
 
         url = _check_interned_str(strings, row[17], f"{i_ctx}.url_oficial")
-        assert url is not None
-        if not url.startswith("https://") or len(url) <= len("https://"):
-            raise ValueError(f"url_oficial deve usar https:// em {i_ctx}: {url!r}.")
+        validate_url_https(url, f"{i_ctx}.url_oficial")
 
         _check_interned_str(strings, row[18], f"{i_ctx}.notas_normativas")
 
         detalhes = row[19]
         if not isinstance(detalhes, list):
             raise ValueError(f"modalidades_detalhes deve ser lista em {i_ctx}.")
+        if is_active and not detalhes:
+            raise ValueError(f"modalidades_detalhes vazio em {i_ctx}.")
+        seen_det_keys: set[str] = set()
         for pair in detalhes:
             if not isinstance(pair, list) or len(pair) != 2:
                 raise ValueError(f"Par inválido em {i_ctx}.modalidades_detalhes: {pair!r}.")
-            _check_interned_str(strings, pair[0], f"{i_ctx}.modalidades_detalhes.chave")
+            det_key = _check_interned_str(strings, pair[0], f"{i_ctx}.modalidades_detalhes.chave")
+            assert det_key is not None
+            if det_key not in mod_values:
+                raise ValueError(
+                    f"modalidades_detalhes contém modalidade ausente em {i_ctx}: {det_key!r}."
+                )
+            if det_key in seen_det_keys:
+                raise ValueError(f"modalidades_detalhes duplicado em {i_ctx}: {det_key!r}.")
+            seen_det_keys.add(det_key)
             _check_interned_str(strings, pair[1], f"{i_ctx}.modalidades_detalhes.descricao")
 
     seen_oferta_ids: set[str] = set()
@@ -988,7 +1038,10 @@ def validate_enem_artifacts(
     if min_group_n < MIN_ENEM_GROUP_N:
         raise ValueError(f"min_group_n ({min_group_n}) não pode ser menor que {MIN_ENEM_GROUP_N}.")
 
-    raw_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    raw_manifest = json.loads(
+        manifest_path.read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+    )
     if not isinstance(raw_manifest, dict):
         raise ValueError(f"Manifesto ENEM inválido (esperado objeto JSON): {manifest_path}")
     _assert_zero_pii(raw_manifest, context=manifest_path.name)
@@ -1333,7 +1386,10 @@ def validate_escolas_files(
     if not manifest_path.exists():
         raise FileNotFoundError(f"Manifesto de Escolas não encontrado: {manifest_path}")
 
-    raw_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    raw_manifest = json.loads(
+        manifest_path.read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+    )
     if not isinstance(raw_manifest, dict):
         raise ValueError(f"Manifesto de Escolas inválido (esperado objeto JSON): {manifest_path}")
     _assert_zero_pii(raw_manifest, context=manifest_path.name)
@@ -1648,15 +1704,16 @@ def main(argv: list[str] | None = None) -> int:
     ep_web_cat = ep_root / "web" / "data" / ENEM_PROPRIO_CATALOG_FILENAME
     ep_web_man = ep_root / "web" / "data" / ENEM_PROPRIO_MANIFEST_FILENAME
     ep_status = ""
-    if ep_cat_path.exists() and ep_man_path.exists():
+    if ep_cat_path.exists() or ep_man_path.exists():
+        ep_web_present = ep_web_cat.exists() or ep_web_man.exists()
         ep_summary = validate_enem_proprio_files(
             ep_cat_path,
             ep_man_path,
             web_catalog_path=(
-                ep_web_cat if (ep_web_cat.exists() or args.require_enem_proprio) else None
+                ep_web_cat if (ep_web_present or args.require_enem_proprio) else None
             ),
             web_manifest_path=(
-                ep_web_man if (ep_web_man.exists() or args.require_enem_proprio) else None
+                ep_web_man if (ep_web_present or args.require_enem_proprio) else None
             ),
         )
         ep_status = (
