@@ -63,6 +63,7 @@ const PRECACHE_URLS = [
   "./js/tri-autopsia.js",
   "./js/tri-habilidades.js",
   "./js/enem-percentis.js",
+  "./js/enem-proprio.js",
   "./js/acessibilidade-provas.js",
   "./js/creche-transporte.js",
   "./js/pack-builder.js",
