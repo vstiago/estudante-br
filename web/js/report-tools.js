@@ -717,6 +717,12 @@ const COMPANION_MAP = {
         label: "Pé-de-Meia EM / CadÚnico no direitos-br ↗",
         desc: "Consulte elegibilidade ao Pé-de-Meia para ensino médio integrado.",
       },
+      {
+        site: "campo-br",
+        url: "https://vstiago.github.io/campo-br/",
+        label: "Escolas do Campo & Agropecuária no campo-br ↗",
+        desc: "Calculadoras agronômicas e rurais offline (ZARC, calagem, semeadura e crédito).",
+      },
     ],
   },
   "catalogo-tecnico": {
@@ -730,6 +736,12 @@ const COMPANION_MAP = {
         url: "https://vstiago.github.io/mei-br/cnae-mei/",
         label: "Atuação autônoma / MEI técnico no mei-br ↗",
         desc: "Consulte CNAEs permitidos e obrigações ao prestar serviços após formar.",
+      },
+      {
+        site: "campo-br",
+        url: "https://vstiago.github.io/campo-br/",
+        label: "Técnico em Agropecuária / Recursos Naturais (campo-br) ↗",
+        desc: "Explore ferramentas práticas de ZARC, manejo, balança e extensão rural.",
       },
     ],
   },
@@ -786,6 +798,12 @@ const COMPANION_MAP = {
         url: "https://vstiago.github.io/direitos-br/passe-livre-pcd/",
         label: "Passe Livre & Programas Escolares no direitos-br ↗",
         desc: "Confira benefícios federais ligados à frequência escolar.",
+      },
+      {
+        site: "atlas-risco-br",
+        url: "https://vstiago.github.io/atlas-risco-br/",
+        label: "Risco Climático & Escolas Expostas (atlas-risco-br) ↗",
+        desc: "Consulte alertas de chuva, enchente e exposição escolar no município.",
       },
     ],
   },
@@ -882,6 +900,32 @@ const COMPANION_MAP = {
         url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
         label: "Pé-de-Meia & Programas Educacionais no direitos-br ↗",
         desc: "Consulte regras financeiras de permanência no Ensino Médio e EJA.",
+      },
+    ],
+  },
+  "creche-transporte": {
+    internal: [
+      { slug: "basica", label: "Corte Etário 31/03, Vaga & AEE", desc: "Verifique regras de matrícula obrigatória e inclusão escolar." },
+      { slug: "escolas", label: "Buscar Escolas & Creches na UF", desc: "Localize unidades públicas próximas com dados do Censo Escolar." },
+    ],
+    external: [
+      {
+        site: "campo-br",
+        url: "https://vstiago.github.io/campo-br/compras-publicas/",
+        label: "PNAE 45% — Agricultura Familiar na Merenda (campo-br) ↗",
+        desc: "Conheça a cota de 45% (Lei 15.226/2025) sob a ótica do produtor rural fornecedor.",
+      },
+      {
+        site: "saude-br",
+        url: "https://vstiago.github.io/saude-br/vacinas/",
+        label: "Calendário Vacinal PNI 2026 (saude-br) ↗",
+        desc: "Confira a caderneta de vacinação infantil exigida na matrícula em creche.",
+      },
+      {
+        site: "direitos-br",
+        url: "https://vstiago.github.io/direitos-br/bolsa-familia/",
+        label: "Bolsa Família & Primeira Infância (direitos-br) ↗",
+        desc: "Simule o adicional de R$ 173 para crianças de 0 a 6 anos no CadÚnico.",
       },
     ],
   },
