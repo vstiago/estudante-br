@@ -5,9 +5,9 @@
  */
 
 import {
+  buildIcsCalendar,
   buildPlainTextSummary as coreBuildPlainTextSummary,
   collectPanelParameters as coreCollectPanelParameters,
-  escapeIcsText,
   extractResultLines as coreExtractResultLines,
   renderShareQrInto as coreRenderShareQrInto,
   triggerIcsDownload as coreTriggerIcsDownload,
@@ -589,35 +589,20 @@ export function buildEstudanteCalendarIcs({ year = 2027 } = {}) {
   ];
 
   const dtStamp = `${y}0101T090000Z`;
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//estudante-br//Agenda Estudantil Sem Dados Pessoais//PT",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
-    `X-WR-CALNAME:estudante-br Agenda Estudantil ${y}`,
-  ];
-
-  for (const ev of events) {
-    const startCompact = ev.date.replace(/-/g, "");
-    const endCompact = addOneDayIso(ev.endDate || ev.date).replace(/-/g, "");
-    lines.push("BEGIN:VEVENT");
-    lines.push(`UID:${ev.uid}`);
-    lines.push(`DTSTAMP:${dtStamp}`);
-    lines.push(`DTSTART;VALUE=DATE:${startCompact}`);
-    lines.push(`DTEND;VALUE=DATE:${endCompact}`);
-    lines.push(`SUMMARY:${escapeIcsText(ev.summary)}`);
-    lines.push(`DESCRIPTION:${escapeIcsText(ev.description)}`);
-    lines.push("BEGIN:VALARM");
-    lines.push("ACTION:DISPLAY");
-    lines.push(`DESCRIPTION:${escapeIcsText(ev.summary)}`);
-    lines.push("TRIGGER:-P3D");
-    lines.push("END:VALARM");
-    lines.push("END:VEVENT");
-  }
-
-  lines.push("END:VCALENDAR");
-  return `${lines.join("\r\n")}\r\n`;
+  return buildIcsCalendar({
+    prodId: "-//estudante-br//Agenda Estudantil Sem Dados Pessoais//PT",
+    includeMethod: true,
+    calName: `estudante-br Agenda Estudantil ${y}`,
+    dtStamp,
+    events: events.map((ev) => ({
+      uid: ev.uid,
+      dateCompact: ev.date.replace(/-/g, ""),
+      dateEndCompact: addOneDayIso(ev.endDate || ev.date).replace(/-/g, ""),
+      summary: ev.summary,
+      description: ev.description,
+      alarms: [{ trigger: "-P3D", action: "DISPLAY", description: ev.summary }],
+    })),
+  });
 }
 
 export function triggerIcsDownload(filename, icsContent) {

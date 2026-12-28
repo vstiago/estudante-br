@@ -4,6 +4,7 @@
  */
 
 import { AVISO_LEGAL_ESTUDO, parseBigScaled } from "./money.js";
+import { buildIcsCalendar } from "../vendor/ecobr/report-core.js";
 
 const SCALE = 8;
 const SCALE_MULT = 10n ** BigInt(SCALE);
@@ -245,35 +246,26 @@ function interpolar(pontos, acertos) {
 }
 
 function gerarIcs(blocos, semanas, modoPriorizacao = "pesos_edital") {
-  const linhas = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//estudante-br//Cronograma TRI//PT",
-    "CALSCALE:GREGORIAN",
-  ];
   const diasDt = ["20270301", "20270302", "20270303", "20270304", "20270305", "20270306"];
   const diasEnd = ["20270302", "20270303", "20270304", "20270305", "20270306", "20270307"];
-  const desc =
+  const description =
     modoPriorizacao === "roi_marginal"
-      ? "DESCRIPTION:Bloco offline estudante-br (ROI marginal +5 x pesos + SM-2)."
-      : "DESCRIPTION:Bloco gerado offline pelo estudante-br (pesos do curso + SM-2).";
-  blocos.forEach((b, i) => {
-    const dt = diasDt[i % diasDt.length];
-    const dtEnd = diasEnd[i % diasEnd.length];
-    linhas.push(
-      "BEGIN:VEVENT",
-      `UID:estudante-br-cron-${i + 1}@local`,
-      "DTSTAMP:20270301T000000Z",
-      `DTSTART;VALUE=DATE:${dt}`,
-      `DTEND;VALUE=DATE:${dtEnd}`,
-      `RRULE:FREQ=WEEKLY;COUNT=${semanas}`,
-      `SUMMARY:Estudo ${b.disciplina} (${b.horas_semana.toFixed(2)}h/semana)`,
-      desc,
-      "END:VEVENT",
-    );
+      ? "Bloco offline estudante-br (ROI marginal +5 x pesos + SM-2)."
+      : "Bloco gerado offline pelo estudante-br (pesos do curso + SM-2).";
+  return buildIcsCalendar({
+    prodId: "-//estudante-br//Cronograma TRI//PT",
+    includeMethod: false,
+    calName: null,
+    dtStamp: "20270301T000000Z",
+    events: blocos.map((b, i) => ({
+      uid: `estudante-br-cron-${i + 1}@local`,
+      dateCompact: diasDt[i % diasDt.length],
+      dateEndCompact: diasEnd[i % diasEnd.length],
+      rrule: `FREQ=WEEKLY;COUNT=${semanas}`,
+      summary: `Estudo ${b.disciplina} (${b.horas_semana.toFixed(2)}h/semana)`,
+      description,
+    })),
   });
-  linhas.push("END:VCALENDAR");
-  return `${linhas.join("\r\n")}\r\n`;
 }
 
 function checkIntRange(raw, label, min, max) {
