@@ -79,7 +79,7 @@ def test_redacao_linter_estrutural_e_bloqueio_pii_sem_vazar_rascunho() -> None:
     mono = auditar_estrutura_redacao(" ".join(["argumento consistente sobre educacao"] * 70))
     assert mono.alerta_monobloco is True
 
-    with pytest.raises(ValueError, match=r"zero-PII|dado pessoal"):
+    with pytest.raises(ValueError, match=r"(?i)zero-PII|dado pessoal"):
         RedacaoEnemInput(texto_rascunho="Meu CPF é 123.456.789-01 na redação.")
 
 

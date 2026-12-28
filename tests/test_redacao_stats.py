@@ -105,8 +105,9 @@ def test_redacao_toml_integridade_manifesto_zero_pii_e_k_anonymity(tmp_path: Pat
 
     bad_pii = json.loads(json.dumps(parsed))
     bad_pii["meta"]["cpf"] = "123.456.789-01"
-    with pytest.raises(ValidationError, match="zero-PII"):
+    with pytest.raises(ValidationError, match=r"(?i)zero-pii") as exc_pii:
         RedacaoEstatisticas2025.model_validate(bad_pii)
+    assert "<chave-omitida>" in str(exc_pii.value)
 
     bad_missing_comp = json.loads(json.dumps(parsed))
     del bad_missing_comp["competencias"]["C5"]

@@ -129,6 +129,7 @@ import {
  * @property {string} dispositivo
  * @property {string | null} url_oficial
  * @property {string | null} resumo
+ * @property {boolean} provisional
  */
 
 /**
@@ -1330,6 +1331,7 @@ function buildCitacoesLegais(instituicoes) {
         dispositivo: "Editais e manuais oficiais do ciclo 2027",
         url_oficial: inst.url_oficial,
         resumo: pair[1],
+        provisional: false,
       });
     }
   }
