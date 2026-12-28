@@ -2,8 +2,8 @@
   "meta": {
     "schema_version": "1.0",
     "generated_at": "2026-12-28T00:00:00Z",
-    "fonte": "Editais públicos e manuais de referência: FUVEST (ENEM-USP), COMVEST (Enem-Unicamp), VUNESP (Unesp-Enem), Cebraspe (Acesso Enem UnB), CEPS (PS UFPA) e DSEA (UERJ).",
-    "nota": "Pesos, notas mínimas e vagas são parâmetros de referência de editais públicos anteriores/vigentes e estão sujeitos a retificação anual no Anexo II ou Manual do Candidato de cada banca. Notas de corte (referencia_corte_ac) permanecem nulas onde não há valor oficial consolidado confirmado; confira sempre o edital vigente antes de inscrever-se."
+    "fonte": "Editais públicos e manuais de referência (ciclo 2027 / ENEM 2025-2026): FUVEST (ENEM-USP 2027), COMVEST (Enem-Unicamp 2027), VUNESP (Unesp-Enem 2027), Cebraspe (Acesso Enem UnB), CEPS (PS UFPA) e DSEA (UERJ).",
+    "nota": "Referências do ciclo 2027 sujeitas a retificação anual no Anexo II ou Manual do Candidato de cada banca. Parâmetros confirmados de referência: Medicina USP (cn 3, ch 2, lc 2, mt 2, red 2; piso 500 nas 5 áreas), Engenharias Poli-USP (mt 2.5, cn 2.5, lc 2, ch 1.5, red 1.5; piso 500 nas 5 áreas), Medicina Unicamp (cn 3, red 3, ch 2, lc 2, mt 2; redação mínima 700 e 500 nas demais áreas) e pesos oficiais UNESP por grande área (soma 8, média simples mínima 400). Nos demais cursos USP e Unicamp, pisos não confirmados permanecem nulos (null) e os pesos são referências sujeitas a conferência no edital vigente. Notas de corte (referencia_corte_ac) permanecem nulas em todas as ofertas."
   },
   "instituicoes": [
     {
@@ -17,11 +17,17 @@
       "inscricoes_inicio": "2026-12-08",
       "inscricoes_fim": "2027-01-08",
       "taxa_inscricao_centavos": 5000,
-      "edicoes_aceitas": [2026],
+      "edicoes_aceitas": [
+        2026
+      ],
       "max_opcoes": 3,
       "permite_ampla_concorrencia": true,
       "redacao_padronizada": false,
-      "modalidades": ["AC", "EP", "PPI"],
+      "modalidades": [
+        "AC",
+        "EP",
+        "PPI"
+      ],
       "modalidades_detalhes": {
         "AC": "Ampla Concorrência: todos os candidatos concorrem primeiramente nas vagas AC antes de eventual migração para reserva.",
         "EP": "Escola Pública (recortes EP-L1 e EP-L3 conforme critérios de renda do edital FUVEST).",
@@ -30,7 +36,7 @@
       "media_minima_geral_sem_pesos": null,
       "exige_redacao_positiva": true,
       "url_oficial": "https://www.fuvest.br/enem-usp/",
-      "notas_normativas": "Escolha travada de até 3 opções de curso (dentro da mesma grande área/carreira conforme edital) antes da divulgação das notas do INEP. Todos concorrem primeiro em AC e, não classificados, em EP (EP-L1/L3) ou PPI (PPI-L2/L4). Pesos e notas mínimas por curso são referências sujeitas a retificação anual no Anexo II da FUVEST.",
+      "notas_normativas": "Ciclo 2027: escolha travada de até 3 opções de curso (dentro da mesma grande área/carreira conforme edital) antes da divulgação das notas do INEP. Todos concorrem primeiro em AC e, não classificados, em EP (EP-L1/L3) ou PPI (PPI-L2/L4). Candidatos que também prestam o vestibular tradicional da FUVEST devem observar o vínculo de opções e regras de isenção/aproveitamento de taxa previstos no edital vigente. Pesos e notas mínimas por curso além das referências confirmadas (Medicina e Poli) estão sujeitos a retificação anual no Anexo II da FUVEST.",
       "ofertas": [
         {
           "id": "usp_med_sp",
@@ -39,8 +45,21 @@
           "unidade": "FMUSP",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 1, "red": 3 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 400, "red": 500, "geral": 500 },
+          "pesos": {
+            "cn": 3,
+            "ch": 2,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -51,8 +70,21 @@
           "unidade": "FMRP",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 1, "red": 3 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 400, "red": 500, "geral": 500 },
+          "pesos": {
+            "cn": 3,
+            "ch": 2,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -63,8 +95,21 @@
           "unidade": "FMBRU",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 1, "red": 3 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 400, "red": 500, "geral": 500 },
+          "pesos": {
+            "cn": 3,
+            "ch": 2,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -75,8 +120,21 @@
           "unidade": "FO",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": 400, "ch": 350, "lc": 350, "mt": 350, "red": 400, "geral": 450 },
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -87,8 +145,21 @@
           "unidade": "FCF",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": 400, "ch": 350, "lc": 350, "mt": 350, "red": 400, "geral": 450 },
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -99,8 +170,21 @@
           "unidade": "FMVZ",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": 400, "ch": 350, "lc": 350, "mt": 350, "red": 400, "geral": 450 },
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -111,8 +195,21 @@
           "unidade": "IB",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": 400, "ch": 350, "lc": 350, "mt": 350, "red": 400, "geral": 450 },
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -123,8 +220,21 @@
           "unidade": "Poli",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 500, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 2.5,
+            "ch": 1.5,
+            "lc": 2,
+            "mt": 2.5,
+            "red": 1.5
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -135,8 +245,21 @@
           "unidade": "Poli",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 500, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 2.5,
+            "ch": 1.5,
+            "lc": 2,
+            "mt": 2.5,
+            "red": 1.5
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -147,8 +270,21 @@
           "unidade": "Poli",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 500, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 2.5,
+            "ch": 1.5,
+            "lc": 2,
+            "mt": 2.5,
+            "red": 1.5
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -159,8 +295,21 @@
           "unidade": "Poli",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 500, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 2.5,
+            "ch": 1.5,
+            "lc": 2,
+            "mt": 2.5,
+            "red": 1.5
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -171,8 +320,21 @@
           "unidade": "EESC",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 500, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -183,8 +345,21 @@
           "unidade": "EESC",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 500, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -195,8 +370,21 @@
           "unidade": "IME",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 400, "ch": 350, "lc": 400, "mt": 500, "red": 400, "geral": 500 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -207,8 +395,21 @@
           "unidade": "ICMC",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 400, "ch": 350, "lc": 400, "mt": 500, "red": 400, "geral": 500 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -219,8 +420,21 @@
           "unidade": "IF",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 1, "mt": 4, "red": 1 },
-          "minimos": { "cn": 400, "ch": 300, "lc": 300, "mt": 450, "red": 350, "geral": 450 },
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 1
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -231,8 +445,21 @@
           "unidade": "IME",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 350, "ch": 300, "lc": 350, "mt": 450, "red": 350, "geral": 450 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -243,8 +470,21 @@
           "unidade": "FAU",
           "turno": "Integral",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": 350, "ch": 400, "lc": 400, "mt": 400, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -255,8 +495,21 @@
           "unidade": "FD",
           "turno": "Matutino",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 3, "lc": 3, "mt": 1, "red": 2 },
-          "minimos": { "cn": 350, "ch": 450, "lc": 450, "mt": 350, "red": 500, "geral": 500 },
+          "pesos": {
+            "cn": 1,
+            "ch": 3,
+            "lc": 3,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -267,8 +520,21 @@
           "unidade": "FDRP",
           "turno": "Integral",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 3, "lc": 3, "mt": 1, "red": 2 },
-          "minimos": { "cn": 350, "ch": 450, "lc": 450, "mt": 350, "red": 500, "geral": 500 },
+          "pesos": {
+            "cn": 1,
+            "ch": 3,
+            "lc": 3,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -279,8 +545,21 @@
           "unidade": "FEA",
           "turno": "Integral",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 2, "mt": 3, "red": 2 },
-          "minimos": { "cn": 350, "ch": 400, "lc": 400, "mt": 450, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -291,8 +570,21 @@
           "unidade": "FEA",
           "turno": "Noturno",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 2, "mt": 3, "red": 2 },
-          "minimos": { "cn": 350, "ch": 400, "lc": 400, "mt": 400, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -303,8 +595,21 @@
           "unidade": "IP",
           "turno": "Integral",
           "grande_area": "Humanas",
-          "pesos": { "cn": 2, "ch": 2, "lc": 2, "mt": 1, "red": 3 },
-          "minimos": { "cn": 400, "ch": 400, "lc": 400, "mt": 350, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 2,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 3
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -315,8 +620,21 @@
           "unidade": "FFLCH",
           "turno": "Noturno",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 4, "mt": 1, "red": 2 },
-          "minimos": { "cn": 300, "ch": 400, "lc": 450, "mt": 300, "red": 450, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 4,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         }
@@ -332,12 +650,19 @@
       "vagas_total": 431,
       "inscricoes_inicio": "2026-10-01",
       "inscricoes_fim": "2026-10-20",
-      "taxa_inscricao_centavos": 4500,
-      "edicoes_aceitas": [2026],
+      "taxa_inscricao_centavos": 5000,
+      "edicoes_aceitas": [
+        2026
+      ],
       "max_opcoes": 2,
       "permite_ampla_concorrencia": false,
       "redacao_padronizada": true,
-      "modalidades": ["EP", "PPI", "PCD", "TRANS"],
+      "modalidades": [
+        "EP",
+        "PPI",
+        "PCD",
+        "TRANS"
+      ],
       "modalidades_detalhes": {
         "EP": "Candidatos egressos integralmente de escola pública (Ensino Médio).",
         "PPI": "Candidatos autodeclarados pretos, pardos ou indígenas.",
@@ -347,7 +672,7 @@
       "media_minima_geral_sem_pesos": null,
       "exige_redacao_positiva": true,
       "url_oficial": "https://www.comvest.unicamp.br/",
-      "notas_normativas": "O Enem-Unicamp é exclusivo para políticas afirmativas (não admite inscrição em Ampla Concorrência). A nota de Redação passa por padronização estatística pela COMVEST: NR = 500 + (N - M) * 100 / DP, utilizando média (M) e desvio-padrão (DP) dos candidatos inscritos. Pesos e Notas Mínimas de Opção (NMO) abaixo são referências sujeitas a retificação anual no Edital COMVEST.",
+      "notas_normativas": "Ciclo 2027: o Enem-Unicamp é exclusivo para políticas afirmativas (não admite inscrição em Ampla Concorrência). Taxa oficial 2027: R$ 50,00. A nota de Redação passa por padronização estatística pela COMVEST: NR = 500 + (N - M) * 100 / DP, utilizando média (M) e desvio-padrão (DP) dos candidatos inscritos com nota de redação maior que zero. Medicina (FCM) utiliza pesos cn 3, red 3, ch 2, lc 2, mt 2 com mínimo 700 em Redação e 500 nas demais áreas; pesos e Notas Mínimas de Opção (NMO) dos demais cursos estão sujeitos a retificação anual no Edital COMVEST.",
       "ofertas": [
         {
           "id": "unicamp_med",
@@ -356,8 +681,21 @@
           "unidade": "FCM",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 1, "red": 3 },
-          "minimos": { "cn": 550, "ch": 450, "lc": 500, "mt": 500, "red": 550, "geral": 550 },
+          "pesos": {
+            "cn": 3,
+            "ch": 2,
+            "lc": 2,
+            "mt": 2,
+            "red": 3
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 700,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -368,8 +706,21 @@
           "unidade": "FCF",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 400, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -380,8 +731,21 @@
           "unidade": "IB",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 400, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -392,8 +756,21 @@
           "unidade": "FEnf",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 1, "red": 3 },
-          "minimos": { "cn": 400, "ch": 400, "lc": 400, "mt": 400, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 3
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -404,8 +781,21 @@
           "unidade": "FOP",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 2, "mt": 1, "red": 3 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 400, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 3
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -416,8 +806,21 @@
           "unidade": "IC",
           "turno": "Noturno",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 550, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -428,8 +831,21 @@
           "unidade": "FEEC/IC",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 550, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -440,8 +856,21 @@
           "unidade": "FEEC",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 500, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -452,8 +881,21 @@
           "unidade": "FEM",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 500, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -464,8 +906,21 @@
           "unidade": "FECFAU",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 500, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -476,8 +931,21 @@
           "unidade": "FEQ",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 1, "mt": 3, "red": 2 },
-          "minimos": { "cn": 450, "ch": 400, "lc": 400, "mt": 500, "red": 450, "geral": 500 },
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 1,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -488,8 +956,21 @@
           "unidade": "FECFAU",
           "turno": "Noturno",
           "grande_area": "Exatas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 2, "mt": 3, "red": 2 },
-          "minimos": { "cn": 400, "ch": 400, "lc": 400, "mt": 450, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -500,8 +981,21 @@
           "unidade": "IMECC",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 1, "mt": 4, "red": 2 },
-          "minimos": { "cn": 400, "ch": 350, "lc": 350, "mt": 500, "red": 400, "geral": 450 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -512,8 +1006,21 @@
           "unidade": "IFGW",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 3, "ch": 1, "lc": 1, "mt": 3, "red": 2 },
-          "minimos": { "cn": 450, "ch": 350, "lc": 350, "mt": 500, "red": 400, "geral": 450 },
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 1,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -524,8 +1031,21 @@
           "unidade": "IMECC",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 1, "ch": 1, "lc": 2, "mt": 4, "red": 2 },
-          "minimos": { "cn": 400, "ch": 350, "lc": 400, "mt": 500, "red": 400, "geral": 450 },
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -536,8 +1056,21 @@
           "unidade": "IE",
           "turno": "Integral",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 2, "mt": 3, "red": 2 },
-          "minimos": { "cn": 400, "ch": 400, "lc": 400, "mt": 450, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -548,8 +1081,21 @@
           "unidade": "FE",
           "turno": "Noturno",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 3, "lc": 3, "mt": 1, "red": 2 },
-          "minimos": { "cn": 350, "ch": 400, "lc": 400, "mt": 350, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 1,
+            "ch": 3,
+            "lc": 3,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -560,8 +1106,21 @@
           "unidade": "IEL",
           "turno": "Integral",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 4, "mt": 1, "red": 2 },
-          "minimos": { "cn": 350, "ch": 400, "lc": 450, "mt": 350, "red": 450, "geral": 450 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 4,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         }
@@ -578,11 +1137,18 @@
       "inscricoes_inicio": "2026-11-23",
       "inscricoes_fim": "2027-01-14",
       "taxa_inscricao_centavos": 2000,
-      "edicoes_aceitas": [2025, 2026],
+      "edicoes_aceitas": [
+        2025,
+        2026
+      ],
       "max_opcoes": 1,
       "permite_ampla_concorrencia": true,
       "redacao_padronizada": false,
-      "modalidades": ["SU", "SRVEBP", "SRVEBP_PPI"],
+      "modalidades": [
+        "SU",
+        "SRVEBP",
+        "SRVEBP_PPI"
+      ],
       "modalidades_detalhes": {
         "SU": "Sistema Universal (ampla concorrência).",
         "SRVEBP": "Sistema de Reserva de Vagas para Educação Básica Pública.",
@@ -591,7 +1157,7 @@
       "media_minima_geral_sem_pesos": 400,
       "exige_redacao_positiva": true,
       "url_oficial": "https://vestibular.unesp.br/",
-      "notas_normativas": "O processo seleciona automaticamente a maior nota final ponderada entre as edições ENEM 2025 e 2026 do candidato. Exige média aritmética simples (sem pesos) mínima de 400 pontos e nota de Redação maior que zero. Pesos oficiais por grande área (soma = 8): Biológicas (RED 2, LC 2, CN 2, MT 1, CH 1), Exatas (RED 2, LC 2, MT 2, CN 1, CH 1) e Humanas (RED 2, LC 2, CH 2, MT 1, CN 1).",
+      "notas_normativas": "Ciclo 2027: o processo seleciona automaticamente a maior nota final ponderada entre as edições ENEM 2025 e 2026 do candidato. Exige média aritmética simples (sem pesos) mínima de 400 pontos; zerar qualquer prova objetiva ou a Redação elimina o candidato. Pesos oficiais por grande área (soma = 8): Biológicas (RED 2, LC 2, CN 2, MT 1, CH 1), Exatas (RED 2, LC 2, MT 2, CN 1, CH 1) e Humanas (RED 2, LC 2, CH 2, MT 1, CN 1).",
       "ofertas": [
         {
           "id": "unesp_med_botucatu",
@@ -600,8 +1166,21 @@
           "unidade": "FMB",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -612,8 +1191,21 @@
           "unidade": "FOAr",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -624,8 +1216,21 @@
           "unidade": "FCFAr",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -636,8 +1241,21 @@
           "unidade": "FMVZ",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -648,8 +1266,21 @@
           "unidade": "FCAV",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -660,8 +1291,21 @@
           "unidade": "IB",
           "turno": "Integral",
           "grande_area": "Biológicas",
-          "pesos": { "cn": 2, "ch": 1, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -672,8 +1316,21 @@
           "unidade": "FC",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 1, "ch": 1, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -684,8 +1341,21 @@
           "unidade": "IGCE",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 1, "ch": 1, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -696,8 +1366,21 @@
           "unidade": "IBILCE",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 1, "ch": 1, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -708,8 +1391,21 @@
           "unidade": "FEG",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 1, "ch": 1, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -720,8 +1416,21 @@
           "unidade": "FEIS",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 1, "ch": 1, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -732,8 +1441,21 @@
           "unidade": "FEB",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 1, "ch": 1, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -744,8 +1466,21 @@
           "unidade": "FAAC",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 1, "ch": 1, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -756,8 +1491,21 @@
           "unidade": "IGCE",
           "turno": "Integral",
           "grande_area": "Exatas",
-          "pesos": { "cn": 1, "ch": 1, "lc": 2, "mt": 2, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -768,8 +1516,21 @@
           "unidade": "FCHS",
           "turno": "Matutino",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -780,8 +1541,21 @@
           "unidade": "FC",
           "turno": "Integral",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -792,8 +1566,21 @@
           "unidade": "FCL",
           "turno": "Integral",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -804,8 +1591,21 @@
           "unidade": "FAAC",
           "turno": "Noturno",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         },
@@ -816,8 +1616,21 @@
           "unidade": "FFC",
           "turno": "Noturno",
           "grande_area": "Humanas",
-          "pesos": { "cn": 1, "ch": 2, "lc": 2, "mt": 1, "red": 2 },
-          "minimos": { "cn": null, "ch": null, "lc": null, "mt": null, "red": null, "geral": 400 },
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
           "vagas_ref": null,
           "referencia_corte_ac": null
         }
