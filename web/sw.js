@@ -1,6 +1,6 @@
 importScripts("./vendor/ecobr/sw-runtime.js");
 
-const CACHE_NAME = "estudante-br-v0.13.0-eco1-esc2";
+const CACHE_NAME = "estudante-br-v0.14.0-eco1";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -85,6 +85,8 @@ const PRECACHE_URLS = [
   "./data/enem-cadernos-2023-2025.json.gz",
   "./data/enem-habilidades.json.gz",
   "./data/enem-manifest.json",
+  "./data/enem-proprio-catalog.json.gz",
+  "./data/enem-proprio-manifest.json",
   "./data/demo-pack.estudante-pack.json.gz",
   "./data/demo-pack-manifest.json",
   "./manifest.webmanifest",
@@ -115,7 +117,8 @@ self.EcoBrSw.registerServiceWorker(self, {
       p.endsWith("/data/manifest.json") ||
       p.endsWith("/data/tecnico-manifest.json") ||
       p.endsWith("/data/escolas-manifest.json") ||
-      p.endsWith("/data/enem-manifest.json")
+      p.endsWith("/data/enem-manifest.json") ||
+      p.endsWith("/data/enem-proprio-manifest.json")
     );
   },
 });
