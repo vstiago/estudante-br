@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from click.testing import CliRunner
+from ecobr_kit.versions import VersionCheckConfig, check_project_versions
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult
 from pydantic import ValidationError
@@ -22,7 +23,6 @@ from scripts.build_web_pages import (
     render_subpage_html,
     validate_web_integrity,
 )
-from scripts.check_versions import check_versions
 
 from estudante_br.acesso.enem_proprio import (
     EnemEdicaoInput,
@@ -541,7 +541,15 @@ console.log("OK");
 
 
 def test_release_v0140_sync_server_json_e_workflow() -> None:
-    assert check_versions(ROOT) == []
+    cfg = VersionCheckConfig(
+        root=ROOT,
+        init_file_rel="src/estudante_br/__init__.py",
+        server_json_rel="server.json",
+        expected_mcp_name="io.github.vstiago/estudante-br",
+        sw_js_rel="web/sw.js",
+        sw_cache_prefix="estudante-br-",
+    )
+    assert check_project_versions(cfg) == []
 
     server_data = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
     assert server_data["version"] == "0.14.0"

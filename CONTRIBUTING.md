@@ -41,7 +41,7 @@ uv run ruff format --check .
 uv run ruff check .
 uv run mypy --strict src tests scripts etl
 uv run pytest -v
-uv run python scripts/check_versions.py
+uv run ecobr-kit check-versions --init-file src/estudante_br/__init__.py --expected-mcp-name io.github.vstiago/estudante-br --sw-js web/sw.js --sw-cache-prefix estudante-br-
 uv run python scripts/export_web_params.py --check
 uv run python scripts/build_web_pages.py --check-sitemap
 ```

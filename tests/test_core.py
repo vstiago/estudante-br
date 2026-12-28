@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
+from ecobr_kit.versions import VersionCheckConfig, check_project_versions
 from pydantic import ValidationError
-from scripts.check_versions import check_versions
 
 from estudante_br.core import (
     ActionStep,
@@ -29,8 +30,19 @@ class _SampleInput(StrictZeroPIIModel):
     valor: Decimal = Decimal("100.00")
 
 
+ROOT = Path(__file__).resolve().parent.parent
+
+
 def test_versions_synced() -> None:
-    assert check_versions() == []
+    cfg = VersionCheckConfig(
+        root=ROOT,
+        init_file_rel="src/estudante_br/__init__.py",
+        server_json_rel="server.json",
+        expected_mcp_name="io.github.vstiago/estudante-br",
+        sw_js_rel="web/sw.js",
+        sw_cache_prefix="estudante-br-",
+    )
+    assert check_project_versions(cfg) == []
 
 
 def test_money_formatting() -> None:
