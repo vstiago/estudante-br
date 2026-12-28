@@ -10,10 +10,11 @@ export const TRIAGE_GUIDES = {
     tools: [
       { slug: "cotas", label: "1. Conferir Lei de Cotas & Checklist" },
       { slug: "sisu", label: "2. Simular SISU Multi-ENEM & e-MEC" },
-      { slug: "prouni", label: "3. Checar Elegibilidade ProUni" },
-      { slug: "fies", label: "4. Simular FIES / ProUni 50%" },
-      { slug: "seriados", label: "5. Calcular Vestibular Seriado" },
-      { slug: "olimpiadas", label: "6. Ver Vagas Olímpicas" },
+      { slug: "enem-proprio", label: "3. ENEM fora do SISU (USP, Unicamp, Unesp)" },
+      { slug: "prouni", label: "4. Checar Elegibilidade ProUni" },
+      { slug: "fies", label: "5. Simular FIES / ProUni 50%" },
+      { slug: "seriados", label: "6. Calcular Vestibular Seriado" },
+      { slug: "olimpiadas", label: "7. Ver Vagas Olímpicas" },
     ],
   },
   universidade: {

@@ -209,8 +209,9 @@
           <label class="quick-switch-wrap">
             <span class="sr-only">Trocar de ferramenta</span>
             <select id="quick-calc-select" class="quick-calc-select" aria-label="Trocar de ferramenta">
-              <optgroup label="ENEM &amp; Vestibular (6)">
+              <optgroup label="ENEM &amp; Vestibular (7)">
                 <option value="sisu">SISU Multi-ENEM (2024–2026) &amp; e-MEC</option>
+                <option value="enem-proprio">ENEM fora do SISU (USP, Unicamp, Unesp)</option>
                 <option value="cotas">Nova Lei de Cotas (14.723) &amp; Checklist</option>
                 <option value="prouni">Simulador ProUni Completo (100% / 50%)</option>
                 <option value="fies">Simulador FIES, FIES Social &amp; ProUni 50%</option>
@@ -257,7 +258,7 @@
     <main id="main-content" class="wrap">
       <noscript id="noscript-overview" class="sheet">
         <h2>estudante-br — Ferramentas 100% Offline e Gratuitas</h2>
-        <p>Ative o JavaScript no navegador para rodar as 27 ferramentas localmente em modo offline, ou execute a mesma lógica no terminal com <code>uvx estudante-br --help</code>.</p>
+        <p>Ative o JavaScript no navegador para rodar as 28 ferramentas localmente em modo offline, ou execute a mesma lógica no terminal com <code>uvx estudante-br --help</code>.</p>
       </noscript>
 
       <section id="hub-view" class="hub-view no-print" aria-label="Catálogo de ferramentas estudante-br">
@@ -268,7 +269,7 @@
               Comece pela sua situação abaixo ou pesquise por assunto — tudo roda direto no seu aparelho.
             </p>
           </div>
-          <p id="hub-search-count" class="hub-search-count eco-section-status" aria-live="polite">Exibindo 27 de 27 ferramentas</p>
+          <p id="hub-search-count" class="hub-search-count eco-section-status" aria-live="polite">Exibindo 28 de 28 ferramentas</p>
         </div>
 
         <div class="hub-search-wrap eco-search-wrap">
@@ -323,8 +324,8 @@
         </details>
 
         <div id="hub-filters" class="hub-category-filters" role="group" aria-label="Filtrar ferramentas por categoria">
-          <button type="button" class="hub-filter-chip is-active" data-group-filter="all" aria-pressed="true">Todas (27)</button>
-          <button type="button" class="hub-filter-chip" data-group-filter="vestibular" aria-pressed="false">ENEM &amp; Vestibular (6)</button>
+          <button type="button" class="hub-filter-chip is-active" data-group-filter="all" aria-pressed="true">Todas (28)</button>
+          <button type="button" class="hub-filter-chip" data-group-filter="vestibular" aria-pressed="false">ENEM &amp; Vestibular (7)</button>
           <button type="button" class="hub-filter-chip" data-group-filter="superior" aria-pressed="false">Ensino Superior &amp; Pós (6)</button>
           <button type="button" class="hub-filter-chip" data-group-filter="tecnico_eja" aria-pressed="false">Técnico &amp; EJA (3)</button>
           <button type="button" class="hub-filter-chip" data-group-filter="basica" aria-pressed="false">Educação Básica (5)</button>
@@ -373,6 +374,12 @@
               <span class="hub-card-title">Vagas Olímpicas &amp; Calendário</span>
               <span class="hub-card-desc">Consulta universidades que aceitam medalhas (USP, Unicamp, Unesp, UNIFEI, UFMS, UFABC) e datas de fases 2027.</span>
               <span class="hub-card-cta">Consultar vagas →</span>
+            </button>
+            <button type="button" id="tab-enem-proprio" class="hub-card" data-tool="enem-proprio" data-group="vestibular" data-keywords="enem fora do sisu usp fuvest unicamp comvest unesp vunesp unb ufpa uerj pesos taxas prazos">
+              <span class="hub-card-kicker">FORA DO SISU</span>
+              <span class="hub-card-title">ENEM fora do SISU (USP, Unicamp, Unesp)</span>
+              <span class="hub-card-desc">Simula notas ponderadas, prazos, taxas próprias (FUVEST, COMVEST, VUNESP), modalidades afirmativas e guias UnB/UFPA/UERJ.</span>
+              <span class="hub-card-cta">Simular processos →</span>
             </button>
           </div>
         </div>
@@ -924,6 +931,109 @@
             </div>
           </form>
           <div id="olimpiadas-result" class="sheet" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 3e. ENEM fora do SISU -->
+      <section id="panel-enem-proprio" role="tabpanel" aria-labelledby="tab-enem-proprio" hidden>
+        <div class="panel-grid">
+          <form id="form-enem-proprio" class="sheet calc-form">
+            <h2>ENEM fora do SISU — USP, Unicamp, Unesp &amp; Guias</h2>
+            <p class="sheet-lead">
+              Simule sua média ponderada offline nos processos próprios que usam a nota do ENEM fora do Portal Acesso Único do MEC
+              (sem envio de dados pessoais e sem notas de corte inventadas).
+            </p>
+            <div class="alert-box alert-amber">
+              <strong>Prazos e taxas próprios (ciclo 2027):</strong>
+              ENEM-USP (FUVEST): 08/12/2026 a 08/01/2027 (R$ 50,00) ·
+              Enem-Unicamp (COMVEST): 01/10 a 20/10/2026 (R$ 50,00 — exclusivo para modalidades afirmativas, sem ampla concorrência, e redação padronizada) ·
+              Unesp-Enem (VUNESP): 23/11/2026 a 14/01/2027 (R$ 20,00 — melhor nota entre ENEM 2025 e 2026, média simples mínima 400).
+            </div>
+
+            <div class="badges-row" style="margin:0.75rem 0">
+              <button type="button" id="btn-ep-reusar-sisu" class="btn btn-sm">Importar notas do Simulador SISU</button>
+              <span id="ep-reuse-feedback" class="badge badge-green" aria-live="polite" hidden></span>
+            </div>
+
+            <fieldset class="edition-card">
+              <legend><strong>ENEM 2026</strong></legend>
+              <div class="badges-row" style="margin-bottom:0.5rem">
+                <label class="check-row"><input id="ep-usar-2026" type="checkbox" checked /><span>Incluir ENEM 2026</span></label>
+                <label class="check-row"><input id="ep-treineiro-2026" type="checkbox" /><span>Treineiro (descartado)</span></label>
+              </div>
+              <div class="form-grid-3">
+                <div class="field"><label for="ep-lc-2026">Linguagens (LC)</label><input id="ep-lc-2026" class="num-input" type="number" min="0" max="1000" step="0.01" value="680" required /></div>
+                <div class="field"><label for="ep-ch-2026">Humanas (CH)</label><input id="ep-ch-2026" class="num-input" type="number" min="0" max="1000" step="0.01" value="690" required /></div>
+                <div class="field"><label for="ep-cn-2026">Natureza (CN)</label><input id="ep-cn-2026" class="num-input" type="number" min="0" max="1000" step="0.01" value="670" required /></div>
+                <div class="field"><label for="ep-mt-2026">Matemática (MT)</label><input id="ep-mt-2026" class="num-input" type="number" min="0" max="1000" step="0.01" value="740" required /></div>
+                <div class="field"><label for="ep-red-2026">Redação</label><input id="ep-red-2026" class="num-input" type="number" min="0" max="1000" step="0.01" value="880" required /></div>
+              </div>
+            </fieldset>
+
+            <div style="margin:0.6rem 0">
+              <label class="check-row"><input id="ep-usar-2025" type="checkbox" /><span>Incluir também ENEM 2025 (Unesp-Enem escolhe automaticamente a melhor edição)</span></label>
+            </div>
+
+            <fieldset id="ep-group-2025" class="edition-card" hidden>
+              <legend><strong>ENEM 2025</strong></legend>
+              <div class="badges-row" style="margin-bottom:0.5rem">
+                <label class="check-row"><input id="ep-treineiro-2025" type="checkbox" /><span>Treineiro (descartado)</span></label>
+              </div>
+              <div class="form-grid-3">
+                <div class="field"><label for="ep-lc-2025">Linguagens (LC) 2025</label><input id="ep-lc-2025" class="num-input" type="number" min="0" max="1000" step="0.01" value="650" /></div>
+                <div class="field"><label for="ep-ch-2025">Humanas (CH) 2025</label><input id="ep-ch-2025" class="num-input" type="number" min="0" max="1000" step="0.01" value="660" /></div>
+                <div class="field"><label for="ep-cn-2025">Natureza (CN) 2025</label><input id="ep-cn-2025" class="num-input" type="number" min="0" max="1000" step="0.01" value="640" /></div>
+                <div class="field"><label for="ep-mt-2025">Matemática (MT) 2025</label><input id="ep-mt-2025" class="num-input" type="number" min="0" max="1000" step="0.01" value="710" /></div>
+                <div class="field"><label for="ep-red-2025">Redação 2025</label><input id="ep-red-2025" class="num-input" type="number" min="0" max="1000" step="0.01" value="840" /></div>
+              </div>
+            </fieldset>
+
+            <fieldset class="edition-card" style="margin-top:0.75rem">
+              <legend><strong>Perfil de modalidade (autodeclarado)</strong></legend>
+              <div class="form-grid">
+                <label class="check-row"><input id="ep-escola-publica" type="checkbox" /><span>Ensino Médio integral em escola pública</span></label>
+                <label class="check-row"><input id="ep-ppi" type="checkbox" /><span>Autodeclarado preto, pardo ou indígena (PPI)</span></label>
+                <label class="check-row"><input id="ep-pcd" type="checkbox" /><span>Pessoa com deficiência (PcD)</span></label>
+                <label class="check-row"><input id="ep-trans" type="checkbox" /><span>Pessoa trans, travesti ou não-binária</span></label>
+              </div>
+            </fieldset>
+
+            <div class="form-grid" style="margin-top:0.75rem">
+              <div class="field">
+                <label for="ep-instituicao">Instituição</label>
+                <select id="ep-instituicao">
+                  <option value="TODAS" selected>Todas ativas (USP, Unicamp e Unesp)</option>
+                  <option value="USP">USP — ENEM-USP (FUVEST)</option>
+                  <option value="UNICAMP">Unicamp — Enem-Unicamp (COMVEST)</option>
+                  <option value="UNESP">Unesp — Unesp-Enem (VUNESP)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ep-grande-area">Grande área</label>
+                <select id="ep-grande-area">
+                  <option value="" selected>Todas as áreas</option>
+                  <option value="Biológicas">Biológicas</option>
+                  <option value="Exatas">Exatas</option>
+                  <option value="Humanas">Humanas</option>
+                </select>
+              </div>
+              <div class="field"><label for="ep-curso">Buscar curso (opcional)</label><input id="ep-curso" type="search" maxlength="120" placeholder="Ex.: Medicina, Engenharia" /></div>
+              <div class="field"><label for="ep-campus">Buscar campus ou unidade (opcional)</label><input id="ep-campus" type="search" maxlength="120" placeholder="Ex.: São Paulo, Campinas" /></div>
+              <div class="field">
+                <label for="ep-limite">Máximo de ofertas exibidas</label>
+                <select id="ep-limite">
+                  <option value="20">20</option>
+                  <option value="40" selected>40</option>
+                  <option value="61">Todas (até 61)</option>
+                </select>
+              </div>
+              <label class="check-row" style="align-self:end;margin-bottom:0.4rem">
+                <input id="ep-somente-elegiveis" type="checkbox" />
+                <span>Somente elegíveis</span>
+              </label>
+            </div>
+          </form>
+          <div id="enem-proprio-result" class="sheet" aria-live="polite"></div>
         </div>
       </section>
 
@@ -2703,12 +2813,13 @@
 
     <footer class="site-footer eco-footer no-print">
       <div class="wrap">
-      <nav class="tool-directory" aria-label="Mapa das 27 ferramentas">
+      <nav class="tool-directory" aria-label="Mapa das 28 ferramentas">
         <div class="tool-directory-grid">
           <div class="tool-directory-group">
-            <h3>ENEM &amp; Vestibular (6)</h3>
+            <h3>ENEM &amp; Vestibular (7)</h3>
             <ul class="tool-directory-list">
               <li><a href="./sisu/">SISU Multi-ENEM &amp; e-MEC</a></li>
+              <li><a href="./enem-proprio/">ENEM fora do SISU</a></li>
               <li><a href="./cotas/">Nova Lei de Cotas (14.723)</a></li>
               <li><a href="./prouni/">ProUni Completo (100% / 50%)</a></li>
               <li><a href="./fies/">FIES, FIES Social &amp; ProUni</a></li>

@@ -301,6 +301,50 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         ),
     ),
     ToolPageSpec(
+        slug="enem-proprio",
+        short_title="ENEM fora do SISU (USP, Unicamp, Unesp e guias)",
+        category="ENEM & Vestibular",
+        title="ENEM fora do SISU: USP, Unicamp e Unesp — estudante-br",
+        description=(
+            "Simule sua nota ponderada no ENEM-USP (FUVEST), Enem-Unicamp (COMVEST) e "
+            "Unesp-Enem (VUNESP) com prazos, taxas, modalidades e guias UnB, UFPA e UERJ."
+        ),
+        og_alt="Simulador ENEM fora do SISU (ENEM-USP, Enem-Unicamp e Unesp-Enem) — estudante-br",
+        legal_summary=(
+            "Editais próprios do ciclo 2027 independentes do SISU: FUVEST (ENEM-USP 2027), "
+            "COMVEST (Enem-Unicamp 2027), VUNESP (Unesp-Enem 2027), Cebraspe (Acesso Enem UnB), "
+            "CEPS (PS UFPA) e DSEA (UERJ)."
+        ),
+        faqs=(
+            (
+                "Por que ENEM-USP, Enem-Unicamp e Unesp-Enem não aparecem no SISU?",
+                "Essas universidades públicas estaduais paulistas mantêm editais, taxas e "
+                "calendários próprios independentes do Portal Acesso Único do MEC. As inscrições "
+                "costumam encerrar antes da abertura do SISU 2027.",
+            ),
+            (
+                "Quem pode participar do Enem-Unicamp (COMVEST)?",
+                "O Enem-Unicamp é exclusivo para candidatos de modalidades afirmativas (escola "
+                "pública integral, PPI, PcD ou pessoas trans) e não admite ampla concorrência. "
+                "A redação do ENEM também passa por padronização estatística (NR = 500 + "
+                "(N - M)*100/DP) pela banca.",
+            ),
+            (
+                "Como funciona a melhor edição no Unesp-Enem (VUNESP)?",
+                "O Unesp-Enem aceita as edições de ENEM 2025 e 2026 e aproveita automaticamente "
+                "a maior nota final ponderada entre as edições válidas (não eliminadas), desde "
+                "que não haja nota zero em nenhuma prova objetiva ou na redação e a média "
+                "simples sem pesos seja de pelo menos 400 pontos.",
+            ),
+            (
+                "Este simulador informa notas de corte para USP, Unicamp ou Unesp?",
+                "Não. O catálogo offline não inventa notas de corte históricas para evitar "
+                "decisões equivocadas; ele aplica apenas pesos, mínimos confirmados, regras de "
+                "modalidade, prazos e taxas oficiais sujeitas a retificação no edital vigente.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
         slug="cr-ira",
         short_title="CR / IRA / CRA, Escalas & Jubilamento",
         category="Ensino Superior & Pós",
@@ -989,7 +1033,7 @@ def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
 
 
 def render_sitemap_xml(pages: tuple[ToolPageSpec, ...] = TOOL_PAGES) -> str:
-    """Gera sitemap.xml determinístico com URL raiz + 27 rotas de ferramentas."""
+    """Gera sitemap.xml determinístico com URL raiz + 28 rotas de ferramentas."""
     entries = [
         SitemapEntry(
             loc=f"{BASE_URL}/", lastmod=SITEMAP_LASTMOD, changefreq="monthly", priority="1.0"

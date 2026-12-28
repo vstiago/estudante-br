@@ -80,6 +80,7 @@ export const SHARED_FIELD_LINKS = Object.freeze({
     type: "bool",
     controls: [
       "cotas-escola-publica",
+      "ep-escola-publica",
       "tec-etec-publica",
       "tec-cotas-fundamental",
       "tec-partiu-publico",
@@ -90,6 +91,7 @@ export const SHARED_FIELD_LINKS = Object.freeze({
     type: "bool",
     controls: [
       "cotas-pcd",
+      "ep-pcd",
       "bolsas-pcd",
       "estagio-pcd",
       "aprendiz-pcd",

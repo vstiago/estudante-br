@@ -1,4 +1,4 @@
-"""Gera cartões Open Graph estáticos 1200x630 (web/og/<slug>.png) para as 27 rotas."""
+"""Gera cartões Open Graph estáticos 1200x630 (web/og/<slug>.png) para as 28 rotas."""
 
 from __future__ import annotations
 
@@ -109,6 +109,15 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
             "Unesp, UNIFEI, UFMS e UFABC) e acompanhe as datas das fases 2027."
         ),
         "pills": ["OBMEP / OBI / OBF", "6+ Universidades", "Calendário 2027"],
+    },
+    "enem-proprio": {
+        "category": "Ensino Superior",
+        "headline": "ENEM fora do SISU: USP, Unicamp & Unesp",
+        "subtitle": (
+            "Calcule médias ponderadas com pesos oficiais, confira prazos e taxas próprios "
+            "(FUVEST, COMVEST e VUNESP), modalidades elegíveis e guias UnB, UFPA e UERJ."
+        ),
+        "pills": ["ENEM-USP & Unesp", "Enem-Unicamp (Afirmativas)", "Sem Cortes Inventados"],
     },
     "bolsas": {
         "category": "Ensino Superior",

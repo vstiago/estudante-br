@@ -321,6 +321,31 @@ export function buildEstudanteCardData(
       highlights.push("Nenhuma oferta encontrada para os filtros selecionados.");
     }
     legalBasis = "CNCT 5ª ed. (MEC/CNE) · Lei nº 11.892/2008 · Censo Escolar INEP";
+  } else if (slug === "enem-proprio") {
+    const inst = val("ep-instituicao") || "TODAS";
+    const area = val("ep-grande-area");
+    const curso = val("ep-curso");
+    const parts = [inst === "TODAS" ? "USP / Unicamp / Unesp" : inst];
+    if (area) parts.push(area);
+    if (curso) parts.push(curso);
+    subtitle = capText(`Filtros: ${parts.join(" · ")}`, 84);
+
+    const avaliadas = kpis.get("ofertas avaliadas")?.value || "";
+    const elegiveis = kpis.get("elegíveis")?.value || "";
+    if (avaliadas || elegiveis) {
+      highlights.push(capText(`Ofertas: ${elegiveis || "0"} elegíveis de ${avaliadas || "0"} avaliadas`, 96));
+    }
+    for (const item of offerItems.slice(0, 3)) {
+      const title = normLine(item.querySelector?.(".offer-title")?.textContent);
+      const nota = normLine(item.querySelector?.("[data-ep-nota]")?.textContent);
+      const status = normLine(item.querySelector?.("[data-ep-status]")?.textContent);
+      const extra = [nota, status].filter(Boolean).join(" · ");
+      highlights.push(capText(`${title || "Oferta"}${extra ? `: ${extra}` : ""}`, 96));
+    }
+    if (highlights.length === 0) {
+      highlights.push("Simulação offline sem notas de corte inventadas.");
+    }
+    legalBasis = "Editais próprios ciclo 2027 · FUVEST, COMVEST e VUNESP (independentes do SISU)";
   } else if (slug === "sisu") {
     const curso = val("sisu-curso");
     const uf = val("sisu-uf");

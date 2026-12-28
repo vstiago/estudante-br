@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Carregadores dinâmicos memoizados sob demanda para os 27 módulos, UI por domínio e ferramentas auxiliares.
+ * Carregadores dinâmicos memoizados sob demanda para os 28 módulos, UI por domínio e ferramentas auxiliares.
  */
 
 /** @typedef {Record<string, unknown>} DynamicModule */
@@ -37,6 +37,7 @@ export const ENGINE_LOADERS = {
   prouni: () => import("../prouni.js"),
   seriados: () => import("../seriados.js"),
   olimpiadas: () => import("../olimpiadas.js"),
+  "enem-proprio": () => import("../enem-proprio.js"),
   "cr-ira": () => import("../cr-ira.js"),
   "extensao-acc": () => import("../extensao-acc.js"),
   "ies-privada": () => import("../ies-privada.js"),
@@ -83,6 +84,7 @@ export const SLUG_TO_UI_GROUP = {
   prouni: "acesso-superior",
   seriados: "acesso-superior",
   olimpiadas: "acesso-superior",
+  "enem-proprio": "acesso-superior",
   "cr-ira": "graduacao",
   "extensao-acc": "graduacao",
   "ies-privada": "graduacao",
@@ -113,6 +115,7 @@ export const SIMPLE_RUNNERS = {
   prouni: "runProuni",
   seriados: "runSeriados",
   olimpiadas: "runOlimpiadas",
+  "enem-proprio": "runEnemProprio",
   "cr-ira": "runCrIra",
   "extensao-acc": "runExtensaoAcc",
   "ies-privada": "runIesPrivada",

@@ -57,6 +57,11 @@ const PROTOCOL_CHANNELS = {
     assunto: "Conferência de Nota Ponderada Multi-ENEM e Enquadramento no SISU (Portaria Normativa MEC nº 21/2012 e Edital SISU)",
     canal: "Portal Acesso Único / Sistema de Matrícula da IES / Fala.BR (MEC)",
   },
+  "enem-proprio": {
+    destinatario: "À Banca Organizadora do Processo Próprio (FUVEST / ENEM-USP, COMVEST / Enem-Unicamp ou VUNESP / Unesp-Enem)",
+    assunto: "Conferência de Inscrição, Taxa, Modalidade Afirmativa e Aproveitamento da Nota ENEM fora do SISU (ciclo 2027)",
+    canal: "Área do Candidato da Banca Oficial (fuvest.br, comvest.unicamp.br ou vunesp.com.br)",
+  },
   cotas: {
     destinatario: "À Comissão de Matrícula / Banca de Heteroidentificação ou Avaliação Biopsicossocial da Instituição",
     assunto: "Enquadramento e Conferência Documental pela Nova Lei de Cotas (Lei nº 14.723/2023 e Decreto nº 11.781/2023)",
@@ -511,6 +516,30 @@ export function buildEstudanteCalendarIcs({ year = 2027 } = {}) {
     ...(y === 2027
       ? [
           {
+            uid: "enem-unicamp-inscricoes-2026@estudante-br",
+            date: "2026-10-01",
+            endDate: "2026-10-20",
+            summary: "Enem-Unicamp 2027: Inscrições COMVEST (01 a 20/10/2026 · R$ 50,00)",
+            description:
+              "Modalidade exclusiva para políticas afirmativas (EP, PPI, PcD e Trans — sem ampla concorrência). Taxa de inscrição de R$ 50,00 e redação padronizada estatisticamente pela COMVEST (comvest.unicamp.br).",
+          },
+          {
+            uid: "unesp-enem-inscricoes-2026@estudante-br",
+            date: "2026-11-23",
+            endDate: "2027-01-14",
+            summary: "Unesp-Enem 2027: Inscrições VUNESP (23/11/2026 a 14/01/2027 · R$ 20,00)",
+            description:
+              "Aproveita automaticamente a maior nota final ponderada entre ENEM 2025 e 2026. Exige média simples sem pesos >= 400 pontos e sem nota zero em nenhuma prova. Taxa de inscrição de R$ 20,00 (vunesp.com.br).",
+          },
+          {
+            uid: "enem-usp-inscricoes-2026@estudante-br",
+            date: "2026-12-08",
+            endDate: "2027-01-08",
+            summary: "ENEM-USP 2027: Inscrições FUVEST (08/12/2026 a 08/01/2027 · R$ 50,00)",
+            description:
+              "Encerra antes da abertura do SISU 2027. Escolha de até 3 opções travada antes da divulgação das notas INEP; concorrência em AC primeiro e vínculo com a FUVEST tradicional. Taxa de R$ 50,00 (fuvest.br).",
+          },
+          {
             uid: "pe-de-meia-9a-2026@estudante-br",
             date: "2026-12-21",
             endDate: "2026-12-28",
@@ -605,9 +634,9 @@ export function triggerIcsDownload(filename, icsContent) {
 const COMPANION_MAP = {
   sisu: {
     internal: [
+      { slug: "enem-proprio", label: "ENEM fora do SISU (USP, Unicamp, Unesp)", desc: "Confira prazos próprios, taxas e pesos fora do Portal Acesso Único." },
       { slug: "cotas", label: "Conferir Cotas Lei 14.723", desc: "Valide cascata (1º AC) e documentos da cota." },
       { slug: "fies", label: "Plano B: FIES / ProUni", desc: "Simule FIES Social ou combinação ProUni 50%." },
-      { slug: "bolsas", label: "PNAES & Pé-de-Meia", desc: "Veja auxílios de permanência na IFES escolhida." },
     ],
     external: [
       {
@@ -615,6 +644,22 @@ const COMPANION_MAP = {
         url: "https://vstiago.github.io/direitos-br/pe-de-meia-licenciaturas/",
         label: "Pé-de-Meia Licenciaturas & Isenção ENEM no direitos-br ↗",
         desc: "Simule benefícios educacionais, CadÚnico e transição renda familiar.",
+      },
+    ],
+  },
+  "enem-proprio": {
+    internal: [
+      { slug: "sisu", label: "Simular no SISU Multi-ENEM", desc: "Compare com 124 IES públicas no Portal Acesso Único." },
+      { slug: "cotas", label: "Conferir Lei de Cotas 14.723", desc: "Veja regras federais de escola pública, renda, PPI e PcD." },
+      { slug: "prouni", label: "Plano B: ProUni (100% / 50%)", desc: "Verifique bolsas em IES privadas com a nota do ENEM." },
+      { slug: "tri-cronograma", label: "Estimador TRI & Cronograma .ics", desc: "Projete faixas de nota por acertos e monte sua rotina." },
+    ],
+    external: [
+      {
+        site: "direitos-br",
+        url: "https://vstiago.github.io/direitos-br/pe-de-meia-licenciaturas/",
+        label: "Pé-de-Meia Licenciaturas & Isenção ENEM no direitos-br ↗",
+        desc: "Simule benefícios educacionais, CadÚnico e isenção de taxas.",
       },
     ],
   },
