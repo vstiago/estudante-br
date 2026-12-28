@@ -3032,7 +3032,9 @@ def cmd_enem_proprio(
             )
     for of in res.ofertas:
         st = "ELEGÍVEL" if of.elegivel else "INELEGÍVEL"
-        nota = f"{of.nota_final} (ENEM {of.melhor_edicao_ano})" if of.nota_final is not None else "-"
+        nota = (
+            f"{of.nota_final} (ENEM {of.melhor_edicao_ano})" if of.nota_final is not None else "-"
+        )
         lines.append(
             f"  - [{st}] {of.ies_sigla} | {of.curso} ({of.campus}, {of.turno}) | "
             f"nota={nota} | corte AC: sem estimativa"
