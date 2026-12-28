@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
-from typing import Literal
-
+from ecobr_core.citations import ActionStep, LegalCitation, StatutoryDeadline
 from pydantic import BaseModel, ConfigDict, Field
 
 AVISO_LEGAL = (
@@ -69,59 +67,6 @@ AVISO_LEGAL_ESTUDO = (
     "O linter estrutural opcional opera apenas em memória RAM sem persistir rascunhos e não "
     "avalia profundidade argumentativa, pertinência temática nem desvios sutis de norma culta."
 )
-
-
-class LegalCitation(BaseModel):
-    """Citação normativa estruturada a fonte oficial primária."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    norma: str = Field(min_length=1, description="Identificação oficial da norma ou lei.")
-    dispositivo: str = Field(
-        min_length=1,
-        description="Artigo, parágrafo, inciso, resolução ou anexo específico.",
-    )
-    url_oficial: str | None = Field(
-        default=None,
-        description="URL oficial (Planalto, MEC Normas, DOU, CAPES, CNPq ou Gov.br).",
-    )
-    resumo: str | None = Field(
-        default=None,
-        description="Síntese objetiva do comando normativo aplicável.",
-    )
-
-
-class StatutoryDeadline(BaseModel):
-    """Prazo legal ou regulatório determinístico para exercício de direito ou obrigação."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    descricao: str = Field(min_length=1, description="Descrição do prazo aplicável.")
-    prazo_quantidade: int = Field(ge=0, description="Quantidade numérica na unidade legal.")
-    unidade: Literal["horas", "dias_corridos", "dias_uteis", "meses", "anos"]
-    data_limite: date | None = Field(
-        default=None,
-        description="Data-limite calculada quando houver data de referência.",
-    )
-    base_legal: str = Field(min_length=1, description="Base legal ou regulatória do prazo.")
-
-
-class ActionStep(BaseModel):
-    """Passo prático e acionável em canal oficial ou instituição de ensino."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    ordem: int = Field(ge=1, description="Ordem sequencial recomendada da etapa.")
-    canal: str = Field(min_length=1, description="Canal oficial ou instituição responsável.")
-    acao: str = Field(min_length=1, description="Ação objetiva a realizar nessa etapa.")
-    documentos_sugeridos: list[str] = Field(
-        default_factory=list,
-        description="Documentos ou comprovantes habitualmente solicitados.",
-    )
-    url_oficial: str | None = Field(
-        default=None,
-        description="Link oficial do portal ou atendimento.",
-    )
 
 
 class CrossLink(BaseModel):
