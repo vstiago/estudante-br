@@ -215,15 +215,16 @@ def test_update_sisu_snapshot_sha256_verification_and_check_only(
         "fonte": "Mock Release",
     }
 
+    base_dl = "https://github.com/vstiago/estudante-br/releases/download/data-sisu-2027-01"
     releases_json = [
         {
             "tag_name": "data-sisu-2027-01",
             "draft": False,
             "assets": [
-                {"name": "manifest.json", "browser_download_url": "https://mock/manifest.json"},
+                {"name": "manifest.json", "browser_download_url": f"{base_dl}/manifest.json"},
                 {
                     "name": "sisu-catalog.json.gz",
-                    "browser_download_url": "https://mock/sisu-catalog.json.gz",
+                    "browser_download_url": f"{base_dl}/sisu-catalog.json.gz",
                 },
             ],
         }
@@ -233,9 +234,13 @@ def test_update_sisu_snapshot_sha256_verification_and_check_only(
         "https://api.github.com/repos/vstiago/estudante-br/releases": json.dumps(
             releases_json
         ).encode("utf-8"),
-        "https://mock/manifest.json": json.dumps(remote_manifest).encode("utf-8"),
-        "https://mock/sisu-catalog.json.gz": gz_bytes,
+        f"{base_dl}/manifest.json": json.dumps(remote_manifest).encode("utf-8"),
+        f"{base_dl}/sisu-catalog.json.gz": gz_bytes,
     }
+    monkeypatch.setattr(
+        "ecobr_core.snapshots.http_get_bytes",
+        lambda url, **_kwargs: (200, responses[url]),
+    )
     monkeypatch.setattr(snapshot, "_http_get_bytes", lambda url: responses[url])
 
     check_res = snapshot.update_sisu_snapshot(cache_dir=cache_dir, check_only=True)
@@ -254,7 +259,7 @@ def test_update_sisu_snapshot_sha256_verification_and_check_only(
 
     # Download adulterado não sobrescreve o cache válido existente
     remote_manifest_bad = dict(remote_manifest, sha256="f" * 64)
-    responses["https://mock/manifest.json"] = json.dumps(remote_manifest_bad).encode("utf-8")
+    responses[f"{base_dl}/manifest.json"] = json.dumps(remote_manifest_bad).encode("utf-8")
     with pytest.raises(ValueError, match="SHA-256"):
         snapshot.update_sisu_snapshot(cache_dir=cache_dir)
     assert compute_sha256(cache_dir / snapshot.CATALOG_FILENAME) == good_sha
@@ -307,6 +312,10 @@ def test_update_sisu_snapshot_atom_fallback_on_api_403_and_direct_tag(
             return gz_bytes
         raise AssertionError(f"URL inesperada: {url}")
 
+    monkeypatch.setattr(
+        "ecobr_core.snapshots.http_get_bytes",
+        lambda url, **_kwargs: (200, fake_get(url)),
+    )
     monkeypatch.setattr(snapshot, "_http_get_bytes", fake_get)
 
     res_atom = snapshot.update_sisu_snapshot(cache_dir=cache_dir, check_only=True)
