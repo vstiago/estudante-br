@@ -542,6 +542,8 @@ def compile_enem_proprio(
         payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
     gz_bytes = gzip.compress(raw_bytes, compresslevel=9, mtime=0)
+    # Normaliza byte OS (RFC 1952, índice 9) para Unix (0x03) visando reprodutibilidade cross-OS.
+    gz_bytes = gz_bytes[:9] + b"\x03" + gz_bytes[10:]
     if len(gz_bytes) >= MAX_ENEM_PROPRIO_GZIP_BYTES:
         raise ValueError(
             f"Catálogo enem-proprio excede orçamento de {MAX_ENEM_PROPRIO_GZIP_BYTES:,} bytes: "

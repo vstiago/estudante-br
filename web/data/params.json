@@ -711,7 +711,7 @@
     "nota": "Referências do ciclo 2027 sujeitas a retificação anual no Anexo II ou Manual do Candidato de cada banca. Parâmetros confirmados de referência: Medicina USP (cn 3, ch 2, lc 2, mt 2, red 2; piso 500 nas 5 áreas), Engenharias Poli-USP (mt 2.5, cn 2.5, lc 2, ch 1.5, red 1.5; piso 500 nas 5 áreas), Medicina Unicamp (cn 3, red 3, ch 2, lc 2, mt 2; redação mínima 700 e 500 nas demais áreas) e pesos oficiais UNESP por grande área (soma 8, média simples mínima 400). Nos demais cursos USP e Unicamp, pisos não confirmados permanecem nulos (null) e os pesos são referências sujeitas a conferência no edital vigente. Notas de corte (referencia_corte_ac) permanecem nulas em todas as ofertas.",
     "schema": "enem-proprio-v1",
     "schema_version": "1.0",
-    "sha256": "606e8f8a6827715f7b1fb2fa66f645b41cd04f82aa4e33fb21d3485feff956d3",
+    "sha256": "5d8251a3e14a64dd2da2fdacaed40f80fe72a2de60121af1c764db4d292e7dca",
     "size_bytes_gzip": 4147,
     "size_bytes_raw": 12410,
     "total_instituicoes": 6,

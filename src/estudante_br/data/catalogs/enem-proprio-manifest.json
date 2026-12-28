@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "schema": "enem-proprio-v1",
   "filename": "enem-proprio-catalog.json.gz",
-  "sha256": "606e8f8a6827715f7b1fb2fa66f645b41cd04f82aa4e33fb21d3485feff956d3",
+  "sha256": "5d8251a3e14a64dd2da2fdacaed40f80fe72a2de60121af1c764db4d292e7dca",
   "size_bytes_gzip": 4147,
   "size_bytes_raw": 12410,
   "total_instituicoes": 6,

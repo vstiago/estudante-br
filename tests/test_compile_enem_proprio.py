@@ -347,6 +347,7 @@ def test_real_seed_recompiles_byte_identical(tmp_path: Path) -> None:
     out_cat = tmp_path / ENEM_PROPRIO_CATALOG_FILENAME
     out_man = tmp_path / ENEM_PROPRIO_MANIFEST_FILENAME
     compile_enem_proprio(REPO_ROOT / DEFAULT_SEED_PATH, out_cat, out_man)
+    assert out_cat.read_bytes()[9] == 0x03
     assert out_cat.read_bytes() == (SRC_CAT_DIR / ENEM_PROPRIO_CATALOG_FILENAME).read_bytes()
     assert out_man.read_bytes() == (SRC_CAT_DIR / ENEM_PROPRIO_MANIFEST_FILENAME).read_bytes()
 
