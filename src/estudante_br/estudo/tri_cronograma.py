@@ -11,6 +11,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Literal
 
+from ecobr_core.ics import IcsEvent, build_ics_calendar
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from estudante_br.core.citations import AVISO_LEGAL_ESTUDO, LegalCitation
@@ -261,37 +262,30 @@ def _gerar_ics(
     *,
     modo_priorizacao: ModoPriorizacao = "pesos_edital",
 ) -> str:
-    linhas = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//estudante-br//Cronograma TRI//PT",
-        "CALSCALE:GREGORIAN",
-    ]
     dias_dt = ["20270301", "20270302", "20270303", "20270304", "20270305", "20270306"]
     dias_end = ["20270302", "20270303", "20270304", "20270305", "20270306", "20270307"]
-    desc = (
-        "DESCRIPTION:Bloco offline estudante-br (ROI marginal +5 x pesos + SM-2)."
+    description = (
+        "Bloco offline estudante-br (ROI marginal +5 x pesos + SM-2)."
         if modo_priorizacao == "roi_marginal"
-        else "DESCRIPTION:Bloco gerado offline pelo estudante-br (pesos do curso + SM-2)."
+        else "Bloco gerado offline pelo estudante-br (pesos do curso + SM-2)."
     )
-    for i, b in enumerate(blocos):
-        dt = dias_dt[i % len(dias_dt)]
-        dt_end = dias_end[i % len(dias_end)]
-        linhas.extend(
-            [
-                "BEGIN:VEVENT",
-                f"UID:estudante-br-cron-{i + 1}@local",
-                "DTSTAMP:20270301T000000Z",
-                f"DTSTART;VALUE=DATE:{dt}",
-                f"DTEND;VALUE=DATE:{dt_end}",
-                f"RRULE:FREQ=WEEKLY;COUNT={semanas}",
-                f"SUMMARY:Estudo {b.disciplina} ({b.horas_semana}h/semana)",
-                desc,
-                "END:VEVENT",
-            ]
-        )
-    linhas.append("END:VCALENDAR")
-    return "\r\n".join(linhas) + "\r\n"
+    return build_ics_calendar(
+        prod_id="-//estudante-br//Cronograma TRI//PT",
+        cal_name=None,
+        include_method=False,
+        dt_stamp="20270301T000000Z",
+        events=[
+            IcsEvent(
+                uid=f"estudante-br-cron-{i + 1}@local",
+                date_compact=dias_dt[i % len(dias_dt)],
+                date_end_compact=dias_end[i % len(dias_end)],
+                rrule=f"FREQ=WEEKLY;COUNT={semanas}",
+                summary=f"Estudo {b.disciplina} ({b.horas_semana}h/semana)",
+                description=description,
+            )
+            for i, b in enumerate(blocos)
+        ],
+    )
 
 
 def _validate_acertos_int(val: Any, label: str) -> int:

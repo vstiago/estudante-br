@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import tomllib
 from datetime import date
 from decimal import Decimal
@@ -10,11 +9,10 @@ from functools import lru_cache
 from importlib import resources
 from typing import Literal
 
+from ecobr_core.params import is_competencia_toml, load_toml_versions
 from pydantic import BaseModel, ConfigDict
 
 from estudante_br.core.money import quantize_brl
-
-_COMPETENCIA_RE = re.compile(r"^\d{4}-\d{2}$")
 
 
 class MetaParams(BaseModel):
@@ -449,31 +447,32 @@ class CnctEixosData(BaseModel):
     etec_demanda_referencia: list[EtecDemandaRefToml]
 
 
+@lru_cache(maxsize=1)
+def _load_all_competencia_params() -> dict[str, EstudanteParams]:
+    loaded = load_toml_versions(
+        "estudante_br.data",
+        EstudanteParams,
+        get_effective_from=lambda item: item.meta.vigencia_inicio,
+        filename_filter=is_competencia_toml,
+    )
+    return {item.meta.competencia: item for item in loaded}
+
+
 def list_competencias() -> list[str]:
     """Lista em ordem crescente as competências TOML disponíveis no pacote."""
-    data_dir = resources.files("estudante_br.data")
-    encontradas = [
-        item.name[:-5]
-        for item in data_dir.iterdir()
-        if item.name.endswith(".toml") and _COMPETENCIA_RE.match(item.name[:-5])
-    ]
-    return sorted(encontradas)
+    return sorted(_load_all_competencia_params().keys())
 
 
 @lru_cache(maxsize=8)
 def load_params(competencia: str = "2026-12") -> EstudanteParams:
     """Carrega e valida os parâmetros normativos da competência solicitada."""
-    disponiveis = list_competencias()
-    if competencia not in disponiveis:
+    by_comp = _load_all_competencia_params()
+    if competencia not in by_comp:
+        disponiveis = sorted(by_comp.keys())
         raise ValueError(
             f"Competência '{competencia}' indisponível. Opções válidas: {', '.join(disponiveis)}."
         )
-    raw = (
-        resources.files("estudante_br.data")
-        .joinpath(f"{competencia}.toml")
-        .read_text(encoding="utf-8")
-    )
-    return EstudanteParams.model_validate(tomllib.loads(raw))
+    return by_comp[competencia]
 
 
 def teto_em_sm(params: EstudanteParams, fator: Decimal) -> Decimal:

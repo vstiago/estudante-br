@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 
+from ecobr_core.mcp import READ_ONLY_ANNOTATIONS as _READ_ONLY_ANNOTATIONS
+from ecobr_core.mcp import run_stdio_server
 from mcp.server.mcpserver import MCPServer
-from mcp.types import ToolAnnotations
 
 from estudante_br import __version__
 from estudante_br.acesso.enem_proprio import (
@@ -226,13 +227,6 @@ from estudante_br.tecnico.acesso import (
 )
 from estudante_br.tecnico.acesso import (
     verificar_partiu_if as _verificar_partiu_if,
-)
-
-_READ_ONLY_ANNOTATIONS = ToolAnnotations(
-    read_only_hint=True,
-    destructive_hint=False,
-    idempotent_hint=True,
-    open_world_hint=False,
 )
 
 
@@ -966,7 +960,7 @@ def create_mcp_server() -> MCPServer:
 def run_stdio() -> None:
     """Inicia o servidor MCP no transporte stdio."""
     server = create_mcp_server()
-    server.run(transport="stdio")
+    run_stdio_server(server)
 
 
 def run_stdio_cli() -> None:
