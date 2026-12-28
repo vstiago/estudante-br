@@ -112,6 +112,15 @@ CARD_SPECS: dict[str, dict[str, Any]] = {
         ),
         "pills": ["OBMEP / OBI / OBF", "6+ Universidades", "Calendário 2027"],
     },
+    "enem-proprio": {
+        "category": "Ensino Superior",
+        "headline": "ENEM fora do SISU: USP, Unicamp & Unesp",
+        "subtitle": (
+            "Calcule médias ponderadas com pesos oficiais, confira prazos e taxas próprios "
+            "(FUVEST, COMVEST e VUNESP), modalidades elegíveis e guias UnB, UFPA e UERJ."
+        ),
+        "pills": ["ENEM-USP & Unesp", "Enem-Unicamp (Afirmativas)", "Sem Cortes Inventados"],
+    },
     "bolsas": {
         "category": "Ensino Superior",
         "headline": "PNAES (Lei nº 14.914) & Acúmulo de Bolsas",
@@ -324,6 +333,41 @@ def _build_og_spec(slug: str) -> Any:
     )
 
 
+_WINDOWS_FONTS_BOLD = (
+    r"C:\Windows\Fonts\segoeuib.ttf",
+    r"C:\Windows\Fonts\arialbd.ttf",
+    r"C:\Windows\Fonts\calibrib.ttf",
+)
+_WINDOWS_FONTS_REGULAR = (
+    r"C:\Windows\Fonts\segoeui.ttf",
+    r"C:\Windows\Fonts\arial.ttf",
+    r"C:\Windows\Fonts\calibri.ttf",
+)
+
+
+def _with_windows_font_fallback(oc_module: Any) -> Any:
+    """Retorna gerenciador de contexto com fallback TrueType no Windows se Linux fonts faltarem."""
+    from contextlib import contextmanager
+
+    @contextmanager
+    def _ctx() -> Any:
+        orig_bold = oc_module._FONT_CANDIDATES_BOLD
+        orig_reg = oc_module._FONT_CANDIDATES_REGULAR
+        has_linux_bold = any(Path(p).exists() for p in orig_bold)
+        has_linux_reg = any(Path(p).exists() for p in orig_reg)
+        if not has_linux_bold:
+            oc_module._FONT_CANDIDATES_BOLD = (*orig_bold, *_WINDOWS_FONTS_BOLD)
+        if not has_linux_reg:
+            oc_module._FONT_CANDIDATES_REGULAR = (*orig_reg, *_WINDOWS_FONTS_REGULAR)
+        try:
+            yield
+        finally:
+            oc_module._FONT_CANDIDATES_BOLD = orig_bold
+            oc_module._FONT_CANDIDATES_REGULAR = orig_reg
+
+    return _ctx()
+
+
 def build_root_og_spec() -> Any:
     """Constrói a especificação do cartão OG principal sincronizada com len(CARD_SPECS)."""
     from ecobr_kit.og_cards import OgCardSpec
@@ -354,21 +398,27 @@ def build_root_og_spec() -> Any:
 
 def render_root_og_card_png(dest_path: Path = ROOT / "web" / "og-image.png") -> Path:
     """Renderiza e salva o cartão OG principal 1200x630 em web/og-image.png."""
-    from ecobr_kit.og_cards import render_og_card_png as kit_render_og_card_png
+    import ecobr_kit.og_cards as oc_module
 
     dest_path.parent.mkdir(parents=True, exist_ok=True)
-    dest_path.write_bytes(kit_render_og_card_png(build_root_og_spec(), quantize_colors=64))
+    with _with_windows_font_fallback(oc_module):
+        dest_path.write_bytes(
+            oc_module.render_og_card_png(build_root_og_spec(), quantize_colors=64)
+        )
     return dest_path
 
 
 def render_og_card_png(slug: str, dest_path: Path) -> Path:
     """Renderiza e salva um cartão PNG 1200x630 determinístico para o slug informado."""
-    from ecobr_kit.og_cards import render_og_card_png as kit_render_og_card_png
+    import ecobr_kit.og_cards as oc_module
 
     if slug not in CARD_SPECS:
         raise KeyError(f"Slug sem especificação de OG Card: {slug!r}")
     dest_path.parent.mkdir(parents=True, exist_ok=True)
-    dest_path.write_bytes(kit_render_og_card_png(_build_og_spec(slug), quantize_colors=64))
+    with _with_windows_font_fallback(oc_module):
+        dest_path.write_bytes(
+            oc_module.render_og_card_png(_build_og_spec(slug), quantize_colors=64)
+        )
     return dest_path
 
 
@@ -378,13 +428,14 @@ def generate_all_og_cards(
     root_output: Path | None = None,
 ) -> list[Path]:
     """Gera todos os cartões OG PNG por rota em web/og/<slug>.png (e opcionalmente o raiz)."""
-    from ecobr_kit.og_cards import generate_og_cards as kit_generate_og_cards
+    import ecobr_kit.og_cards as oc_module
 
-    written = kit_generate_og_cards(
-        output_dir,
-        [_build_og_spec(slug) for slug in CARD_SPECS],
-        quantize_colors=64,
-    )
+    with _with_windows_font_fallback(oc_module):
+        written = oc_module.generate_og_cards(
+            output_dir,
+            [_build_og_spec(slug) for slug in CARD_SPECS],
+            quantize_colors=64,
+        )
     if root_output is not None:
         written = [render_root_og_card_png(root_output), *written]
     return written

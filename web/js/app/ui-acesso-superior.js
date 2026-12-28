@@ -1051,3 +1051,355 @@ export async function runOlimpiadas(app) {
   }
 }
 
+function renderSafeEditalLink(url, label = "Edital ↗") {
+  if (typeof url === "string" && url.startsWith("https://")) {
+    return `<a class="btn btn-sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+  }
+  return "";
+}
+
+async function computeSha256HexLocal(bytes) {
+  if (!globalThis.crypto?.subtle?.digest) return null;
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function ensureEnemProprioCatalog(app) {
+  if (app.enemProprioCatalog) return app.enemProprioCatalog;
+  if (app._enemProprioPromise) return app._enemProprioPromise;
+
+  const badge = document.getElementById("catalog-status-badge");
+  if (badge) {
+    badge.textContent = "Carregando catálogo ENEM fora do SISU…";
+    badge.className = "sr-only";
+  }
+
+  const promise = (async () => {
+    const [{ decodeEnemProprioCatalog }, resp] = await Promise.all([
+      loadEngine("enem-proprio"),
+      fetch(`${app.basePath}data/enem-proprio-catalog.json.gz`),
+    ]);
+    if (!resp.ok) {
+      throw new Error(`Falha ao carregar catálogo ENEM fora do SISU (HTTP ${resp.status}).`);
+    }
+    const rawBytes = new Uint8Array(await resp.arrayBuffer());
+    const expectedSha = app.paramsData?.enem_proprio_manifest?.sha256 || null;
+    const actualSha = await computeSha256HexLocal(rawBytes);
+    if (expectedSha) {
+      if (!actualSha) {
+        throw new Error(
+          "Não foi possível verificar a integridade SHA-256 do catálogo neste navegador (crypto.subtle indisponível).",
+        );
+      }
+      if (actualSha !== expectedSha) {
+        throw new Error(
+          `Catálogo ENEM fora do SISU falhou na verificação SHA-256 (esperado ${expectedSha.slice(0, 12)}, obtido ${actualSha.slice(0, 12)}).`,
+        );
+      }
+    }
+
+    let rawJson;
+    if (rawBytes.length >= 2 && rawBytes[0] === 0x1f && rawBytes[1] === 0x8b) {
+      if (typeof DecompressionStream !== "function") {
+        throw new Error(
+          "Seu navegador não suporta DecompressionStream('gzip') para ler o catálogo offline.",
+        );
+      }
+      const stream = new Blob([rawBytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      rawJson = JSON.parse(await new Response(stream).text());
+    } else {
+      rawJson = JSON.parse(new TextDecoder("utf-8").decode(rawBytes));
+    }
+
+    const decoded = decodeEnemProprioCatalog(rawJson);
+    const pack = { decoded, sha256: actualSha || expectedSha };
+    app.enemProprioCatalog = pack;
+    if (badge) {
+      badge.textContent = `Catálogo ENEM fora do SISU: ${decoded.ofertas.length} ofertas · Offline pronto`;
+      badge.className = "sr-only";
+    }
+    return pack;
+  })().catch((err) => {
+    if (app._enemProprioPromise === promise) app._enemProprioPromise = null;
+    if (badge) {
+      badge.textContent = "Falha no catálogo ENEM fora do SISU";
+      badge.className = "sr-only";
+    }
+    throw err;
+  });
+
+  app._enemProprioPromise = promise;
+  return promise;
+}
+
+function applySisuScoresToEnemProprioForm(app) {
+  const editions = Array.isArray(app.enemEditions) ? app.enemEditions : [];
+  let applied = 0;
+  const setVal = (id, value) => {
+    const el = document.getElementById(id);
+    if (el && value !== undefined && value !== null && String(value) !== "") {
+      el.value = String(value);
+    }
+  };
+  const setChk = (id, checked) => {
+    const el = document.getElementById(id);
+    if (el) el.checked = Boolean(checked);
+  };
+
+  for (const yr of [2026, 2025]) {
+    const found = editions.find((ed) => Number(ed.ano) === yr);
+    if (!found) {
+      setChk(`ep-usar-${yr}`, false);
+      continue;
+    }
+    setVal(`ep-lc-${yr}`, found.linguagens);
+    setVal(`ep-ch-${yr}`, found.humanas);
+    setVal(`ep-cn-${yr}`, found.natureza);
+    setVal(`ep-mt-${yr}`, found.matematica);
+    setVal(`ep-red-${yr}`, found.redacao);
+    setChk(`ep-treineiro-${yr}`, found.treineiro);
+    setChk(`ep-usar-${yr}`, true);
+    applied += 1;
+  }
+  return applied;
+}
+
+function toggleEnemProprio2025Group() {
+  const wrap = document.getElementById("ep-group-2025");
+  const chk = document.getElementById("ep-usar-2025");
+  if (wrap && chk) wrap.hidden = !chk.checked;
+}
+
+function formatDateBr(iso) {
+  if (!iso || typeof iso !== "string") return "A confirmar";
+  const parts = iso.split("-");
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+export async function runEnemProprio(app) {
+  const out = document.getElementById("enem-proprio-result");
+  if (!out) return;
+
+  const tabSeq = app._tabSeq;
+  const runSeq = (app._epSeq = (app._epSeq || 0) + 1);
+  const isStale = () => app._tabSeq !== tabSeq || app._epSeq !== runSeq;
+
+  const btnReuse = document.getElementById("btn-ep-reusar-sisu");
+  if (btnReuse && btnReuse.dataset.bound !== "true") {
+    btnReuse.dataset.bound = "true";
+    btnReuse.addEventListener("click", () => {
+      const n = applySisuScoresToEnemProprioForm(app);
+      toggleEnemProprio2025Group();
+      const fb = document.getElementById("ep-reuse-feedback");
+      if (fb) {
+        if (app._epReuseTimer) window.clearTimeout(app._epReuseTimer);
+        fb.textContent =
+          n > 0
+            ? `${n} edição(ões) ENEM importada(s) do simulador SISU.`
+            : "Nenhuma edição 2025/2026 encontrada no simulador SISU.";
+        fb.hidden = false;
+        app._epReuseTimer = window.setTimeout(() => {
+          fb.hidden = true;
+          app._epReuseTimer = null;
+        }, 3500);
+      }
+      app.saveState();
+      void app.runModule("enem-proprio");
+    });
+  }
+
+  toggleEnemProprio2025Group();
+
+  const cursoBusca = document.getElementById("ep-curso")?.value || "";
+  const campusBusca = document.getElementById("ep-campus")?.value || "";
+  const piiHit = checkTextFieldPII([
+    ["curso_busca", cursoBusca],
+    ["campus_busca", campusBusca],
+  ]);
+  if (piiHit) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(piiHit)}</div>`;
+    return;
+  }
+
+  const readEd = (yr) => ({
+    ano: yr,
+    linguagens: document.getElementById(`ep-lc-${yr}`)?.value || "0",
+    humanas: document.getElementById(`ep-ch-${yr}`)?.value || "0",
+    natureza: document.getElementById(`ep-cn-${yr}`)?.value || "0",
+    matematica: document.getElementById(`ep-mt-${yr}`)?.value || "0",
+    redacao: document.getElementById(`ep-red-${yr}`)?.value || "0",
+    treineiro: Boolean(document.getElementById(`ep-treineiro-${yr}`)?.checked),
+  });
+
+  const edicoes = [];
+  if (document.getElementById("ep-usar-2026")?.checked !== false) edicoes.push(readEd(2026));
+  if (document.getElementById("ep-usar-2025")?.checked) edicoes.push(readEd(2025));
+
+  if (edicoes.length === 0) {
+    out.innerHTML =
+      '<div class="alert-box alert-amber">Selecione pelo menos uma edição do ENEM (2026 e/ou 2025) para simular.</div>';
+    return;
+  }
+
+  out.innerHTML = '<div class="alert-box alert-blue">Carregando catálogo offline ENEM fora do SISU…</div>';
+
+  try {
+    const [{ simularEnemForaSisu }, pack] = await Promise.all([
+      loadEngine("enem-proprio"),
+      ensureEnemProprioCatalog(app),
+    ]);
+    if (isStale()) return;
+
+    const res = simularEnemForaSisu(
+      {
+        edicoes_enem: edicoes,
+        escola_publica_integral: Boolean(document.getElementById("ep-escola-publica")?.checked),
+        autodeclarado_ppi: Boolean(document.getElementById("ep-ppi")?.checked),
+        pessoa_com_deficiencia: Boolean(document.getElementById("ep-pcd")?.checked),
+        pessoa_trans: Boolean(document.getElementById("ep-trans")?.checked),
+        instituicao: document.getElementById("ep-instituicao")?.value || "TODAS",
+        grande_area: document.getElementById("ep-grande-area")?.value || "",
+        curso_busca: cursoBusca,
+        campus_busca: campusBusca,
+        somente_elegiveis: Boolean(document.getElementById("ep-somente-elegiveis")?.checked),
+        limite: Number(document.getElementById("ep-limite")?.value || 40),
+      },
+      pack.decoded,
+      { catalogoSha256: pack.sha256 },
+    );
+
+    const ativas = res.instituicoes.filter((i) => i.status_catalogo === "ativo");
+    const guias = res.instituicoes.filter((i) => i.status_catalogo === "guia_extensivel");
+
+    const instCardsHtml = ativas
+      .map((inst) => {
+        const badgeCls = inst.elegivel_modalidade ? "badge-green" : "badge-red";
+        const badgeTxt = inst.elegivel_modalidade
+          ? `Elegível: ${inst.modalidades_elegiveis.join(", ")}`
+          : "Sem modalidade elegível";
+        const prazo =
+          inst.inscricoes_inicio && inst.inscricoes_fim
+            ? `${formatDateBr(inst.inscricoes_inicio)} a ${formatDateBr(inst.inscricoes_fim)}`
+            : "A confirmar no edital";
+        const taxa = inst.taxa_inscricao_brl || "Consultar edital";
+        const vagasTxt =
+          inst.vagas_total !== null && inst.vagas_total !== undefined
+            ? ` · ${inst.vagas_total.toLocaleString("pt-BR")} vagas`
+            : "";
+        const extraRed = inst.redacao_padronizada
+          ? '<span class="badge badge-amber">Redação padronizada COMVEST</span>'
+          : "";
+        return `
+          <div class="offer-item">
+            <div class="offer-top">
+              <div>
+                <strong class="offer-title">${esc(inst.titulo)} (${esc(inst.banca)})</strong>
+                <div class="offer-meta">Inscrições: ${esc(prazo)} · Taxa: ${esc(taxa)}${esc(vagasTxt)} · Edições: ${esc(inst.edicoes_aceitas.join("/"))}</div>
+              </div>
+              ${renderSafeEditalLink(inst.url_oficial)}
+            </div>
+            <div class="badges-row" style="margin-top:0.4rem">
+              <span class="badge ${badgeCls}">${esc(badgeTxt)}</span>
+              ${extraRed}
+              ${inst.max_opcoes ? `<span class="badge badge-blue">Até ${inst.max_opcoes} opções</span>` : ""}
+            </div>
+            ${inst.motivo_modalidade ? `<p class="alert-box alert-red" style="margin-top:0.45rem">${esc(inst.motivo_modalidade)}</p>` : ""}
+          </div>
+        `;
+      })
+      .join("");
+
+    const ofertasHtml =
+      res.ofertas.length > 0
+        ? `<div class="offer-list">${res.ofertas
+            .map((of) => {
+              const statusCls = of.elegivel ? "badge-green" : "badge-red";
+              const statusTxt = of.elegivel ? "Elegível" : "Inelegível";
+              const notaTxt =
+                of.nota_final !== null
+                  ? `${of.nota_final} (ENEM ${of.melhor_edicao_ano})`
+                  : "Sem edição válida";
+              const compEntries = Object.entries(of.comparativo_por_edicao || {})
+                .map(([ano, val]) => `ENEM ${ano}: ${val}`)
+                .join(" · ");
+              const pesosTxt = `LC ${of.pesos.lc} · CH ${of.pesos.ch} · CN ${of.pesos.cn} · MT ${of.pesos.mt} · Red ${of.pesos.red}`;
+              const corteBadge =
+                of.referencia_corte_ac !== null
+                  ? `<span class="badge badge-blue">Corte AC ref.: ${esc(of.referencia_corte_ac)}</span>`
+                  : '<span class="badge badge-blue">Corte AC: não divulgado (sem estimativa)</span>';
+              const motivosHtml =
+                of.motivos_inelegibilidade.length > 0
+                  ? `<ul class="doc-list" style="margin-top:0.35rem">${of.motivos_inelegibilidade.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>`
+                  : "";
+              return `
+                <article class="offer-item">
+                  <div class="offer-top">
+                    <div>
+                      <strong class="offer-title">${esc(of.ies_sigla)} — ${esc(of.curso)}</strong>
+                      <div class="offer-meta">${esc(of.campus)}${of.unidade ? ` (${esc(of.unidade)})` : ""} · ${esc(of.turno)} · ${esc(of.grande_area)}</div>
+                    </div>
+                    <span class="badge badge-blue" data-ep-nota>${esc(notaTxt)}</span>
+                  </div>
+                  <div class="badges-row" style="margin-top:0.35rem">
+                    <span class="badge ${statusCls}" data-ep-status>${esc(statusTxt)}</span>
+                    <span class="badge badge-blue">Pesos: ${esc(pesosTxt)}</span>
+                    ${of.media_simples_sem_pesos !== null ? `<span class="badge badge-blue">Média simples: ${esc(of.media_simples_sem_pesos)}</span>` : ""}
+                    ${of.redacao_padronizada ? '<span class="badge badge-amber">Red. bruta (referência)</span>' : ""}
+                    ${corteBadge}
+                  </div>
+                  ${compEntries ? `<div class="offer-meta" style="margin-top:0.25rem">${esc(compEntries)}</div>` : ""}
+                  ${motivosHtml}
+                </article>
+              `;
+            })
+            .join("")}</div>`
+        : '<div class="alert-box alert-blue">Nenhuma oferta encontrada para os filtros selecionados. Experimente ampliar os filtros ou desmarcar "Somente elegíveis".</div>';
+
+    const guiasHtml =
+      guias.length > 0
+        ? `
+          <details class="details-box" style="margin-top:1rem">
+            <summary>Guia extensível: outras universidades fora do SISU (${guias.map((g) => esc(g.ies_sigla)).join(", ")})</summary>
+            <div class="offer-list" style="margin-top:0.6rem">
+              ${guias
+                .map(
+                  (g) => `
+                <div class="offer-item">
+                  <div class="offer-top">
+                    <div>
+                      <strong class="offer-title">${esc(g.titulo)} (${esc(g.banca)} — ${esc(g.uf)})</strong>
+                      <div class="offer-meta">${esc(g.notas_normativas)}</div>
+                    </div>
+                    ${renderSafeEditalLink(g.url_oficial)}
+                  </div>
+                </div>`,
+                )
+                .join("")}
+            </div>
+          </details>
+        `
+        : "";
+
+    out.innerHTML = `
+      <div class="kpi-strip">
+        <div class="kpi-box"><div class="kpi-label">Ofertas avaliadas</div><div class="kpi-val">${res.total_ofertas_avaliadas}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Elegíveis</div><div class="kpi-val">${res.total_ofertas_elegiveis}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Exibidas</div><div class="kpi-val">${res.ofertas.length}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Edições</div><div class="kpi-val">${esc(res.edicoes_informadas.join(", "))}</div></div>
+      </div>
+      ${renderAlerts(res.alertas, "alert-amber")}
+      <h3>Panorama dos processos ativos (ciclo 2027)</h3>
+      <div class="offer-list">${instCardsHtml}</div>
+      <h3 style="margin-top:1rem">Ofertas simuladas</h3>
+      ${ofertasHtml}
+      ${guiasHtml}
+      ${renderCitations(res.citacoes_legais, res.aviso_legal)}
+    `;
+    if (!isStale()) await app.finalizeResult("enem-proprio", tabSeq);
+  } catch (err) {
+    if (isStale()) return;
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
+}
+

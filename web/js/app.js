@@ -1,4 +1,4 @@
-/** Orquestrador PWA offline do estudante-br (27 módulos sob demanda). */
+/** Orquestrador PWA offline do estudante-br (28 módulos sob demanda). */
 
 import { bindHubSearchShortcuts, createCommandPalette, formatShortcutLabel } from "../vendor/ecobr/eco-shell.js";
 import { initEcoPrefs } from "../vendor/ecobr/prefs.js";
@@ -6,7 +6,7 @@ import { SIMPLE_RUNNERS, loadEngine, loadHubPresets, loadReportActions, loadShar
 import { CHECKLIST_KEY, LEGACY_FONT_SCALE_STORAGE_KEY, LEGACY_THEME_KEY, TAB_SLUGS, TOOL_META, esc, foldText, formatBrlShort, getBasePath, loadJsonStorage, syncHubFilterCounts } from "./app/meta.js";
 
 const SHARED_STORAGE_KEY = "estudante_br_shared_v1";
-const SELF_FINALIZING = new Set(["sisu", "catalogo-tecnico", "escolas", "estudo"]);
+const SELF_FINALIZING = new Set(["sisu", "enem-proprio", "catalogo-tecnico", "escolas", "estudo"]);
 const $ = (id) => document.getElementById(id);
 
 const SUBMODES = {
@@ -37,6 +37,8 @@ class EstudanteApp {
     this.catalogData = null;
     this.catalogError = null;
     this._catalogPromise = null;
+    this.enemProprioCatalog = null;
+    this._enemProprioPromise = null;
     this.tecnicoCatalog = null;
     this.escolasShards = {};
     this.activeTab = "sisu";
@@ -112,7 +114,7 @@ class EstudanteApp {
       this.paramsData = await resp.json();
       this._stateForms = sfMod;
       const banner = $("catalog-status-badge");
-      if (banner) { banner.textContent = "27 ferramentas prontas · Offline"; banner.className = "sr-only"; }
+      if (banner) { banner.textContent = "28 ferramentas prontas · Offline"; banner.className = "sr-only"; }
     } catch {
       const banner = $("catalog-status-badge");
       if (banner) { banner.textContent = "Erro ao carregar parâmetros locais"; banner.className = "sr-only"; }
@@ -556,8 +558,10 @@ class EstudanteApp {
           {
             get paramsData() { return appRef.paramsData; },
             get catalogData() { return appRef.catalogData; },
+            get enemProprioCatalogData() { return appRef.enemProprioCatalog; },
             get tecnicoCatalogData() { return appRef.tecnicoCatalog; },
             ensureSisuCatalog: async () => (await loadUiChunk("acesso-superior")).ensureSisuCatalog(this),
+            ensureEnemProprioCatalog: async () => (await loadUiChunk("acesso-superior")).ensureEnemProprioCatalog(this),
             ensureTecnicoCatalog: async () => (await loadUiChunk("tecnico-eja")).ensureTecnicoCatalog(this),
             ensureEnemTriCurvas: async () => (await loadEngine("tri-cronograma")).loadEnemTriCurvas(`${this.basePath}data/enem-tri-curvas.json.gz`),
             ensureEnemPercentis: async () => (await loadEngine("enem-percentis")).loadEnemPercentis(`${this.basePath}data/enem-percentis.json.gz`),

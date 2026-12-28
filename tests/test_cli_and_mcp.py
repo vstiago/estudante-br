@@ -763,7 +763,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
 
     async def _run() -> dict[str, Any]:
         tools = await server.list_tools()
-        assert len(tools) == 40
+        assert len(tools) == 41
         names = {t.name for t in tools}
         assert {
             "simular_prouni_elegibilidade",
@@ -973,6 +973,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
         "estimar_tri_e_cronograma",
         "gerar_e_validar_abnt",
         "orientar_rotas_eja",
+        "simular_enem_fora_sisu",
         "simular_fies_financeiro",
         "simular_prouni_elegibilidade",
         "simular_sisu_multi_enem",
@@ -1004,7 +1005,7 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert init_res.server_info.name == "estudante-br"
 
             tools_res = await session.list_tools()
-            assert len(tools_res.tools) == 40
+            assert len(tools_res.tools) == 41
 
             prompts_res = await session.list_prompts()
             assert len(prompts_res.prompts) == 7

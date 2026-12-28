@@ -8,6 +8,13 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
 from estudante_br import __version__
+from estudante_br.acesso.enem_proprio import (
+    EnemProprioInput,
+    EnemProprioResult,
+)
+from estudante_br.acesso.enem_proprio import (
+    simular_enem_fora_sisu as _simular_enem_fora_sisu,
+)
 from estudante_br.acesso.fies_simulador import FiesSimulacaoInput, FiesSimulacaoResult
 from estudante_br.acesso.fies_simulador import (
     simular_fies_financeiro as _simular_fies_financeiro,
@@ -230,7 +237,7 @@ _READ_ONLY_ANNOTATIONS = ToolAnnotations(
 
 
 def create_mcp_server() -> MCPServer:
-    """Cria e configura o MCPServer com 40 tools read-only, 5 resources e 7 prompts."""
+    """Cria e configura o MCPServer com 41 tools read-only, 5 resources e 7 prompts."""
     server = MCPServer(
         name="estudante-br",
         title="estudante-br (Direitos e Acesso Estudantil BR)",
@@ -937,6 +944,21 @@ def create_mcp_server() -> MCPServer:
     ) -> EstatisticasRedacaoEnemResult:
         """Retorna estatísticas agregadas, subjetividade e gargalos da Redação ENEM 2025."""
         return _estatisticas_redacao_enem(entrada)
+
+    @server.tool(
+        name="simular_enem_fora_sisu",
+        title="Simular ENEM fora do SISU (USP, Unicamp e Unesp)",
+        description=(
+            "Simula notas ponderadas nos processos próprios fora do SISU (ENEM-USP/FUVEST, "
+            "Enem-Unicamp/COMVEST e Unesp-Enem/VUNESP) com prazos, taxas, regras de modalidade "
+            "(Unicamp exclusiva afirmativa e redação padronizada), melhor edição 2025/2026 na "
+            "Unesp e guias extensíveis (UnB, UFPA e UERJ), sem inventar notas de corte."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def simular_enem_fora_sisu(entrada: EnemProprioInput) -> EnemProprioResult:
+        """Simula elegibilidade e médias ponderadas fora do SISU sem dados pessoais."""
+        return _simular_enem_fora_sisu(entrada)
 
     return server
 

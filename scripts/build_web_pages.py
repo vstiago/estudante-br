@@ -40,7 +40,7 @@ from ecobr_kit.web_builder import (
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 BASE_URL: Final[str] = "https://vstiago.github.io/estudante-br"
-SITEMAP_LASTMOD: Final[str] = "2026-12-25"
+SITEMAP_LASTMOD: Final[str] = "2026-12-28"
 OG_PNG_MAX_BYTES: Final[int] = 120_000
 
 
@@ -297,6 +297,50 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
                 "Bolsistas PIBIC ou CAPES podem acumular estágio ou CLT?",
                 "Depende da portaria da agência e da anuência da instituição/orientador; a "
                 "ferramenta mostra a matriz oficial par a par antes da assinatura do termo.",
+            ),
+        ),
+    ),
+    ToolPageSpec(
+        slug="enem-proprio",
+        short_title="ENEM fora do SISU (USP, Unicamp, Unesp e guias)",
+        category="ENEM & Vestibular",
+        title="ENEM fora do SISU: USP, Unicamp e Unesp — estudante-br",
+        description=(
+            "Simule sua nota ponderada no ENEM-USP (FUVEST), Enem-Unicamp (COMVEST) e "
+            "Unesp-Enem (VUNESP) com prazos, taxas, modalidades e guias UnB, UFPA e UERJ."
+        ),
+        og_alt="Simulador ENEM fora do SISU (ENEM-USP, Enem-Unicamp e Unesp-Enem) — estudante-br",
+        legal_summary=(
+            "Editais próprios do ciclo 2027 independentes do SISU: FUVEST (ENEM-USP 2027), "
+            "COMVEST (Enem-Unicamp 2027), VUNESP (Unesp-Enem 2027), Cebraspe (Acesso Enem UnB), "
+            "CEPS (PS UFPA) e DSEA (UERJ)."
+        ),
+        faqs=(
+            (
+                "Por que ENEM-USP, Enem-Unicamp e Unesp-Enem não aparecem no SISU?",
+                "Essas universidades públicas estaduais paulistas mantêm editais, taxas e "
+                "calendários próprios independentes do Portal Acesso Único do MEC. As inscrições "
+                "costumam encerrar antes da abertura do SISU 2027.",
+            ),
+            (
+                "Quem pode participar do Enem-Unicamp (COMVEST)?",
+                "O Enem-Unicamp é exclusivo para candidatos de modalidades afirmativas (escola "
+                "pública integral, PPI, PcD ou pessoas trans) e não admite ampla concorrência. "
+                "A redação do ENEM também passa por padronização estatística (NR = 500 + "
+                "(N - M)*100/DP) pela banca.",
+            ),
+            (
+                "Como funciona a melhor edição no Unesp-Enem (VUNESP)?",
+                "O Unesp-Enem aceita as edições de ENEM 2025 e 2026 e aproveita automaticamente "
+                "a maior nota final ponderada entre as edições válidas (não eliminadas), desde "
+                "que não haja nota zero em nenhuma prova objetiva ou na redação e a média "
+                "simples sem pesos seja de pelo menos 400 pontos.",
+            ),
+            (
+                "Este simulador informa notas de corte para USP, Unicamp ou Unesp?",
+                "Não. O catálogo offline não inventa notas de corte históricas para evitar "
+                "decisões equivocadas; ele aplica apenas pesos, mínimos confirmados, regras de "
+                "modalidade, prazos e taxas oficiais sujeitas a retificação no edital vigente.",
             ),
         ),
     ),
@@ -992,7 +1036,7 @@ def validate_web_integrity(web_dir: Path = WEB_DIR) -> list[str]:
 
 
 def render_sitemap_xml(pages: tuple[ToolPageSpec, ...] = TOOL_PAGES) -> str:
-    """Gera sitemap.xml determinístico com URL raiz + 27 rotas de ferramentas."""
+    """Gera sitemap.xml determinístico com URL raiz + 28 rotas de ferramentas."""
     entries = [
         SitemapEntry(
             loc=f"{BASE_URL}/", lastmod=SITEMAP_LASTMOD, changefreq="monthly", priority="1.0"
@@ -1233,7 +1277,7 @@ def render_subpage_html(base_html: str, page: ToolPageSpec) -> str:
         f"        <p>{esc_desc}</p>\n"
         f"        <p><strong>Base legal:</strong> {html_lib.escape(page.legal_summary)}</p>\n"
         "        <p>Ative o JavaScript para simular offline no navegador ou volte para "
-        '<a href="../">todas as 27 ferramentas</a>.</p>\n'
+        '<a href="../">todas as 28 ferramentas</a>.</p>\n'
         "      </noscript>"
     )
     out = re.sub(

@@ -2,6 +2,20 @@
 
 Todas as mudanças relevantes deste projeto seguem [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e Versionamento Semântico (`SemVer`).
 
+## [0.14.0] - 2026-12-28
+
+### Adicionado
+- **WBS 14 (`#39`–`#41`) — ENEM fora do SISU (USP, Unicamp, Unesp & guias extensíveis):**
+  - **ETL & Catálogo compacto `enem-proprio-v1` (`#39`):** seed curado [`etl/seeds/enem_proprio_seed.json`](etl/seeds/enem_proprio_seed.json) e compilador determinístico [`etl/compile_enem_proprio.py`](etl/compile_enem_proprio.py) gerando `enem-proprio-catalog.json.gz` (`4.147 B` gzip, `12.410 B` bruto, 6 instituições / 3 ativas / 61 ofertas / 221 strings únicas, `referencia_corte_ac = null` em todas as ofertas — zero cortes inventados), manifesto `EnemProprioManifest` validado por SHA-256 em [`etl/validate_catalogs.py`](etl/validate_catalogs.py) e exportado em `web/data/params.json`. Centralização de `FORBIDDEN_COPYRIGHT_KEYS` e `assert_zero_copyright` em `etl/schema.py`.
+  - **Motor determinístico com paridade exata (`#40`):** [`src/estudante_br/acesso/enem_proprio.py`](src/estudante_br/acesso/enem_proprio.py) (Python `Decimal`) ↔ [`web/js/enem-proprio.js`](web/js/enem-proprio.js) (ES2022 `BigInt`, `// @ts-check`). Avalia pesos e pisos oficiais confirmados (ENEM-USP/FUVEST, Enem-Unicamp/COMVEST exclusivo para modalidades afirmativas e aviso de padronização estatística da redação, Unesp-Enem/VUNESP melhor edição 2025/2026 com média simples `>= 400` e eliminação por nota zero), além de guias extensíveis (UnB, UFPA e UERJ) e constante `AVISO_LEGAL_ENEM_PROPRIO`.
+  - **Rota PWA `/enem-proprio/`, CLI, MCP v2 & WebMCP (`#41`):**
+    - Nova rota `/enem-proprio/` (**28 módulos**, sitemap com **29 URLs**), OG card `web/og/enem-proprio.png` (`16.857 B`), hub card, triagem, painel acessível com reaproveitamento de notas do SISU, perfil compartilhado (`ep-escola-publica`, `ep-pcd`), cartão PNG sem dados pessoais, protocolo e links contextuais (`getCompanionLinks("enem-proprio")`).
+    - Calendário `.ics` atualizado com prazos e taxas oficiais do ciclo 2027: **Enem-Unicamp** (`01/10–20/10/2026`, R$ 50,00), **Unesp-Enem** (`23/11/2026–14/01/2027`, R$ 20,00) e **ENEM-USP** (`08/12/2026–08/01/2027`, R$ 50,00).
+    - Novo comando CLI `estudante-br enem-proprio` e nova tool `read_only` Zero-PII `simular_enem_fora_sisu` no MCP v2 (`stdio`) e no WebMCP (`navigator.modelContext`), elevando o servidor para **41 tools read-only**.
+
+### Alterado
+- **Release & Service Worker:** bump sincronizado para `0.14.0` (`pyproject.toml`, `src/estudante_br/__init__.py`, `server.json`, `uv.lock`, `web/data/params.json`, `README.md`, `web/llms.txt`, `web/llms-full.txt`, `web/manifest.webmanifest`), `CACHE_NAME` atualizado para `estudante-br-v0.14.0-eco1` (com pré-cache de `enem-proprio.js`, `enem-proprio-catalog.json.gz` e `enem-proprio-manifest.json`), checagem de wheel atualizada em `.github/workflows/release.yml` e `docs/WBS.md` atualizado (`#39`–`#41` concluídas; `#116`–`#118` registradas em `v0.13.0`).
+
 ## [0.13.0] - 2026-12-27
 
 ### Adicionado

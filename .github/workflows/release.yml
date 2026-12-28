@@ -93,6 +93,8 @@ jobs:
               "estudante_br/data/catalogs/enem-itens-2023-2025.json.gz",
               "estudante_br/data/catalogs/enem-cadernos-2023-2025.json.gz",
               "estudante_br/data/catalogs/enem-habilidades.json.gz",
+              "estudante_br/data/catalogs/enem-proprio-catalog.json.gz",
+              "estudante_br/data/catalogs/enem-proprio-manifest.json",
           }
           missing = required - names
           assert not missing, f"Missing files in wheel: {missing}"
