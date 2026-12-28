@@ -26,6 +26,8 @@ MANIFEST_FILENAME = "manifest.json"
 TECNICO_CATALOG_FILENAME = "tecnico-catalog.json.gz"
 TECNICO_MANIFEST_FILENAME = "tecnico-manifest.json"
 ESCOLAS_MANIFEST_FILENAME = "escolas-manifest.json"
+ENEM_PROPRIO_CATALOG_FILENAME = "enem-proprio-catalog.json.gz"
+ENEM_PROPRIO_MANIFEST_FILENAME = "enem-proprio-manifest.json"
 
 
 class SnapshotManifest(BaseModel):
@@ -97,6 +99,26 @@ class EscolasManifest(BaseModel):
     enem_escolas_total: StrictInt | None = Field(default=None, ge=0)
     enem_escolas_por_ano: dict[str, StrictInt] | None = None
     ufs: dict[str, EscolasUfEntry]
+
+
+class EnemProprioManifest(BaseModel):
+    """Metadados e integridade SHA-256 do catálogo ENEM fora do SISU (enem-proprio-v1)."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore", populate_by_name=True)
+
+    schema_version: str
+    catalog_schema: str = Field(alias="schema")
+    filename: str
+    sha256: str
+    size_bytes_gzip: StrictInt = Field(ge=0)
+    size_bytes_raw: StrictInt = Field(ge=0)
+    total_instituicoes: StrictInt = Field(ge=0)
+    total_instituicoes_ativas: StrictInt = Field(ge=0)
+    total_ofertas: StrictInt = Field(ge=0)
+    unique_strings: StrictInt = Field(ge=0)
+    fonte: str
+    nota: str
+    generated_at: str
 
 
 class SnapshotUpdateResult(BaseModel):
@@ -691,10 +713,13 @@ def update_escolas_uf_snapshot(
 __all__ = [
     "CATALOG_FILENAME",
     "DEFAULT_GITHUB_REPO",
+    "ENEM_PROPRIO_CATALOG_FILENAME",
+    "ENEM_PROPRIO_MANIFEST_FILENAME",
     "ESCOLAS_MANIFEST_FILENAME",
     "MANIFEST_FILENAME",
     "TECNICO_CATALOG_FILENAME",
     "TECNICO_MANIFEST_FILENAME",
+    "EnemProprioManifest",
     "EscolasManifest",
     "EscolasUfEntry",
     "SnapshotManifest",

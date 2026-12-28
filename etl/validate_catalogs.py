@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import math
 import re
 import sys
 import tomllib
+from datetime import date
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, TypeGuard
 
@@ -15,12 +17,24 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from estudante_br.core.params import TriEnemFaixasData
 from estudante_br.core.snapshot import (
+    ENEM_PROPRIO_CATALOG_FILENAME,
+    ENEM_PROPRIO_MANIFEST_FILENAME,
     ESCOLAS_MANIFEST_FILENAME,
     TECNICO_CATALOG_FILENAME,
     TECNICO_MANIFEST_FILENAME,
+    EnemProprioManifest,
     EscolasManifest,
     TecnicoManifest,
     compute_bytes_sha256,
+)
+from etl.compile_enem_proprio import (
+    ALLOWED_GRANDES_AREAS,
+    ALLOWED_MODALIDADES,
+    ALLOWED_STATUS_CATALOGO,
+    ENEM_PROPRIO_SCHEMA,
+    INSTITUICAO_FIELDS,
+    MAX_ENEM_PROPRIO_GZIP_BYTES,
+    OFERTA_FIELDS,
 )
 from etl.compile_escolas_uf import (
     ENEM_ESCOLAS_ALLOWED_YEARS,
@@ -38,6 +52,37 @@ _ALLOWED_ENEM_ESCOLAS_KEYS: frozenset[str] = frozenset(
     {"format", "min_n", "areas", "anos", "red_inclui_zeros"}
 )
 _ALLOWED_ENEM_ESCOLAS_BLOCK_KEYS: frozenset[str] = frozenset({"e", "n", "c"})
+_ALLOWED_ENEM_PROPRIO_MANIFEST_KEYS: frozenset[str] = frozenset(
+    {
+        "schema_version",
+        "schema",
+        "filename",
+        "sha256",
+        "size_bytes_gzip",
+        "size_bytes_raw",
+        "total_instituicoes",
+        "total_instituicoes_ativas",
+        "total_ofertas",
+        "unique_strings",
+        "fonte",
+        "nota",
+        "generated_at",
+    }
+)
+_ALLOWED_ENEM_PROPRIO_TOP_KEYS: frozenset[str] = frozenset(
+    {
+        "schema",
+        "schema_version",
+        "generated_at",
+        "fonte",
+        "nota",
+        "instituicao_fields",
+        "oferta_fields",
+        "strings",
+        "instituicoes",
+        "ofertas",
+    }
+)
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}\Z")
 _GABARITO_CODE_RE = re.compile(r"^[A-EX]?\Z")
@@ -168,6 +213,332 @@ class EnemManifest(BaseModel):
 
 def _is_strict_int(value: Any) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_strict_number(value: Any) -> TypeGuard[int | float]:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _check_interned_str(
+    strings: list[str],
+    idx: Any,
+    context: str,
+    *,
+    allow_none: bool = False,
+) -> str | None:
+    if idx is None and allow_none:
+        return None
+    if not _is_strict_int(idx) or idx < 0 or idx >= len(strings):
+        raise ValueError(
+            f"Índice de string interning fora dos limites em {context}: "
+            f"{idx!r} (total={len(strings)})."
+        )
+    return strings[idx]
+
+
+def _check_optional_score(value: Any, context: str) -> None:
+    if value is None:
+        return
+    if not _is_strict_number(value) or not (0 <= value <= 1000):
+        raise ValueError(f"Nota inválida (esperado 0..1000 ou None) em {context}: {value!r}.")
+
+
+def validate_enem_proprio_files(
+    catalog_path: Path,
+    manifest_path: Path,
+    *,
+    web_catalog_path: Path | None = None,
+    web_manifest_path: Path | None = None,
+    max_gzip_bytes: int = MAX_ENEM_PROPRIO_GZIP_BYTES,
+) -> dict[str, Any]:
+    """Valida integridade, SHA-256, Zero-PII/Copyright, allowlist e schema enem-proprio-v1."""
+    if not catalog_path.exists():
+        raise FileNotFoundError(f"Catálogo ENEM-próprio não encontrado: {catalog_path}")
+    if not manifest_path.exists():
+        raise FileNotFoundError(f"Manifesto ENEM-próprio não encontrado: {manifest_path}")
+
+    raw_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(raw_manifest, dict):
+        raise ValueError(f"Manifesto ENEM-próprio inválido (esperado objeto): {manifest_path}")
+    _assert_zero_pii(raw_manifest, context=manifest_path.name)
+    _assert_zero_copyright(raw_manifest, context=manifest_path.name)
+
+    extra_man_keys = set(raw_manifest) - _ALLOWED_ENEM_PROPRIO_MANIFEST_KEYS
+    if extra_man_keys:
+        raise ValueError(
+            f"Chaves não permitidas em {manifest_path.name}: {sorted(extra_man_keys)}."
+        )
+    missing_man_keys = _ALLOWED_ENEM_PROPRIO_MANIFEST_KEYS - set(raw_manifest)
+    if missing_man_keys:
+        raise ValueError(
+            f"Chaves obrigatórias ausentes em {manifest_path.name}: {sorted(missing_man_keys)}."
+        )
+
+    manifest = EnemProprioManifest.model_validate(raw_manifest)
+    if manifest.catalog_schema != ENEM_PROPRIO_SCHEMA:
+        raise ValueError(
+            f"Schema inválido em {manifest_path.name}: {manifest.catalog_schema!r} "
+            f"(esperado {ENEM_PROPRIO_SCHEMA!r})."
+        )
+    if manifest.filename != ENEM_PROPRIO_CATALOG_FILENAME:
+        raise ValueError(
+            f"filename inválido em {manifest_path.name}: {manifest.filename!r} "
+            f"(esperado {ENEM_PROPRIO_CATALOG_FILENAME!r})."
+        )
+    if not _SHA256_RE.fullmatch(manifest.sha256):
+        raise ValueError(f"SHA-256 inválido em {manifest_path.name}: {manifest.sha256!r}.")
+
+    gz_bytes = catalog_path.read_bytes()
+    if len(gz_bytes) >= max_gzip_bytes:
+        raise ValueError(
+            f"Catálogo ENEM-próprio excede orçamento de {max_gzip_bytes:,} bytes "
+            f"({len(gz_bytes):,} bytes)."
+        )
+    if len(gz_bytes) != manifest.size_bytes_gzip:
+        raise ValueError(
+            f"size_bytes_gzip divergente: manifesto={manifest.size_bytes_gzip}, "
+            f"real={len(gz_bytes)}."
+        )
+    actual_sha = compute_bytes_sha256(gz_bytes)
+    if actual_sha != manifest.sha256:
+        raise ValueError(
+            f"SHA-256 ENEM-próprio divergente: manifesto={manifest.sha256}, atual={actual_sha}."
+        )
+
+    raw_bytes = gzip.decompress(gz_bytes)
+    if len(raw_bytes) != manifest.size_bytes_raw:
+        raise ValueError(
+            f"size_bytes_raw divergente: manifesto={manifest.size_bytes_raw}, real={len(raw_bytes)}."
+        )
+
+    data = json.loads(raw_bytes.decode("utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Payload inválido em {catalog_path.name}: esperado objeto JSON.")
+    _assert_zero_pii(data, context=catalog_path.name)
+    _assert_zero_copyright(data, context=catalog_path.name)
+
+    extra_top = set(data) - _ALLOWED_ENEM_PROPRIO_TOP_KEYS
+    if extra_top:
+        raise ValueError(f"Chaves não permitidas em {catalog_path.name}: {sorted(extra_top)}.")
+    missing_top = _ALLOWED_ENEM_PROPRIO_TOP_KEYS - set(data)
+    if missing_top:
+        raise ValueError(
+            f"Chaves obrigatórias ausentes em {catalog_path.name}: {sorted(missing_top)}."
+        )
+
+    if data["schema"] != ENEM_PROPRIO_SCHEMA:
+        raise ValueError(f"Schema interno inválido: {data['schema']!r}.")
+    if data["instituicao_fields"] != list(INSTITUICAO_FIELDS):
+        raise ValueError(f"instituicao_fields divergente em {catalog_path.name}.")
+    if data["oferta_fields"] != list(OFERTA_FIELDS):
+        raise ValueError(f"oferta_fields divergente em {catalog_path.name}.")
+
+    strings = data["strings"]
+    if not isinstance(strings, list) or not all(isinstance(s, str) for s in strings):
+        raise ValueError(f"Tabela 'strings' inválida em {catalog_path.name}.")
+    if len(strings) != manifest.unique_strings:
+        raise ValueError(
+            f"unique_strings divergente: manifesto={manifest.unique_strings}, real={len(strings)}."
+        )
+
+    instituicoes = data["instituicoes"]
+    ofertas = data["ofertas"]
+    if not isinstance(instituicoes, list) or not instituicoes:
+        raise ValueError(f"Campo 'instituicoes' vazio ou inválido em {catalog_path.name}.")
+    if not isinstance(ofertas, list):
+        raise ValueError(f"Campo 'ofertas' inválido em {catalog_path.name}.")
+
+    seen_inst_ids: set[str] = set()
+    inst_statuses: list[str] = []
+    active_count = 0
+
+    for idx, row in enumerate(instituicoes):
+        i_ctx = f"{catalog_path.name}.instituicoes[{idx}]"
+        if not isinstance(row, list) or len(row) != len(INSTITUICAO_FIELDS):
+            raise ValueError(
+                f"Linha de instituição inválida em {i_ctx}: esperado {len(INSTITUICAO_FIELDS)}."
+            )
+        inst_id = _check_interned_str(strings, row[0], f"{i_ctx}.id")
+        assert inst_id is not None
+        if inst_id in seen_inst_ids:
+            raise ValueError(f"ID de instituição duplicado em {i_ctx}: {inst_id!r}.")
+        seen_inst_ids.add(inst_id)
+
+        _check_interned_str(strings, row[1], f"{i_ctx}.ies_sigla")
+        _check_interned_str(strings, row[2], f"{i_ctx}.titulo")
+        _check_interned_str(strings, row[3], f"{i_ctx}.banca")
+        uf = _check_interned_str(strings, row[4], f"{i_ctx}.uf")
+        assert uf is not None
+        if len(uf) != 2 or not uf.isascii() or not uf.isalpha() or uf != uf.upper():
+            raise ValueError(f"UF inválida em {i_ctx}.uf: {uf!r}.")
+
+        status = _check_interned_str(strings, row[5], f"{i_ctx}.status_catalogo")
+        assert status is not None
+        if status not in ALLOWED_STATUS_CATALOGO:
+            raise ValueError(f"status_catalogo inválido em {i_ctx}: {status!r}.")
+        is_active = status == "ativo"
+        if is_active:
+            active_count += 1
+        inst_statuses.append(status)
+
+        vagas_total = row[6]
+        if vagas_total is None:
+            if is_active:
+                raise ValueError(f"vagas_total obrigatório em {i_ctx}.")
+        elif not _is_strict_int(vagas_total) or vagas_total < 0:
+            raise ValueError(f"vagas_total inválido em {i_ctx}: {vagas_total!r}.")
+
+        inicio_s = _check_interned_str(strings, row[7], f"{i_ctx}.inscricoes_inicio", allow_none=True)
+        fim_s = _check_interned_str(strings, row[8], f"{i_ctx}.inscricoes_fim", allow_none=True)
+        if inicio_s is not None and fim_s is not None:
+            d_ini = date.fromisoformat(inicio_s)
+            d_fim = date.fromisoformat(fim_s)
+            if d_ini > d_fim:
+                raise ValueError(f"Janela de inscrição inválida em {i_ctx}: {inicio_s} > {fim_s}.")
+        elif is_active:
+            raise ValueError(f"Datas de inscrição obrigatórias em {i_ctx}.")
+
+        taxa = row[9]
+        if taxa is None:
+            if is_active:
+                raise ValueError(f"taxa_inscricao_centavos obrigatório em {i_ctx}.")
+        elif not _is_strict_int(taxa) or taxa < 0:
+            raise ValueError(f"taxa_inscricao_centavos inválido em {i_ctx}: {taxa!r}.")
+
+        edicoes = row[10]
+        if not isinstance(edicoes, list) or not all(
+            _is_strict_int(y) and 2000 <= y <= 2100 for y in edicoes
+        ):
+            raise ValueError(f"edicoes_aceitas inválido em {i_ctx}: {edicoes!r}.")
+        if is_active and not edicoes:
+            raise ValueError(f"edicoes_aceitas vazio em {i_ctx}.")
+
+        max_opcoes = row[11]
+        if max_opcoes is None:
+            if is_active:
+                raise ValueError(f"max_opcoes obrigatório em {i_ctx}.")
+        elif not _is_strict_int(max_opcoes) or max_opcoes < 1:
+            raise ValueError(f"max_opcoes inválido em {i_ctx}: {max_opcoes!r}.")
+
+        if not isinstance(row[12], bool):
+            raise ValueError(f"permite_ampla_concorrencia deve ser bool em {i_ctx}.")
+        if not isinstance(row[13], bool):
+            raise ValueError(f"redacao_padronizada deve ser bool em {i_ctx}.")
+
+        mods = row[14]
+        if not isinstance(mods, list):
+            raise ValueError(f"modalidades deve ser lista em {i_ctx}.")
+        for m_idx in mods:
+            m_val = _check_interned_str(strings, m_idx, f"{i_ctx}.modalidades")
+            if m_val not in ALLOWED_MODALIDADES:
+                raise ValueError(f"Modalidade inválida em {i_ctx}: {m_val!r}.")
+
+        _check_optional_score(row[15], f"{i_ctx}.media_minima_geral_sem_pesos")
+        if not isinstance(row[16], bool):
+            raise ValueError(f"exige_redacao_positiva deve ser bool em {i_ctx}.")
+
+        url = _check_interned_str(strings, row[17], f"{i_ctx}.url_oficial")
+        assert url is not None
+        if not url.startswith("https://") or len(url) <= len("https://"):
+            raise ValueError(f"url_oficial deve usar https:// em {i_ctx}: {url!r}.")
+
+        _check_interned_str(strings, row[18], f"{i_ctx}.notas_normativas")
+
+        detalhes = row[19]
+        if not isinstance(detalhes, list):
+            raise ValueError(f"modalidades_detalhes deve ser lista em {i_ctx}.")
+        for pair in detalhes:
+            if not isinstance(pair, list) or len(pair) != 2:
+                raise ValueError(f"Par inválido em {i_ctx}.modalidades_detalhes: {pair!r}.")
+            _check_interned_str(strings, pair[0], f"{i_ctx}.modalidades_detalhes.chave")
+            _check_interned_str(strings, pair[1], f"{i_ctx}.modalidades_detalhes.descricao")
+
+    seen_oferta_ids: set[str] = set()
+    for idx, row in enumerate(ofertas):
+        o_ctx = f"{catalog_path.name}.ofertas[{idx}]"
+        if not isinstance(row, list) or len(row) != len(OFERTA_FIELDS):
+            raise ValueError(f"Oferta inválida em {o_ctx}: esperado {len(OFERTA_FIELDS)} campos.")
+        of_id = _check_interned_str(strings, row[0], f"{o_ctx}.id")
+        assert of_id is not None
+        if of_id in seen_oferta_ids:
+            raise ValueError(f"ID de oferta duplicado em {o_ctx}: {of_id!r}.")
+        seen_oferta_ids.add(of_id)
+
+        inst_idx = row[1]
+        if not _is_strict_int(inst_idx) or inst_idx < 0 or inst_idx >= len(instituicoes):
+            raise ValueError(f"inst_idx fora dos limites em {o_ctx}: {inst_idx!r}.")
+        if inst_statuses[inst_idx] != "ativo":
+            raise ValueError(
+                f"Oferta '{of_id}' referencia instituição não-ativa (idx={inst_idx}) em {o_ctx}."
+            )
+
+        _check_interned_str(strings, row[2], f"{o_ctx}.curso")
+        _check_interned_str(strings, row[3], f"{o_ctx}.campus")
+        _check_interned_str(strings, row[4], f"{o_ctx}.unidade", allow_none=True)
+        _check_interned_str(strings, row[5], f"{o_ctx}.turno")
+        grande_area = _check_interned_str(strings, row[6], f"{o_ctx}.grande_area")
+        if grande_area not in ALLOWED_GRANDES_AREAS:
+            raise ValueError(f"grande_area inválida em {o_ctx}: {grande_area!r}.")
+
+        for p_pos in range(7, 12):
+            pv = row[p_pos]
+            if not _is_strict_number(pv) or pv <= 0:
+                raise ValueError(f"Peso inválido (deve ser > 0) em {o_ctx}[{p_pos}]: {pv!r}.")
+
+        for m_pos in range(12, 18):
+            _check_optional_score(row[m_pos], f"{o_ctx}[{m_pos}]")
+
+        vagas_ref = row[18]
+        if vagas_ref is not None and (not _is_strict_int(vagas_ref) or vagas_ref < 0):
+            raise ValueError(f"vagas_ref inválido em {o_ctx}: {vagas_ref!r}.")
+
+        _check_optional_score(row[19], f"{o_ctx}.referencia_corte_ac")
+
+    if len(instituicoes) != manifest.total_instituicoes:
+        raise ValueError(
+            f"total_instituicoes divergente: manifesto={manifest.total_instituicoes}, "
+            f"real={len(instituicoes)}."
+        )
+    if active_count != manifest.total_instituicoes_ativas:
+        raise ValueError(
+            f"total_instituicoes_ativas divergente: "
+            f"manifesto={manifest.total_instituicoes_ativas}, real={active_count}."
+        )
+    if len(ofertas) != manifest.total_ofertas:
+        raise ValueError(
+            f"total_ofertas divergente: manifesto={manifest.total_ofertas}, real={len(ofertas)}."
+        )
+
+    parity_checked = False
+    if web_catalog_path is not None:
+        if not web_catalog_path.exists():
+            raise FileNotFoundError(f"Cópia web ENEM-próprio ausente: {web_catalog_path}")
+        if web_catalog_path.read_bytes() != gz_bytes:
+            raise ValueError(
+                f"Paridade src/ ↔ web/ violada para {ENEM_PROPRIO_CATALOG_FILENAME}."
+            )
+        parity_checked = True
+    if web_manifest_path is not None:
+        if not web_manifest_path.exists():
+            raise FileNotFoundError(f"Manifesto web ENEM-próprio ausente: {web_manifest_path}")
+        if web_manifest_path.read_bytes() != manifest_path.read_bytes():
+            raise ValueError(
+                f"Paridade src/ ↔ web/ violada para {ENEM_PROPRIO_MANIFEST_FILENAME}."
+            )
+        parity_checked = True
+
+    return {
+        "schema": ENEM_PROPRIO_SCHEMA,
+        "total_instituicoes": len(instituicoes),
+        "total_instituicoes_ativas": active_count,
+        "total_ofertas": len(ofertas),
+        "unique_strings": len(strings),
+        "size_bytes_gzip": len(gz_bytes),
+        "size_bytes_raw": len(raw_bytes),
+        "sha256": actual_sha,
+        "parity_checked": parity_checked,
+    }
+
 
 
 def _assert_zero_copyright(obj: Any, *, context: str) -> None:
@@ -1262,6 +1633,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Falha se enem-manifest.json estiver ausente (default: modo progressivo).",
     )
+    parser.add_argument(
+        "--require-enem-proprio",
+        action="store_true",
+        help="Falha se enem-proprio-manifest.json/catalog estiver ausente.",
+    )
     args = parser.parse_args(argv)
 
     tec_summary = validate_tecnico_files(
@@ -1301,6 +1677,33 @@ def main(argv: list[str] | None = None) -> int:
             )
         enem_status = "ENEM OK (manifesto ausente — aguardando compilação)"
 
+    ep_cat_path = args.catalogs_dir / ENEM_PROPRIO_CATALOG_FILENAME
+    ep_man_path = args.catalogs_dir / ENEM_PROPRIO_MANIFEST_FILENAME
+    ep_root = enem_root_dir if enem_root_dir is not None else Path(".")
+    ep_web_cat = ep_root / "web" / "data" / ENEM_PROPRIO_CATALOG_FILENAME
+    ep_web_man = ep_root / "web" / "data" / ENEM_PROPRIO_MANIFEST_FILENAME
+    ep_status = ""
+    if ep_cat_path.exists() and ep_man_path.exists():
+        ep_summary = validate_enem_proprio_files(
+            ep_cat_path,
+            ep_man_path,
+            web_catalog_path=(
+                ep_web_cat if (ep_web_cat.exists() or args.require_enem_proprio) else None
+            ),
+            web_manifest_path=(
+                ep_web_man if (ep_web_man.exists() or args.require_enem_proprio) else None
+            ),
+        )
+        ep_status = (
+            f" | ENEM-próprio OK ({ep_summary['total_instituicoes']} IES, "
+            f"{ep_summary['total_ofertas']} ofertas, "
+            f"{ep_summary['size_bytes_gzip']:,} B gzip)"
+        )
+    elif args.require_enem_proprio:
+        raise FileNotFoundError(
+            f"Catálogo/manifesto ENEM-próprio obrigatório ausente: {ep_cat_path} / {ep_man_path}"
+        )
+
     enem_escolas_note = (
         f", enem_escolas={esc_summary['verified_enem_escolas']:,}"
         if esc_summary["verified_enem_escolas"] > 0
@@ -1311,15 +1714,19 @@ def main(argv: list[str] | None = None) -> int:
         f"{tec_summary['size_bytes']:,} bytes) | Escolas OK "
         f"({esc_summary['total_escolas']:,} escolas em {esc_summary['total_ufs']} UFs, "
         f"maior shard={esc_summary['max_shard_bytes']:,} bytes, "
-        f"shards verificados={esc_summary['verified_shards']}{enem_escolas_note}) | {enem_status}"
+        f"shards verificados={esc_summary['verified_shards']}{enem_escolas_note}) | "
+        f"{enem_status}{ep_status}"
     )
     return 0
 
 
 __all__ = [
     "ENEM_MANIFEST_FILENAME",
+    "ENEM_PROPRIO_CATALOG_FILENAME",
+    "ENEM_PROPRIO_MANIFEST_FILENAME",
     "FORBIDDEN_COPYRIGHT_KEYS",
     "MAX_ENEM_OFFLINE_GZIP_BYTES",
+    "MAX_ENEM_PROPRIO_GZIP_BYTES",
     "MAX_ESCOLA_SHARD_BYTES",
     "MAX_TECNICO_GZIP_BYTES",
     "MIN_ENEM_GROUP_N",
@@ -1328,6 +1735,7 @@ __all__ = [
     "EnemManifest",
     "EnemNotas",
     "validate_enem_artifacts",
+    "validate_enem_proprio_files",
     "validate_escolas_enem_payload",
     "validate_escolas_files",
     "validate_tecnico_files",
