@@ -8,7 +8,7 @@
 - Pacote PyPI / CLI: `uvx estudante-br --help` (`estudante-br`)
 - Servidor MCP (`stdio`): `uvx estudante-br serve` / `estudante-br-mcp`
 - Official MCP Registry: `io.github.vstiago/estudante-br`
-- WebMCP no navegador: `navigator.modelContext` (40 tools `readOnlyHint: true`)
+- WebMCP no navegador: `navigator.modelContext` (41 tools `readOnlyHint: true`)
 
 ---
 
@@ -61,7 +61,7 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 
 ---
 
-## 5. Catálogo Completo das 40 Tools Read-Only
+## 5. Catálogo Completo das 41 Tools Read-Only
 
 > Nota para clientes MCP `stdio`: toda tool recebe um único parâmetro objeto `entrada` seguindo estritamente o esquema Pydantic abaixo. No WebMCP do navegador (`navigator.modelContext`), o adaptador aceita tanto o objeto direto quanto `{ "entrada": { ... } }`.
 
@@ -247,4 +247,9 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 - **Obrigatórios:** nenhum.
 - **Opcionais:** `competencias` (`{C1, C2, C3, C4, C5}` em múltiplos de 40), `faixa` (`<500|500-600|600-700|700-800|800+`), `incluir_sem_problemas`, `incluir_ausente`.
 
-> Demais 12 tools registradas no mesmo servidor MCP/WebMCP (40 no total): `simular_prouni_elegibilidade`, `calcular_vestibular_seriado`, `consultar_vagas_olimpicas`, `calcular_cr_ira_e_jubilamento`, `avaliar_extensao_e_acc`, `auditar_direitos_ies_privada`, `gerar_e_validar_abnt`, `avaliar_pos_graduacao_bolsas`, `consultar_catalogo_sucupira`, `estimar_tri_e_cronograma`, `consultar_acessibilidade_provas`, `avaliar_creche_transporte_merenda`.
+#### 29. `simular_enem_fora_sisu` (CLI: `estudante-br enem-proprio`)
+- **Use quando:** simular médias ponderadas, elegibilidade de modalidades, prazos e taxas nos processos próprios fora do SISU (`ENEM-USP/FUVEST`, `Enem-Unicamp/COMVEST`, `Unesp-Enem/VUNESP`) e consultar guias extensíveis (`UnB`, `UFPA`, `UERJ`). Não inventa notas de corte históricas.
+- **Obrigatórios:** `edicoes_enem` (lista com `1` a `3` objetos `{ano, linguagens, humanas, natureza, matematica, redacao, treineiro?}`).
+- **Opcionais:** `escola_publica_integral`, `autodeclarado_ppi`, `pessoa_com_deficiencia`, `pessoa_trans`, `instituicao` (`TODAS|USP|UNICAMP|UNESP`), `grande_area` (`""|Biológicas|Exatas|Humanas`), `curso_busca`, `campus_busca`, `somente_elegiveis`, `limite`.
+
+> Demais 12 tools registradas no mesmo servidor MCP/WebMCP (41 no total): `simular_prouni_elegibilidade`, `calcular_vestibular_seriado`, `consultar_vagas_olimpicas`, `calcular_cr_ira_e_jubilamento`, `avaliar_extensao_e_acc`, `auditar_direitos_ies_privada`, `gerar_e_validar_abnt`, `avaliar_pos_graduacao_bolsas`, `consultar_catalogo_sucupira`, `estimar_tri_e_cronograma`, `consultar_acessibilidade_provas`, `avaliar_creche_transporte_merenda`.

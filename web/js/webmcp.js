@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Adaptador WebMCP Zero-PII (`navigator.modelContext`) expondo as 40 ferramentas
+ * Adaptador WebMCP Zero-PII (`navigator.modelContext`) expondo as 41 ferramentas
  * read-only determinísticas do estudante-br diretamente no navegador.
  */
 
@@ -28,6 +28,7 @@ import { calcularRevisaoSm2 } from "./estudo-sm2.js";
 import { gerarEValidarAbnt } from "./abnt.js";
 import { calcularCrIraEJubilamento } from "./cr-ira.js";
 import { avaliarExtensaoEAcc } from "./extensao-acc.js";
+import { simularEnemForaSisu } from "./enem-proprio.js";
 import { simularFiesFinanceiro } from "./fies.js";
 import { auditarDireitosIesPrivada } from "./ies-privada.js";
 import { consultarVagasOlimpicas } from "./olimpiadas.js";
@@ -1386,6 +1387,61 @@ export function buildWebMcpTools(runtime) {
           nota_zero_pii: stats.meta.nota_zero_pii,
           aviso_legal: AVISO_LEGAL_REDACAO,
         };
+      },
+    },
+    {
+      name: "simular_enem_fora_sisu",
+      description:
+        "Simula notas ponderadas nos processos próprios fora do SISU (ENEM-USP/FUVEST, Enem-Unicamp/COMVEST e Unesp-Enem/VUNESP) com prazos, taxas, regras de modalidade (Unicamp exclusiva afirmativa) e guias extensíveis (UnB, UFPA e UERJ), sem notas de corte inventadas.",
+      piiOptions: ENEM_STRICT_PII_OPTIONS,
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["edicoes_enem"],
+        properties: {
+          edicoes_enem: {
+            type: "array",
+            minItems: 1,
+            maxItems: 3,
+            description: "Notas das últimas edições do ENEM (2024, 2025 e/ou 2026).",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["ano", "linguagens", "humanas", "natureza", "matematica", "redacao"],
+              properties: {
+                ano: { type: "integer", enum: [2024, 2025, 2026] },
+                linguagens: { type: ["number", "string"] },
+                humanas: { type: ["number", "string"] },
+                natureza: { type: ["number", "string"] },
+                matematica: { type: ["number", "string"] },
+                redacao: { type: ["number", "string"] },
+                treineiro: { type: "boolean" },
+              },
+            },
+          },
+          escola_publica_integral: { type: "boolean" },
+          autodeclarado_ppi: { type: "boolean" },
+          pessoa_com_deficiencia: { type: "boolean" },
+          pessoa_trans: { type: "boolean" },
+          instituicao: { type: "string", enum: ["TODAS", "USP", "UNICAMP", "UNESP"] },
+          curso_busca: { type: "string" },
+          campus_busca: { type: "string" },
+          grande_area: { type: "string", enum: ["", "Biológicas", "Exatas", "Humanas"] },
+          somente_elegiveis: { type: "boolean" },
+          limite: { type: "integer", minimum: 1, maximum: 200 },
+        },
+      },
+      run: async (inp) => {
+        const pack = runtime.ensureEnemProprioCatalog
+          ? await runtime.ensureEnemProprioCatalog()
+          : runtime.enemProprioCatalogData;
+        const catalog = pack?.decoded || pack;
+        if (!catalog) {
+          throw new Error("Catálogo ENEM fora do SISU ainda não disponível.");
+        }
+        return simularEnemForaSisu(inp, catalog, {
+          catalogoSha256: pack?.sha256 ?? null,
+        });
       },
     },
   ];

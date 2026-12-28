@@ -11,6 +11,10 @@ import click
 from pydantic import BaseModel, ValidationError
 
 from estudante_br import __version__
+from estudante_br.acesso.enem_proprio import (
+    EnemProprioInput,
+    simular_enem_fora_sisu,
+)
 from estudante_br.acesso.fies_simulador import FiesSimulacaoInput, simular_fies_financeiro
 from estudante_br.acesso.olimpiadas import (
     MedalhaTipo,
@@ -2905,6 +2909,137 @@ def cmd_redacao_stats(
             f"{res.comparativo_gargalos.proxima_faixa}): "
             f"{g.codigo if g is not None else 'teto atingido'}"
         )
+    lines.append(f"Aviso legal: {res.aviso_legal}")
+    _emit_model(res, as_json, lines)
+
+
+@main.command("enem-proprio")
+@click.option(
+    "-e",
+    "--enem",
+    "enem_specs",
+    multiple=True,
+    help="Edição no formato ANO:LC:CH:CN:MT:RED[:treineiro] (até 3 edições: 2024, 2025 e/ou 2026).",
+)
+@click.option("--ano", type=click.Choice(["2024", "2025", "2026"]), default="2026")
+@click.option("--lc", help="Linguagens (atalho de edição única).")
+@click.option("--ch", help="Ciências Humanas (atalho de edição única).")
+@click.option("--cn", help="Ciências da Natureza (atalho de edição única).")
+@click.option("--mt", help="Matemática (atalho de edição única).")
+@click.option("--red", help="Redação (atalho de edição única).")
+@click.option("--treineiro", is_flag=True, help="Marca a edição única como treineiro.")
+@click.option(
+    "--escola-publica",
+    is_flag=True,
+    help="Cursou Ensino Médio integralmente em escola pública.",
+)
+@click.option("--ppi", is_flag=True, help="Autodeclarado preto, pardo ou indígena.")
+@click.option("--pcd", is_flag=True, help="Pessoa com deficiência (PcD).")
+@click.option("--trans", is_flag=True, help="Pessoa trans, travesti ou não-binária.")
+@click.option(
+    "--instituicao",
+    type=click.Choice(["TODAS", "USP", "UNICAMP", "UNESP"], case_sensitive=False),
+    default="TODAS",
+    show_default=True,
+)
+@click.option(
+    "--grande-area",
+    type=click.Choice(["", "Biológicas", "Exatas", "Humanas"]),
+    default="",
+    help="Filtro opcional por grande área do conhecimento.",
+)
+@click.option("--curso", default="", help="Filtro textual no nome do curso.")
+@click.option("--campus", default="", help="Filtro textual no nome do campus ou unidade.")
+@click.option("--somente-elegiveis", is_flag=True, help="Oculta ofertas inelegíveis.")
+@click.option("--limite", type=int, default=20, show_default=True)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_enem_proprio(
+    enem_specs: tuple[str, ...],
+    ano: str,
+    lc: str | None,
+    ch: str | None,
+    cn: str | None,
+    mt: str | None,
+    red: str | None,
+    treineiro: bool,
+    escola_publica: bool,
+    ppi: bool,
+    pcd: bool,
+    trans: bool,
+    instituicao: str,
+    grande_area: str,
+    curso: str,
+    campus: str,
+    somente_elegiveis: bool,
+    limite: int,
+    as_json: bool,
+) -> None:
+    """Simula processos ENEM fora do SISU (ENEM-USP, Enem-Unicamp e Unesp-Enem) offline."""
+    edicoes: list[NotasEnemEdicao] = [_parse_enem_spec(s) for s in enem_specs]
+    if not edicoes:
+        if lc is None or ch is None or cn is None or mt is None or red is None:
+            raise click.UsageError(
+                "Informe --enem ANO:LC:CH:CN:MT:RED ou todas as notas --lc --ch --cn --mt --red."
+            )
+        edicoes.append(
+            NotasEnemEdicao(
+                ano=cast(Literal[2024, 2025, 2026], int(ano)),
+                linguagens=_dec_req(lc),
+                humanas=_dec_req(ch),
+                natureza=_dec_req(cn),
+                matematica=_dec_req(mt),
+                redacao=_dec_req(red),
+                treineiro=treineiro,
+            )
+        )
+
+    inst_lit = cast(Literal["TODAS", "USP", "UNICAMP", "UNESP"], instituicao.strip().upper())
+    area_lit = cast(Literal["", "Biológicas", "Exatas", "Humanas"], grande_area)
+    try:
+        entrada = EnemProprioInput(
+            edicoes_enem=edicoes,
+            escola_publica_integral=escola_publica,
+            autodeclarado_ppi=ppi,
+            pessoa_com_deficiencia=pcd,
+            pessoa_trans=trans,
+            instituicao=inst_lit,
+            grande_area=area_lit,
+            curso_busca=curso,
+            campus_busca=campus,
+            somente_elegiveis=somente_elegiveis,
+            limite=limite,
+        )
+    except ValidationError as exc:
+        raise click.ClickException(f"Entrada inválida: {exc}") from exc
+
+    res = simular_enem_fora_sisu(entrada)
+    lines = [
+        f"ENEM fora do SISU | edições={','.join(str(y) for y in res.edicoes_informadas)} | "
+        f"elegíveis={res.total_ofertas_elegiveis}/{res.total_ofertas_avaliadas} "
+        f"(exibidas: {len(res.ofertas)})",
+    ]
+    for inst in res.instituicoes:
+        if inst.status_catalogo == "ativo":
+            status_mod = (
+                f"elegível ({','.join(inst.modalidades_elegiveis)})"
+                if inst.elegivel_modalidade
+                else "sem modalidade elegível"
+            )
+            lines.append(
+                f"  [{inst.ies_sigla}] {inst.titulo} ({inst.banca}) | "
+                f"prazo={inst.inscricoes_inicio}..{inst.inscricoes_fim} | "
+                f"taxa={inst.taxa_inscricao_brl or 'n/d'} | {status_mod}"
+            )
+    for of in res.ofertas:
+        st = "ELEGÍVEL" if of.elegivel else "INELEGÍVEL"
+        nota = f"{of.nota_final} (ENEM {of.melhor_edicao_ano})" if of.nota_final is not None else "-"
+        lines.append(
+            f"  - [{st}] {of.ies_sigla} | {of.curso} ({of.campus}, {of.turno}) | "
+            f"nota={nota} | corte AC: sem estimativa"
+        )
+    guias = [i.ies_sigla for i in res.instituicoes if i.status_catalogo == "guia_extensivel"]
+    if guias:
+        lines.append(f"Guias extensíveis (edital próprio): {', '.join(guias)}")
     lines.append(f"Aviso legal: {res.aviso_legal}")
     _emit_model(res, as_json, lines)
 
