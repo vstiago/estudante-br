@@ -374,7 +374,9 @@ def render_og_card_png(slug: str, dest_path: Path) -> Path:
         raise KeyError(f"Slug sem especificação de OG Card: {slug!r}")
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     with _with_windows_font_fallback(oc_module):
-        dest_path.write_bytes(oc_module.render_og_card_png(_build_og_spec(slug), quantize_colors=64))
+        dest_path.write_bytes(
+            oc_module.render_og_card_png(_build_og_spec(slug), quantize_colors=64)
+        )
     return dest_path
 
 

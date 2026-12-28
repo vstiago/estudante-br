@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult
 from pydantic import ValidationError
 from scripts.build_web_pages import (
     TOOL_PAGES,
@@ -67,7 +68,7 @@ def test_pwa_route_enem_proprio_seo_og_sw_e_a11y() -> None:
 
     og_png = WEB_DIR / "og" / "enem-proprio.png"
     assert og_png.is_file()
-    assert 0 < og_png.stat().st_size < 120_000
+    assert 15_000 < og_png.stat().st_size < 120_000
 
     spec = next(p for p in TOOL_PAGES if p.slug == "enem-proprio")
     base_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
@@ -110,6 +111,7 @@ def test_pwa_route_enem_proprio_seo_og_sw_e_a11y() -> None:
     assert "./js/enem-proprio.js" in precache
     assert "./data/enem-proprio-catalog.json.gz" in precache
     assert "./data/enem-proprio-manifest.json" in precache
+    assert 'p.endsWith("/data/enem-proprio-manifest.json")' in sw_txt
 
 
 def test_ui_acesso_superior_nao_importa_enem_proprio_estaticamente() -> None:
@@ -124,7 +126,12 @@ def test_ui_acesso_superior_nao_importa_enem_proprio_estaticamente() -> None:
 def test_ics_e_companion_links_enem_proprio_via_node() -> None:
     script = """
 import assert from "node:assert/strict";
-import { buildEstudanteCalendarIcs, getCompanionLinks } from "./web/js/report-tools.js";
+import {
+  buildEstudanteCalendarIcs,
+  detectProtocolChannel,
+  getCompanionLinks,
+} from "./web/js/report-tools.js";
+import { buildEstudanteCardData } from "./web/js/app/report-actions.js";
 
 const ics = buildEstudanteCalendarIcs({ year: 2027 });
 assert.ok(ics.includes("Enem-Unicamp 2027"));
@@ -148,6 +155,51 @@ assert.ok(slugs.includes("tri-cronograma"));
 
 const sisuComp = getCompanionLinks("sisu");
 assert.ok(sisuComp.internal.some((i) => i.slug === "enem-proprio"));
+
+const ch = detectProtocolChannel("enem-proprio");
+assert.ok(ch.destinatario.includes("FUVEST"));
+assert.ok(ch.canal.includes("fuvest.br"));
+
+const fakeDoc = {
+  getElementById(id) {
+    if (id === "ep-instituicao") return { value: "USP" };
+    if (id === "ep-grande-area") return { value: "Biológicas" };
+    if (id === "ep-curso") return { value: "Medicina" };
+    return null;
+  },
+};
+const fakeResult = {
+  querySelector(sel) {
+    if (sel === ".citation-list li strong") return { textContent: "FUVEST — Edital ENEM-USP" };
+    return null;
+  },
+  querySelectorAll(sel) {
+    if (sel === ".kpi-box") {
+      return [
+        { querySelector: (s) => ({ textContent: s === ".kpi-label" ? "Ofertas avaliadas" : "3" }) },
+        { querySelector: (s) => ({ textContent: s === ".kpi-label" ? "Elegíveis" : "3" }) },
+      ];
+    }
+    if (sel === ".offer-item") {
+      return [
+        {
+          querySelector(s) {
+            if (s === ".offer-title") return { textContent: "USP — Medicina" };
+            if (s === "[data-ep-nota]") return { textContent: "725.45 (ENEM 2026)" };
+            if (s === "[data-ep-status]") return { textContent: "Elegível" };
+            return null;
+          },
+        },
+      ];
+    }
+    return [];
+  },
+};
+const card = buildEstudanteCardData("enem-proprio", fakeResult, { doc: fakeDoc });
+assert.ok(card.subtitle.includes("USP"));
+assert.ok(card.subtitle.includes("Medicina"));
+assert.ok(card.highlights.some((h) => h.includes("3 elegíveis de 3 avaliadas")));
+assert.ok(card.highlights.some((h) => h.includes("USP — Medicina")));
 console.log("OK");
 """
     assert _run_node_module(script).strip() == "OK"
@@ -225,6 +277,60 @@ def test_cli_enem_proprio_json_texto_multiedicao_e_zero_pii() -> None:
     )
     assert res_pii.exit_code != 0
 
+    # Rejeita nota fora da faixa com ClickException limpa (sem traceback)
+    res_oob = runner.invoke(
+        cli_main,
+        [
+            "enem-proprio",
+            "--lc",
+            "9999",
+            "--ch",
+            "690",
+            "--cn",
+            "670",
+            "--mt",
+            "740",
+            "--red",
+            "880",
+        ],
+    )
+    assert res_oob.exit_code != 0
+    assert "Traceback" not in res_oob.output
+    assert "Entrada inválida" in res_oob.output
+
+    # Rejeita mistura de -e com atalho de edição única
+    res_conflict = runner.invoke(
+        cli_main,
+        [
+            "enem-proprio",
+            "-e",
+            "2026:680:690:670:740:880",
+            "--lc",
+            "680",
+        ],
+    )
+    assert res_conflict.exit_code == 2
+    assert "Não combine --enem/-e" in res_conflict.output
+
+    # Respeita --somente-elegiveis e --limite
+    res_elig = runner.invoke(
+        cli_main,
+        [
+            "enem-proprio",
+            "-e",
+            "2026:680:690:670:740:880",
+            "--somente-elegiveis",
+            "--limite",
+            "3",
+            "--json",
+        ],
+    )
+    assert res_elig.exit_code == 0, res_elig.output
+    data_elig = json.loads(res_elig.output)
+    assert len(data_elig["ofertas"]) <= 3
+    assert all(of["elegivel"] is True for of in data_elig["ofertas"])
+    assert all(of["ies_sigla"] != "UNICAMP" for of in data_elig["ofertas"])
+
 
 def test_mcp_simular_enem_fora_sisu_readonly_e_zero_pii() -> None:
     server = create_mcp_server()
@@ -261,7 +367,16 @@ def test_mcp_simular_enem_fora_sisu_readonly_e_zero_pii() -> None:
                 }
             },
         )
-        assert ok_res is not None
+        assert isinstance(ok_res, CallToolResult)
+        assert ok_res.is_error is False
+        assert ok_res.structured_content is not None
+        sc = ok_res.structured_content
+        assert sc["total_ofertas_avaliadas"] >= 1
+        assert sc["total_ofertas_elegiveis"] >= 1
+        assert len(sc["ofertas"]) == sc["total_ofertas_filtradas"]
+        assert all(of["ies_sigla"] == "USP" for of in sc["ofertas"])
+        assert all(of["elegivel"] is True for of in sc["ofertas"])
+        assert all(of["referencia_corte_ac"] is None for of in sc["ofertas"])
 
         with pytest.raises((ToolError, ValidationError, ValueError)):
             await server.call_tool(
@@ -406,6 +521,12 @@ for (let i = 0; i < payload.expected.ofertas.length; i += 1) {{
     payload.expected.ofertas[i].melhor_edicao_ano,
   );
 }}
+
+// Rejeita edicoes_enem vazia ou com item nulo
+const badEmpty = await tool.execute({{ edicoes_enem: [] }});
+assert.equal(badEmpty.ok, false);
+const badNullItem = await tool.execute({{ edicoes_enem: [null] }});
+assert.equal(badNullItem.ok, false);
 
 // Rejeita campo extra (additionalProperties: false)
 const badExtra = await tool.execute({{ ...payload.entrada, campo_desconhecido: 1 }});
