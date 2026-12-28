@@ -1051,6 +1051,13 @@ export async function runOlimpiadas(app) {
   }
 }
 
+function renderSafeEditalLink(url, label = "Edital ↗") {
+  if (typeof url === "string" && url.startsWith("https://")) {
+    return `<a class="btn btn-sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+  }
+  return "";
+}
+
 async function computeSha256HexLocal(bytes) {
   if (!globalThis.crypto?.subtle?.digest) return null;
   const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
@@ -1078,10 +1085,17 @@ export async function ensureEnemProprioCatalog(app) {
     const rawBytes = new Uint8Array(await resp.arrayBuffer());
     const expectedSha = app.paramsData?.enem_proprio_manifest?.sha256 || null;
     const actualSha = await computeSha256HexLocal(rawBytes);
-    if (expectedSha && actualSha && actualSha !== expectedSha) {
-      throw new Error(
-        `Catálogo ENEM fora do SISU falhou na verificação SHA-256 (esperado ${expectedSha.slice(0, 12)}, obtido ${actualSha.slice(0, 12)}).`,
-      );
+    if (expectedSha) {
+      if (!actualSha) {
+        throw new Error(
+          "Não foi possível verificar a integridade SHA-256 do catálogo neste navegador (crypto.subtle indisponível).",
+        );
+      }
+      if (actualSha !== expectedSha) {
+        throw new Error(
+          `Catálogo ENEM fora do SISU falhou na verificação SHA-256 (esperado ${expectedSha.slice(0, 12)}, obtido ${actualSha.slice(0, 12)}).`,
+        );
+      }
     }
 
     let rawJson;
@@ -1107,6 +1121,10 @@ export async function ensureEnemProprioCatalog(app) {
     return pack;
   })().catch((err) => {
     if (app._enemProprioPromise === promise) app._enemProprioPromise = null;
+    if (badge) {
+      badge.textContent = "Falha no catálogo ENEM fora do SISU";
+      badge.className = "sr-only";
+    }
     throw err;
   });
 
@@ -1130,15 +1148,17 @@ function applySisuScoresToEnemProprioForm(app) {
 
   for (const yr of [2026, 2025]) {
     const found = editions.find((ed) => Number(ed.ano) === yr);
-    if (!found) continue;
+    if (!found) {
+      setChk(`ep-usar-${yr}`, false);
+      continue;
+    }
     setVal(`ep-lc-${yr}`, found.linguagens);
     setVal(`ep-ch-${yr}`, found.humanas);
     setVal(`ep-cn-${yr}`, found.natureza);
     setVal(`ep-mt-${yr}`, found.matematica);
     setVal(`ep-red-${yr}`, found.redacao);
     setChk(`ep-treineiro-${yr}`, found.treineiro);
-    if (yr === 2025) setChk("ep-usar-2025", true);
-    if (yr === 2026) setChk("ep-usar-2026", true);
+    setChk(`ep-usar-${yr}`, true);
     applied += 1;
   }
   return applied;
@@ -1161,6 +1181,10 @@ export async function runEnemProprio(app) {
   const out = document.getElementById("enem-proprio-result");
   if (!out) return;
 
+  const tabSeq = app._tabSeq;
+  const runSeq = (app._epSeq = (app._epSeq || 0) + 1);
+  const isStale = () => app._tabSeq !== tabSeq || app._epSeq !== runSeq;
+
   const btnReuse = document.getElementById("btn-ep-reusar-sisu");
   if (btnReuse && btnReuse.dataset.bound !== "true") {
     btnReuse.dataset.bound = "true";
@@ -1169,17 +1193,19 @@ export async function runEnemProprio(app) {
       toggleEnemProprio2025Group();
       const fb = document.getElementById("ep-reuse-feedback");
       if (fb) {
+        if (app._epReuseTimer) window.clearTimeout(app._epReuseTimer);
         fb.textContent =
           n > 0
             ? `${n} edição(ões) ENEM importada(s) do simulador SISU.`
             : "Nenhuma edição 2025/2026 encontrada no simulador SISU.";
         fb.hidden = false;
-        window.setTimeout(() => {
+        app._epReuseTimer = window.setTimeout(() => {
           fb.hidden = true;
+          app._epReuseTimer = null;
         }, 3500);
       }
       app.saveState();
-      void runEnemProprio(app);
+      void app.runModule("enem-proprio");
     });
   }
 
@@ -1223,6 +1249,7 @@ export async function runEnemProprio(app) {
       loadEngine("enem-proprio"),
       ensureEnemProprioCatalog(app),
     ]);
+    if (isStale()) return;
 
     const res = simularEnemForaSisu(
       {
@@ -1256,6 +1283,10 @@ export async function runEnemProprio(app) {
             ? `${formatDateBr(inst.inscricoes_inicio)} a ${formatDateBr(inst.inscricoes_fim)}`
             : "A confirmar no edital";
         const taxa = inst.taxa_inscricao_brl || "Consultar edital";
+        const vagasTxt =
+          inst.vagas_total !== null && inst.vagas_total !== undefined
+            ? ` · ${inst.vagas_total.toLocaleString("pt-BR")} vagas`
+            : "";
         const extraRed = inst.redacao_padronizada
           ? '<span class="badge badge-amber">Redação padronizada COMVEST</span>'
           : "";
@@ -1264,9 +1295,9 @@ export async function runEnemProprio(app) {
             <div class="offer-top">
               <div>
                 <strong class="offer-title">${esc(inst.titulo)} (${esc(inst.banca)})</strong>
-                <div class="offer-meta">Inscrições: ${esc(prazo)} · Taxa: ${esc(taxa)} · Edições: ${esc(inst.edicoes_aceitas.join("/"))}</div>
+                <div class="offer-meta">Inscrições: ${esc(prazo)} · Taxa: ${esc(taxa)}${esc(vagasTxt)} · Edições: ${esc(inst.edicoes_aceitas.join("/"))}</div>
               </div>
-              <a class="btn btn-sm" href="${esc(inst.url_oficial)}" target="_blank" rel="noopener noreferrer">Edital ↗</a>
+              ${renderSafeEditalLink(inst.url_oficial)}
             </div>
             <div class="badges-row" style="margin-top:0.4rem">
               <span class="badge ${badgeCls}">${esc(badgeTxt)}</span>
@@ -1293,6 +1324,10 @@ export async function runEnemProprio(app) {
                 .map(([ano, val]) => `ENEM ${ano}: ${val}`)
                 .join(" · ");
               const pesosTxt = `LC ${of.pesos.lc} · CH ${of.pesos.ch} · CN ${of.pesos.cn} · MT ${of.pesos.mt} · Red ${of.pesos.red}`;
+              const corteBadge =
+                of.referencia_corte_ac !== null
+                  ? `<span class="badge badge-blue">Corte AC ref.: ${esc(of.referencia_corte_ac)}</span>`
+                  : '<span class="badge badge-blue">Corte AC: não divulgado (sem estimativa)</span>';
               const motivosHtml =
                 of.motivos_inelegibilidade.length > 0
                   ? `<ul class="doc-list" style="margin-top:0.35rem">${of.motivos_inelegibilidade.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>`
@@ -1311,7 +1346,7 @@ export async function runEnemProprio(app) {
                     <span class="badge badge-blue">Pesos: ${esc(pesosTxt)}</span>
                     ${of.media_simples_sem_pesos !== null ? `<span class="badge badge-blue">Média simples: ${esc(of.media_simples_sem_pesos)}</span>` : ""}
                     ${of.redacao_padronizada ? '<span class="badge badge-amber">Red. bruta (referência)</span>' : ""}
-                    <span class="badge badge-blue">Corte AC: não divulgado (sem estimativa)</span>
+                    ${corteBadge}
                   </div>
                   ${compEntries ? `<div class="offer-meta" style="margin-top:0.25rem">${esc(compEntries)}</div>` : ""}
                   ${motivosHtml}
@@ -1336,7 +1371,7 @@ export async function runEnemProprio(app) {
                       <strong class="offer-title">${esc(g.titulo)} (${esc(g.banca)} — ${esc(g.uf)})</strong>
                       <div class="offer-meta">${esc(g.notas_normativas)}</div>
                     </div>
-                    <a class="btn btn-sm" href="${esc(g.url_oficial)}" target="_blank" rel="noopener noreferrer">Edital ↗</a>
+                    ${renderSafeEditalLink(g.url_oficial)}
                   </div>
                 </div>`,
                 )
@@ -1361,7 +1396,9 @@ export async function runEnemProprio(app) {
       ${guiasHtml}
       ${renderCitations(res.citacoes_legais, res.aviso_legal)}
     `;
+    if (!isStale()) await app.finalizeResult("enem-proprio", tabSeq);
   } catch (err) {
+    if (isStale()) return;
     out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
   }
 }

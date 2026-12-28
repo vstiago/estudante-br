@@ -6,7 +6,7 @@ import { SIMPLE_RUNNERS, loadEngine, loadHubPresets, loadReportActions, loadShar
 import { CHECKLIST_KEY, LEGACY_FONT_SCALE_STORAGE_KEY, LEGACY_THEME_KEY, TAB_SLUGS, TOOL_META, esc, foldText, formatBrlShort, getBasePath, loadJsonStorage, syncHubFilterCounts } from "./app/meta.js";
 
 const SHARED_STORAGE_KEY = "estudante_br_shared_v1";
-const SELF_FINALIZING = new Set(["sisu", "catalogo-tecnico", "escolas", "estudo"]);
+const SELF_FINALIZING = new Set(["sisu", "enem-proprio", "catalogo-tecnico", "escolas", "estudo"]);
 const $ = (id) => document.getElementById(id);
 
 const SUBMODES = {

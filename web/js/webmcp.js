@@ -1392,7 +1392,7 @@ export function buildWebMcpTools(runtime) {
     {
       name: "simular_enem_fora_sisu",
       description:
-        "Simula notas ponderadas nos processos próprios fora do SISU (ENEM-USP/FUVEST, Enem-Unicamp/COMVEST e Unesp-Enem/VUNESP) com prazos, taxas, regras de modalidade (Unicamp exclusiva afirmativa) e guias extensíveis (UnB, UFPA e UERJ), sem notas de corte inventadas.",
+        "Simula notas ponderadas nos processos próprios fora do SISU (ENEM-USP/FUVEST, Enem-Unicamp/COMVEST e Unesp-Enem/VUNESP) com prazos, taxas, regras de modalidade (Unicamp exclusiva afirmativa e redação padronizada), melhor edição 2025/2026 na Unesp e guias extensíveis (UnB, UFPA e UERJ), sem notas de corte inventadas.",
       piiOptions: ENEM_STRICT_PII_OPTIONS,
       inputSchema: {
         type: "object",

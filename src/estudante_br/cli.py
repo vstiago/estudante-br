@@ -2975,27 +2975,41 @@ def cmd_enem_proprio(
     as_json: bool,
 ) -> None:
     """Simula processos ENEM fora do SISU (ENEM-USP, Enem-Unicamp e Unesp-Enem) offline."""
-    edicoes: list[NotasEnemEdicao] = [_parse_enem_spec(s) for s in enem_specs]
-    if not edicoes:
-        if lc is None or ch is None or cn is None or mt is None or red is None:
-            raise click.UsageError(
-                "Informe --enem ANO:LC:CH:CN:MT:RED ou todas as notas --lc --ch --cn --mt --red."
-            )
-        edicoes.append(
-            NotasEnemEdicao(
-                ano=cast(Literal[2024, 2025, 2026], int(ano)),
-                linguagens=_dec_req(lc),
-                humanas=_dec_req(ch),
-                natureza=_dec_req(cn),
-                matematica=_dec_req(mt),
-                redacao=_dec_req(red),
-                treineiro=treineiro,
-            )
+    ctx = click.get_current_context()
+    shortcut_flags = ("ano", "lc", "ch", "cn", "mt", "red", "treineiro")
+    passed_shortcuts = [
+        f"--{name}"
+        for name in shortcut_flags
+        if ctx.get_parameter_source(name) == click.core.ParameterSource.COMMANDLINE
+    ]
+    if enem_specs and passed_shortcuts:
+        raise click.UsageError(
+            "Não combine --enem/-e com atalhos de edição única ("
+            + ", ".join(passed_shortcuts)
+            + ")."
         )
 
     inst_lit = cast(Literal["TODAS", "USP", "UNICAMP", "UNESP"], instituicao.strip().upper())
     area_lit = cast(Literal["", "Biológicas", "Exatas", "Humanas"], grande_area)
     try:
+        edicoes: list[NotasEnemEdicao] = [_parse_enem_spec(s) for s in enem_specs]
+        if not edicoes:
+            if lc is None or ch is None or cn is None or mt is None or red is None:
+                raise click.UsageError(
+                    "Informe --enem ANO:LC:CH:CN:MT:RED ou todas as notas "
+                    "--lc --ch --cn --mt --red."
+                )
+            edicoes.append(
+                NotasEnemEdicao(
+                    ano=cast(Literal[2024, 2025, 2026], int(ano)),
+                    linguagens=_dec_req(lc),
+                    humanas=_dec_req(ch),
+                    natureza=_dec_req(cn),
+                    matematica=_dec_req(mt),
+                    redacao=_dec_req(red),
+                    treineiro=treineiro,
+                )
+            )
         entrada = EnemProprioInput(
             edicoes_enem=edicoes,
             escola_publica_integral=escola_publica,
@@ -3009,10 +3023,12 @@ def cmd_enem_proprio(
             somente_elegiveis=somente_elegiveis,
             limite=limite,
         )
-    except ValidationError as exc:
+        res = simular_enem_fora_sisu(entrada)
+    except click.ClickException:
+        raise
+    except (ValidationError, ValueError) as exc:
         raise click.ClickException(f"Entrada inválida: {exc}") from exc
 
-    res = simular_enem_fora_sisu(entrada)
     lines = [
         f"ENEM fora do SISU | edições={','.join(str(y) for y in res.edicoes_informadas)} | "
         f"elegíveis={res.total_ofertas_elegiveis}/{res.total_ofertas_avaliadas} "
@@ -3025,9 +3041,17 @@ def cmd_enem_proprio(
                 if inst.elegivel_modalidade
                 else "sem modalidade elegível"
             )
+            if inst.inscricoes_inicio and inst.inscricoes_fim:
+                prazo_txt = f"{inst.inscricoes_inicio}..{inst.inscricoes_fim}"
+            elif inst.inscricoes_inicio:
+                prazo_txt = f"a partir de {inst.inscricoes_inicio}"
+            elif inst.inscricoes_fim:
+                prazo_txt = f"até {inst.inscricoes_fim}"
+            else:
+                prazo_txt = "a confirmar no edital"
             lines.append(
                 f"  [{inst.ies_sigla}] {inst.titulo} ({inst.banca}) | "
-                f"prazo={inst.inscricoes_inicio}..{inst.inscricoes_fim} | "
+                f"prazo={prazo_txt} | "
                 f"taxa={inst.taxa_inscricao_brl or 'n/d'} | {status_mod}"
             )
     for of in res.ofertas:
@@ -3035,9 +3059,14 @@ def cmd_enem_proprio(
         nota = (
             f"{of.nota_final} (ENEM {of.melhor_edicao_ano})" if of.nota_final is not None else "-"
         )
+        corte_txt = (
+            f"corte AC ref.: {of.referencia_corte_ac}"
+            if of.referencia_corte_ac is not None
+            else "corte AC: não divulgado (sem estimativa)"
+        )
         lines.append(
             f"  - [{st}] {of.ies_sigla} | {of.curso} ({of.campus}, {of.turno}) | "
-            f"nota={nota} | corte AC: sem estimativa"
+            f"nota={nota} | {corte_txt}"
         )
     guias = [i.ies_sigla for i in res.instituicoes if i.status_catalogo == "guia_extensivel"]
     if guias:
