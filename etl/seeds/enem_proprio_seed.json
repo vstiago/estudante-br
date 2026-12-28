@@ -1,0 +1,1709 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "generated_at": "2026-12-28T00:00:00Z",
+    "fonte": "Editais públicos e manuais de referência (ciclo 2027 / ENEM 2025-2026): FUVEST (ENEM-USP 2027), COMVEST (Enem-Unicamp 2027), VUNESP (Unesp-Enem 2027), Cebraspe (Acesso Enem UnB), CEPS (PS UFPA) e DSEA (UERJ).",
+    "nota": "Referências do ciclo 2027 sujeitas a retificação anual no Anexo II ou Manual do Candidato de cada banca. Parâmetros confirmados de referência: Medicina USP (cn 3, ch 2, lc 2, mt 2, red 2; piso 500 nas 5 áreas), Engenharias Poli-USP (mt 2.5, cn 2.5, lc 2, ch 1.5, red 1.5; piso 500 nas 5 áreas), Medicina Unicamp (cn 3, red 3, ch 2, lc 2, mt 2; redação mínima 700 e 500 nas demais áreas) e pesos oficiais UNESP por grande área (soma 8, média simples mínima 400). Nos demais cursos USP e Unicamp, pisos não confirmados permanecem nulos (null) e os pesos são referências sujeitas a conferência no edital vigente. Notas de corte (referencia_corte_ac) permanecem nulas em todas as ofertas."
+  },
+  "instituicoes": [
+    {
+      "id": "enem_usp",
+      "ies_sigla": "USP",
+      "titulo": "ENEM-USP",
+      "banca": "FUVEST",
+      "uf": "SP",
+      "status_catalogo": "ativo",
+      "vagas_total": 1500,
+      "inscricoes_inicio": "2026-12-08",
+      "inscricoes_fim": "2027-01-08",
+      "taxa_inscricao_centavos": 5000,
+      "edicoes_aceitas": [
+        2026
+      ],
+      "max_opcoes": 3,
+      "permite_ampla_concorrencia": true,
+      "redacao_padronizada": false,
+      "modalidades": [
+        "AC",
+        "EP",
+        "PPI"
+      ],
+      "modalidades_detalhes": {
+        "AC": "Ampla Concorrência: todos os candidatos concorrem primeiramente nas vagas AC antes de eventual migração para reserva.",
+        "EP": "Escola Pública (recortes EP-L1 e EP-L3 conforme critérios de renda do edital FUVEST).",
+        "PPI": "Pretos, Pardos e Indígenas egressos de escola pública (recortes PPI-L2 e PPI-L4 conforme edital FUVEST)."
+      },
+      "media_minima_geral_sem_pesos": null,
+      "exige_redacao_positiva": true,
+      "url_oficial": "https://www.fuvest.br/enem-usp/",
+      "notas_normativas": "Ciclo 2027: escolha travada de até 3 opções de curso (dentro da mesma grande área/carreira conforme edital) antes da divulgação das notas do INEP. Todos concorrem primeiro em AC e, não classificados, em EP (EP-L1/L3) ou PPI (PPI-L2/L4). Candidatos que também prestam o vestibular tradicional da FUVEST devem observar o vínculo de opções e regras de isenção/aproveitamento de taxa previstos no edital vigente. Pesos e notas mínimas por curso além das referências confirmadas (Medicina e Poli) estão sujeitos a retificação anual no Anexo II da FUVEST.",
+      "ofertas": [
+        {
+          "id": "usp_med_sp",
+          "curso": "Medicina",
+          "campus": "São Paulo",
+          "unidade": "FMUSP",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 2,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_med_rp",
+          "curso": "Medicina",
+          "campus": "Ribeirão Preto",
+          "unidade": "FMRP",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 2,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_med_bauru",
+          "curso": "Medicina",
+          "campus": "Bauru",
+          "unidade": "FMBRU",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 2,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_odonto_sp",
+          "curso": "Odontologia",
+          "campus": "São Paulo",
+          "unidade": "FO",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_farm_sp",
+          "curso": "Farmácia",
+          "campus": "São Paulo",
+          "unidade": "FCF",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_vet_sp",
+          "curso": "Medicina Veterinária",
+          "campus": "São Paulo",
+          "unidade": "FMVZ",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_bio_sp",
+          "curso": "Ciências Biológicas",
+          "campus": "São Paulo",
+          "unidade": "IB",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_eng_civil_poli",
+          "curso": "Engenharia Civil",
+          "campus": "São Paulo",
+          "unidade": "Poli",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2.5,
+            "ch": 1.5,
+            "lc": 2,
+            "mt": 2.5,
+            "red": 1.5
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_eng_eletrica_poli",
+          "curso": "Engenharia Elétrica",
+          "campus": "São Paulo",
+          "unidade": "Poli",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2.5,
+            "ch": 1.5,
+            "lc": 2,
+            "mt": 2.5,
+            "red": 1.5
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_eng_prod_poli",
+          "curso": "Engenharia de Produção",
+          "campus": "São Paulo",
+          "unidade": "Poli",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2.5,
+            "ch": 1.5,
+            "lc": 2,
+            "mt": 2.5,
+            "red": 1.5
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_eng_comp_poli",
+          "curso": "Engenharia de Computação",
+          "campus": "São Paulo",
+          "unidade": "Poli",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2.5,
+            "ch": 1.5,
+            "lc": 2,
+            "mt": 2.5,
+            "red": 1.5
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 500,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_eng_mec_eesc",
+          "curso": "Engenharia Mecânica",
+          "campus": "São Carlos",
+          "unidade": "EESC",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_eng_aero_eesc",
+          "curso": "Engenharia Aeronáutica",
+          "campus": "São Carlos",
+          "unidade": "EESC",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_cc_ime",
+          "curso": "Ciência da Computação",
+          "campus": "São Paulo",
+          "unidade": "IME",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_cc_icmc",
+          "curso": "Ciência da Computação",
+          "campus": "São Carlos",
+          "unidade": "ICMC",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_fis_if",
+          "curso": "Física",
+          "campus": "São Paulo",
+          "unidade": "IF",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 1
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_mat_ime",
+          "curso": "Matemática",
+          "campus": "São Paulo",
+          "unidade": "IME",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_arq_fau",
+          "curso": "Arquitetura e Urbanismo",
+          "campus": "São Paulo",
+          "unidade": "FAU",
+          "turno": "Integral",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_dir_sp",
+          "curso": "Direito",
+          "campus": "São Paulo",
+          "unidade": "FD",
+          "turno": "Matutino",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 3,
+            "lc": 3,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_dir_rp",
+          "curso": "Direito",
+          "campus": "Ribeirão Preto",
+          "unidade": "FDRP",
+          "turno": "Integral",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 3,
+            "lc": 3,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_econ_fea",
+          "curso": "Ciências Econômicas",
+          "campus": "São Paulo",
+          "unidade": "FEA",
+          "turno": "Integral",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_adm_fea",
+          "curso": "Administração",
+          "campus": "São Paulo",
+          "unidade": "FEA",
+          "turno": "Noturno",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_psico_ip",
+          "curso": "Psicologia",
+          "campus": "São Paulo",
+          "unidade": "IP",
+          "turno": "Integral",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 2,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 3
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "usp_letras_fflch",
+          "curso": "Letras",
+          "campus": "São Paulo",
+          "unidade": "FFLCH",
+          "turno": "Noturno",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 4,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        }
+      ]
+    },
+    {
+      "id": "enem_unicamp",
+      "ies_sigla": "UNICAMP",
+      "titulo": "Enem-Unicamp",
+      "banca": "COMVEST",
+      "uf": "SP",
+      "status_catalogo": "ativo",
+      "vagas_total": 431,
+      "inscricoes_inicio": "2026-10-01",
+      "inscricoes_fim": "2026-10-20",
+      "taxa_inscricao_centavos": 5000,
+      "edicoes_aceitas": [
+        2026
+      ],
+      "max_opcoes": 2,
+      "permite_ampla_concorrencia": false,
+      "redacao_padronizada": true,
+      "modalidades": [
+        "EP",
+        "PPI",
+        "PCD",
+        "TRANS"
+      ],
+      "modalidades_detalhes": {
+        "EP": "Candidatos egressos integralmente de escola pública (Ensino Médio).",
+        "PPI": "Candidatos autodeclarados pretos, pardos ou indígenas.",
+        "PCD": "Pessoas com deficiência (conforme comprovação documental exigida pela COMVEST).",
+        "TRANS": "Pessoas trans, travestis e não-binárias (modalidade afirmativa conforme edital vigente)."
+      },
+      "media_minima_geral_sem_pesos": null,
+      "exige_redacao_positiva": true,
+      "url_oficial": "https://www.comvest.unicamp.br/",
+      "notas_normativas": "Ciclo 2027: o Enem-Unicamp é exclusivo para políticas afirmativas (não admite inscrição em Ampla Concorrência). Taxa oficial 2027: R$ 50,00. A nota de Redação passa por padronização estatística pela COMVEST: NR = 500 + (N - M) * 100 / DP, utilizando média (M) e desvio-padrão (DP) dos candidatos inscritos com nota de redação maior que zero. Medicina (FCM) utiliza pesos cn 3, red 3, ch 2, lc 2, mt 2 com mínimo 700 em Redação e 500 nas demais áreas; pesos e Notas Mínimas de Opção (NMO) dos demais cursos estão sujeitos a retificação anual no Edital COMVEST.",
+      "ofertas": [
+        {
+          "id": "unicamp_med",
+          "curso": "Medicina",
+          "campus": "Campinas",
+          "unidade": "FCM",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 2,
+            "lc": 2,
+            "mt": 2,
+            "red": 3
+          },
+          "minimos": {
+            "cn": 500,
+            "ch": 500,
+            "lc": 500,
+            "mt": 500,
+            "red": 700,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_farm",
+          "curso": "Farmácia",
+          "campus": "Campinas",
+          "unidade": "FCF",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_bio",
+          "curso": "Ciências Biológicas",
+          "campus": "Campinas",
+          "unidade": "IB",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_enf",
+          "curso": "Enfermagem",
+          "campus": "Campinas",
+          "unidade": "FEnf",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 3
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_odonto",
+          "curso": "Odontologia",
+          "campus": "Piracicaba",
+          "unidade": "FOP",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 3
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_cc",
+          "curso": "Ciência da Computação",
+          "campus": "Campinas",
+          "unidade": "IC",
+          "turno": "Noturno",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_eng_comp",
+          "curso": "Engenharia de Computação",
+          "campus": "Campinas",
+          "unidade": "FEEC/IC",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_eng_eletrica",
+          "curso": "Engenharia Elétrica",
+          "campus": "Campinas",
+          "unidade": "FEEC",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_eng_mec",
+          "curso": "Engenharia Mecânica",
+          "campus": "Campinas",
+          "unidade": "FEM",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_eng_civil",
+          "curso": "Engenharia Civil",
+          "campus": "Campinas",
+          "unidade": "FECFAU",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_eng_quim",
+          "curso": "Engenharia Química",
+          "campus": "Campinas",
+          "unidade": "FEQ",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 1,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_arq",
+          "curso": "Arquitetura e Urbanismo",
+          "campus": "Campinas",
+          "unidade": "FECFAU",
+          "turno": "Noturno",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_mat",
+          "curso": "Matemática",
+          "campus": "Campinas",
+          "unidade": "IMECC",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 1,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_fis",
+          "curso": "Física",
+          "campus": "Campinas",
+          "unidade": "IFGW",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 3,
+            "ch": 1,
+            "lc": 1,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_est",
+          "curso": "Estatística",
+          "campus": "Campinas",
+          "unidade": "IMECC",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 4,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_econ",
+          "curso": "Ciências Econômicas",
+          "campus": "Campinas",
+          "unidade": "IE",
+          "turno": "Integral",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 3,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_ped",
+          "curso": "Pedagogia",
+          "campus": "Campinas",
+          "unidade": "FE",
+          "turno": "Noturno",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 3,
+            "lc": 3,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unicamp_letras",
+          "curso": "Letras",
+          "campus": "Campinas",
+          "unidade": "IEL",
+          "turno": "Integral",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 4,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": null
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        }
+      ]
+    },
+    {
+      "id": "unesp_enem",
+      "ies_sigla": "UNESP",
+      "titulo": "Unesp-Enem",
+      "banca": "VUNESP",
+      "uf": "SP",
+      "status_catalogo": "ativo",
+      "vagas_total": 726,
+      "inscricoes_inicio": "2026-11-23",
+      "inscricoes_fim": "2027-01-14",
+      "taxa_inscricao_centavos": 2000,
+      "edicoes_aceitas": [
+        2025,
+        2026
+      ],
+      "max_opcoes": 1,
+      "permite_ampla_concorrencia": true,
+      "redacao_padronizada": false,
+      "modalidades": [
+        "SU",
+        "SRVEBP",
+        "SRVEBP_PPI"
+      ],
+      "modalidades_detalhes": {
+        "SU": "Sistema Universal (ampla concorrência).",
+        "SRVEBP": "Sistema de Reserva de Vagas para Educação Básica Pública.",
+        "SRVEBP_PPI": "Reserva para Educação Básica Pública com autodeclaração preto, pardo ou indígena."
+      },
+      "media_minima_geral_sem_pesos": 400,
+      "exige_redacao_positiva": true,
+      "url_oficial": "https://vestibular.unesp.br/",
+      "notas_normativas": "Ciclo 2027: o processo seleciona automaticamente a maior nota final ponderada entre as edições ENEM 2025 e 2026 do candidato. Exige média aritmética simples (sem pesos) mínima de 400 pontos; zerar qualquer prova objetiva ou a Redação elimina o candidato. Pesos oficiais por grande área (soma = 8): Biológicas (RED 2, LC 2, CN 2, MT 1, CH 1), Exatas (RED 2, LC 2, MT 2, CN 1, CH 1) e Humanas (RED 2, LC 2, CH 2, MT 1, CN 1).",
+      "ofertas": [
+        {
+          "id": "unesp_med_botucatu",
+          "curso": "Medicina",
+          "campus": "Botucatu",
+          "unidade": "FMB",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_odonto_araraquara",
+          "curso": "Odontologia",
+          "campus": "Araraquara",
+          "unidade": "FOAr",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_farm_araraquara",
+          "curso": "Farmácia",
+          "campus": "Araraquara",
+          "unidade": "FCFAr",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_vet_botucatu",
+          "curso": "Medicina Veterinária",
+          "campus": "Botucatu",
+          "unidade": "FMVZ",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_agro_jaboticabal",
+          "curso": "Agronomia",
+          "campus": "Jaboticabal",
+          "unidade": "FCAV",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_bio_rc",
+          "curso": "Ciências Biológicas",
+          "campus": "Rio Claro",
+          "unidade": "IB",
+          "turno": "Integral",
+          "grande_area": "Biológicas",
+          "pesos": {
+            "cn": 2,
+            "ch": 1,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_cc_bauru",
+          "curso": "Ciência da Computação",
+          "campus": "Bauru",
+          "unidade": "FC",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_cc_rc",
+          "curso": "Ciência da Computação",
+          "campus": "Rio Claro",
+          "unidade": "IGCE",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_cc_sjrp",
+          "curso": "Ciência da Computação",
+          "campus": "São José do Rio Preto",
+          "unidade": "IBILCE",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_eng_mec_guta",
+          "curso": "Engenharia Mecânica",
+          "campus": "Guaratinguetá",
+          "unidade": "FEG",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_eng_eletrica_ilha",
+          "curso": "Engenharia Elétrica",
+          "campus": "Ilha Solteira",
+          "unidade": "FEIS",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_eng_civil_bauru",
+          "curso": "Engenharia Civil",
+          "campus": "Bauru",
+          "unidade": "FEB",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_arq_bauru",
+          "curso": "Arquitetura e Urbanismo",
+          "campus": "Bauru",
+          "unidade": "FAAC",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_fis_rc",
+          "curso": "Física",
+          "campus": "Rio Claro",
+          "unidade": "IGCE",
+          "turno": "Integral",
+          "grande_area": "Exatas",
+          "pesos": {
+            "cn": 1,
+            "ch": 1,
+            "lc": 2,
+            "mt": 2,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_dir_franca",
+          "curso": "Direito",
+          "campus": "Franca",
+          "unidade": "FCHS",
+          "turno": "Matutino",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_psico_bauru",
+          "curso": "Psicologia",
+          "campus": "Bauru",
+          "unidade": "FC",
+          "turno": "Integral",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_psico_assis",
+          "curso": "Psicologia",
+          "campus": "Assis",
+          "unidade": "FCL",
+          "turno": "Integral",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_jorn_bauru",
+          "curso": "Jornalismo",
+          "campus": "Bauru",
+          "unidade": "FAAC",
+          "turno": "Noturno",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        },
+        {
+          "id": "unesp_ped_marilia",
+          "curso": "Pedagogia",
+          "campus": "Marília",
+          "unidade": "FFC",
+          "turno": "Noturno",
+          "grande_area": "Humanas",
+          "pesos": {
+            "cn": 1,
+            "ch": 2,
+            "lc": 2,
+            "mt": 1,
+            "red": 2
+          },
+          "minimos": {
+            "cn": null,
+            "ch": null,
+            "lc": null,
+            "mt": null,
+            "red": null,
+            "geral": 400
+          },
+          "vagas_ref": null,
+          "referencia_corte_ac": null
+        }
+      ]
+    },
+    {
+      "id": "acesso_enem_unb",
+      "ies_sigla": "UnB",
+      "titulo": "Acesso Enem UnB",
+      "banca": "Cebraspe",
+      "uf": "DF",
+      "status_catalogo": "guia_extensivel",
+      "vagas_total": null,
+      "inscricoes_inicio": null,
+      "inscricoes_fim": null,
+      "taxa_inscricao_centavos": 0,
+      "edicoes_aceitas": [],
+      "max_opcoes": null,
+      "permite_ampla_concorrencia": true,
+      "redacao_padronizada": false,
+      "modalidades": [],
+      "modalidades_detalhes": {},
+      "media_minima_geral_sem_pesos": null,
+      "exige_redacao_positiva": true,
+      "url_oficial": "https://saa.unb.br/acesso-enem-unb/",
+      "notas_normativas": "Entrada extensível no catálogo (guia_extensivel): consulta direta ao edital do Cebraspe/UnB. Isenta de taxa de inscrição (R$ 0,00).",
+      "ofertas": []
+    },
+    {
+      "id": "ps_ufpa",
+      "ies_sigla": "UFPA",
+      "titulo": "Processo Seletivo UFPA",
+      "banca": "CEPS",
+      "uf": "PA",
+      "status_catalogo": "guia_extensivel",
+      "vagas_total": null,
+      "inscricoes_inicio": null,
+      "inscricoes_fim": null,
+      "taxa_inscricao_centavos": null,
+      "edicoes_aceitas": [],
+      "max_opcoes": null,
+      "permite_ampla_concorrencia": true,
+      "redacao_padronizada": false,
+      "modalidades": [],
+      "modalidades_detalhes": {},
+      "media_minima_geral_sem_pesos": null,
+      "exige_redacao_positiva": true,
+      "url_oficial": "https://www.ceps.ufpa.br/",
+      "notas_normativas": "Entrada extensível no catálogo (guia_extensivel): consulte cronograma, bônus regional vigente e pesos específicos diretamente no portal do CEPS/UFPA.",
+      "ofertas": []
+    },
+    {
+      "id": "enem_uerj",
+      "ies_sigla": "UERJ",
+      "titulo": "UERJ (referência ENEM)",
+      "banca": "DSEA/UERJ",
+      "uf": "RJ",
+      "status_catalogo": "guia_extensivel",
+      "vagas_total": null,
+      "inscricoes_inicio": null,
+      "inscricoes_fim": null,
+      "taxa_inscricao_centavos": null,
+      "edicoes_aceitas": [],
+      "max_opcoes": null,
+      "permite_ampla_concorrencia": true,
+      "redacao_padronizada": false,
+      "modalidades": [],
+      "modalidades_detalhes": {},
+      "media_minima_geral_sem_pesos": null,
+      "exige_redacao_positiva": true,
+      "url_oficial": "https://www.vestibular.uerj.br/",
+      "notas_normativas": "Entrada extensível no catálogo (guia_extensivel): a UERJ realiza vestibular estadual próprio; verifique no portal oficial eventual aproveitamento ou edital complementar com notas do ENEM.",
+      "ofertas": []
+    }
+  ]
+}
