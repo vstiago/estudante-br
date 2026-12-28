@@ -1439,7 +1439,14 @@ export function buildWebMcpTools(runtime) {
         if (!catalog) {
           throw new Error("Catálogo ENEM fora do SISU ainda não disponível.");
         }
-        return simularEnemForaSisu(inp, catalog, {
+        const entrada = /** @type {import("./enem-proprio.js").EnemProprioInputRaw} */ ({
+          ...inp,
+          edicoes_enem: inp.edicoes_enem,
+        });
+        if (!Array.isArray(entrada.edicoes_enem) || entrada.edicoes_enem.length === 0) {
+          throw new Error("Informe ao menos uma edição do ENEM em 'edicoes_enem'.");
+        }
+        return simularEnemForaSisu(entrada, catalog, {
           catalogoSha256: pack?.sha256 ?? null,
         });
       },
