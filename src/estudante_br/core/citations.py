@@ -21,6 +21,14 @@ AVISO_LEGAL_ACESSO = (
     "judicial; confirme sempre no Portal Acesso Único e no edital oficial da instituição."
 )
 
+AVISO_LEGAL_ENEM_PROPRIO = (
+    "Resultado informativo baseado exclusivamente nos editais próprios de cada instituição/banca "
+    "(FUVEST, COMVEST, VUNESP, Cebraspe, CEPS e DSEA), independentes do SISU e do Portal Acesso "
+    "Único, aplicados aos dados anônimos declarados. Prazos, taxas, pesos, pisos mínimos e regras "
+    "de reserva de vagas estão sujeitos a retificação anual; confirme sempre no edital oficial "
+    "vigente de cada instituição."
+)
+
 AVISO_LEGAL_TRABALHO = (
     "Resultado informativo baseado exclusivamente na Lei do Estágio (Lei nº 11.788/2008), CLT "
     "(arts. 428-433), Lei nº 10.097/2000, Lei nº 14.914/2024 (PNAES), Lei nº 12.933/2013 e "
@@ -132,6 +140,7 @@ __all__ = [
     "AVISO_LEGAL_ACESSO",
     "AVISO_LEGAL_BASICA",
     "AVISO_LEGAL_CATALOGOS",
+    "AVISO_LEGAL_ENEM_PROPRIO",
     "AVISO_LEGAL_ESTUDO",
     "AVISO_LEGAL_TECNICO_EJA",
     "AVISO_LEGAL_TRABALHO",

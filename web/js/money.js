@@ -28,6 +28,13 @@ export const AVISO_LEGAL_ACESSO =
   "Regras de bônus regional e exigências documentais podem variar por edital da IES ou decisão " +
   "judicial; confirme sempre no Portal Acesso Único e no edital oficial da instituição.";
 
+export const AVISO_LEGAL_ENEM_PROPRIO =
+  "Resultado informativo baseado exclusivamente nos editais próprios de cada instituição/banca " +
+  "(FUVEST, COMVEST, VUNESP, Cebraspe, CEPS e DSEA), independentes do SISU e do Portal Acesso " +
+  "Único, aplicados aos dados anônimos declarados. Prazos, taxas, pesos, pisos mínimos e regras " +
+  "de reserva de vagas estão sujeitos a retificação anual; confirme sempre no edital oficial " +
+  "vigente de cada instituição.";
+
 export const AVISO_LEGAL_TRABALHO =
   "Resultado informativo baseado exclusivamente na Lei do Estágio (Lei nº 11.788/2008), CLT " +
   "(arts. 428-433), Lei nº 10.097/2000, Lei nº 14.914/2024 (PNAES), Lei nº 12.933/2013 e " +
@@ -89,6 +96,9 @@ export const FORBIDDEN_PII_KEYS = new Set([
   "numero_inscricao_enem",
   "inscricao_enem",
   "numero_enem",
+  "nu_inscricao",
+  "nu_sequencial",
+  "co_escola",
   "matricula",
   "numero_matricula",
   "ra",
