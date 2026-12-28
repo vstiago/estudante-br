@@ -44,6 +44,12 @@ def build_params_payload(root: Path = ROOT) -> dict[str, Any]:
         if escolas_manifest_path.exists()
         else {}
     )
+    enem_proprio_manifest_path = cat_dir / "enem-proprio-manifest.json"
+    enem_proprio_manifest = (
+        json.loads(enem_proprio_manifest_path.read_text(encoding="utf-8"))
+        if enem_proprio_manifest_path.exists()
+        else {}
+    )
     default_comp = "2026-12" if "2026-12" in competencias else competencias[0]
 
     return {
@@ -65,6 +71,7 @@ def build_params_payload(root: Path = ROOT) -> dict[str, Any]:
         "catalogo_manifest": catalogo_manifest,
         "tecnico_manifest": tecnico_manifest,
         "escolas_manifest": escolas_manifest,
+        "enem_proprio_manifest": enem_proprio_manifest,
     }
 
 
@@ -94,6 +101,12 @@ def export_web_assets(
         ).read_bytes(),
         web_data_dir / "tecnico-manifest.json": (cat_dir / "tecnico-manifest.json").read_bytes(),
         web_data_dir / "escolas-manifest.json": (cat_dir / "escolas-manifest.json").read_bytes(),
+        web_data_dir / "enem-proprio-catalog.json.gz": (
+            cat_dir / "enem-proprio-catalog.json.gz"
+        ).read_bytes(),
+        web_data_dir / "enem-proprio-manifest.json": (
+            cat_dir / "enem-proprio-manifest.json"
+        ).read_bytes(),
         web_data_dir / "enem-tri-curvas.json.gz": (
             cat_dir / "enem-tri-curvas.json.gz"
         ).read_bytes(),
