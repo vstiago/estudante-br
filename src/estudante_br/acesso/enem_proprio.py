@@ -15,7 +15,7 @@ from typing import Any, Literal, NoReturn, TypeGuard
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from estudante_br.core.citations import (
-    AVISO_LEGAL_ACESSO,
+    AVISO_LEGAL_ENEM_PROPRIO,
     LegalCitation,
 )
 from estudante_br.core.snapshot import (
@@ -121,9 +121,15 @@ def _format_brl_from_centavos(centavos: int | None) -> str | None:
 
 
 def _format_decimal_plain(value: Decimal) -> str:
-    """Formata Decimal com até 2 casas (sem notação científica) para mensagens."""
-    q = _q2(value)
-    return f"{q:.2f}"
+    """Formata Decimal preservando casas significativas acima de 2 (evita 500.00 < 500.00)."""
+    raw = format(value, "f")
+    if "." not in raw:
+        return f"{raw}.00"
+    int_part, frac_part = raw.split(".", 1)
+    trimmed = frac_part.rstrip("0")
+    if len(trimmed) < 2:
+        trimmed = trimmed.ljust(2, "0")
+    return f"{int_part}.{trimmed}"
 
 
 def _resolve_str(strings: list[str], idx: Any, context: str) -> str:
@@ -309,6 +315,8 @@ def decode_enem_proprio_catalog(raw_catalog: dict[str, Any]) -> CatalogoEnemProp
                 raise ValueError(f"Par inválido em {ctx}.modalidades_detalhes[{di}].")
             mk = _resolve_str(strings, pair[0], f"{ctx}.modalidades_detalhes[{di}][0]")
             mv = _resolve_str(strings, pair[1], f"{ctx}.modalidades_detalhes[{di}][1]")
+            if mk in detalhes:
+                raise ValueError(f"Chave duplicada em {ctx}.modalidades_detalhes: {mk!r}.")
             detalhes[mk] = mv
 
         instituicoes.append(
@@ -390,12 +398,19 @@ def decode_enem_proprio_catalog(raw_catalog: dict[str, Any]) -> CatalogoEnemProp
             )
         )
 
+    meta_strs: dict[str, str] = {}
+    for m_key in ("schema_version", "generated_at", "fonte", "nota"):
+        m_val = raw_catalog.get(m_key)
+        if not isinstance(m_val, str):
+            raise ValueError(f"Metadado '{m_key}' ausente ou não textual no catálogo enem-proprio.")
+        meta_strs[m_key] = m_val
+
     return CatalogoEnemProprioDecodificado(
         schema_name=ENEM_PROPRIO_SCHEMA,
-        schema_version=str(raw_catalog.get("schema_version", "1.0")),
-        generated_at=str(raw_catalog.get("generated_at", "")),
-        fonte=str(raw_catalog.get("fonte", "")),
-        nota=str(raw_catalog.get("nota", "")),
+        schema_version=meta_strs["schema_version"],
+        generated_at=meta_strs["generated_at"],
+        fonte=meta_strs["fonte"],
+        nota=meta_strs["nota"],
         instituicoes=instituicoes,
         ofertas=ofertas,
     )
@@ -592,10 +607,24 @@ def _avaliar_modalidades_inst(
 ) -> tuple[bool, list[str], str | None, list[str]]:
     """Retorna (elegivel_modalidade, modalidades_elegiveis, motivo_modalidade, alertas)."""
     alertas: list[str] = []
+    taxa_brl = _format_brl_from_centavos(inst.taxa_inscricao_centavos)
     if inst.status_catalogo != "ativo":
+        if inst.inscricoes_inicio and inst.inscricoes_fim:
+            taxa_txt = (
+                f"taxa de inscrição de {taxa_brl}" if taxa_brl is not None else "consulte a taxa"
+            )
+            alertas.append(
+                f"{inst.titulo} ({inst.banca}): prazo próprio de inscrição "
+                f"({inst.inscricoes_inicio} a {inst.inscricoes_fim}, {taxa_txt}) — "
+                "consulte cronograma e regras no edital oficial."
+            )
+        elif taxa_brl is not None:
+            alertas.append(
+                f"{inst.titulo} ({inst.banca}): guia extensível com taxa de referência de "
+                f"{taxa_brl} — consulte cronograma e regras no edital oficial."
+            )
         return True, [], None, alertas
 
-    taxa_brl = _format_brl_from_centavos(inst.taxa_inscricao_centavos)
     if inst.inscricoes_inicio and inst.inscricoes_fim:
         taxa_txt = f"taxa de inscrição de {taxa_brl}" if taxa_brl is not None else "consulte a taxa"
         alertas.append(
@@ -650,7 +679,8 @@ def _avaliar_modalidades_inst(
             elegiveis.append("SRVEBP_PPI")
         alertas.append(
             "Unesp-Enem: seleciona automaticamente a maior nota final ponderada entre as edições "
-            "ENEM 2025 e 2026 aceitas; zerar qualquer prova objetiva ou a Redação elimina."
+            "válidas (não eliminadas) de ENEM 2025 e 2026 aceitas; zerar qualquer prova objetiva "
+            "ou a Redação elimina, e exige média simples sem pesos >= 400 pontos (soma >= 2000,00)."
         )
     else:
         for mod in inst.modalidades:
@@ -676,10 +706,14 @@ def _avaliar_modalidades_inst(
     motivo_modalidade: str | None = None
     elegivel_mod = len(elegiveis) > 0
     if not elegivel_mod and not inst.permite_ampla_concorrencia:
+        orientacao = (
+            "Orientação: preste o Vestibular Tradicional da Unicamp."
+            if inst.id == "enem_unicamp"
+            else "Orientação: consulte o vestibular tradicional oficial da instituição."
+        )
         motivo_modalidade = (
             f"{inst.titulo} não admite inscrição em Ampla Concorrência e nenhuma modalidade "
-            "afirmativa (EP, PPI, PcD ou Trans) se aplica ao perfil informado. "
-            "Orientação: preste o Vestibular Tradicional da Unicamp."
+            f"afirmativa (EP, PPI, PcD ou Trans) se aplica ao perfil informado. {orientacao}"
         )
     elif not elegivel_mod:
         motivo_modalidade = f"Nenhuma modalidade elegível em {inst.titulo} para o perfil informado."
@@ -758,7 +792,8 @@ def _build_citacoes_legais(instituicoes: list[InstituicaoDecodificada]) -> list[
         "enem_unicamp": (
             "COMVEST — Edital Enem-Unicamp (ciclo 2027)",
             "Modalidade exclusiva para políticas afirmativas (EP, PPI, PcD e Trans) e "
-            "padronização estatística da redação NR = 500 + (N - M)*100/DP.",
+            "padronização estatística da redação NR = 500 + (N - M)*100/DP sobre inscritos "
+            "com nota de redação maior que zero.",
         ),
         "unesp_enem": (
             "VUNESP — Edital Unesp-Enem (ciclo 2027)",
@@ -945,7 +980,10 @@ def simular_enem_fora_sisu(
                 "NR = 500 + (N - M)*100/DP (inscritos com nota de redação > 0)."
             )
         if inst.id == "enem_usp":
-            alertas_of.append("Trava de até 3 opções antes da nota INEP; concorre em AC primeiro.")
+            alertas_of.append(
+                "Trava de até 3 opções antes da nota INEP; concorre em AC primeiro; "
+                "vínculo com a FUVEST tradicional."
+            )
 
         resultados_avaliados.append(
             ResultadoOfertaEnemProprio(
@@ -1030,7 +1068,7 @@ def simular_enem_fora_sisu(
         ofertas=filtradas[: entrada.limite],
         alertas=alertas_globais,
         citacoes_legais=_build_citacoes_legais(decoded.instituicoes),
-        aviso_legal=AVISO_LEGAL_ACESSO,
+        aviso_legal=AVISO_LEGAL_ENEM_PROPRIO,
     )
 
 

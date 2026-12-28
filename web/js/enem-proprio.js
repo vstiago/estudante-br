@@ -12,7 +12,7 @@ import {
   parseDecimalParts,
 } from "../vendor/ecobr/decimal-math.js";
 import {
-  AVISO_LEGAL_ACESSO,
+  AVISO_LEGAL_ENEM_PROPRIO,
   FORBIDDEN_PII_KEYS,
   detectPII,
   foldText,
@@ -269,8 +269,8 @@ export const EXPECTED_OFERTA_FIELDS = Object.freeze([
   "referencia_corte_ac",
 ]);
 
-const EXTRA_PII_KEYS = new Set(["nu_inscricao", "nu_sequencial", "co_escola"]);
 const OBJECTIVE_ZERO_ELIMINATES_IDS = new Set(["enem_unicamp", "unesp_enem"]);
+const FORBIDDEN_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const ALLOWED_EDICAO_ANOS = new Set([2024, 2025, 2026]);
 const ALLOWED_INST_FILTROS = new Set(["TODAS", "USP", "UNICAMP", "UNESP"]);
 const ALLOWED_GRANDES_AREAS = new Set(["Biológicas", "Exatas", "Humanas"]);
@@ -302,8 +302,6 @@ const ALLOWED_EDICAO_KEYS = new Set([
 /** @type {DecimalParts} */
 const ZERO_PART = { intVal: 0n, scale: 0 };
 /** @type {DecimalParts} */
-const ONE_PART = { intVal: 1n, scale: 0 };
-/** @type {DecimalParts} */
 const FIVE_PART = { intVal: 5n, scale: 0 };
 /** @type {DecimalParts} */
 const THOUSAND_PART = { intVal: 1000n, scale: 0 };
@@ -326,6 +324,32 @@ function isPlainObject(value) {
 }
 
 /**
+ * Expande notação científica (ex.: "1e-4" -> "0.0001", "2.5e3" -> "2500") sem float.
+ * @param {string} str
+ * @returns {string}
+ */
+function expandScientificNotation(str) {
+  const match = /^([+-])?(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(str);
+  if (!match) return str;
+  const sign = match[1] === "-" ? "-" : "";
+  const intDigits = match[2];
+  const fracDigits = match[3] ?? "";
+  const exp = Number.parseInt(match[4], 10);
+  if (!Number.isSafeInteger(exp) || Math.abs(exp) > 100) {
+    throw new Error(`Expoente científico fora do limite suportado: '${str}'.`);
+  }
+  const digits = intDigits + fracDigits;
+  const pointPos = intDigits.length + exp;
+  if (pointPos <= 0) {
+    return `${sign}0.${"0".repeat(-pointPos)}${digits}`;
+  }
+  if (pointPos >= digits.length) {
+    return `${sign}${digits}${"0".repeat(pointPos - digits.length)}`;
+  }
+  return `${sign}${digits.slice(0, pointPos)}.${digits.slice(pointPos)}`;
+}
+
+/**
  * @param {unknown} raw
  * @param {string} context
  * @returns {DecimalParts}
@@ -338,7 +362,7 @@ function parseStrictDecimal(raw, context) {
     if (!Number.isFinite(raw)) {
       throw new Error(`Valor numérico não finito em ${context}.`);
     }
-    return parseDecimalParts(String(raw));
+    return parseDecimalParts(expandScientificNotation(String(raw)));
   }
   if (typeof raw !== "string") {
     throw new Error(`Tipo decimal inválido em ${context}.`);
@@ -351,10 +375,11 @@ function parseStrictDecimal(raw, context) {
     trimmed.includes(",") && !trimmed.includes(".")
       ? trimmed.replace(",", ".")
       : trimmed;
-  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) {
+  const expanded = expandScientificNotation(normalized);
+  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(expanded)) {
     throw new Error(`Formato decimal inválido em ${context}: '${raw}'.`);
   }
-  return parseDecimalParts(normalized);
+  return parseDecimalParts(expanded);
 }
 
 /**
@@ -421,11 +446,20 @@ function divPartsHalfUpScale2(num, den) {
 }
 
 /**
+ * Formata DecimalParts preservando casas significativas acima de 2 (evita "500.00 < 500.00").
  * @param {DecimalParts} parts
  * @returns {string}
  */
 function formatParts2(parts) {
-  return fromScaled(divPartsHalfUpScale2(parts, ONE_PART), 2);
+  const raw = fromScaled(parts.intVal, parts.scale);
+  if (!raw.includes(".")) return `${raw}.00`;
+  const dotIdx = raw.indexOf(".");
+  const intPart = raw.slice(0, dotIdx);
+  let fracPart = raw.slice(dotIdx + 1).replace(/0+$/, "");
+  if (fracPart.length < 2) {
+    fracPart = fracPart.padEnd(2, "0");
+  }
+  return `${intPart}.${fracPart}`;
 }
 
 /**
@@ -511,7 +545,10 @@ function resolveStrOpt(strings, idx, context) {
  */
 function validateScoreOpt(value, context) {
   if (value === null) return null;
-  const parts = parseStrictDecimal(value, context);
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(`Nota inválida (esperado número finito ou null) em ${context}: ${String(value)}.`);
+  }
+  const parts = parseDecimalParts(expandScientificNotation(String(value)));
   if (compareParts(parts, ZERO_PART) < 0 || compareParts(parts, THOUSAND_PART) > 0) {
     throw new Error(`Nota inválida (0..1000 ou null) em ${context}: ${String(value)}.`);
   }
@@ -524,7 +561,10 @@ function validateScoreOpt(value, context) {
  * @returns {DecimalParts}
  */
 function validatePeso(value, context) {
-  const parts = parseStrictDecimal(value, context);
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(`Peso inválido (esperado número finito > 0) em ${context}: ${String(value)}.`);
+  }
+  const parts = parseDecimalParts(expandScientificNotation(String(value)));
   if (compareParts(parts, ZERO_PART) <= 0) {
     throw new Error(`Peso inválido (> 0) em ${context}: ${String(value)}.`);
   }
@@ -555,7 +595,7 @@ function scanNoPii(value, path) {
   if (isPlainObject(value)) {
     for (const key of Object.keys(value)) {
       const norm = key.trim().toLowerCase();
-      if (FORBIDDEN_PII_KEYS.has(norm) || EXTRA_PII_KEYS.has(norm)) {
+      if (FORBIDDEN_PII_KEYS.has(norm)) {
         throw new Error(
           `Campo de dado pessoal (PII) rejeitado pela política zero-PII: '${key}'.`,
         );
@@ -729,6 +769,12 @@ export function decodeEnemProprioCatalog(rawCatalog) {
       }
       const mk = resolveStr(strings, pair[0], `${ctx}.modalidades_detalhes[${di}][0]`);
       const mv = resolveStr(strings, pair[1], `${ctx}.modalidades_detalhes[${di}][1]`);
+      if (FORBIDDEN_PROTO_KEYS.has(mk)) {
+        throw new Error(`Chave proibida em ${ctx}.modalidades_detalhes: '${mk}'.`);
+      }
+      if (Object.hasOwn(detalhes, mk)) {
+        throw new Error(`Chave duplicada em ${ctx}.modalidades_detalhes: '${mk}'.`);
+      }
       detalhes[mk] = mv;
     }
 
@@ -818,12 +864,29 @@ export function decodeEnemProprioCatalog(rawCatalog) {
     });
   }
 
+  const schemaVersion = rawCatalog.schema_version;
+  const generatedAt = rawCatalog.generated_at;
+  const fonte = rawCatalog.fonte;
+  const nota = rawCatalog.nota;
+  if (typeof schemaVersion !== "string") {
+    throw new Error("Metadado 'schema_version' ausente ou não textual no catálogo enem-proprio.");
+  }
+  if (typeof generatedAt !== "string") {
+    throw new Error("Metadado 'generated_at' ausente ou não textual no catálogo enem-proprio.");
+  }
+  if (typeof fonte !== "string") {
+    throw new Error("Metadado 'fonte' ausente ou não textual no catálogo enem-proprio.");
+  }
+  if (typeof nota !== "string") {
+    throw new Error("Metadado 'nota' ausente ou não textual no catálogo enem-proprio.");
+  }
+
   return {
     schema_name: ENEM_PROPRIO_SCHEMA,
-    schema_version: typeof rawCatalog.schema_version === "string" ? rawCatalog.schema_version : "1.0",
-    generated_at: typeof rawCatalog.generated_at === "string" ? rawCatalog.generated_at : "",
-    fonte: typeof rawCatalog.fonte === "string" ? rawCatalog.fonte : "",
-    nota: typeof rawCatalog.nota === "string" ? rawCatalog.nota : "",
+    schema_version: schemaVersion,
+    generated_at: generatedAt,
+    fonte,
+    nota,
     instituicoes,
     ofertas,
   };
@@ -899,7 +962,10 @@ function validateInput(entradaRaw) {
     }
     seenYears.add(ano);
 
-    const treineiroRaw = Object.hasOwn(item, "treineiro") ? item.treineiro : false;
+    const treineiroRaw =
+      Object.hasOwn(item, "treineiro") && item.treineiro !== undefined
+        ? item.treineiro
+        : false;
     if (typeof treineiroRaw !== "boolean") {
       throw new Error(`Campo ${ctx}.treineiro deve ser booleano.`);
     }
@@ -1020,11 +1086,24 @@ function validateInput(entradaRaw) {
 function avaliarModalidadesInst(inst, entrada) {
   /** @type {string[]} */
   const alertas = [];
+  const taxaBrl = formatBrlCentavosOpt(inst.taxa_inscricao_centavos);
   if (inst.status_catalogo !== "ativo") {
+    if (inst.inscricoes_inicio && inst.inscricoes_fim) {
+      const taxaTxt = taxaBrl !== null ? `taxa de inscrição de ${taxaBrl}` : "consulte a taxa";
+      alertas.push(
+        `${inst.titulo} (${inst.banca}): prazo próprio de inscrição ` +
+          `(${inst.inscricoes_inicio} a ${inst.inscricoes_fim}, ${taxaTxt}) — ` +
+          "consulte cronograma e regras no edital oficial.",
+      );
+    } else if (taxaBrl !== null) {
+      alertas.push(
+        `${inst.titulo} (${inst.banca}): guia extensível com taxa de referência de ` +
+          `${taxaBrl} — consulte cronograma e regras no edital oficial.`,
+      );
+    }
     return { elegivelMod: true, elegiveis: [], motivoMod: null, alertas };
   }
 
-  const taxaBrl = formatBrlCentavosOpt(inst.taxa_inscricao_centavos);
   if (inst.inscricoes_inicio && inst.inscricoes_fim) {
     const taxaTxt = taxaBrl !== null ? `taxa de inscrição de ${taxaBrl}` : "consulte a taxa";
     alertas.push(
@@ -1087,7 +1166,8 @@ function avaliarModalidadesInst(inst, entrada) {
     }
     alertas.push(
       "Unesp-Enem: seleciona automaticamente a maior nota final ponderada entre as edições " +
-        "ENEM 2025 e 2026 aceitas; zerar qualquer prova objetiva ou a Redação elimina.",
+        "válidas (não eliminadas) de ENEM 2025 e 2026 aceitas; zerar qualquer prova objetiva " +
+        "ou a Redação elimina, e exige média simples sem pesos >= 400 pontos (soma >= 2000,00).",
     );
   } else {
     for (const mod of inst.modalidades) {
@@ -1118,10 +1198,13 @@ function avaliarModalidadesInst(inst, entrada) {
   let motivoMod = null;
   const elegivelMod = elegiveis.length > 0;
   if (!elegivelMod && !inst.permite_ampla_concorrencia) {
+    const orientacao =
+      inst.id === "enem_unicamp"
+        ? "Orientação: preste o Vestibular Tradicional da Unicamp."
+        : "Orientação: consulte o vestibular tradicional oficial da instituição.";
     motivoMod =
       `${inst.titulo} não admite inscrição em Ampla Concorrência e nenhuma modalidade ` +
-      "afirmativa (EP, PPI, PcD ou Trans) se aplica ao perfil informado. " +
-      "Orientação: preste o Vestibular Tradicional da Unicamp.";
+      `afirmativa (EP, PPI, PcD ou Trans) se aplica ao perfil informado. ${orientacao}`;
   } else if (!elegivelMod) {
     motivoMod = `Nenhuma modalidade elegível em ${inst.titulo} para o perfil informado.`;
   }
@@ -1227,7 +1310,8 @@ function buildCitacoesLegais(instituicoes) {
     enem_unicamp: [
       "COMVEST — Edital Enem-Unicamp (ciclo 2027)",
       "Modalidade exclusiva para políticas afirmativas (EP, PPI, PcD e Trans) e " +
-        "padronização estatística da redação NR = 500 + (N - M)*100/DP.",
+        "padronização estatística da redação NR = 500 + (N - M)*100/DP sobre inscritos " +
+        "com nota de redação maior que zero.",
     ],
     unesp_enem: [
       "VUNESP — Edital Unesp-Enem (ciclo 2027)",
@@ -1456,7 +1540,8 @@ export function simularEnemForaSisu(entradaRaw, rawCatalog, options = {}) {
     }
     if (inst.id === "enem_usp") {
       alertasOferta.push(
-        "Trava de até 3 opções antes da nota INEP; concorre em AC primeiro.",
+        "Trava de até 3 opções antes da nota INEP; concorre em AC primeiro; " +
+          "vínculo com a FUVEST tradicional.",
       );
     }
 
@@ -1550,6 +1635,6 @@ export function simularEnemForaSisu(entradaRaw, rawCatalog, options = {}) {
     ofertas: filtradas.slice(0, entrada.limite).map((item) => item.out),
     alertas: alertasGlobais,
     citacoes_legais: buildCitacoesLegais(decoded.instituicoes),
-    aviso_legal: AVISO_LEGAL_ACESSO,
+    aviso_legal: AVISO_LEGAL_ENEM_PROPRIO,
   };
 }
