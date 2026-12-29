@@ -512,4 +512,4 @@ def test_redacao_ui_smoke_checks_zero_pii_acessibilidade_e_sw() -> None:
     assert "texto_rascunho" not in report_txt
 
     sw_txt = SW_JS.read_text(encoding="utf-8")
-    assert 'const CACHE_NAME = "estudante-br-v0.14.0-eco1' in sw_txt
+    assert 'const CACHE_NAME = "estudante-br-v0.14.0-eco2' in sw_txt

@@ -388,7 +388,7 @@ def test_ui_sw_loaders_e_sem_dependencias_pesadas() -> None:
     assert '$("tri-autopsia-result")' in state_js
 
     sw = (ROOT / "web" / "sw.js").read_text(encoding="utf-8")
-    assert 'const CACHE_NAME = "estudante-br-v0.14.0-eco1' in sw
+    assert 'const CACHE_NAME = "estudante-br-v0.14.0-eco2' in sw
     assert '"./js/tri-autopsia.js"' in sw
     assert '"./data/enem-itens-2023-2025.json.gz"' in sw
     assert '"./data/enem-cadernos-2023-2025.json.gz"' in sw

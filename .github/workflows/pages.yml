@@ -39,7 +39,9 @@ jobs:
         run: uv sync --frozen --no-dev --group web
 
       - name: Verify web/data/ matches TOML tables and SISU catalog
-        run: uv run python scripts/export_web_params.py --check
+        run: |
+          uv run python scripts/build_web_pages.py --stage-data-only
+          uv run python scripts/export_web_params.py --check
 
       - name: Download Escolas UF shards from GitHub Release
         env:
@@ -53,6 +55,7 @@ jobs:
       - name: Build static tool pages and verify sitemap
         run: |
           uv run ecobr-kit sync-web --dest web/vendor/ecobr --profile core --check
+          uv run ecobr-kit audit --web-dir web --cache-prefix estudante-br- --require-all-js-precached --require-sw-bypass /data/escolas/ --require-sw-bypass ./data/sisu-catalog.json.gz --require-sw-bypass ./data/tecnico-catalog.json.gz --require-sw-bypass ./data/enem-tri-curvas.json.gz --require-sw-bypass ./data/enem-percentis.json.gz --require-sw-bypass ./data/enem-itens-2023-2025.json.gz --require-sw-bypass ./data/enem-cadernos-2023-2025.json.gz --require-sw-bypass ./data/enem-habilidades.json.gz
           uv run python scripts/build_web_pages.py --check-sitemap
           uv run python scripts/build_web_pages.py --output-dir _site --escolas-dir /tmp/escolas_shards
 

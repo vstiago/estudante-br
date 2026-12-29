@@ -20,6 +20,7 @@ from ecobr_kit.audit import (
     extract_precache_urls as kit_extract_precache_urls,
 )
 from ecobr_kit.og_cards import OG_HEIGHT, OG_WIDTH, inspect_png_dimensions
+from ecobr_kit.site_builder import DataStageMapping, stage_data_files
 from ecobr_kit.web_builder import (
     NotFoundLink,
     NotFoundPageConfig,
@@ -1399,10 +1400,47 @@ def build_site(
     return len(TOOL_PAGES), []
 
 
+STAGED_WEB_DATA_FILES: Final[tuple[str, ...]] = (
+    "enem-cadernos-2023-2025.json.gz",
+    "enem-habilidades.json.gz",
+    "enem-itens-2023-2025.json.gz",
+    "enem-percentis.json.gz",
+    "enem-proprio-catalog.json.gz",
+    "enem-proprio-manifest.json",
+    "enem-tri-curvas.json.gz",
+    "escolas-manifest.json",
+    "manifest.json",
+    "sisu-catalog.json.gz",
+    "tecnico-catalog.json.gz",
+    "tecnico-manifest.json",
+)
+
+
+def stage_web_data(
+    *,
+    root: Path = ROOT,
+    web_data_dir: Path | None = None,
+    check: bool = False,
+) -> list[Path]:
+    """Copia (ou valida) os 12 arquivos canônicos de ``src/estudante_br/data/catalogs/``."""
+    src_dir = root / "src" / "estudante_br" / "data" / "catalogs"
+    dest_dir = web_data_dir if web_data_dir is not None else root / "web" / "data"
+    mappings = [DataStageMapping(src_dir / name, dest_dir / name) for name in STAGED_WEB_DATA_FILES]
+    return stage_data_files(mappings, check=check)
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI de validação, sincronia de sitemap e build do pacote estático."""
     parser = argparse.ArgumentParser(
         description="Constrói subpáginas estáticas e valida integridade offline da web/."
+    )
+    parser.add_argument(
+        "--stage-data-only",
+        action="store_true",
+        help=(
+            "Apenas copia os 12 arquivos canônicos de "
+            "src/estudante_br/data/catalogs/ para web/data/."
+        ),
     )
     parser.add_argument(
         "--sync-sitemap",
@@ -1427,6 +1465,14 @@ def main(argv: list[str] | None = None) -> int:
         help="Diretório com shards escolas-{UF}.json.gz para embutir em output-dir/data/escolas/.",
     )
     args = parser.parse_args(argv)
+
+    if args.stage_data_only:
+        staged = stage_web_data()
+        print(f"OK: {len(staged)} arquivo(s) staged em web/data/.")
+        return 0
+
+    if args.output_dir is not None:
+        stage_web_data()
 
     expected_sitemap = render_sitemap_xml()
     expected_404 = render_not_found_html()

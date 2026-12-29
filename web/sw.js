@@ -1,6 +1,20 @@
 importScripts("./vendor/ecobr/sw-runtime.js");
 
-const CACHE_NAME = "estudante-br-v0.14.0-eco1";
+const CACHE_NAME = "estudante-br-v0.14.0-eco2";
+const CATALOG_CACHE_NAME = "estudante-br-catalogs-runtime";
+
+// Impede o SW de gravar shards/catálogos verificados antes da checagem SHA-256 em catalog-verified.js.
+const VERIFIED_DATA_BYPASS_PATHS = [
+  "/data/escolas/",
+  "./data/sisu-catalog.json.gz",
+  "./data/tecnico-catalog.json.gz",
+  "./data/enem-tri-curvas.json.gz",
+  "./data/enem-percentis.json.gz",
+  "./data/enem-itens-2023-2025.json.gz",
+  "./data/enem-cadernos-2023-2025.json.gz",
+  "./data/enem-habilidades.json.gz",
+];
+
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -20,6 +34,8 @@ const PRECACHE_URLS = [
   "./vendor/ecobr/compare-core.js",
   "./vendor/ecobr/webmcp-core.js",
   "./vendor/ecobr/sw-runtime.js",
+  "./vendor/ecobr/catalog-loader.js",
+  "./vendor/ecobr/text-params.js",
   "./vendor/ecobr/ecosystem.json",
   "./js/app.js",
   "./js/app/meta.js",
@@ -34,6 +50,7 @@ const PRECACHE_URLS = [
   "./js/app/ui-educacao-basica.js",
   "./js/app/ui-redacao-estudo.js",
   "./js/money.js",
+  "./js/catalog-verified.js",
   "./js/sisu-simulador.js",
   "./js/cotas.js",
   "./js/fies.js",
@@ -75,15 +92,8 @@ const PRECACHE_URLS = [
   "./js/webmcp.js",
   "./data/params.json",
   "./data/manifest.json",
-  "./data/sisu-catalog.json.gz",
-  "./data/tecnico-catalog.json.gz",
   "./data/tecnico-manifest.json",
   "./data/escolas-manifest.json",
-  "./data/enem-tri-curvas.json.gz",
-  "./data/enem-percentis.json.gz",
-  "./data/enem-itens-2023-2025.json.gz",
-  "./data/enem-cadernos-2023-2025.json.gz",
-  "./data/enem-habilidades.json.gz",
   "./data/enem-manifest.json",
   "./data/enem-proprio-catalog.json.gz",
   "./data/enem-proprio-manifest.json",
@@ -102,8 +112,9 @@ const PRECACHE_URLS = [
 self.EcoBrSw.registerServiceWorker(self, {
   cachePrefix: "estudante-br-",
   cacheName: CACHE_NAME,
+  extraKeepCaches: [CATALOG_CACHE_NAME],
   precacheUrls: PRECACHE_URLS,
-  bypassPathPrefixes: ["/data/escolas/"],
+  bypassPathPrefixes: VERIFIED_DATA_BYPASS_PATHS,
   offlineRedirectSingleSlug: true,
   networkFirstMatcher: (url) => {
     const p = url.pathname;

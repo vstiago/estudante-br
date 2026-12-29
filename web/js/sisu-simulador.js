@@ -4,6 +4,7 @@
  * Paridade 100% com src/estudante_br/sisu/engine.py.
  */
 
+import { loadVerifiedCatalogArtifact } from "./catalog-verified.js";
 import { classificarCotasSisu } from "./cotas.js";
 import {
   AVISO_LEGAL_ACESSO,
@@ -37,16 +38,21 @@ export async function decompressCatalogBytes(uint8Array) {
   return JSON.parse(text);
 }
 
-export async function loadSisuCatalog(url = "./data/sisu-catalog.json.gz") {
-  if (!_cachedCatalogPromise) {
-    _cachedCatalogPromise = (async () => {
-      const resp = await fetch(url);
-      if (!resp.ok) {
-        throw new Error(`Falha ao carregar catálogo SISU (${resp.status}).`);
-      }
-      const buf = await resp.arrayBuffer();
-      return decompressCatalogBytes(new Uint8Array(buf));
-    })().catch((err) => {
+export async function loadSisuCatalog(url = "./data/sisu-catalog.json.gz", options = undefined) {
+  if (!_cachedCatalogPromise || url !== "./data/sisu-catalog.json.gz" || options) {
+    const loader = loadVerifiedCatalogArtifact(url, {
+      manifestFilename: "manifest.json",
+      selectIntegrity: (m) => ({ sha256: m?.sha256, sizeBytes: m?.size_bytes }),
+      label: "catálogo SISU",
+      manifestUrl: options?.manifestUrl,
+      sha256: options?.sha256,
+      sizeBytes: options?.sizeBytes,
+      fetchImpl: options?.fetchImpl,
+    });
+    if (url !== "./data/sisu-catalog.json.gz" || options) {
+      return loader;
+    }
+    _cachedCatalogPromise = loader.catch((err) => {
       _cachedCatalogPromise = null;
       throw err;
     });
