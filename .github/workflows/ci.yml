@@ -38,6 +38,7 @@ jobs:
 
       - name: Verify versions sync and web assets parity
         run: |
+          uv run python scripts/build_web_pages.py --stage-data-only
           uv run ecobr-kit check-versions --init-file src/estudante_br/__init__.py --expected-mcp-name io.github.vstiago/estudante-br --sw-js web/sw.js --sw-cache-prefix estudante-br-
           uv run ecobr-kit sync-web --dest web/vendor/ecobr --profile core --check
           uv run ecobr-kit audit --web-dir web --cache-prefix estudante-br- --require-all-js-precached --require-sw-bypass /data/escolas/ --require-sw-bypass ./data/sisu-catalog.json.gz --require-sw-bypass ./data/tecnico-catalog.json.gz --require-sw-bypass ./data/enem-tri-curvas.json.gz --require-sw-bypass ./data/enem-percentis.json.gz --require-sw-bypass ./data/enem-itens-2023-2025.json.gz --require-sw-bypass ./data/enem-cadernos-2023-2025.json.gz --require-sw-bypass ./data/enem-habilidades.json.gz

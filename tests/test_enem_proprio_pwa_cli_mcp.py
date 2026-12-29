@@ -106,7 +106,7 @@ def test_pwa_route_enem_proprio_seo_og_sw_e_a11y() -> None:
         assert f'for="{control_id}"' in panel_html
 
     sw_txt = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
-    assert 'const CACHE_NAME = "estudante-br-v0.14.0-eco1"' in sw_txt
+    assert 'const CACHE_NAME = "estudante-br-v0.14.0-eco2"' in sw_txt
     precache = extract_precache_urls(sw_txt)
     assert "./js/enem-proprio.js" in precache
     assert "./data/enem-proprio-catalog.json.gz" in precache

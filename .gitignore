@@ -22,6 +22,20 @@ etl/tmp/
 *.parquet
 !tests/fixtures/**
 
+# Staged web/data copies (canonical source: src/estudante_br/data/catalogs/)
+web/data/enem-cadernos-2023-2025.json.gz
+web/data/enem-habilidades.json.gz
+web/data/enem-itens-2023-2025.json.gz
+web/data/enem-percentis.json.gz
+web/data/enem-proprio-catalog.json.gz
+web/data/enem-proprio-manifest.json
+web/data/enem-tri-curvas.json.gz
+web/data/escolas-manifest.json
+web/data/manifest.json
+web/data/sisu-catalog.json.gz
+web/data/tecnico-catalog.json.gz
+web/data/tecnico-manifest.json
+
 # Web build artifacts generated locally (if applicable)
 .DS_Store
 Thumbs.db
