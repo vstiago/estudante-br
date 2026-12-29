@@ -1,27 +1,35 @@
-"""Helpers monetários exatos com Decimal (sem ponto flutuante)."""
+"""Helpers monetários exatos delegados a ``ecobr_core.money`` (sem ponto flutuante)."""
 
 from __future__ import annotations
 
-from decimal import ROUND_HALF_UP, Decimal
-
-CENTAVOS = Decimal("0.01")
-
-
-def quantize_brl(value: Decimal) -> Decimal:
-    """Arredonda um valor monetário em reais para 2 casas decimais (ROUND_HALF_UP)."""
-    return value.quantize(CENTAVOS, rounding=ROUND_HALF_UP)
-
-
-def format_brl(value: Decimal) -> str:
-    """Formata um Decimal no padrão monetário brasileiro (ex.: R$ 1.621,00)."""
-    quantized = quantize_brl(value)
-    en_formatted = f"{quantized:,.2f}"
-    pt_formatted = en_formatted.replace(",", "_").replace(".", ",").replace("_", ".")
-    return f"R$ {pt_formatted}"
-
+from ecobr_core.money import (
+    CEM,
+    CENTAVOS,
+    ONE,
+    PCT_SCALE,
+    ZERO,
+    DecimalInput,
+    format_brl,
+    format_brl_from_cents,
+    from_cents,
+    parse_decimal,
+    quantize_brl,
+    quantize_pct,
+    to_cents,
+)
 
 __all__ = [
+    "CEM",
     "CENTAVOS",
+    "ONE",
+    "PCT_SCALE",
+    "ZERO",
+    "DecimalInput",
     "format_brl",
+    "format_brl_from_cents",
+    "from_cents",
+    "parse_decimal",
     "quantize_brl",
+    "quantize_pct",
+    "to_cents",
 ]

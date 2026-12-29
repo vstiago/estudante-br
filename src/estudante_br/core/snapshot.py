@@ -2,23 +2,35 @@
 
 from __future__ import annotations
 
-import gzip
-import hashlib
 import json
 import logging
 import os
-import re
-import tempfile
-import urllib.error
-import urllib.request
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from ecobr_core.snapshots import (
+    GITHUB_RELEASE_ALLOWED_HOSTS,
+    compute_bytes_sha256,
+    decompress_gzip_bytes_bounded,
+    discover_github_release_assets,
+    get_cache_dir,
+    http_get_bytes,
+    verify_file_sha256,
+)
+from ecobr_core.snapshots import (
+    atomic_write_bytes as _atomic_write_bytes,
+)
+from ecobr_core.snapshots import (
+    atomic_write_text as _atomic_write_text,
+)
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 logger = logging.getLogger(__name__)
+
+_MAX_DECOMPRESSED_CATALOG_BYTES = 256 * 1024 * 1024
+_MAX_DOWNLOAD_BYTES = 128 * 1024 * 1024
 
 DEFAULT_GITHUB_REPO = "vstiago/estudante-br"
 CATALOG_FILENAME = "sisu-catalog.json.gz"
@@ -138,43 +150,18 @@ class SnapshotUpdateResult(BaseModel):
 
 def get_default_cache_dir() -> Path:
     """Retorna o diretório padrão de cache do usuário (XDG_CACHE_HOME ou ~/.cache)."""
-    xdg = os.environ.get("XDG_CACHE_HOME")
-    base = Path(xdg) if xdg else Path.home() / ".cache"
-    return base / "estudante-br"
-
-
-def compute_bytes_sha256(payload: bytes) -> str:
-    """Calcula SHA-256 hexadecimal de bytes em memória."""
-    return hashlib.sha256(payload).hexdigest()
+    return get_cache_dir("estudante-br")
 
 
 def verify_sha256(file_path: Path, expected_sha256: str) -> bool:
     """Verifica se o arquivo corresponde exatamente ao hash SHA-256 esperado."""
-    if not file_path.exists():
-        return False
-    digest = hashlib.sha256()
-    with file_path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            digest.update(chunk)
-    return digest.hexdigest().lower() == expected_sha256.strip().lower()
+    return verify_file_sha256(file_path, expected_sha256)
 
 
-def _atomic_write_bytes(target: Path, payload: bytes) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as tmp_fh:
-        tmp_fh.write(payload)
-        tmp_path = Path(tmp_fh.name)
-    tmp_path.replace(target)
-
-
-def _atomic_write_text(target: Path, payload: str) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        dir=target.parent, delete=False, mode="w", encoding="utf-8"
-    ) as tmp_fh:
-        tmp_fh.write(payload)
-        tmp_path = Path(tmp_fh.name)
-    tmp_path.replace(target)
+def _decompress_json_gz(gz_bytes: bytes) -> dict[str, Any]:
+    raw = decompress_gzip_bytes_bounded(gz_bytes, max_bytes=_MAX_DECOMPRESSED_CATALOG_BYTES)
+    data: dict[str, Any] = json.loads(raw.decode("utf-8"))
+    return data
 
 
 @lru_cache(maxsize=1)
@@ -185,8 +172,7 @@ def _load_embedded_catalog() -> tuple[dict[str, Any], SnapshotManifest]:
     gz_bytes = pkg.joinpath(CATALOG_FILENAME).read_bytes()
     if compute_bytes_sha256(gz_bytes) != manifest.sha256:
         raise ValueError("Catálogo SISU embutido falhou na verificação SHA-256.")
-    catalog: dict[str, Any] = json.loads(gzip.decompress(gz_bytes).decode("utf-8"))
-    return catalog, manifest
+    return _decompress_json_gz(gz_bytes), manifest
 
 
 def load_sisu_catalog(
@@ -198,7 +184,7 @@ def load_sisu_catalog(
     explicit = catalog_path or (Path(env_override) if env_override else None)
     if explicit is not None:
         gz_bytes = explicit.read_bytes()
-        catalog: dict[str, Any] = json.loads(gzip.decompress(gz_bytes).decode("utf-8"))
+        catalog: dict[str, Any] = _decompress_json_gz(gz_bytes)
         cand_manifests = [
             explicit.parent / f"{explicit.name.split('.')[0]}_manifest.json",
             explicit.parent / MANIFEST_FILENAME,
@@ -233,7 +219,7 @@ def load_sisu_catalog(
         try:
             manifest = SnapshotManifest.model_validate_json(cached_man.read_text(encoding="utf-8"))
             if verify_sha256(cached_cat, manifest.sha256):
-                catalog = json.loads(gzip.decompress(cached_cat.read_bytes()).decode("utf-8"))
+                catalog = _decompress_json_gz(cached_cat.read_bytes())
                 return catalog, manifest, f"cache:{cached_cat}"
             logger.warning("Cache local do SISU inválido/corrompido; usando catálogo embutido.")
         except Exception as exc:
@@ -251,7 +237,7 @@ def _load_embedded_tecnico_catalog() -> tuple[dict[str, Any], TecnicoManifest]:
     gz_bytes = pkg.joinpath(TECNICO_CATALOG_FILENAME).read_bytes()
     if compute_bytes_sha256(gz_bytes) != manifest.sha256:
         raise ValueError("Catálogo Técnico embutido falhou na verificação SHA-256.")
-    catalog: dict[str, Any] = json.loads(gzip.decompress(gz_bytes).decode("utf-8"))
+    catalog: dict[str, Any] = _decompress_json_gz(gz_bytes)
     return catalog, manifest
 
 
@@ -264,7 +250,7 @@ def load_tecnico_catalog(
     explicit = catalog_path or (Path(env_override) if env_override else None)
     if explicit is not None:
         gz_bytes = explicit.read_bytes()
-        catalog: dict[str, Any] = json.loads(gzip.decompress(gz_bytes).decode("utf-8"))
+        catalog: dict[str, Any] = _decompress_json_gz(gz_bytes)
         cand_manifests = [
             explicit.parent / f"{explicit.name.split('.')[0]}_manifest.json",
             explicit.parent / TECNICO_MANIFEST_FILENAME,
@@ -311,7 +297,7 @@ def load_tecnico_catalog(
         try:
             manifest = TecnicoManifest.model_validate_json(cached_man.read_text(encoding="utf-8"))
             if verify_sha256(cached_cat, manifest.sha256):
-                catalog = json.loads(gzip.decompress(cached_cat.read_bytes()).decode("utf-8"))
+                catalog = _decompress_json_gz(cached_cat.read_bytes())
                 return catalog, manifest, f"cache:{cached_cat}"
             logger.warning("Cache local Técnico inválido/corrompido; usando embutido.")
         except Exception as exc:
@@ -363,7 +349,7 @@ def load_escolas_uf(
 
     if catalog_path is not None:
         gz_bytes = catalog_path.read_bytes()
-        data: dict[str, Any] = json.loads(gzip.decompress(gz_bytes).decode("utf-8"))
+        data: dict[str, Any] = _decompress_json_gz(gz_bytes)
         actual_sha = compute_bytes_sha256(gz_bytes)
         sib_manifest_candidates = [
             catalog_path.parent / ESCOLAS_MANIFEST_FILENAME,
@@ -399,7 +385,7 @@ def load_escolas_uf(
         if target.exists():
             if not verify_sha256(target, entry.sha256):
                 raise ValueError(f"Arquivo '{target}' falhou na verificação SHA-256.")
-            data = json.loads(gzip.decompress(target.read_bytes()).decode("utf-8"))
+            data = _decompress_json_gz(target.read_bytes())
             return data, entry, f"dir:{target}"
 
     manifest = load_escolas_manifest(cache_dir=cache_dir)
@@ -410,7 +396,7 @@ def load_escolas_uf(
     resolved_cache = cache_dir or get_default_cache_dir()
     cached_uf = resolved_cache / "escolas" / entry.filename
     if cached_uf.exists() and verify_sha256(cached_uf, entry.sha256):
-        data = json.loads(gzip.decompress(cached_uf.read_bytes()).decode("utf-8"))
+        data = _decompress_json_gz(cached_uf.read_bytes())
         return data, entry, f"cache:{cached_uf}"
 
     raise FileNotFoundError(
@@ -421,21 +407,18 @@ def load_escolas_uf(
 
 
 def _http_get_bytes(url: str) -> bytes:
-    req = urllib.request.Request(
+    _, data = http_get_bytes(
         url,
         headers={
             "User-Agent": "estudante-br-snapshot-updater/0.4",
             "Accept": "application/vnd.github+json, application/octet-stream, */*",
         },
+        timeout=30.0,
+        max_bytes=_MAX_DOWNLOAD_BYTES,
+        allowed_hosts=GITHUB_RELEASE_ALLOWED_HOSTS,
+        redirect_policy="https_allowlisted_redirects",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data: bytes = resp.read()
-        return data
-
-
-def _direct_release_assets(repo: str, tag: str, filenames: list[str]) -> dict[str, str]:
-    base = f"https://github.com/{repo}/releases/download/{tag}"
-    return {fn: f"{base}/{fn}" for fn in filenames}
+    return data
 
 
 def _discover_release_assets(
@@ -447,32 +430,13 @@ def _discover_release_assets(
 ) -> tuple[str, dict[str, str]]:
     """Localiza tag e URLs dos assets via tag direta, API REST do GitHub ou fallback Atom."""
     expected = filenames or [MANIFEST_FILENAME, CATALOG_FILENAME]
-    if tag is not None:
-        return tag, _direct_release_assets(repo, tag, expected)
-
-    try:
-        releases_raw = json.loads(
-            _http_get_bytes(f"https://api.github.com/repos/{repo}/releases").decode("utf-8")
-        )
-        if isinstance(releases_raw, list):
-            for rel in releases_raw:
-                rel_tag = str(rel.get("tag_name") or "")
-                if rel_tag.startswith(tag_prefix) and not rel.get("draft"):
-                    assets = {
-                        str(a.get("name")): str(a.get("browser_download_url"))
-                        for a in rel.get("assets", [])
-                    }
-                    if all(fn in assets for fn in expected):
-                        return rel_tag, assets
-    except (urllib.error.URLError, json.JSONDecodeError, ValueError) as exc:
-        logger.info("API REST de releases indisponível (%s); usando feed Atom.", exc)
-
-    atom_text = _http_get_bytes(f"https://github.com/{repo}/releases.atom").decode("utf-8")
-    for match_tag in re.findall(r"/releases/tag/([^\"'<>\s/]+)", atom_text):
-        if match_tag.startswith(tag_prefix):
-            return match_tag, _direct_release_assets(repo, match_tag, expected)
-
-    raise LookupError(f"Nenhuma release de dados ({tag_prefix}*) encontrada no repositório.")
+    return discover_github_release_assets(
+        repo,
+        tag,
+        tag_prefix=tag_prefix,
+        filenames=expected,
+        timeout=30.0,
+    )
 
 
 def update_sisu_snapshot(
@@ -530,7 +494,7 @@ def update_sisu_snapshot(
             f"({remote_manifest.sha256}). Cache local não foi alterado."
         )
 
-    json.loads(gzip.decompress(gz_bytes).decode("utf-8"))
+    _decompress_json_gz(gz_bytes)
     _atomic_write_bytes(resolved_cache / CATALOG_FILENAME, gz_bytes)
     _atomic_write_text(
         resolved_cache / MANIFEST_FILENAME, remote_manifest.model_dump_json(indent=2) + "\n"
@@ -600,7 +564,7 @@ def update_tecnico_snapshot(
             f"({remote_manifest.sha256})."
         )
 
-    json.loads(gzip.decompress(gz_bytes).decode("utf-8"))
+    _decompress_json_gz(gz_bytes)
     _atomic_write_bytes(resolved_cache / TECNICO_CATALOG_FILENAME, gz_bytes)
     _atomic_write_text(
         resolved_cache / TECNICO_MANIFEST_FILENAME,
@@ -691,7 +655,7 @@ def update_escolas_uf_snapshot(
             f"({remote_entry.sha256})."
         )
 
-    json.loads(gzip.decompress(gz_bytes).decode("utf-8"))
+    _decompress_json_gz(gz_bytes)
     _atomic_write_bytes(cached_uf, gz_bytes)
     _atomic_write_text(
         escolas_cache / ESCOLAS_MANIFEST_FILENAME,

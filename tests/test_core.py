@@ -51,6 +51,24 @@ def test_money_formatting() -> None:
     assert format_brl(Decimal("78000.00")) == "R$ 78.000,00"
 
 
+def test_salario_minimo_matches_ecobr_core_normativa() -> None:
+    from datetime import date
+
+    from ecobr_core.normativa import load_federal_normativa
+
+    sm26_local = load_params("2026-12").salario_minimo
+    sm26_core = load_federal_normativa(date(2026, 12, 1)).salario_minimo
+    assert sm26_local.mensal == sm26_core.valor
+    assert sm26_local.diario == sm26_core.diario
+    assert sm26_local.horario == sm26_core.horario
+
+    sm27_local = load_params("2027-01").salario_minimo
+    sm27_core = load_federal_normativa("2027-01").salario_minimo
+    assert sm27_local.mensal == sm27_core.valor
+    assert sm27_local.diario == sm27_core.diario
+    assert sm27_local.horario == sm27_core.horario
+
+
 def test_zero_pii_rejects_forbidden_keys_and_patterns() -> None:
     with pytest.raises(ValidationError):
         _SampleInput.model_validate({"cpf": "123.456.789-00", "observacao": "ok"})

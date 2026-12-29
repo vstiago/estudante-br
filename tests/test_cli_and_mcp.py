@@ -665,7 +665,7 @@ def test_cli_all_subcommands_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: 
         ["sisu", "-e", "2026:650:650:650:650:650", "--curso", "Direito 123.456.789-01"],
     )
     assert bad_pii.exit_code != 0
-    assert "zero-PII" in bad_pii.output
+    assert "zero-pii" in bad_pii.output.lower()
 
     red_cli = runner.invoke(
         cli.main,
@@ -706,7 +706,7 @@ def test_cli_all_subcommands_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: 
 
     red_pii = runner.invoke(cli.main, ["redacao", "--texto", "Aluno CPF 123.456.789-01"])
     assert red_pii.exit_code != 0
-    assert "zero-PII" in red_pii.output
+    assert "zero-pii" in red_pii.output.lower()
 
     sm2_cli = runner.invoke(
         cli.main,
