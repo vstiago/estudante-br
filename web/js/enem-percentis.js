@@ -4,6 +4,7 @@
  * Paridade 100% com src/estudante_br/estudo/tri_percentis.py.
  */
 
+import { loadVerifiedCatalogArtifact } from "./catalog-verified.js";
 import { parseBigScaled } from "./money.js";
 
 const SCALE = 8;
@@ -44,21 +45,36 @@ export async function decompressEnemPercentisBytes(uint8Array) {
 }
 
 /**
- * Carrega e memoriza `./data/enem-percentis.json.gz` por URL usando DecompressionStream nativo.
+ * Carrega e memoriza `./data/enem-percentis.json.gz` verificando SHA-256 e tamanho antes do gunzip.
  * @param {string} [url]
+ * @param {{ manifestUrl?: string, sha256?: string, sizeBytes?: number, fetchImpl?: typeof globalThis.fetch }} [options]
  * @returns {Promise<any>}
  */
-export async function loadEnemPercentis(url = "./data/enem-percentis.json.gz") {
+export async function loadEnemPercentis(url = "./data/enem-percentis.json.gz", options = undefined) {
+  if (options) {
+    return loadVerifiedCatalogArtifact(url, {
+      manifestFilename: "enem-manifest.json",
+      selectIntegrity: (m) => ({
+        sha256: m?.artefatos?.percentiles?.sha256,
+        sizeBytes: m?.artefatos?.percentiles?.size_bytes_gzip,
+      }),
+      label: "percentis ENEM",
+      manifestUrl: options.manifestUrl,
+      sha256: options.sha256,
+      sizeBytes: options.sizeBytes,
+      fetchImpl: options.fetchImpl,
+    });
+  }
   let promise = _cachedPercentisByUrl.get(url);
   if (!promise) {
-    promise = (async () => {
-      const resp = await fetch(url);
-      if (!resp.ok) {
-        throw new Error(`Falha ao carregar percentis ENEM (${resp.status}).`);
-      }
-      const buf = await resp.arrayBuffer();
-      return decompressEnemPercentisBytes(new Uint8Array(buf));
-    })().catch((err) => {
+    promise = loadVerifiedCatalogArtifact(url, {
+      manifestFilename: "enem-manifest.json",
+      selectIntegrity: (m) => ({
+        sha256: m?.artefatos?.percentiles?.sha256,
+        sizeBytes: m?.artefatos?.percentiles?.size_bytes_gzip,
+      }),
+      label: "percentis ENEM",
+    }).catch((err) => {
       if (_cachedPercentisByUrl.get(url) === promise) {
         _cachedPercentisByUrl.delete(url);
       }

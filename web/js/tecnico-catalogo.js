@@ -4,8 +4,8 @@
  * Paridade 100% com src/estudante_br/tecnico/catalogo.py.
  */
 
+import { loadVerifiedCatalogArtifact } from "./catalog-verified.js";
 import { AVISO_LEGAL_CATALOGOS, foldText } from "./money.js";
-import { decompressCatalogBytes } from "./sisu-simulador.js";
 
 const REDE_BY_CODE = {
   0: "federal",
@@ -39,16 +39,24 @@ const MOD_LABELS = [
 
 let _cachedTecnicoPromise = null;
 
-export async function loadTecnicoCatalog(url = "./data/tecnico-catalog.json.gz") {
-  if (!_cachedTecnicoPromise) {
-    _cachedTecnicoPromise = (async () => {
-      const resp = await fetch(url);
-      if (!resp.ok) {
-        throw new Error(`Falha ao carregar catálogo Técnico (${resp.status}).`);
-      }
-      const buf = await resp.arrayBuffer();
-      return decompressCatalogBytes(new Uint8Array(buf));
-    })().catch((err) => {
+export async function loadTecnicoCatalog(
+  url = "./data/tecnico-catalog.json.gz",
+  options = undefined,
+) {
+  if (!_cachedTecnicoPromise || url !== "./data/tecnico-catalog.json.gz" || options) {
+    const loader = loadVerifiedCatalogArtifact(url, {
+      manifestFilename: "tecnico-manifest.json",
+      selectIntegrity: (m) => ({ sha256: m?.sha256, sizeBytes: m?.size_bytes }),
+      label: "catálogo Técnico",
+      manifestUrl: options?.manifestUrl,
+      sha256: options?.sha256,
+      sizeBytes: options?.sizeBytes,
+      fetchImpl: options?.fetchImpl,
+    });
+    if (url !== "./data/tecnico-catalog.json.gz" || options) {
+      return loader;
+    }
+    _cachedTecnicoPromise = loader.catch((err) => {
       _cachedTecnicoPromise = null;
       throw err;
     });

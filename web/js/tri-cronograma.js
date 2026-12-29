@@ -3,6 +3,7 @@
  * Paridade 100% com src/estudante_br/estudo/tri_cronograma.py.
  */
 
+import { loadVerifiedCatalogArtifact } from "./catalog-verified.js";
 import { AVISO_LEGAL_ESTUDO, parseBigScaled } from "./money.js";
 import { buildIcsCalendar } from "../vendor/ecobr/report-core.js";
 
@@ -47,21 +48,36 @@ export async function decompressTriCurvasBytes(uint8Array) {
 }
 
 /**
- * Carrega e memoriza `./data/enem-tri-curvas.json.gz` por URL usando DecompressionStream nativo.
+ * Carrega e memoriza `./data/enem-tri-curvas.json.gz` verificando SHA-256 e tamanho antes do gunzip.
  * @param {string} [url]
+ * @param {{ manifestUrl?: string, sha256?: string, sizeBytes?: number, fetchImpl?: typeof globalThis.fetch }} [options]
  * @returns {Promise<any>}
  */
-export async function loadEnemTriCurvas(url = "./data/enem-tri-curvas.json.gz") {
+export async function loadEnemTriCurvas(url = "./data/enem-tri-curvas.json.gz", options = undefined) {
+  if (options) {
+    return loadVerifiedCatalogArtifact(url, {
+      manifestFilename: "enem-manifest.json",
+      selectIntegrity: (m) => ({
+        sha256: m?.artefatos?.curves_detail?.sha256,
+        sizeBytes: m?.artefatos?.curves_detail?.size_bytes_gzip,
+      }),
+      label: "curvas TRI ENEM",
+      manifestUrl: options.manifestUrl,
+      sha256: options.sha256,
+      sizeBytes: options.sizeBytes,
+      fetchImpl: options.fetchImpl,
+    });
+  }
   let promise = _cachedCurvasByUrl.get(url);
   if (!promise) {
-    promise = (async () => {
-      const resp = await fetch(url);
-      if (!resp.ok) {
-        throw new Error(`Falha ao carregar curvas TRI ENEM (${resp.status}).`);
-      }
-      const buf = await resp.arrayBuffer();
-      return decompressTriCurvasBytes(new Uint8Array(buf));
-    })().catch((err) => {
+    promise = loadVerifiedCatalogArtifact(url, {
+      manifestFilename: "enem-manifest.json",
+      selectIntegrity: (m) => ({
+        sha256: m?.artefatos?.curves_detail?.sha256,
+        sizeBytes: m?.artefatos?.curves_detail?.size_bytes_gzip,
+      }),
+      label: "curvas TRI ENEM",
+    }).catch((err) => {
       if (_cachedCurvasByUrl.get(url) === promise) {
         _cachedCurvasByUrl.delete(url);
       }

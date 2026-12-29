@@ -9,6 +9,7 @@
  * - Zero enunciados, zero alternativas textuais, zero PII.
  */
 
+import { loadVerifiedCatalogArtifact } from "./catalog-verified.js";
 import { estimarTri3pl } from "./tri-3pl.js";
 import { consultarCurvaEmpirica } from "./tri-cronograma.js";
 
@@ -76,22 +77,40 @@ export async function decompressEnemJsonGzBytes(uint8Array, label = "catálogo E
 /**
  * @param {Map<string, Promise<any>>} cacheMap
  * @param {string} url
+ * @param {string} artifactKey
  * @param {string} label
+ * @param {{ manifestUrl?: string, sha256?: string, sizeBytes?: number, fetchImpl?: typeof globalThis.fetch }} [options]
  * @returns {Promise<any>}
  */
-function loadCachedJsonGz(cacheMap, url, label) {
+function loadCachedJsonGz(cacheMap, url, artifactKey, label, options = undefined) {
+  if (options) {
+    return loadVerifiedCatalogArtifact(url, {
+      manifestFilename: "enem-manifest.json",
+      selectIntegrity: (m) => ({
+        sha256: m?.artefatos?.[artifactKey]?.sha256,
+        sizeBytes: m?.artefatos?.[artifactKey]?.size_bytes_gzip,
+      }),
+      label,
+      expectedObject: true,
+      manifestUrl: options.manifestUrl,
+      sha256: options.sha256,
+      sizeBytes: options.sizeBytes,
+      fetchImpl: options.fetchImpl,
+    });
+  }
   const existing = cacheMap.get(url);
   if (existing) {
     return existing;
   }
-  const promise = (async () => {
-    const resp = await fetch(url);
-    if (!resp.ok) {
-      throw new Error(`Falha ao carregar ${label} (${resp.status}).`);
-    }
-    const buf = await resp.arrayBuffer();
-    return decompressEnemJsonGzBytes(new Uint8Array(buf), label);
-  })().catch((err) => {
+  const promise = loadVerifiedCatalogArtifact(url, {
+    manifestFilename: "enem-manifest.json",
+    selectIntegrity: (m) => ({
+      sha256: m?.artefatos?.[artifactKey]?.sha256,
+      sizeBytes: m?.artefatos?.[artifactKey]?.size_bytes_gzip,
+    }),
+    label,
+    expectedObject: true,
+  }).catch((err) => {
     if (cacheMap.get(url) === promise) {
       cacheMap.delete(url);
     }
@@ -102,21 +121,26 @@ function loadCachedJsonGz(cacheMap, url, label) {
 }
 
 /**
- * Carrega e memoriza `enem-itens-2023-2025.json.gz` por URL.
+ * Carrega e memoriza `enem-itens-2023-2025.json.gz` verificando SHA-256 antes do gunzip.
  * @param {string} [url]
+ * @param {{ manifestUrl?: string, sha256?: string, sizeBytes?: number, fetchImpl?: typeof globalThis.fetch }} [options]
  * @returns {Promise<any>}
  */
-export function loadEnemItens(url = "./data/enem-itens-2023-2025.json.gz") {
-  return loadCachedJsonGz(_cachedItensByUrl, url, "catálogo de itens ENEM");
+export function loadEnemItens(url = "./data/enem-itens-2023-2025.json.gz", options = undefined) {
+  return loadCachedJsonGz(_cachedItensByUrl, url, "items", "catálogo de itens ENEM", options);
 }
 
 /**
- * Carrega e memoriza `enem-cadernos-2023-2025.json.gz` por URL.
+ * Carrega e memoriza `enem-cadernos-2023-2025.json.gz` verificando SHA-256 antes do gunzip.
  * @param {string} [url]
+ * @param {{ manifestUrl?: string, sha256?: string, sizeBytes?: number, fetchImpl?: typeof globalThis.fetch }} [options]
  * @returns {Promise<any>}
  */
-export function loadEnemCadernos(url = "./data/enem-cadernos-2023-2025.json.gz") {
-  return loadCachedJsonGz(_cachedCadernosByUrl, url, "mapa de cadernos ENEM");
+export function loadEnemCadernos(
+  url = "./data/enem-cadernos-2023-2025.json.gz",
+  options = undefined,
+) {
+  return loadCachedJsonGz(_cachedCadernosByUrl, url, "cadernos", "mapa de cadernos ENEM", options);
 }
 
 /**

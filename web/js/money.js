@@ -4,6 +4,10 @@
  * Garante paridade exata com Python Decimal(ROUND_HALF_UP) sem erro de ponto flutuante IEEE-754.
  */
 
+import { foldText } from "../vendor/ecobr/text-params.js";
+
+export { foldText };
+
 /** @typedef {string | number | bigint | null | undefined} DecimalInput */
 /** @typedef {{ salario_minimo: { mensal: DecimalInput } }} SalarioMinimoParams */
 
@@ -309,19 +313,6 @@ export function formatBRL(value) {
  */
 export function tetoEmSM(params, fator) {
   return mulRoundHalfUp(params.salario_minimo.mensal, fator, 2);
-}
-
-/**
- * @param {unknown} value
- * @returns {string}
- */
-export function foldText(value) {
-  return String(value || "")
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, " ")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "");
 }
 
 /**

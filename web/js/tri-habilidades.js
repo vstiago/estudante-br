@@ -9,6 +9,8 @@
  * - Zero PII, zero enunciados/alternativas.
  */
 
+import { loadVerifiedCatalogArtifact } from "./catalog-verified.js";
+
 export const VALID_GPS_AREAS = Object.freeze(["LC", "CH", "CN", "MT"]);
 export const FAIXAS_NOTA_GPS = Object.freeze(["<500", "500-600", "600-700", "700-800", "800+"]);
 export const BLOCOS_FADIGA_ORDEM = Object.freeze(["1-15", "16-30", "31-45"]);
@@ -61,23 +63,40 @@ export async function decompressHabilidadesJsonGzBytes(
 }
 
 /**
- * Carrega e memoriza `enem-habilidades.json.gz` por URL, limpando cache em erro.
+ * Carrega e memoriza `enem-habilidades.json.gz` verificando SHA-256 e tamanho antes do gunzip.
  * @param {string} [url]
+ * @param {{ manifestUrl?: string, sha256?: string, sizeBytes?: number, fetchImpl?: typeof globalThis.fetch }} [options]
  * @returns {Promise<Record<string, any>>}
  */
-export function loadEnemHabilidades(url = "./data/enem-habilidades.json.gz") {
+export function loadEnemHabilidades(url = "./data/enem-habilidades.json.gz", options = undefined) {
+  if (options) {
+    return loadVerifiedCatalogArtifact(url, {
+      manifestFilename: "enem-manifest.json",
+      selectIntegrity: (m) => ({
+        sha256: m?.artefatos?.skills?.sha256,
+        sizeBytes: m?.artefatos?.skills?.size_bytes_gzip,
+      }),
+      label: "catálogo de habilidades ENEM",
+      expectedObject: true,
+      manifestUrl: options.manifestUrl,
+      sha256: options.sha256,
+      sizeBytes: options.sizeBytes,
+      fetchImpl: options.fetchImpl,
+    });
+  }
   const existing = _cachedHabilidadesByUrl.get(url);
   if (existing) {
     return existing;
   }
-  const promise = (async () => {
-    const resp = await fetch(url);
-    if (!resp.ok) {
-      throw new Error(`Falha ao carregar catálogo de habilidades ENEM (${resp.status}).`);
-    }
-    const buf = await resp.arrayBuffer();
-    return decompressHabilidadesJsonGzBytes(new Uint8Array(buf));
-  })().catch((err) => {
+  const promise = loadVerifiedCatalogArtifact(url, {
+    manifestFilename: "enem-manifest.json",
+    selectIntegrity: (m) => ({
+      sha256: m?.artefatos?.skills?.sha256,
+      sizeBytes: m?.artefatos?.skills?.size_bytes_gzip,
+    }),
+    label: "catálogo de habilidades ENEM",
+    expectedObject: true,
+  }).catch((err) => {
     if (_cachedHabilidadesByUrl.get(url) === promise) {
       _cachedHabilidadesByUrl.delete(url);
     }
