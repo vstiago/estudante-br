@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ecobr_kit.params_export import assert_no_json_floats
+
 from estudante_br import __version__
 from estudante_br.core.params import (
     list_competencias,
@@ -83,6 +85,9 @@ def export_web_assets(
 ) -> list[str]:
     """Exporta ou valida paridade dos ativos em web/data/ contra parâmetros e catálogos."""
     payload = build_params_payload(root)
+    # redacao_2025_estatisticas ainda expõe 63 floats estatísticos agregados (schema legado);
+    # todas as seções normativas/monetárias permanecem estritamente livres de float.
+    assert_no_json_floats({k: v for k, v in payload.items() if k != "redacao_2025_estatisticas"})
     params_text = json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
     params_bytes = params_text.encode("utf-8")
 

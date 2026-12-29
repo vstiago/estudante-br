@@ -33,16 +33,33 @@ class _SampleInput(StrictZeroPIIModel):
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_versions_synced() -> None:
-    cfg = VersionCheckConfig(
-        root=ROOT,
-        init_file_rel="src/estudante_br/__init__.py",
-        server_json_rel="server.json",
-        expected_mcp_name="io.github.vstiago/estudante-br",
-        sw_js_rel="web/sw.js",
-        sw_cache_prefix="estudante-br-",
+def test_versions_synced(version_check_config: VersionCheckConfig) -> None:
+    assert check_project_versions(version_check_config) == []
+
+
+def test_crosslink_validates_https_url() -> None:
+    from estudante_br.core.citations import CrossLink
+
+    ok = CrossLink(
+        projeto="direitos-br",
+        ferramenta="CLT",
+        descricao="Calculadora",
+        url="https://vstiago.github.io/direitos-br/",
     )
-    assert check_project_versions(cfg) == []
+    assert ok.url.startswith("https://")
+    anchor = CrossLink(projeto="estudante-br", ferramenta="FIES", descricao="Simular", url="#fies")
+    assert anchor.url == "#fies"
+    for bad in (
+        "http://vstiago.github.io/direitos-br/",
+        "https://127.0.0.1/app",
+        "https://vstiago.github.io:8443/app",
+        "javascript:alert(1)",
+        "#bad space",
+        "#",
+        "#/evil",
+    ):
+        with pytest.raises(ValidationError):
+            CrossLink(projeto="x", ferramenta="y", descricao="z", url=bad)
 
 
 def test_money_formatting() -> None:

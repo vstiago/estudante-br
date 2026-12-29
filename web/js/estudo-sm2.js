@@ -5,6 +5,7 @@
  * - Armazenamento local em IndexedDB (`estudante_br_estudo_v1`) com backup JSON anônimo e wipe total
  */
 
+import { gunzipBytes } from "../vendor/ecobr/catalog-loader.js";
 import { detectPII, parseBigScaled } from "./money.js";
 
 export const ESTUDO_DB_NAME = "estudante_br_estudo_v1";
@@ -135,13 +136,11 @@ export async function decodePackArrayBuffer(arrayBuffer) {
   const shaGzip = await sha256Hex(bytes);
   let jsonText;
   if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    if (typeof DecompressionStream !== "function") {
-      throw new Error("DecompressionStream('gzip') indisponível neste navegador.");
-    }
-    const ds = new DecompressionStream("gzip");
-    const stream = new Blob([bytes]).stream().pipeThrough(ds);
-    const ab = await new Response(stream).arrayBuffer();
-    jsonText = new TextDecoder("utf-8", { fatal: true }).decode(ab);
+    const plain = await gunzipBytes(bytes, {
+      maxDecompressedBytes: 64 * 1024 * 1024,
+      label: "pacote de estudo",
+    });
+    jsonText = new TextDecoder("utf-8", { fatal: true }).decode(plain);
   } else {
     jsonText = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   }

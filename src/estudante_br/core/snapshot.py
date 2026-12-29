@@ -17,6 +17,8 @@ from ecobr_core.snapshots import (
     discover_github_release_assets,
     get_cache_dir,
     http_get_bytes,
+    read_regular_file_nofollow,
+    verify_bytes_sha256,
     verify_file_sha256,
 )
 from ecobr_core.snapshots import (
@@ -183,8 +185,7 @@ def load_sisu_catalog(
     env_override = os.environ.get("ESTUDANTE_BR_CATALOG_PATH")
     explicit = catalog_path or (Path(env_override) if env_override else None)
     if explicit is not None:
-        gz_bytes = explicit.read_bytes()
-        catalog: dict[str, Any] = _decompress_json_gz(gz_bytes)
+        gz_bytes = read_regular_file_nofollow(explicit, _MAX_DOWNLOAD_BYTES)
         cand_manifests = [
             explicit.parent / f"{explicit.name.split('.')[0]}_manifest.json",
             explicit.parent / MANIFEST_FILENAME,
@@ -192,8 +193,12 @@ def load_sisu_catalog(
         manifest: SnapshotManifest | None = None
         for cm in cand_manifests:
             if cm.exists():
-                manifest = SnapshotManifest.model_validate_json(cm.read_text(encoding="utf-8"))
+                raw_man = read_regular_file_nofollow(cm, _MAX_DOWNLOAD_BYTES).decode("utf-8")
+                manifest = SnapshotManifest.model_validate_json(raw_man)
                 break
+        if manifest is not None and not verify_bytes_sha256(gz_bytes, manifest.sha256):
+            raise ValueError(f"Catálogo explícito '{explicit}' diverge do SHA-256 do manifesto.")
+        catalog: dict[str, Any] = _decompress_json_gz(gz_bytes)
         if manifest is None:
             manifest = SnapshotManifest(
                 schema_version=str(catalog.get("schema_version", "1.0")),
@@ -208,8 +213,6 @@ def load_sisu_catalog(
                 edicoes_corte=[int(y) for y in catalog.get("edicoes_corte", [])],
                 fonte=str(catalog.get("fonte", "arquivo explícito")),
             )
-        elif compute_bytes_sha256(gz_bytes) != manifest.sha256:
-            raise ValueError(f"Catálogo explícito '{explicit}' diverge do SHA-256 do manifesto.")
         return catalog, manifest, f"arquivo:{explicit}"
 
     resolved_cache = cache_dir or get_default_cache_dir()
@@ -217,9 +220,11 @@ def load_sisu_catalog(
     cached_man = resolved_cache / MANIFEST_FILENAME
     if cached_cat.exists() and cached_man.exists():
         try:
-            manifest = SnapshotManifest.model_validate_json(cached_man.read_text(encoding="utf-8"))
-            if verify_sha256(cached_cat, manifest.sha256):
-                catalog = _decompress_json_gz(cached_cat.read_bytes())
+            raw_man = read_regular_file_nofollow(cached_man, _MAX_DOWNLOAD_BYTES).decode("utf-8")
+            manifest = SnapshotManifest.model_validate_json(raw_man)
+            gz_bytes = read_regular_file_nofollow(cached_cat, _MAX_DOWNLOAD_BYTES)
+            if verify_bytes_sha256(gz_bytes, manifest.sha256):
+                catalog = _decompress_json_gz(gz_bytes)
                 return catalog, manifest, f"cache:{cached_cat}"
             logger.warning("Cache local do SISU inválido/corrompido; usando catálogo embutido.")
         except Exception as exc:
@@ -249,8 +254,7 @@ def load_tecnico_catalog(
     env_override = os.environ.get("ESTUDANTE_BR_TECNICO_CATALOG_PATH")
     explicit = catalog_path or (Path(env_override) if env_override else None)
     if explicit is not None:
-        gz_bytes = explicit.read_bytes()
-        catalog: dict[str, Any] = _decompress_json_gz(gz_bytes)
+        gz_bytes = read_regular_file_nofollow(explicit, _MAX_DOWNLOAD_BYTES)
         cand_manifests = [
             explicit.parent / f"{explicit.name.split('.')[0]}_manifest.json",
             explicit.parent / TECNICO_MANIFEST_FILENAME,
@@ -258,8 +262,14 @@ def load_tecnico_catalog(
         manifest: TecnicoManifest | None = None
         for cm in cand_manifests:
             if cm.exists():
-                manifest = TecnicoManifest.model_validate_json(cm.read_text(encoding="utf-8"))
+                raw_man = read_regular_file_nofollow(cm, _MAX_DOWNLOAD_BYTES).decode("utf-8")
+                manifest = TecnicoManifest.model_validate_json(raw_man)
                 break
+        if manifest is not None and not verify_bytes_sha256(gz_bytes, manifest.sha256):
+            raise ValueError(
+                f"Catálogo Técnico explícito '{explicit}' diverge do SHA-256 do manifesto."
+            )
+        catalog: dict[str, Any] = _decompress_json_gz(gz_bytes)
         if manifest is None:
             manifest = TecnicoManifest(
                 schema_version=str(catalog.get("schema_version", "1.0")),
@@ -284,10 +294,6 @@ def load_tecnico_catalog(
                 ano_censo=int(catalog.get("ano_censo", 2024)),
                 fonte=str(catalog.get("fonte", "arquivo explícito")),
             )
-        elif compute_bytes_sha256(gz_bytes) != manifest.sha256:
-            raise ValueError(
-                f"Catálogo Técnico explícito '{explicit}' diverge do SHA-256 do manifesto."
-            )
         return catalog, manifest, f"arquivo:{explicit}"
 
     resolved_cache = cache_dir or get_default_cache_dir()
@@ -295,9 +301,11 @@ def load_tecnico_catalog(
     cached_man = resolved_cache / TECNICO_MANIFEST_FILENAME
     if cached_cat.exists() and cached_man.exists():
         try:
-            manifest = TecnicoManifest.model_validate_json(cached_man.read_text(encoding="utf-8"))
-            if verify_sha256(cached_cat, manifest.sha256):
-                catalog = _decompress_json_gz(cached_cat.read_bytes())
+            raw_man = read_regular_file_nofollow(cached_man, _MAX_DOWNLOAD_BYTES).decode("utf-8")
+            manifest = TecnicoManifest.model_validate_json(raw_man)
+            gz_bytes = read_regular_file_nofollow(cached_cat, _MAX_DOWNLOAD_BYTES)
+            if verify_bytes_sha256(gz_bytes, manifest.sha256):
+                catalog = _decompress_json_gz(gz_bytes)
                 return catalog, manifest, f"cache:{cached_cat}"
             logger.warning("Cache local Técnico inválido/corrompido; usando embutido.")
         except Exception as exc:
@@ -318,19 +326,22 @@ def load_escolas_manifest(cache_dir: Path | None = None) -> EscolasManifest:
     """Carrega manifesto nacional das 27 UFs (cache local se atualizado ou embutido)."""
     env_man = os.environ.get("ESTUDANTE_BR_ESCOLAS_MANIFEST_PATH")
     if env_man and Path(env_man).exists():
-        return EscolasManifest.model_validate_json(Path(env_man).read_text(encoding="utf-8"))
+        raw_env = read_regular_file_nofollow(Path(env_man), _MAX_DOWNLOAD_BYTES).decode("utf-8")
+        return EscolasManifest.model_validate_json(raw_env)
 
     env_dir = os.environ.get("ESTUDANTE_BR_ESCOLAS_DIR")
     if env_dir and (Path(env_dir) / ESCOLAS_MANIFEST_FILENAME).exists():
-        return EscolasManifest.model_validate_json(
-            (Path(env_dir) / ESCOLAS_MANIFEST_FILENAME).read_text(encoding="utf-8")
-        )
+        raw_dir = read_regular_file_nofollow(
+            Path(env_dir) / ESCOLAS_MANIFEST_FILENAME, _MAX_DOWNLOAD_BYTES
+        ).decode("utf-8")
+        return EscolasManifest.model_validate_json(raw_dir)
 
     resolved_cache = cache_dir or get_default_cache_dir()
     cached_man = resolved_cache / "escolas" / ESCOLAS_MANIFEST_FILENAME
     if cached_man.exists():
         try:
-            return EscolasManifest.model_validate_json(cached_man.read_text(encoding="utf-8"))
+            raw_cache = read_regular_file_nofollow(cached_man, _MAX_DOWNLOAD_BYTES).decode("utf-8")
+            return EscolasManifest.model_validate_json(raw_cache)
         except Exception as exc:
             logger.warning("Falha ao ler cache de escolas-manifest (%s); usando embutido.", exc)
 
@@ -348,8 +359,7 @@ def load_escolas_uf(
         raise ValueError(f"UF inválida para consulta de escolas: {uf!r}.")
 
     if catalog_path is not None:
-        gz_bytes = catalog_path.read_bytes()
-        data: dict[str, Any] = _decompress_json_gz(gz_bytes)
+        gz_bytes = read_regular_file_nofollow(catalog_path, _MAX_DOWNLOAD_BYTES)
         actual_sha = compute_bytes_sha256(gz_bytes)
         sib_manifest_candidates = [
             catalog_path.parent / ESCOLAS_MANIFEST_FILENAME,
@@ -358,11 +368,15 @@ def load_escolas_uf(
         matched_entry: EscolasUfEntry | None = None
         for cand in sib_manifest_candidates:
             if cand.exists():
-                sib_man = EscolasManifest.model_validate_json(cand.read_text(encoding="utf-8"))
+                raw_cand = read_regular_file_nofollow(cand, _MAX_DOWNLOAD_BYTES).decode("utf-8")
+                sib_man = EscolasManifest.model_validate_json(raw_cand)
                 matched_entry = sib_man.ufs.get(uf_code)
-                if matched_entry is not None and matched_entry.sha256 != actual_sha:
+                if matched_entry is not None and not verify_bytes_sha256(
+                    gz_bytes, matched_entry.sha256
+                ):
                     raise ValueError(f"Shard '{catalog_path}' diverge do SHA-256 em '{cand.name}'.")
                 break
+        data: dict[str, Any] = _decompress_json_gz(gz_bytes)
         if matched_entry is None:
             escolas_rows = data.get("escolas", [])
             matched_entry = EscolasUfEntry(
@@ -383,9 +397,10 @@ def load_escolas_uf(
             raise ValueError(f"UF '{uf_code}' não encontrada no manifesto de escolas.")
         target = Path(env_dir) / entry.filename
         if target.exists():
-            if not verify_sha256(target, entry.sha256):
+            gz_bytes = read_regular_file_nofollow(target, _MAX_DOWNLOAD_BYTES)
+            if not verify_bytes_sha256(gz_bytes, entry.sha256):
                 raise ValueError(f"Arquivo '{target}' falhou na verificação SHA-256.")
-            data = _decompress_json_gz(target.read_bytes())
+            data = _decompress_json_gz(gz_bytes)
             return data, entry, f"dir:{target}"
 
     manifest = load_escolas_manifest(cache_dir=cache_dir)
@@ -395,9 +410,11 @@ def load_escolas_uf(
 
     resolved_cache = cache_dir or get_default_cache_dir()
     cached_uf = resolved_cache / "escolas" / entry.filename
-    if cached_uf.exists() and verify_sha256(cached_uf, entry.sha256):
-        data = _decompress_json_gz(cached_uf.read_bytes())
-        return data, entry, f"cache:{cached_uf}"
+    if cached_uf.exists():
+        gz_bytes = read_regular_file_nofollow(cached_uf, _MAX_DOWNLOAD_BYTES)
+        if verify_bytes_sha256(gz_bytes, entry.sha256):
+            data = _decompress_json_gz(gz_bytes)
+            return data, entry, f"cache:{cached_uf}"
 
     raise FileNotFoundError(
         f"Snapshot da UF {uf_code} ({entry.filename}) não encontrado no cache local. "
@@ -604,7 +621,11 @@ def update_escolas_uf_snapshot(
 
     shard_filename = local_entry.filename
     cached_uf = escolas_cache / shard_filename
-    prev_sha = compute_bytes_sha256(cached_uf.read_bytes()) if cached_uf.exists() else ""
+    prev_sha = (
+        compute_bytes_sha256(read_regular_file_nofollow(cached_uf, _MAX_DOWNLOAD_BYTES))
+        if cached_uf.exists()
+        else ""
+    )
 
     target_tag = tag or local_manifest.release_tag
     rel_tag, assets = _discover_release_assets(

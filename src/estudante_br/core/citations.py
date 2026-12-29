@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
-from ecobr_core.citations import ActionStep, LegalCitation, StatutoryDeadline
-from pydantic import BaseModel, ConfigDict, Field
+import re
+
+from ecobr_core.citations import (
+    ActionStep,
+    LegalCitation,
+    StatutoryDeadline,
+    validate_https_url,
+)
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+_SAFE_ANCHOR_RE = re.compile(r"^#[a-z][a-z0-9-]*$")
 
 AVISO_LEGAL = (
     "Resultado informativo baseado exclusivamente na legislação educacional, trabalhista e "
@@ -78,6 +87,17 @@ class CrossLink(BaseModel):
     ferramenta: str = Field(min_length=1, description="Módulo ou calculadora complementar.")
     descricao: str = Field(min_length=1, description="Quando utilizar a ferramenta irmã.")
     url: str = Field(min_length=1, description="URL oficial da ferramenta no ecossistema.")
+
+    @field_validator("url")
+    @classmethod
+    def _check_url(cls, value: str) -> str:
+        cleaned = value.strip()
+        if _SAFE_ANCHOR_RE.fullmatch(cleaned):
+            return cleaned
+        validated = validate_https_url(value, field_name="url")
+        if validated is None:
+            raise ValueError("url é obrigatória em CrossLink.")
+        return validated
 
 
 __all__ = [

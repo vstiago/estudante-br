@@ -2,6 +2,7 @@
  * Controladores de interface para Ensino Superior (SISU, Cotas, FIES/ProUni e PNAES/Bolsas).
  */
 
+import { loadVerifiedCatalogArtifact } from "../catalog-verified.js";
 import { checkTextFieldPII, divRoundHalfUp, formatBRL, parseBigScaled } from "../money.js";
 import { loadEngine } from "./loaders.js";
 import {
@@ -1058,12 +1059,6 @@ function renderSafeEditalLink(url, label = "Edital ↗") {
   return "";
 }
 
-async function computeSha256HexLocal(bytes) {
-  if (!globalThis.crypto?.subtle?.digest) return null;
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 export async function ensureEnemProprioCatalog(app) {
   if (app.enemProprioCatalog) return app.enemProprioCatalog;
   if (app._enemProprioPromise) return app._enemProprioPromise;
@@ -1075,44 +1070,23 @@ export async function ensureEnemProprioCatalog(app) {
   }
 
   const promise = (async () => {
-    const [{ decodeEnemProprioCatalog }, resp] = await Promise.all([
+    const [{ decodeEnemProprioCatalog }, rawJson] = await Promise.all([
       loadEngine("enem-proprio"),
-      fetch(`${app.basePath}data/enem-proprio-catalog.json.gz`),
+      loadVerifiedCatalogArtifact(`${app.basePath}data/enem-proprio-catalog.json.gz`, {
+        manifestFilename: "enem-proprio-manifest.json",
+        selectIntegrity: (m) => ({
+          sha256: m?.sha256,
+          sizeBytes: m?.size_bytes_gzip,
+        }),
+        label: "catálogo ENEM fora do SISU",
+        expectedObject: true,
+        sha256: app.paramsData?.enem_proprio_manifest?.sha256,
+        sizeBytes: app.paramsData?.enem_proprio_manifest?.size_bytes_gzip,
+      }),
     ]);
-    if (!resp.ok) {
-      throw new Error(`Falha ao carregar catálogo ENEM fora do SISU (HTTP ${resp.status}).`);
-    }
-    const rawBytes = new Uint8Array(await resp.arrayBuffer());
-    const expectedSha = app.paramsData?.enem_proprio_manifest?.sha256 || null;
-    const actualSha = await computeSha256HexLocal(rawBytes);
-    if (expectedSha) {
-      if (!actualSha) {
-        throw new Error(
-          "Não foi possível verificar a integridade SHA-256 do catálogo neste navegador (crypto.subtle indisponível).",
-        );
-      }
-      if (actualSha !== expectedSha) {
-        throw new Error(
-          `Catálogo ENEM fora do SISU falhou na verificação SHA-256 (esperado ${expectedSha.slice(0, 12)}, obtido ${actualSha.slice(0, 12)}).`,
-        );
-      }
-    }
-
-    let rawJson;
-    if (rawBytes.length >= 2 && rawBytes[0] === 0x1f && rawBytes[1] === 0x8b) {
-      if (typeof DecompressionStream !== "function") {
-        throw new Error(
-          "Seu navegador não suporta DecompressionStream('gzip') para ler o catálogo offline.",
-        );
-      }
-      const stream = new Blob([rawBytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-      rawJson = JSON.parse(await new Response(stream).text());
-    } else {
-      rawJson = JSON.parse(new TextDecoder("utf-8").decode(rawBytes));
-    }
 
     const decoded = decodeEnemProprioCatalog(rawJson);
-    const pack = { decoded, sha256: actualSha || expectedSha };
+    const pack = { decoded, sha256: app.paramsData?.enem_proprio_manifest?.sha256 || null };
     app.enemProprioCatalog = pack;
     if (badge) {
       badge.textContent = `Catálogo ENEM fora do SISU: ${decoded.ofertas.length} ofertas · Offline pronto`;

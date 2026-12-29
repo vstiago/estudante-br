@@ -60,6 +60,20 @@ function extractIntegrity(manifest, selectIntegrity, label) {
 }
 
 /**
+ * @param {unknown} err
+ * @returns {boolean}
+ */
+function isIntegrityError(err) {
+  if (!err || typeof err !== "object") return false;
+  const typed = /** @type {{ code?: unknown, name?: unknown, message?: unknown }} */ (err);
+  if (typed.code === "INTEGRITY_MISMATCH" || typed.name === "IntegrityError") {
+    return true;
+  }
+  const msg = String(typed.message ?? "");
+  return /SHA-256 divergente|Tamanho divergente/i.test(msg);
+}
+
+/**
  * Baixa (ou lê do Cache API) um artefato `.json.gz`, valida tamanho + SHA-256 contra
  * o manifesto ANTES de descomprimir, e revalida o manifesto uma vez com `no-store` caso
  * o hash do artefato tenha mudado em um deploy recente.
@@ -134,8 +148,7 @@ export async function loadVerifiedCatalogArtifact(
       fetchImpl: doFetch,
     });
   } catch (err) {
-    const msg = String(err instanceof Error ? err.message : err);
-    if (!msg.includes("SHA-256") && !msg.includes("Tamanho")) {
+    if (!isIntegrityError(err)) {
       throw err;
     }
     // Manifesto pode ter ficado defasado frente a um deploy novo: refaz 1 fetch com no-store.
@@ -156,6 +169,7 @@ export async function loadVerifiedCatalogArtifact(
       validator,
       gzip: true,
       fetchImpl: doFetch,
+      initialFetchCache: "no-store",
     });
   }
 }

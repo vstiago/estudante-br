@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Literal, cast
 
 import click
+from ecobr_core.mcp import format_validation_error
 from pydantic import BaseModel, ValidationError
 
 from estudante_br import __version__
@@ -163,6 +164,14 @@ def _dec_opt(raw: str | None) -> Decimal | None:
         return Decimal(raw.replace(",", "."))
     except InvalidOperation as exc:
         raise click.BadParameter(f"Valor numérico inválido: '{raw}'.") from exc
+
+
+def _format_cli_error(exc: Exception) -> str:
+    if isinstance(exc, ValidationError):
+        from estudante_br.core.zero_pii import ESTUDANTE_ZERO_PII_POLICY
+
+        return format_validation_error(exc, policy=ESTUDANTE_ZERO_PII_POLICY)
+    return str(exc)
 
 
 def _dec_req(raw: str) -> Decimal:
@@ -325,7 +334,7 @@ def cmd_sisu(
         )
         res = simular_sisu_multi_enem(entrada)
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"SISU Multi-ENEM ({res.competencia}) - Origem: {res.catalogo_origem}",
@@ -425,7 +434,7 @@ def cmd_cotas(
         )
         res = classificar_cotas_sisu(entrada)
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Modalidade mais específica: {res.modalidade_mais_especifica}",
@@ -487,7 +496,7 @@ def cmd_fies(
         )
         res = simular_fies_financeiro(entrada)
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Modalidade FIES: {res.modalidade} | Elegível: {res.elegivel}",
@@ -575,7 +584,7 @@ def cmd_bolsas(
         )
         res = verificar_pnaes_e_acumulo_bolsas(entrada)
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     conflitos_proibidos = sum(1 for item in res.analise_acumulo if item.status == "proibido")
     lines = [
@@ -642,7 +651,7 @@ def cmd_estagio(
         )
         res = calcular_direitos_estagio(entrada)
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Jornada regular: {res.jornada_conforme} | Recesso devido: "
@@ -697,7 +706,7 @@ def cmd_aprendiz(
         )
         res = calcular_direitos_aprendiz(entrada)
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Elegível: {res.elegivel} | Jornada regular: {res.jornada_conforme}",
@@ -768,7 +777,7 @@ def cmd_meia_entrada(
         )
         res = consultar_meia_entrada_e_passe_livre(entrada)
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"CIE/DNE: {res.direito_meia_entrada_estudante} | "
@@ -1066,7 +1075,7 @@ def cmd_catalogo_tecnico(
         )
         res = consultar_catalogo_tecnico(entrada, catalog_path=catalog)
     except (ValidationError, ValueError, FileNotFoundError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Catálogo Técnico ({res.ano_censo}) - Origem: {res.origem_catalogo} | "
@@ -1204,7 +1213,7 @@ def cmd_escolas(
             f"Baixe sob demanda com: estudante-br update-data --catalog escolas --uf {uf_norm}"
         ) from exc
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Escolas Básicas {res.uf} (Censo {res.ano_censo} / IDEB {res.ano_ideb}) - "
@@ -1730,7 +1739,7 @@ def cmd_params(list_only: bool, competencia: str, as_json: bool) -> None:
         params = load_params(competencia)
         _, manifest, origem = load_sisu_catalog()
     except ValueError as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     if as_json:
         out = {
@@ -1811,7 +1820,7 @@ def cmd_update_data(
     except click.UsageError:
         raise
     except Exception as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     _emit_model(res, as_json, [f"[{res.tag_release}] {res.mensagem}"])
 
@@ -1905,7 +1914,7 @@ def cmd_redacao(
             texto_rascunho=rascunho,
         )
     except ValidationError as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     res = avaliar_rubrica_redacao_enem(entrada)
     lines = [
@@ -1946,7 +1955,7 @@ def cmd_revisao_sm2(
             data_revisao=base_date,
         )
     except ValidationError as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     res = calcular_revisao_sm2(entrada)
     lines = [
@@ -2054,7 +2063,7 @@ def cmd_prouni(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"ProUni: {res.modalidade_bolsa} | Renda per capita: {format_brl(res.renda_per_capita)}",
@@ -2096,7 +2105,7 @@ def cmd_seriados(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"{res.sigla} | Escore acumulado: {res.escore_acumulado}/{res.escore_maximo_total} "
@@ -2141,7 +2150,7 @@ def cmd_olimpiadas(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Vagas Olímpicas ({res.olimpiada} — {res.medalha}): "
@@ -2200,7 +2209,7 @@ def cmd_cr_ira(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"CR (0-10): {res.cr_escala_10} | GPA 4.0: {res.gpa_4_equivalente} | "
@@ -2252,7 +2261,7 @@ def cmd_extensao_acc(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Extensão: {res.horas_extensao_realizadas}/{res.meta_extensao_10pct}h "
@@ -2316,7 +2325,7 @@ def cmd_ies_privada(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Situação: {res.situacao} | Irregularidade/direito: {res.irregularidade_detectada}",
@@ -2372,7 +2381,7 @@ def cmd_abnt(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Referência: {res.referencia_formatada}",
@@ -2442,7 +2451,7 @@ def cmd_pos_bolsas(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Bolsa ({res.nivel}/{res.orgao_fomento}): {format_brl(res.valor_bolsa_mensal)} | "
@@ -2493,7 +2502,7 @@ def cmd_sucupira(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [f"Sucupira/CAPES: {res.total_encontrados} PPG(s) encontrado(s)"]
     for p in res.ppgs:
@@ -2551,7 +2560,7 @@ def cmd_tri_cronograma(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Média ponderada estimada: {res.media_ponderada_min} | "
@@ -2604,7 +2613,7 @@ def cmd_acessibilidade_provas(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [f"Acessibilidade ({res.exame}): {len(res.recursos_garantidos)} recurso(s)"]
     for r in res.recursos_garantidos:
@@ -2647,7 +2656,7 @@ def cmd_creche_transporte(
             )
         )
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Faixa: {res.etapa_faixa}",
@@ -2710,7 +2719,7 @@ def cmd_tri_3pl(
         )
         res = estimar_tri_3pl_enem(entrada)
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"TRI 3PL ENEM {res.ano} {res.area} (caderno {res.co_prova} {res.cor}): "
@@ -2769,7 +2778,7 @@ def cmd_habilidades_enem(
         )
         res = diagnosticar_habilidades_enem_tool(entrada)
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"GPS Habilidades {res.area}: {res.faixa_atual} -> {res.faixa_alvo} "
@@ -2818,7 +2827,7 @@ def cmd_percentil_enem(
         )
         res = consultar_percentil_enem_tool(entrada)
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     lines = [
         f"Percentil ENEM {res.edicao.ano} {res.edicao.prova} ({res.escopo_solicitado}): "
@@ -2882,7 +2891,7 @@ def cmd_redacao_stats(
         )
         res = estatisticas_redacao_enem(entrada)
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(_format_cli_error(exc)) from exc
 
     top_div_comps = sorted(
         res.competencias_stats.items(),
@@ -3027,7 +3036,7 @@ def cmd_enem_proprio(
     except click.ClickException:
         raise
     except (ValidationError, ValueError) as exc:
-        raise click.ClickException(f"Entrada inválida: {exc}") from exc
+        raise click.ClickException(f"Entrada inválida: {_format_cli_error(exc)}") from exc
 
     lines = [
         f"ENEM fora do SISU | edições={','.join(str(y) for y in res.edicoes_informadas)} | "

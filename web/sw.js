@@ -13,6 +13,7 @@ const VERIFIED_DATA_BYPASS_PATHS = [
   "./data/enem-itens-2023-2025.json.gz",
   "./data/enem-cadernos-2023-2025.json.gz",
   "./data/enem-habilidades.json.gz",
+  "./data/enem-proprio-catalog.json.gz",
 ];
 
 const PRECACHE_URLS = [
@@ -95,7 +96,6 @@ const PRECACHE_URLS = [
   "./data/tecnico-manifest.json",
   "./data/escolas-manifest.json",
   "./data/enem-manifest.json",
-  "./data/enem-proprio-catalog.json.gz",
   "./data/enem-proprio-manifest.json",
   "./data/demo-pack.estudante-pack.json.gz",
   "./data/demo-pack-manifest.json",
