@@ -541,16 +541,10 @@ console.log("OK");
     assert _run_node_module(script).strip() == "OK"
 
 
-def test_release_v0140_sync_server_json_e_workflow() -> None:
-    cfg = VersionCheckConfig(
-        root=ROOT,
-        init_file_rel="src/estudante_br/__init__.py",
-        server_json_rel="server.json",
-        expected_mcp_name="io.github.vstiago/estudante-br",
-        sw_js_rel="web/sw.js",
-        sw_cache_prefix="estudante-br-",
-    )
-    assert check_project_versions(cfg) == []
+def test_release_v0140_sync_server_json_e_workflow(
+    version_check_config: VersionCheckConfig,
+) -> None:
+    assert check_project_versions(version_check_config) == []
 
     server_data = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
     assert server_data["version"] == "0.14.0"
