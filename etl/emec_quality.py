@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from etl.schema import parse_int, parse_pt_float
+from etl.schema import fold_text, parse_int, parse_pt_float
 from etl.xlsx_reader import iter_xlsx_dicts_any_sheet
 
 InePIndicatorKind = Literal["igc", "cpc", "enade", "enamed"]
@@ -92,6 +92,16 @@ INEP_QUALIDADE_SOURCES: tuple[tuple[InePIndicatorKind, int, str, str], ...] = (
     ),
 )
 
+# Metadados oficiais do Enamed 2026 (Portaria INEP nº 624/2026) — sem URL inventada:
+# arquivos baixados manualmente/via --enamed-2026-xlsx no pipeline ProUni/e-MEC.
+ENAMED_2026_META: dict[str, Any] = {
+    "kind": "enamed",
+    "year": 2026,
+    "norma": "Portaria INEP nº 624/2026",
+    "publicado_em": "2026-12-16",
+    "escopo": "Cursos de Medicina (conceito Enamed 1..5 ou SC e sinalização de supervisão)",
+}
+
 _HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -111,6 +121,7 @@ class QualityRecord:
     co_curso: int | None
     faixa: ConceitoFaixa
     continuo: float | None = None
+    supervisao: str | None = None
 
 
 def parse_inep_conceito_faixa(raw: Any) -> ConceitoFaixa:
@@ -178,7 +189,7 @@ def download_with_retries(url: str, dest: Path, retries: int = 5) -> Path:
 
 
 def parse_inep_xlsx_records(
-    xlsx_path: Path,
+    xlsx_path: Path | bytes,
     *,
     kind: InePIndicatorKind,
     year: int,
@@ -209,9 +220,37 @@ def parse_inep_xlsx_records(
         if co_curso <= 0:
             continue
 
+        supervisao: str | None = None
         if kind == "cpc":
             faixa = parse_inep_conceito_faixa(_pick_col(row, ("CPC (FAIXA)",)))
             continuo = parse_inep_continuo(_pick_col(row, ("CPC (CONTINUO)",)))
+        elif kind == "enamed":
+            faixa = parse_inep_conceito_faixa(
+                _pick_col(
+                    row,
+                    (
+                        "CONCEITO ENAMED (FAIXA)",
+                        "ENAMED (FAIXA)",
+                        "FAIXA ENAMED",
+                        "CONCEITO ENADE (FAIXA)",
+                    ),
+                )
+            )
+            continuo = parse_inep_continuo(
+                _pick_col(
+                    row,
+                    (
+                        "CONCEITO ENAMED (CONTINUO)",
+                        "ENAMED (CONTINUO)",
+                        "NOTA ENAMED",
+                        "CONCEITO ENADE (CONTINUO)",
+                    ),
+                )
+            )
+            raw_sup = _pick_col(row, ("SUPERVISAO", "MEDIDA DE SUPERVISAO", "SITUACAO SUPERVISAO"))
+            if raw_sup is not None:
+                cleaned_sup = " ".join(str(raw_sup).strip().split())
+                supervisao = cleaned_sup or None
         else:
             faixa = parse_inep_conceito_faixa(_pick_col(row, ("CONCEITO ENADE (FAIXA)",)))
             continuo = parse_inep_continuo(_pick_col(row, ("CONCEITO ENADE (CONTINUO)",)))
@@ -224,6 +263,7 @@ def parse_inep_xlsx_records(
                 co_curso=co_curso,
                 faixa=faixa,
                 continuo=continuo,
+                supervisao=supervisao,
             )
         )
     return records
@@ -319,16 +359,190 @@ def build_qualidade_meta(
     }
     if include_enamed:
         meta["ciclo_enamed"] = list(ciclo_enamed) if ciclo_enamed is not None else [2025, 2026]
+        meta["enamed_norma"] = ENAMED_2026_META["norma"]
     meta["fonte"] = "INEP/MEC Indicadores de Qualidade (ENADE/Enamed, CPC e IGC)"
     return meta
 
 
+def compute_emec_coverage(
+    catalog_ies_ids: set[int],
+    qualidade_ies: dict[str, list[Any]],
+) -> dict[str, Any]:
+    """Calcula cobertura e-MEC/INEP distinguindo registros 'SC' de faixas numéricas 1..5."""
+    total_ies = len(catalog_ies_ids)
+    ies_cobertas = 0
+    ies_numericas = 0
+    ies_sc = 0
+    for co_ies in catalog_ies_ids:
+        entry = qualidade_ies.get(str(co_ies))
+        if not entry:
+            continue
+        ies_cobertas += 1
+        faixa = entry[0]
+        if faixa == "SC":
+            ies_sc += 1
+        elif isinstance(faixa, int) and not isinstance(faixa, bool) and 1 <= faixa <= 5:
+            ies_numericas += 1
+    cobertura_pct = round((ies_cobertas / total_ies) * 100.0, 2) if total_ies > 0 else None
+    cobertura_numerica_pct = (
+        round((ies_numericas / total_ies) * 100.0, 2) if total_ies > 0 else None
+    )
+    return {
+        "total_ies": total_ies,
+        "ies_cobertas": ies_cobertas,
+        "ies_com_conceito_numerico": ies_numericas,
+        "ies_sc": ies_sc,
+        "cobertura_pct": cobertura_pct,
+        "cobertura_numerica_pct": cobertura_numerica_pct,
+    }
+
+
+@dataclass(frozen=True, slots=True)
+class EmecCadastroEntry:
+    """Entrada do cadastro auxiliar e-MEC para conciliação determinística de chaves."""
+
+    co_ies: int
+    co_curso: int
+    no_ies: str
+    no_curso: str
+    municipio: str
+    uf: str
+    sg_ies: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class EmecLookupQuery:
+    """Consulta de oferta a conciliar contra o cadastro auxiliar e-MEC."""
+
+    no_ies: str
+    no_curso: str
+    municipio: str
+    uf: str
+    co_ies: int | None = None
+    co_curso: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class EmecMatch:
+    """Correspondência auditável entre uma oferta e o cadastro e-MEC."""
+
+    query: EmecLookupQuery
+    entry: EmecCadastroEntry
+    method: Literal["code", "co_ies_name", "name"]
+
+
+@dataclass(frozen=True, slots=True)
+class EmecReconciliationReport:
+    """Relatório determinístico da conciliação de chaves IES/curso no e-MEC."""
+
+    total: int
+    matched_by_code: int
+    matched_by_name: int
+    unmatched: int
+    coverage_pct: float | None
+    matches: list[EmecMatch]
+    unmatched_queries: list[EmecLookupQuery]
+    ambiguous_queries: list[EmecLookupQuery]
+
+
+def conciliar_chaves_emec(
+    queries: Iterable[EmecLookupQuery],
+    cadastro: Iterable[EmecCadastroEntry],
+) -> EmecReconciliationReport:
+    """Concilia ofertas com cadastro e-MEC por código ou nome normalizado sem chute."""
+    by_code: dict[int, list[EmecCadastroEntry]] = {}
+    by_ies_name: dict[tuple[int, str, str, str], list[EmecCadastroEntry]] = {}
+    by_name: dict[tuple[str, str, str, str], list[EmecCadastroEntry]] = {}
+
+    for entry in cadastro:
+        uf_norm = entry.uf.strip().upper()
+        curso_norm = fold_text(entry.no_curso)
+        mun_norm = fold_text(entry.municipio)
+        ies_norm = fold_text(entry.no_ies)
+
+        by_code.setdefault(entry.co_curso, []).append(entry)
+        by_ies_name.setdefault((entry.co_ies, curso_norm, mun_norm, uf_norm), []).append(entry)
+        by_name.setdefault((ies_norm, curso_norm, mun_norm, uf_norm), []).append(entry)
+
+    matches: list[EmecMatch] = []
+    unmatched_queries: list[EmecLookupQuery] = []
+    ambiguous_queries: list[EmecLookupQuery] = []
+    matched_by_code = 0
+    matched_by_name = 0
+
+    query_list = list(queries)
+    for query in query_list:
+        if query.co_curso is not None and query.co_curso > 0:
+            code_cands = [
+                c
+                for c in by_code.get(query.co_curso, [])
+                if query.co_ies is None or c.co_ies == query.co_ies
+            ]
+            if len(code_cands) == 1:
+                matches.append(EmecMatch(query=query, entry=code_cands[0], method="code"))
+                matched_by_code += 1
+                continue
+            if len(code_cands) > 1:
+                ambiguous_queries.append(query)
+                unmatched_queries.append(query)
+                continue
+
+        uf_q = query.uf.strip().upper()
+        curso_q = fold_text(query.no_curso)
+        mun_q = fold_text(query.municipio)
+        ies_q = fold_text(query.no_ies)
+
+        if query.co_ies is not None and query.co_ies > 0:
+            ies_cands = by_ies_name.get((query.co_ies, curso_q, mun_q, uf_q), [])
+            if len(ies_cands) == 1:
+                matches.append(EmecMatch(query=query, entry=ies_cands[0], method="co_ies_name"))
+                matched_by_name += 1
+                continue
+            if len(ies_cands) > 1:
+                ambiguous_queries.append(query)
+                unmatched_queries.append(query)
+                continue
+
+        name_cands = by_name.get((ies_q, curso_q, mun_q, uf_q), [])
+        if len(name_cands) == 1:
+            matches.append(EmecMatch(query=query, entry=name_cands[0], method="name"))
+            matched_by_name += 1
+        elif len(name_cands) > 1:
+            ambiguous_queries.append(query)
+            unmatched_queries.append(query)
+        else:
+            unmatched_queries.append(query)
+
+    total = len(query_list)
+    unmatched = len(unmatched_queries)
+    matched_total = matched_by_code + matched_by_name
+    coverage_pct = round((matched_total / total) * 100.0, 2) if total > 0 else None
+
+    return EmecReconciliationReport(
+        total=total,
+        matched_by_code=matched_by_code,
+        matched_by_name=matched_by_name,
+        unmatched=unmatched,
+        coverage_pct=coverage_pct,
+        matches=matches,
+        unmatched_queries=unmatched_queries,
+        ambiguous_queries=ambiguous_queries,
+    )
+
+
 __all__ = [
+    "ENAMED_2026_META",
     "INEP_QUALIDADE_SOURCES",
     "ConceitoFaixa",
+    "EmecCadastroEntry",
+    "EmecLookupQuery",
+    "EmecMatch",
+    "EmecReconciliationReport",
     "InePIndicatorKind",
     "QualityRecord",
     "build_qualidade_meta",
+    "compute_emec_coverage",
+    "conciliar_chaves_emec",
     "download_with_retries",
     "merge_triennial_quality",
     "parse_inep_conceito_faixa",
