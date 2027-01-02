@@ -338,7 +338,7 @@ def test_mcp_simular_enem_fora_sisu_readonly_e_zero_pii() -> None:
 
     async def _run() -> None:
         tools = await server.list_tools()
-        assert len(tools) == 41
+        assert len(tools) == 42
         by_name = {t.name: t for t in tools}
         assert "simular_enem_fora_sisu" in by_name
         ann = by_name["simular_enem_fora_sisu"].annotations
@@ -549,7 +549,7 @@ def test_release_v0140_sync_server_json_e_workflow(
     server_data = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
     assert server_data["version"] == "0.14.0"
     assert server_data["packages"][0]["version"] == "0.14.0"
-    assert "41 tools" in server_data["description"]
+    assert "42 tools" in server_data["description"]
     assert len(server_data["description"]) <= 100
 
     release_yml = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
