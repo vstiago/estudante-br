@@ -236,3 +236,138 @@ def test_compile_prouni_uf_has_no_top_level_heavy_imports() -> None:
                 assert alias.name.split(".")[0] not in {"duckdb", "openpyxl"}
         elif isinstance(node, ast.ImportFrom) and node.module:
             assert node.module.split(".")[0] not in {"duckdb", "openpyxl"}
+
+
+def test_b1_b2_b3_and_edge_cases(tmp_path: Path) -> None:
+    import io
+    import zipfile
+
+    from etl.compile_prouni_uf import normalize_ensino, normalize_modalidade_concorrencia
+
+    # B-1: NaN / inf rejeitados explicitamente
+    for bad in ("NaN", "nan", "inf", "-inf", "Infinity"):
+        with pytest.raises(ValueError, match="piso legal"):
+            parse_prouni_cutoff(bad, context="b1")
+
+    # B-2: variantes acentuadas PT-BR normalizadas via fold_text
+    assert normalize_ensino("Educação a Distância") == "EaD"
+    assert normalize_ensino("Educação à Distância") == "EaD"
+    assert normalize_ensino("Curso a distância") == "EaD"
+    assert normalize_ensino("Híbrido") == "Semipresencial"
+    assert normalize_modalidade_concorrencia("Ampla Concorrência") == "AC"
+    assert normalize_modalidade_concorrencia("Indígena") == "PPI"
+    assert normalize_modalidade_concorrencia("Pessoa com Deficiência") == "PCD"
+    assert normalize_modalidade_concorrencia("Deficiência") == "PCD"
+
+    # B-3: duplicata (offer_key, modalidade, edicao) rejeitada explicitamente
+    dup_row = RawProuniOfferRow(
+        edicao="2026-2",
+        co_ies=100,
+        no_ies="Faculdade Teste",
+        sg_ies="FT",
+        co_curso=555,
+        no_curso="Direito",
+        ds_grau="Bacharelado",
+        no_local_oferta="Campus 1",
+        co_municipio_ibge=5300108,
+        no_municipio="Brasília",
+        sg_uf="DF",
+        ds_turno="Noturno",
+        ds_modalidade_ensino="Presencial",
+        tipo_bolsa="I",
+        modalidade_concorrencia="AC",
+        bolsas_ofertadas=2,
+        bolsas_ocupadas=2,
+        corte_chamada_1=650.0,
+        corte_chamada_2=None,
+        corte_lista_espera=None,
+        sel_proprio=0,
+    )
+    with pytest.raises(ValueError, match="duplicada"):
+        compile_prouni_catalog(
+            [dup_row, dup_row],
+            output_dir=tmp_path / "dup",
+            allow_partial_ufs=True,
+            generated_at="2027-01-10T12:00:00Z",
+        )
+
+    # CSV latin-1 com delimitador ',' e decimal com ponto
+    lat_dir = tmp_path / "latin1"
+    lat_dir.mkdir()
+    hdr_comma = CSV_HEADER.replace(";", ",")
+    row_comma = (
+        "2026,2,9001,Instituição São José,ISJ,90010,Direito,Bacharelado,1,"
+        "Campus Central,3550308,São Paulo,SP,Noturno,Presencial,Integral,"
+        "Pessoa com Deficiência,4,3,652.75,,,0"
+    )
+    (lat_dir / "prouni_l1.csv").write_bytes(f"{hdr_comma}\n{row_comma}\n".encode("latin-1"))
+    l1_rows = load_prouni_input_rows(lat_dir)
+    assert len(l1_rows) == 1
+    assert l1_rows[0].corte_chamada_1 == 652.75
+    assert l1_rows[0].modalidade_concorrencia == "PCD"
+    assert l1_rows[0].no_ies == "Instituição São José"
+
+    # warning para co_curso=None não conciliado
+    missing_row = RawProuniOfferRow(
+        edicao="2026-2",
+        co_ies=100,
+        no_ies="Faculdade Sem Curso",
+        sg_ies="FSC",
+        co_curso=None,
+        no_curso="Inexistente",
+        ds_grau="Bacharelado",
+        no_local_oferta="Campus 1",
+        co_municipio_ibge=5300108,
+        no_municipio="Brasília",
+        sg_uf="DF",
+        ds_turno="Noturno",
+        ds_modalidade_ensino="Presencial",
+        tipo_bolsa="I",
+        modalidade_concorrencia="AC",
+        bolsas_ofertadas=2,
+        bolsas_ocupadas=None,
+        corte_chamada_1=620.0,
+        corte_chamada_2=None,
+        corte_lista_espera=None,
+        sel_proprio=None,
+    )
+    res_unm = compile_prouni_catalog(
+        [dup_row, missing_row],
+        output_dir=tmp_path / "unm",
+        allow_partial_ufs=True,
+        generated_at="2027-01-10T12:00:00Z",
+    )
+    assert any("co_curso ausente" in w for w in res_unm["warnings"])
+
+    # Filename inseguro rejeitado
+    with pytest.raises(ValueError, match="inseguro"):
+        compile_prouni_catalog(
+            [dup_row],
+            output_dir=tmp_path / "bad_name",
+            allow_partial_ufs=True,
+            manifest_filename="../escape.json",
+        )
+
+    # XLSX com 0 linhas de dados ainda bloqueia cabeçalho PII
+    xlsx_dir = tmp_path / "xlsx_pii"
+    xlsx_dir.mkdir()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(
+            "xl/worksheets/sheet1.xml",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            '<sheetData><row r="1">'
+            '<c r="A1" t="s"><v>0</v></c>'
+            '<c r="B1" t="s"><v>1</v></c>'
+            "</row></sheetData></worksheet>",
+        )
+        zf.writestr(
+            "xl/sharedStrings.xml",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            "<si><t>CO_IES</t></si><si><t>CPF_BENEFICIARIO_BOLSA</t></si></sst>",
+        )
+    (xlsx_dir / "empty_pii.xlsx").write_bytes(buf.getvalue())
+    with pytest.raises(ValueError, match="Zero-PII"):
+        load_prouni_input_rows(xlsx_dir)

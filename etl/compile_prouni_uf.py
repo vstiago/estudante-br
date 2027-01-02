@@ -6,14 +6,19 @@ import argparse
 import csv
 import gzip
 import hashlib
+import io
 import json
+import math
+import os
 import sys
+import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from estudante_br.core.snapshot import _validate_prouni_simple_filename
 from etl.emec_quality import (
     EmecCadastroEntry,
     EmecLookupQuery,
@@ -23,8 +28,8 @@ from etl.emec_quality import (
     conciliar_chaves_emec,
     merge_triennial_quality,
 )
-from etl.schema import FORBIDDEN_PII_KEYS, parse_int, parse_pt_float
-from etl.xlsx_reader import iter_xlsx_dicts_any_sheet
+from etl.schema import FORBIDDEN_PII_KEYS, fold_text, parse_int, parse_pt_float
+from etl.xlsx_reader import count_xlsx_sheets, iter_xlsx_dicts_any_sheet, iter_xlsx_rows
 
 PROUNI_SCHEMA_ID = "prouni-uf-v1"
 PROUNI_SCHEMA_VERSION = "1.0"
@@ -64,37 +69,10 @@ ALL_BR_UFS: tuple[str, ...] = (
     "TO",
 )
 
-# Guarda local adicional para chaves PDA_PROUNI (compatível antes e após #151).
-_PROUNI_BLOCKED_PII_HEADERS: frozenset[str] = frozenset(k.upper() for k in FORBIDDEN_PII_KEYS) | {
-    "CPF_BENEFICIARIO",
-    "CPF_BENEFICIARIO_BOLSA",
-    "NU_CPF",
-    "NOME_BENEFICIARIO",
-    "NO_BENEFICIARIO",
-    "MATRICULA",
-    "EMAIL",
-    "TELEFONE",
-    "ENDERECO",
-    "LOGRADOURO",
-    "CEP",
-    "RG",
-    "SEXO_BENEFICIARIO",
-    "SEXO_BENEFICIARIO_BOLSA",
-    "RACA_BENEFICIARIO",
-    "RACA_BENEFICIARIO_BOLSA",
-    "DT_NASCIMENTO_BENEFICIARIO",
-    "DATA_NASCIMENTO",
-    "BENEFICIARIO_DEFICIENTE_FISICO",
-    "DEFICIENCIA_BENEFICIARIO",
-    "MUNICIPIO_BENEFICIARIO",
-    "MUNICIPIO_BENEFICIARIO_BOLSA",
-    "SIGLA_UF_BENEFICIARIO_BOLSA",
-    "REGIAO_BENEFICIARIO_BOLSA",
-    "MUNICIPIO_RESIDENCIA",
-    "UF_RESIDENCIA",
-    "RACA_COR",
-    "PESSOA_COM_DEFICIENCIA",
-}
+# Reutiliza diretamente FORBIDDEN_PII_KEYS de etl/schema.py (inclui PDA_PROUNI após #151).
+_PROUNI_BLOCKED_PII_HEADERS: frozenset[str] = frozenset(
+    k.strip().upper() for k in FORBIDDEN_PII_KEYS
+)
 
 
 class _StringInterner:
@@ -147,6 +125,26 @@ def _assert_headers_zero_pii(headers: Iterable[str], context: str) -> None:
             raise ValueError(f"Violação Zero-PII em {context}: coluna proibida {h!r}.")
 
 
+def _atomic_write_bytes(dest: Path, data: bytes) -> None:
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=dest.parent,
+            prefix=f".{dest.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp_file:
+            tmp_path = Path(tmp_file.name)
+            tmp_file.write(data)
+            tmp_file.flush()
+        os.replace(tmp_path, dest)
+        tmp_path = None
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+
+
 def normalize_tipo_bolsa(raw: str | None) -> str:
     text = (raw or "").strip().upper()
     if text in {"I", "INTEGRAL", "100", "100%"}:
@@ -157,19 +155,19 @@ def normalize_tipo_bolsa(raw: str | None) -> str:
 
 
 def normalize_ensino(raw: str | None) -> str:
-    text = (raw or "").strip().upper()
-    if text in {"PRESENCIAL"}:
+    text = fold_text(raw or "")
+    if text == "PRESENCIAL":
         return "Presencial"
-    if text in {"SEMIPRESENCIAL", "SEMI-PRESENCIAL", "SEMI PRESENCIAL", "HIBRIDO", "HÍBRIDO"}:
+    if text in {"SEMIPRESENCIAL", "SEMI-PRESENCIAL", "SEMI PRESENCIAL", "HIBRIDO"}:
         return "Semipresencial"
-    if text in {"EAD", "A DISTANCIA", "A DISTÂNCIA", "EDUCACAO A DISTANCIA"}:
+    if text in {"EAD", "A DISTANCIA", "EDUCACAO A DISTANCIA", "CURSO A DISTANCIA"}:
         return "EaD"
     raise ValueError(f"DS_MODALIDADE_ENSINO inválida: {raw!r}.")
 
 
 def normalize_modalidade_concorrencia(raw: str | None) -> str:
-    text = (raw or "").strip().upper()
-    if text in {"AC", "AMPLA", "AMPLA CONCORRENCIA", "AMPLA CONCORRÊNCIA"}:
+    text = fold_text(raw or "")
+    if text in {"AC", "AMPLA", "AMPLA CONCORRENCIA"}:
         return "AC"
     if text in {"PPI", "PRETO", "PARDO", "INDIGENA", "COTAS PPI"}:
         return "PPI"
@@ -186,7 +184,7 @@ def parse_prouni_cutoff(raw: str | None, *, context: str) -> float | None:
     if not text or text.upper() in {"-", "--", "NULL", "NONE", "NA", "N/A", "SC"}:
         return None
     val = parse_pt_float(text)
-    if val < MIN_PROUNI_CUTOFF or val > MAX_PROUNI_CUTOFF:
+    if not math.isfinite(val) or not (MIN_PROUNI_CUTOFF <= val <= MAX_PROUNI_CUTOFF):
         raise ValueError(
             f"Corte fora do piso legal [{MIN_PROUNI_CUTOFF:.2f}, {MAX_PROUNI_CUTOFF:.2f}] "
             f"em {context}: {raw!r} -> {val}."
@@ -302,7 +300,7 @@ def load_prouni_input_rows(
                 text = raw_bytes.decode("latin-1")
             first_line = text.splitlines()[0] if text else ""
             delim = ";" if first_line.count(";") >= first_line.count(",") else ","
-            reader = csv.DictReader(text.splitlines(), delimiter=delim)
+            reader = csv.DictReader(io.StringIO(text), delimiter=delim)
             if reader.fieldnames is None:
                 continue
             _assert_headers_zero_pii(reader.fieldnames, path.name)
@@ -314,6 +312,14 @@ def load_prouni_input_rows(
                     continue
                 rows.append(parsed)
         else:
+            # Verifica cabeçalhos PII mesmo quando a aba XLSX possui 0 linhas de dados.
+            for sheet_idx in range(count_xlsx_sheets(path)):
+                for row_vals in iter_xlsx_rows(path, sheet_idx=sheet_idx):
+                    _assert_headers_zero_pii(
+                        (v for v in row_vals if v is not None), f"{path.name}#sheet{sheet_idx + 1}"
+                    )
+                    if any(v is not None and "CO_IES" in fold_text(v) for v in row_vals):
+                        break
             for idx, rec in enumerate(
                 iter_xlsx_dicts_any_sheet(path, required_col_token="CO_IES"), start=2
             ):
@@ -355,10 +361,12 @@ def compile_prouni_catalog(
     if not all_rows:
         raise ValueError("Nenhuma oferta ProUni válida encontrada para compilação.")
 
+    warnings: list[str] = []
     # Conciliação opcional de co_curso ausente via cadastro e-MEC deduplicado.
     dedup_cad = deduplicate_emec_cadastro(emec_cadastro)
     resolved_rows: list[RawProuniOfferRow] = []
     reconciliation_summary: dict[str, Any] | None = None
+    unmatched_missing_curso = 0
     if dedup_cad:
         missing_idx = [i for i, r in enumerate(all_rows) if r.co_curso is None]
         if missing_idx:
@@ -399,6 +407,7 @@ def compile_prouni_catalog(
                     (r.co_ies, r.no_ies, r.no_curso, r.no_municipio, r.sg_uf)
                 )
                 if matched_cc is None:
+                    unmatched_missing_curso += 1
                     continue
                 resolved_rows.append(
                     RawProuniOfferRow(
@@ -428,7 +437,17 @@ def compile_prouni_catalog(
         else:
             resolved_rows = all_rows
     else:
-        resolved_rows = [r for r in all_rows if r.co_curso is not None]
+        for r in all_rows:
+            if r.co_curso is not None:
+                resolved_rows.append(r)
+            else:
+                unmatched_missing_curso += 1
+
+    if unmatched_missing_curso > 0:
+        warnings.append(
+            f"{unmatched_missing_curso} linha(s) com co_curso ausente não conciliada(s) "
+            "e descartada(s) da compilação."
+        )
 
     if not resolved_rows:
         raise ValueError("Nenhuma oferta com co_curso conciliado disponível para compilação.")
@@ -457,9 +476,9 @@ def compile_prouni_catalog(
 
     target_ufs = sorted(rows_by_uf.keys()) if allow_partial_ufs else list(ALL_BR_UFS)
     output_dir.mkdir(parents=True, exist_ok=True)
+    safe_manifest_name = _validate_prouni_simple_filename(manifest_filename)
     manifest_ufs: dict[str, dict[str, Any]] = {}
     total_ofertas_global = 0
-    warnings: list[str] = []
 
     for uf in target_ufs:
         uf_rows = rows_by_uf.get(uf, [])
@@ -555,12 +574,19 @@ def compile_prouni_catalog(
             sel_proprio: int | None = None
             has_corte_oferta = False
 
+            seen_mod_ed: set[tuple[str, int]] = set()
             for item in sorted(grp, key=lambda x: (x.modalidade_concorrencia, x.edicao)):
                 mk = str(t_mods.intern(item.modalidade_concorrencia))
                 ed_idx = ed_to_idx[item.edicao]
+                if (mk, ed_idx) in seen_mod_ed:
+                    raise ValueError(
+                        f"Linha duplicada detectada para oferta (co_ies={co_ies}, "
+                        f"co_curso={co_curso}, modalidade={item.modalidade_concorrencia}, "
+                        f"edicao={item.edicao})."
+                    )
+                seen_mod_ed.add((mk, ed_idx))
                 sem_list = sem_of.setdefault(mk, [])
-                if ed_idx not in sem_list:
-                    sem_list.append(ed_idx)
+                sem_list.append(ed_idx)
                 c1_vec = c1_map.setdefault(mk, [None] * n_ed)
                 c1_vec[ed_idx] = item.corte_chamada_1
                 if item.corte_chamada_1 is not None:
@@ -672,8 +698,8 @@ def compile_prouni_catalog(
         if len(gz_bytes) >= int(MAX_PROUNI_SHARD_BYTES * PROUNI_SHARD_WARN_RATIO):
             warnings.append(f"Shard prouni-{uf}.json.gz acima de 90% ({len(gz_bytes):,} bytes).")
 
-        fname = shard_filename_template.format(uf=uf)
-        (output_dir / fname).write_bytes(gz_bytes)
+        fname = _validate_prouni_simple_filename(shard_filename_template.format(uf=uf))
+        _atomic_write_bytes(output_dir / fname, gz_bytes)
         manifest_ufs[uf] = {
             "uf": uf,
             "filename": fname,
@@ -704,9 +730,11 @@ def compile_prouni_catalog(
         "ufs": manifest_ufs,
         "resumo_nacional": None,
     }
-    (output_dir / manifest_filename).write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
+    _atomic_write_bytes(
+        output_dir / safe_manifest_name,
+        (json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode(
+            "utf-8"
+        ),
     )
     return {
         "manifest": manifest,
@@ -739,10 +767,19 @@ def main(argv: list[str] | None = None) -> int:
         allow_partial_ufs=args.allow_partial_ufs,
     )
     man = result["manifest"]
+    rec_note = ""
+    if result["reconciliation"] is not None:
+        r = result["reconciliation"]
+        rec_note = (
+            f" | conciliação={r['matched_by_code'] + r['matched_by_name']}/{r['total']} "
+            f"(nao_conciliados={r['unmatched']})"
+        )
     print(
         f"ProUni compilado: {man['total_ofertas']} ofertas em {man['total_ufs']} UFs "
-        f"(emec={man['emec_cobertura_ies_pct']}%)."
+        f"(emec={man['emec_cobertura_ies_pct']}%){rec_note}."
     )
+    for w in result["warnings"]:
+        print(f"AVISO: {w}")
     return 0
 
 
