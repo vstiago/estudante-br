@@ -2768,3 +2768,121 @@ def test_hub_filter_counts_and_vestibular_area() -> None:
         )
         footer_total += len(links)
     assert footer_total == 28
+
+
+def test_wbs_20_4_1_prouni_ui_aria_sw_bypass_and_escaping() -> None:
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    for elem_id in (
+        "btn-prouni-reusar-sisu",
+        "prouni-reuse-feedback",
+        "prouni-ofertas-panel",
+        "prouni-ofertas-curso",
+        "prouni-ofertas-municipio",
+        "prouni-ofertas-ies",
+        "prouni-ofertas-turno",
+        "prouni-ofertas-bolsa",
+        "prouni-ofertas-ensino",
+        "prouni-ofertas-ocultar-alerta",
+        "prouni-ofertas-somente-corte",
+        "btn-prouni-buscar-ofertas",
+        "prouni-ofertas-status",
+        "prouni-comparador",
+        "prouni-ofertas-result",
+    ):
+        assert f'id="{elem_id}"' in html, f"Elemento obrigatório ausente: {elem_id}"
+    assert 'aria-controls="prouni-ofertas-result"' in html
+    assert 'aria-labelledby="prouni-ofertas-heading"' in html
+
+    sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    assert '"/data/prouni/"' in sw_js
+    assert '"./data/prouni-manifest.json"' in sw_js
+    assert 'p.endsWith("/data/prouni-manifest.json")' in sw_js
+    assert '"./js/prouni-ofertas.js"' in sw_js
+
+    import shutil
+
+    node = shutil.which("node")
+    assert node is not None
+    script = r"""
+import assert from "node:assert/strict";
+import { loadEngine, loadProuniManifest } from "./web/js/app/loaders.js";
+import {
+  formatProuniMicroBadge,
+  renderProuniAwaitingSnapshotHtml,
+  renderProuniComparadorHtml,
+  renderProuniOfertaCardHtml,
+} from "./web/js/app/ui-acesso-superior.js";
+
+// Lazy loader memoizado
+const modA = await loadEngine("prouni-ofertas");
+const modB = await loadEngine("prouni-ofertas");
+assert.equal(modA, modB);
+assert.equal(typeof modA.consultarProuniOfertasComShard, "function");
+
+// Fallback gracioso awaiting_snapshot
+const waitMan = await loadProuniManifest(async () => new Response("nope", { status: 404 }));
+assert.equal(waitMan.status, "awaiting_snapshot");
+const waitHtml = renderProuniAwaitingSnapshotHtml("DF");
+assert.match(waitHtml, /Fala\.BR/);
+assert.match(waitHtml, /DF/);
+assert.match(waitHtml, /Nenhum corte histórico foi fabricado/);
+
+// Micro-oferta distingue vagas === 0 de 1-2 bolsas (PR167-COR-M2)
+assert.equal(formatProuniMicroBadge(0)?.label, "Sem vagas na última edição");
+assert.equal(formatProuniMicroBadge(1)?.label, "Micro-oferta: 1 bolsa");
+assert.equal(formatProuniMicroBadge(2)?.label, "Micro-oferta: 2 bolsas");
+assert.equal(formatProuniMicroBadge(3), null);
+
+// Escaping XSS + Sem corte (nunca 0) + FIES 50% + Pé-de-Meia + 1º/2º sem separados
+const sample = {
+  co_ies: 999001,
+  co_curso: 999101,
+  ies_sigla: "EX<script>",
+  ies_nome: "IES \"Teste\"",
+  curso: "Pedagogia",
+  campus: "Campus A",
+  municipio: "Brasília",
+  uf: "DF",
+  grau: "Licenciatura",
+  turno: "Matutino",
+  modalidade_ensino: "Presencial",
+  tipo_bolsa: "parcial_50",
+  vagas_ult_edicao: 0,
+  oferta_micro: true,
+  n_semestres_ofertados: 2,
+  n_semestres_com_corte: 1,
+  cortes_por_edicao: { "2026-1": null, "2026-2": "658.40" },
+  corte_min: "658.40",
+  corte_mediana: "658.40",
+  corte_max: "658.40",
+  situacao_referencia: "na_faixa_historica",
+  qualidade_emec: { status_qualidade: "sem_conceito", enamed: true, alerta_regularidade: null },
+  pe_de_meia_licenciaturas: { elegivel_por_nota_e_grau: true },
+};
+const card = renderProuniOfertaCardHtml(sample, {
+  opt1Key: "999001-999101-parcial_50-Matutino-Presencial",
+});
+assert.ok(!card.includes("<script>"));
+assert.ok(card.includes("&lt;script&gt;"));
+assert.ok(card.includes("Sem vagas na última edição"));
+assert.ok(card.includes("2026-1: Sem corte"));
+assert.ok(card.includes("2026-2: 658.40"));
+assert.ok(card.includes("e-MEC: Sem Conceito (SC)"));
+assert.ok(card.includes("Enamed"));
+assert.ok(card.includes("Pé-de-Meia Licenciaturas (Presencial)"));
+assert.ok(card.includes("Simular 50% restante no FIES"));
+assert.ok(card.includes('aria-pressed="true"'));
+
+// Comparador inclui alerta da Lista de Espera da 1ª opção
+const comp = renderProuniComparadorHtml(sample, null);
+assert.match(comp, /Lista de Espera da 1ª opção/);
+console.log("UI_PROUNI_OK");
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+    assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
+    assert proc.stdout.strip() == "UI_PROUNI_OK"
