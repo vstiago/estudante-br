@@ -190,7 +190,7 @@ const PROUNI_ALLOWED_UFS = new Set([
  * @param {string} filename
  * @returns {string}
  */
-function assertSimpleProuniFilename(filename) {
+export function assertSimpleProuniFilename(filename) {
   if (
     typeof filename !== "string" ||
     !filename ||

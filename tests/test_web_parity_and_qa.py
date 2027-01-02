@@ -2807,10 +2807,14 @@ def test_wbs_20_4_1_prouni_ui_aria_sw_bypass_and_escaping() -> None:
 import assert from "node:assert/strict";
 import { loadEngine, loadProuniManifest } from "./web/js/app/loaders.js";
 import {
+  applySisuScoresToProuniForm,
+  bindProuniOfertasUi,
   formatProuniMicroBadge,
+  prouniOfferKey,
   renderProuniAwaitingSnapshotHtml,
   renderProuniComparadorHtml,
   renderProuniOfertaCardHtml,
+  validateProuniManifestEntry,
 } from "./web/js/app/ui-acesso-superior.js";
 
 // Lazy loader memoizado
@@ -2827,11 +2831,97 @@ assert.match(waitHtml, /Fala\.BR/);
 assert.match(waitHtml, /DF/);
 assert.match(waitHtml, /Nenhum corte histórico foi fabricado/);
 
-// Micro-oferta distingue vagas === 0 de 1-2 bolsas (PR167-COR-M2)
+// Micro-oferta distingue vagas === 0 de 1-2 bolsas e retorna null para null/undefined
+assert.equal(formatProuniMicroBadge(null), null);
+assert.equal(formatProuniMicroBadge(undefined), null);
 assert.equal(formatProuniMicroBadge(0)?.label, "Sem vagas na última edição");
 assert.equal(formatProuniMicroBadge(1)?.label, "Micro-oferta: 1 bolsa");
 assert.equal(formatProuniMicroBadge(2)?.label, "Micro-oferta: 2 bolsas");
 assert.equal(formatProuniMicroBadge(3), null);
+
+// SEC-B1: rejeita '../' e uf divergente antes de montar URL do shard
+assert.throws(
+  () => validateProuniManifestEntry("DF", { uf: "DF", filename: "../evil.json.gz" }),
+  /inseguro/,
+);
+assert.throws(
+  () => validateProuniManifestEntry("DF", { uf: "SP", filename: "prouni-SP.json.gz" }),
+  /divergente/,
+);
+assert.equal(
+  validateProuniManifestEntry("DF", { uf: "DF", filename: "prouni-DF.json.gz" }),
+  "prouni-DF.json.gz",
+);
+
+// COR-B2: vírgula decimal PT-BR ('780,5') e desempate oficial por Redação
+const fakeEls = new Map();
+const origDoc = globalThis.document;
+globalThis.document = {
+  getElementById: (id) => {
+    if (!fakeEls.has(id)) {
+      const listeners = {};
+      fakeEls.set(id, {
+        value: "",
+        dataset: {},
+        addEventListener: (ev, fn) => {
+          (listeners[ev] ||= []).push(fn);
+        },
+        _dispatch: (ev) => (listeners[ev] || []).forEach((fn) => fn()),
+      });
+    }
+    return fakeEls.get(id);
+  },
+};
+const fakeApp = {
+  enemEditions: [
+    {
+      ano: 2025,
+      linguagens: "600",
+      humanas: "600",
+      natureza: "600",
+      matematica: "600",
+      redacao: "850",
+      treineiro: false,
+    },
+    {
+      ano: 2026,
+      linguagens: "650",
+      humanas: "650",
+      natureza: "650",
+      matematica: "650",
+      redacao: "650",
+      treineiro: false,
+    },
+  ],
+};
+const tieInfo = applySisuScoresToProuniForm(fakeApp);
+assert.equal(tieInfo.bestYear, 2025);
+assert.equal(tieInfo.media, "650.00");
+assert.equal(fakeApp._prouniEnemEditions.length, 2);
+
+const ptApp = {
+  enemEditions: [
+    {
+      ano: 2026,
+      linguagens: "600,5",
+      humanas: "600,0",
+      natureza: "600,0",
+      matematica: "600,0",
+      redacao: "780,5",
+      treineiro: false,
+    },
+  ],
+};
+const ptInfo = applySisuScoresToProuniForm(ptApp);
+assert.equal(ptInfo.count, 1);
+assert.equal(ptInfo.bestYear, 2026);
+assert.equal(ptInfo.media, "636.20");
+
+// COR-B1: edição manual limpa _prouniEnemEditions
+bindProuniOfertasUi(ptApp);
+fakeEls.get("prouni-nota-enem")._dispatch("input");
+assert.equal(ptApp._prouniEnemEditions, null);
+globalThis.document = origDoc;
 
 // Escaping XSS + Sem corte (nunca 0) + FIES 50% + Pé-de-Meia + 1º/2º sem separados
 const sample = {
@@ -2859,9 +2949,12 @@ const sample = {
   qualidade_emec: { status_qualidade: "sem_conceito", enamed: true, alerta_regularidade: null },
   pe_de_meia_licenciaturas: { elegivel_por_nota_e_grau: true },
 };
-const card = renderProuniOfertaCardHtml(sample, {
-  opt1Key: "999001-999101-parcial_50-Matutino-Presencial",
-});
+// COR-B3: campi distintos não colidem em prouniOfferKey
+assert.notEqual(
+  prouniOfferKey(sample),
+  prouniOfferKey({ ...sample, campus: "Campus B" }),
+);
+const card = renderProuniOfertaCardHtml(sample, { opt1Key: prouniOfferKey(sample) });
 assert.ok(!card.includes("<script>"));
 assert.ok(card.includes("&lt;script&gt;"));
 assert.ok(card.includes("Sem vagas na última edição"));

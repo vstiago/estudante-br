@@ -3,7 +3,7 @@
  */
 
 import { divHalfUpBigInt, fromScaled } from "../../vendor/ecobr/decimal-math.js";
-import { loadVerifiedCatalogArtifact } from "../catalog-verified.js";
+import { assertSimpleProuniFilename, loadVerifiedCatalogArtifact } from "../catalog-verified.js";
 import { checkTextFieldPII, divRoundHalfUp, formatBRL, parseBigScaled } from "../money.js";
 import { loadEngine, loadProuniManifest } from "./loaders.js";
 import {
@@ -960,19 +960,27 @@ export async function runProuni(app) {
       bolsaSel.value = res.modalidade_bolsa;
     }
 
-    bindProuniOfertasUi(app);
   } catch (err) {
     out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  } finally {
+    bindProuniOfertasUi(app);
   }
 }
 
 /**
  * Distingue claramente `vagas === 0` de micro-oferta `1–2 bolsas` (PR167-COR-M2).
- * @param {number} vagas
+ * Retorna `null` quando `vagas` é ausente (`null`/`undefined`).
+ * @param {number | null | undefined} vagas
  * @returns {{ label: string, cls: string } | null}
  */
 export function formatProuniMicroBadge(vagas) {
-  const n = Math.trunc(Number(vagas) || 0);
+  if (vagas === null || vagas === undefined) {
+    return null;
+  }
+  const n = Math.trunc(Number(vagas));
+  if (!Number.isFinite(n)) {
+    return null;
+  }
   if (n <= 0) {
     return { label: "Sem vagas na última edição", cls: "badge-red" };
   }
@@ -1003,11 +1011,36 @@ export function renderProuniAwaitingSnapshotHtml(uf) {
 }
 
 /**
+ * Valida `entry.uf === uf` e `entry.filename` antes de montar `./data/prouni/${filename}` (SEC-B1).
+ * @param {string} uf
+ * @param {Record<string, any>} entry
+ * @returns {string}
+ */
+export function validateProuniManifestEntry(uf, entry) {
+  if (!entry || typeof entry !== "object") {
+    throw new Error(`Entrada inválida no manifesto ProUni para UF '${uf}'.`);
+  }
+  const entryUf = String(entry.uf ?? "").trim().toUpperCase();
+  if (entryUf !== uf) {
+    throw new Error(`UF divergente no manifesto ProUni: esperado '${uf}', obtido '${entryUf}'.`);
+  }
+  return assertSimpleProuniFilename(entry.filename);
+}
+
+/**
  * @param {Record<string, any>} oferta
  * @returns {string}
  */
-function prouniOfferKey(oferta) {
-  return `${oferta.co_ies}-${oferta.co_curso}-${oferta.tipo_bolsa}-${oferta.turno}-${oferta.modalidade_ensino}`;
+export function prouniOfferKey(oferta) {
+  return [
+    oferta.co_ies,
+    oferta.co_curso,
+    oferta.campus ?? "",
+    oferta.municipio ?? "",
+    oferta.tipo_bolsa,
+    oferta.turno,
+    oferta.modalidade_ensino,
+  ].join("|");
 }
 
 /**
@@ -1023,7 +1056,7 @@ export function renderProuniComparadorHtml(opt1, opt2) {
     }
     const faixa = item.corte_mediana
       ? `${item.corte_min} – ${item.corte_mediana} – ${item.corte_max}`
-      : "Sem corte histórico";
+      : "Sem corte";
     return `
       <div class="kpi-box">
         <div class="kpi-label">${esc(label)}</div>
@@ -1124,33 +1157,44 @@ export function renderProuniOfertaCardHtml(oferta, selection = {}) {
   `;
 }
 
-function applySisuScoresToProuniForm(app) {
+export function applySisuScoresToProuniForm(app) {
   const editions = Array.isArray(app.enemEditions) ? app.enemEditions : [];
   const valid = editions
-    .filter((ed) => !ed.treineiro && Number(ed.redacao) > 0)
+    .filter((ed) => {
+      if (ed.treineiro) return false;
+      try {
+        return parseBigScaled(ed.redacao ?? 0, 2) > 0n;
+      } catch {
+        return false;
+      }
+    })
     .sort((a, b) => Number(b.ano) - Number(a.ano))
     .slice(0, 2);
   if (valid.length === 0) return { count: 0, bestYear: null };
 
-  const scoreOf = (ed) => {
-    const sum =
-      parseBigScaled(ed.linguagens || 0, 2) +
-      parseBigScaled(ed.humanas || 0, 2) +
-      parseBigScaled(ed.natureza || 0, 2) +
-      parseBigScaled(ed.matematica || 0, 2) +
-      parseBigScaled(ed.redacao || 0, 2);
-    return sum;
+  const keyOf = (ed) => {
+    const lc = parseBigScaled(ed.linguagens ?? 0, 2);
+    const ch = parseBigScaled(ed.humanas ?? 0, 2);
+    const cn = parseBigScaled(ed.natureza ?? 0, 2);
+    const mt = parseBigScaled(ed.matematica ?? 0, 2);
+    const red = parseBigScaled(ed.redacao ?? 0, 2);
+    const sum = lc + ch + cn + mt + red;
+    return { sum, tuple: [sum, red, lc, mt, cn, ch, BigInt(Math.trunc(Number(ed.ano) || 0))] };
   };
   let best = valid[0];
-  let bestSum = scoreOf(best);
+  let bestInfo = keyOf(best);
   for (let i = 1; i < valid.length; i += 1) {
-    const s = scoreOf(valid[i]);
-    if (s > bestSum) {
-      best = valid[i];
-      bestSum = s;
+    const curInfo = keyOf(valid[i]);
+    for (let j = 0; j < curInfo.tuple.length; j += 1) {
+      if (curInfo.tuple[j] > bestInfo.tuple[j]) {
+        best = valid[i];
+        bestInfo = curInfo;
+        break;
+      }
+      if (curInfo.tuple[j] < bestInfo.tuple[j]) break;
     }
   }
-  const mediaCents = divHalfUpBigInt(bestSum, 5n);
+  const mediaCents = divHalfUpBigInt(bestInfo.sum, 5n);
   const media = fromScaled(mediaCents, 2);
   const notaEl = document.getElementById("prouni-nota-enem");
   const redEl = document.getElementById("prouni-redacao");
@@ -1168,7 +1212,19 @@ function refreshProuniComparador(app) {
   compEl.hidden = !html;
 }
 
-function bindProuniOfertasUi(app) {
+export function bindProuniOfertasUi(app) {
+  for (const scoreId of ["prouni-nota-enem", "prouni-redacao"]) {
+    const scoreEl = document.getElementById(scoreId);
+    if (scoreEl && scoreEl.dataset.boundClearEd !== "true") {
+      scoreEl.dataset.boundClearEd = "true";
+      const clearImported = () => {
+        app._prouniEnemEditions = null;
+      };
+      scoreEl.addEventListener("input", clearImported);
+      scoreEl.addEventListener("change", clearImported);
+    }
+  }
+
   const bolsaSel = document.getElementById("prouni-ofertas-bolsa");
   if (bolsaSel && bolsaSel.dataset.boundEdit !== "true") {
     bolsaSel.dataset.boundEdit = "true";
@@ -1277,6 +1333,14 @@ export async function runProuniOfertas(app) {
   if (!out) return;
 
   const uf = (document.getElementById("prouni-uf")?.value || "SP").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(uf)) {
+    out.innerHTML = `<div class="alert-box alert-red">UF inválida: informe uma sigla de 2 letras (ex.: DF, SP).</div>`;
+    if (statusEl) {
+      statusEl.hidden = false;
+      statusEl.textContent = "UF inválida";
+    }
+    return;
+  }
   if (statusEl) {
     statusEl.hidden = false;
     statusEl.textContent = "Verificando catálogo ProUni...";
@@ -1295,9 +1359,10 @@ export async function runProuniOfertas(app) {
       return;
     }
 
+    const safeFilename = validateProuniManifestEntry(uf, entry);
     const { consultarProuniOfertasComShard, loadProuniOfertasCatalog } =
       await loadEngine("prouni-ofertas");
-    const shard = await loadProuniOfertasCatalog(uf, `./data/prouni/${entry.filename}`, {
+    const shard = await loadProuniOfertasCatalog(uf, `./data/prouni/${safeFilename}`, {
       sha256: entry.sha256,
       sizeBytes: Number(entry.size_bytes),
     });
