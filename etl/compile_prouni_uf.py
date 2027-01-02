@@ -18,10 +18,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from estudante_br.core.snapshot import (
-    _validate_prouni_simple_filename,
-    read_regular_file_nofollow,
-)
+from ecobr_core.snapshots import read_regular_file_nofollow
+
+from estudante_br.core.snapshot import _validate_prouni_simple_filename
 from etl.emec_quality import (
     EmecCadastroEntry,
     EmecLookupQuery,
@@ -315,7 +314,7 @@ def _row_to_offer(row: dict[str, str | None], *, context: str) -> RawProuniOffer
 def _detect_source_format(headers_upper: set[str], source_format: str) -> str:
     if source_format in {"mvp", "lai"}:
         return source_format
-    if headers_upper & LAI_OPTIONAL_COLUMNS and LAI_REQUIRED_COLUMNS <= headers_upper:
+    if headers_upper & LAI_OPTIONAL_COLUMNS and headers_upper >= LAI_REQUIRED_COLUMNS:
         return "lai"
     return "mvp"
 
