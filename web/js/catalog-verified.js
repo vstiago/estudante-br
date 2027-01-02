@@ -173,3 +173,99 @@ export async function loadVerifiedCatalogArtifact(
     });
   }
 }
+
+export const PROUNI_MANIFEST_FILENAME = "prouni-manifest.json";
+export const MAX_PROUNI_SHARD_BYTES = 1_048_576;
+export const MAX_PROUNI_DECOMPRESSED_SHARD_BYTES = 32 * 1024 * 1024;
+const PROUNI_SHA256_RE = /^[0-9a-f]{64}$/;
+
+/**
+ * Valida que o nome de arquivo do shard ProUni não contém separadores de diretório nem '..'.
+ * @param {string} filename
+ * @returns {string}
+ */
+function assertSimpleProuniFilename(filename) {
+  if (
+    typeof filename !== "string" ||
+    !filename ||
+    filename !== filename.trim() ||
+    filename.includes("\0") ||
+    filename.includes("/") ||
+    filename.includes("\\") ||
+    filename === "." ||
+    filename.includes("..")
+  ) {
+    throw new Error(`Nome de arquivo inseguro no manifesto ProUni: '${String(filename)}'.`);
+  }
+  return filename;
+}
+
+/**
+ * Carrega um shard estadual ProUni (`prouni-{UF}.json.gz`) validando `filename` sem `/`,
+ * `size_bytes < 1 MiB` e `sha256` estritamente ANTES da descompressão gzip.
+ * @param {string} url
+ * @param {string} uf
+ * @param {{
+ *   manifestUrl?: string,
+ *   sha256?: string,
+ *   sizeBytes?: number,
+ *   fetchImpl?: typeof globalThis.fetch,
+ * }} [options]
+ * @returns {Promise<any>}
+ */
+export async function loadVerifiedProuniUf(url, uf, options = {}) {
+  const ufCode = String(uf ?? "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(ufCode)) {
+    throw new Error(`UF inválida para carregamento ProUni: '${String(uf)}'.`);
+  }
+  if (options.sha256 !== undefined) {
+    const cleanSha = String(options.sha256).trim();
+    if (!PROUNI_SHA256_RE.test(cleanSha)) {
+      throw new Error(`SHA-256 inválido para shard ProUni ${ufCode}.`);
+    }
+    if (
+      options.sizeBytes !== undefined &&
+      (!Number.isInteger(options.sizeBytes) ||
+        options.sizeBytes <= 0 ||
+        options.sizeBytes >= MAX_PROUNI_SHARD_BYTES)
+    ) {
+      throw new Error(`Tamanho inválido para shard ProUni ${ufCode} (deve ser < 1 MiB).`);
+    }
+  }
+  return await loadVerifiedCatalogArtifact(url, {
+    manifestFilename: PROUNI_MANIFEST_FILENAME,
+    manifestUrl: options.manifestUrl,
+    sha256: options.sha256,
+    sizeBytes: options.sizeBytes,
+    maxDecompressedBytes: MAX_PROUNI_DECOMPRESSED_SHARD_BYTES,
+    expectedObject: true,
+    label: `ProUni ${ufCode}`,
+    fetchImpl: options.fetchImpl,
+    selectIntegrity: (manifest) => {
+      if (manifest?.status === "awaiting_snapshot") {
+        throw new Error("Catálogo ProUni ainda aguarda primeira compilação oficial.");
+      }
+      const entry = manifest?.ufs?.[ufCode];
+      if (!entry || typeof entry !== "object") {
+        throw new Error(`UF '${ufCode}' ausente no manifesto ProUni.`);
+      }
+      assertSimpleProuniFilename(entry.filename);
+      const sizeBytes = Number(entry.size_bytes);
+      if (
+        !Number.isInteger(sizeBytes) ||
+        sizeBytes <= 0 ||
+        sizeBytes >= MAX_PROUNI_SHARD_BYTES
+      ) {
+        throw new Error(
+          `Tamanho inválido no manifesto ProUni para ${ufCode}: ${String(entry.size_bytes)}.`,
+        );
+      }
+      const sha256 = typeof entry.sha256 === "string" ? entry.sha256.trim() : "";
+      if (!PROUNI_SHA256_RE.test(sha256)) {
+        throw new Error(`SHA-256 inválido no manifesto ProUni para ${ufCode}.`);
+      }
+      return { sha256, sizeBytes };
+    },
+  });
+}
+
