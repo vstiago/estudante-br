@@ -18,6 +18,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from ecobr_core.snapshots import read_regular_file_nofollow
+
 from estudante_br.core.snapshot import _validate_prouni_simple_filename
 from etl.emec_quality import (
     EmecCadastroEntry,
@@ -38,6 +40,40 @@ MAX_PROUNI_SHARD_BYTES = 1_048_576
 PROUNI_SHARD_WARN_RATIO = 0.90
 MIN_PROUNI_CUTOFF = 450.0
 MAX_PROUNI_CUTOFF = 1000.0
+MAX_PROUNI_INPUT_CSV_BYTES = 256 * 1024 * 1024
+MAX_PROUNI_CSV_FIELD_SIZE = 1_048_576
+
+LAI_REQUIRED_COLUMNS: frozenset[str] = frozenset(
+    {
+        "ANO",
+        "SEMESTRE",
+        "CO_IES",
+        "NO_IES",
+        "SG_IES",
+        "CO_CURSO",
+        "NO_CURSO",
+        "DS_GRAU",
+        "CO_LOCAL_OFERTA",
+        "NO_LOCAL_OFERTA",
+        "CO_MUNICIPIO_IBGE",
+        "NO_MUNICIPIO",
+        "SG_UF",
+        "DS_TURNO",
+        "DS_MODALIDADE_ENSINO",
+        "TP_BOLSA",
+        "DS_MODALIDADE_CONCORRENCIA",
+        "QT_BOLSAS_OFERTADAS",
+        "NU_NOTA_CORTE_CHAMADA_1",
+    }
+)
+LAI_OPTIONAL_COLUMNS: frozenset[str] = frozenset(
+    {
+        "QT_BOLSAS_OCUPADAS",
+        "NU_NOTA_CORTE_CHAMADA_2",
+        "NU_NOTA_CORTE_LISTA_ESPERA",
+        "IN_PROCESSO_SELETIVO_PROPRIO",
+    }
+)
 
 ALL_BR_UFS: tuple[str, ...] = (
     "AC",
@@ -275,12 +311,23 @@ def _row_to_offer(row: dict[str, str | None], *, context: str) -> RawProuniOffer
     )
 
 
+def _detect_source_format(headers_upper: set[str], source_format: str) -> str:
+    if source_format in {"mvp", "lai"}:
+        return source_format
+    if headers_upper & LAI_OPTIONAL_COLUMNS and headers_upper >= LAI_REQUIRED_COLUMNS:
+        return "lai"
+    return "mvp"
+
+
 def load_prouni_input_rows(
     input_dir: Path,
     *,
     include_ead: bool = False,
+    source_format: str = "auto",
 ) -> list[RawProuniOfferRow]:
-    """Lê arquivos CSV/XLSX de --input-dir aplicando Zero-PII e filtro MVP."""
+    """Lê arquivos CSV/XLSX de --input-dir aplicando Zero-PII, nofollow e modo mvp/lai."""
+    if source_format not in {"auto", "mvp", "lai"}:
+        raise ValueError(f"source_format inválido: {source_format!r} (esperado auto|mvp|lai).")
     if not input_dir.exists() or not input_dir.is_dir():
         raise FileNotFoundError(f"Diretório de entrada ProUni inválido: {input_dir}")
 
@@ -291,44 +338,74 @@ def load_prouni_input_rows(
     if not files:
         raise FileNotFoundError(f"Nenhum arquivo CSV/XLSX encontrado em {input_dir}")
 
-    for path in files:
-        if path.suffix.lower() == ".csv":
-            raw_bytes = path.read_bytes()
-            try:
-                text = raw_bytes.decode("utf-8-sig")
-            except UnicodeDecodeError:
-                text = raw_bytes.decode("latin-1")
-            first_line = text.splitlines()[0] if text else ""
-            delim = ";" if first_line.count(";") >= first_line.count(",") else ","
-            reader = csv.DictReader(io.StringIO(text), delimiter=delim)
-            if reader.fieldnames is None:
-                continue
-            _assert_headers_zero_pii(reader.fieldnames, path.name)
-            for idx, rec in enumerate(reader, start=2):
-                parsed = _row_to_offer(rec, context=f"{path.name}:{idx}")
-                if parsed is None:
+    prev_limit = csv.field_size_limit()
+    csv.field_size_limit(MAX_PROUNI_CSV_FIELD_SIZE)
+    try:
+        for path in files:
+            if path.suffix.lower() == ".csv":
+                raw_bytes = read_regular_file_nofollow(path, MAX_PROUNI_INPUT_CSV_BYTES)
+                try:
+                    text = raw_bytes.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    text = raw_bytes.decode("latin-1")
+                first_line = text.splitlines()[0] if text else ""
+                delim = ";" if first_line.count(";") >= first_line.count(",") else ","
+                reader = csv.DictReader(io.StringIO(text), delimiter=delim)
+                if reader.fieldnames is None:
                     continue
-                if not include_ead and parsed.ds_modalidade_ensino == "EaD":
-                    continue
-                rows.append(parsed)
-        else:
-            # Verifica cabeçalhos PII mesmo quando a aba XLSX possui 0 linhas de dados.
-            for sheet_idx in range(count_xlsx_sheets(path)):
-                for row_vals in iter_xlsx_rows(path, sheet_idx=sheet_idx):
-                    _assert_headers_zero_pii(
-                        (v for v in row_vals if v is not None), f"{path.name}#sheet{sheet_idx + 1}"
-                    )
-                    if any(v is not None and "CO_IES" in fold_text(v) for v in row_vals):
-                        break
-            for idx, rec in enumerate(
-                iter_xlsx_dicts_any_sheet(path, required_col_token="CO_IES"), start=2
-            ):
-                parsed = _row_to_offer(rec, context=f"{path.name}:{idx}")
-                if parsed is None:
-                    continue
-                if not include_ead and parsed.ds_modalidade_ensino == "EaD":
-                    continue
-                rows.append(parsed)
+                _assert_headers_zero_pii(reader.fieldnames, path.name)
+                headers_upper = {str(h).strip().upper() for h in reader.fieldnames}
+                resolved_fmt = _detect_source_format(headers_upper, source_format)
+                if resolved_fmt == "lai":
+                    missing_lai = sorted(LAI_REQUIRED_COLUMNS - headers_upper)
+                    if missing_lai:
+                        raise ValueError(
+                            f"Colunas obrigatórias LAI ausentes em {path.name}: {missing_lai}."
+                        )
+                for idx, rec in enumerate(reader, start=2):
+                    parsed = _row_to_offer(rec, context=f"{path.name}:{idx}")
+                    if parsed is None:
+                        continue
+                    if resolved_fmt == "lai" and parsed.co_curso is None:
+                        raise ValueError(
+                            f"CO_CURSO oficial obrigatório no formato LAI ({path.name}:{idx})."
+                        )
+                    if not include_ead and parsed.ds_modalidade_ensino == "EaD":
+                        continue
+                    rows.append(parsed)
+            else:
+                # Verifica cabeçalhos PII mesmo quando a aba XLSX possui 0 linhas de dados.
+                resolved_fmt = source_format
+                for sheet_idx in range(count_xlsx_sheets(path)):
+                    for row_vals in iter_xlsx_rows(path, sheet_idx=sheet_idx):
+                        hdrs = [v for v in row_vals if v is not None]
+                        _assert_headers_zero_pii(hdrs, f"{path.name}#sheet{sheet_idx + 1}")
+                        if any("CO_IES" in fold_text(v) for v in hdrs):
+                            hdr_up = {str(v).strip().upper() for v in hdrs}
+                            resolved_fmt = _detect_source_format(hdr_up, source_format)
+                            if resolved_fmt == "lai":
+                                missing_lai = sorted(LAI_REQUIRED_COLUMNS - hdr_up)
+                                if missing_lai:
+                                    raise ValueError(
+                                        f"Colunas obrigatórias LAI ausentes em {path.name}: "
+                                        f"{missing_lai}."
+                                    )
+                            break
+                for idx, rec in enumerate(
+                    iter_xlsx_dicts_any_sheet(path, required_col_token="CO_IES"), start=2
+                ):
+                    parsed = _row_to_offer(rec, context=f"{path.name}:{idx}")
+                    if parsed is None:
+                        continue
+                    if resolved_fmt == "lai" and parsed.co_curso is None:
+                        raise ValueError(
+                            f"CO_CURSO oficial obrigatório no formato LAI ({path.name}:{idx})."
+                        )
+                    if not include_ead and parsed.ds_modalidade_ensino == "EaD":
+                        continue
+                    rows.append(parsed)
+    finally:
+        csv.field_size_limit(prev_limit)
     return rows
 
 
@@ -753,11 +830,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release-tag", default="data-prouni-2026-2")
     parser.add_argument("--fonte", default="MEC/SESu SisProuni (LAI) + INEP/e-MEC")
     parser.add_argument("--generated-at", default=None)
+    parser.add_argument(
+        "--source-format",
+        choices=("auto", "mvp", "lai"),
+        default="auto",
+        help="Formato de entrada: auto (padrão), mvp ou lai (23 colunas SisProuni).",
+    )
     parser.add_argument("--include-ead", action="store_true")
     parser.add_argument("--allow-partial-ufs", action="store_true")
     args = parser.parse_args(argv)
 
-    rows = load_prouni_input_rows(args.input_dir, include_ead=args.include_ead)
+    rows = load_prouni_input_rows(
+        args.input_dir,
+        include_ead=args.include_ead,
+        source_format=args.source_format,
+    )
     result = compile_prouni_catalog(
         rows,
         output_dir=args.output_dir,
@@ -785,6 +872,8 @@ def main(argv: list[str] | None = None) -> int:
 
 __all__ = [
     "ALL_BR_UFS",
+    "LAI_OPTIONAL_COLUMNS",
+    "LAI_REQUIRED_COLUMNS",
     "MAX_PROUNI_CUTOFF",
     "MAX_PROUNI_SHARD_BYTES",
     "MIN_PROUNI_CUTOFF",

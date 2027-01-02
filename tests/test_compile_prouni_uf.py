@@ -371,3 +371,103 @@ def test_b1_b2_b3_and_edge_cases(tmp_path: Path) -> None:
     (xlsx_dir / "empty_pii.xlsx").write_bytes(buf.getvalue())
     with pytest.raises(ValueError, match="Zero-PII"):
         load_prouni_input_rows(xlsx_dir)
+
+
+def test_lai_source_format_calls_ocupacao_and_fixture(tmp_path: Path) -> None:
+    from etl.validate_catalogs import validate_prouni_catalog
+
+    lai_dir = tmp_path / "lai_in"
+    lai_dir.mkdir()
+    lai_csv = lai_dir / "sisprouni_lai.csv"
+    lai_csv.write_text(
+        "\n".join(
+            [
+                CSV_HEADER,
+                "2026;1;9001;IES A;IA;90010;Direito;Bacharelado;1;Campus 1;5300108;"
+                "Brasília;DF;Noturno;Presencial;I;AC;6;5;675,00;661,40;;0",
+                "2026;2;9001;IES A;IA;90010;Direito;Bacharelado;1;Campus 1;5300108;"
+                "Brasília;DF;Noturno;Presencial;I;PPI;4;3;635,50;619,00;604,40;1",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    rows = load_prouni_input_rows(lai_dir, source_format="lai")
+    assert len(rows) == 2
+    assert rows[0].corte_chamada_1 == 675.0
+    assert rows[0].corte_chamada_2 == 661.4
+    assert rows[0].corte_lista_espera is None
+    assert rows[1].modalidade_concorrencia == "PPI"
+    assert rows[1].sel_proprio == 1
+
+    out = tmp_path / "lai_out"
+    res = compile_prouni_catalog(
+        rows,
+        output_dir=out,
+        allow_partial_ufs=True,
+        generated_at="2027-01-10T12:00:00Z",
+    )
+    man = res["manifest"]
+    assert man["modalidades_cobertas"] == ["AC", "PPI"]
+    assert man["regime_cotas_por_edicao"] == {
+        "2026-1": "fila_exclusiva",
+        "2026-2": "cascata_ac",
+    }
+    shard = json.loads(gzip.decompress((out / "prouni-DF.json.gz").read_bytes()))
+    serie = shard["ofertas"][0][11]
+    assert serie["cortes_chamada_1"]["0"] == [675.0, None]
+    assert serie["cortes_chamada_2"]["0"] == [661.4, None]
+    assert serie["cortes_lista_espera"]["1"] == [None, 604.4]
+    assert serie["ocupacao"]["0"] == [[6, 5], None]
+    assert serie["ocupacao"]["1"] == [None, [4, 3]]
+    assert serie["sel_proprio"] == 1
+
+    # Rejeita ocupadas > ofertadas
+    bad_oc = tmp_path / "bad_oc"
+    bad_oc.mkdir()
+    (bad_oc / "bad.csv").write_text(
+        CSV_HEADER + "\n2026;2;9001;IES A;IA;90010;Direito;Bacharelado;1;Campus 1;5300108;"
+        "Brasília;DF;Noturno;Presencial;I;AC;2;3;650,00;;;0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="QT_BOLSAS_OCUPADAS"):
+        load_prouni_input_rows(bad_oc, source_format="lai")
+
+    # Rejeita corte < 450 em chamada_2 e lista_espera
+    for col_tail in ("650,00;449,99;", "650,00;;449,00"):
+        bad_c = tmp_path / f"bad_c_{abs(hash(col_tail))}"
+        bad_c.mkdir()
+        (bad_c / "bad.csv").write_text(
+            CSV_HEADER + "\n2026;2;9001;IES A;IA;90010;Direito;Bacharelado;1;Campus 1;5300108;"
+            f"Brasília;DF;Noturno;Presencial;I;AC;4;2;{col_tail};0\n",
+            encoding="utf-8",
+        )
+        with pytest.raises(ValueError, match="piso legal"):
+            load_prouni_input_rows(bad_c, source_format="lai")
+
+    # Rejeita CO_CURSO ausente no modo --source-format lai
+    no_cc = tmp_path / "no_cc"
+    no_cc.mkdir()
+    (no_cc / "bad.csv").write_text(
+        CSV_HEADER + "\n2026;2;9001;IES A;IA;;Direito;Bacharelado;1;Campus 1;5300108;"
+        "Brasília;DF;Noturno;Presencial;I;AC;4;2;650,00;;;0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="CO_CURSO oficial obrigatório"):
+        load_prouni_input_rows(no_cc, source_format="lai")
+
+    # Rejeita symlink via read_regular_file_nofollow
+    sym_dir = tmp_path / "sym_dir"
+    sym_dir.mkdir()
+    (sym_dir / "link.csv").symlink_to(lai_csv)
+    with pytest.raises((ValueError, OSError)):
+        load_prouni_input_rows(sym_dir, source_format="lai")
+
+    # Valida fixture LAI dedicada (AC+PPI+PCD, ocupadas == 0, sel_proprio = 1)
+    lai_man_path = FIXTURES_DIR / "prouni_manifest_lai_sample.json"
+    summary = validate_prouni_catalog(lai_man_path, prouni_dir=FIXTURES_DIR, allow_partial_ufs=True)
+    assert summary["status"] == "ok"
+    assert summary["total_ofertas"] == 4
+    lai_man = json.loads(lai_man_path.read_text(encoding="utf-8"))
+    assert lai_man["modalidades_cobertas"] == ["AC", "PCD", "PPI"]
+    assert "sintética" in lai_man["fonte"].lower()

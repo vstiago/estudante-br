@@ -1752,6 +1752,26 @@ def _validate_prouni_faixa(value: Any, context: str) -> None:
         raise ValueError(f"Faixa e-MEC inválida em {context}: {value!r}.")
 
 
+PROUNI_MIN_GROUP_N = 10
+
+
+def _assert_prouni_min_group_n(obj: Any, *, context: str) -> None:
+    """Exige supressão/piso n >= 10 em qualquer bloco agregado com chave n_grupo/grupo_n."""
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if str(key).strip().lower() in {"n_grupo", "grupo_n"}:
+                if not _is_strict_int(value) or value < PROUNI_MIN_GROUP_N:
+                    raise ValueError(
+                        f"Violação de supressão (min_group_n={PROUNI_MIN_GROUP_N}) em "
+                        f"{context}.{key}: {value!r}."
+                    )
+            else:
+                _assert_prouni_min_group_n(value, context=f"{context}.{key}")
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            _assert_prouni_min_group_n(item, context=f"{context}[{idx}]")
+
+
 def _validate_prouni_shard_payload(
     shard: dict[str, Any],
     *,
@@ -1887,12 +1907,11 @@ def _validate_prouni_shard_payload(
                             f"Corte fora do piso legal [450.00, 1000.00] em "
                             f"{of_ctx}.{ck}[{mk!r}]: {val!r}."
                         )
+                    if k not in sem_set:
+                        raise ValueError(
+                            f"{ck}[{mk!r}][{k}] presente fora de semestres_ofertados em {of_ctx}."
+                        )
                     if ck == "cortes_chamada_1":
-                        if k not in sem_set:
-                            raise ValueError(
-                                f"cortes_chamada_1[{mk!r}][{k}] presente fora de "
-                                f"semestres_ofertados em {of_ctx}."
-                            )
                         has_corte = True
         if has_corte:
             ofertas_com_corte += 1
@@ -1941,6 +1960,8 @@ def _validate_prouni_shard_payload(
                 _is_strict_int(p) and 0 <= p < len(tables["municipios"]) for p in polos
             ):
                 raise ValueError(f"polos_ead inválido em {of_ctx}: {polos!r}.")
+
+    _assert_prouni_min_group_n(shard, context=context)
 
     q_meta = shard["qualidade_meta"]
     if not isinstance(q_meta, dict) or not (
