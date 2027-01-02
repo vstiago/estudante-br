@@ -1,0 +1,524 @@
+"""Testes unitários do motor determinístico ProUni (WBS 20.3.1) e core/qualidade.py."""
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from estudante_br.acesso import (
+    ProuniEnemEdicaoInput,
+    ProuniOfertasInput,
+    consultar_prouni_ofertas,
+    consultar_prouni_ofertas_com_shard,
+)
+from estudante_br.core.params import load_params
+from estudante_br.core.qualidade import (
+    IndicadoresQualidadeEmec,
+    PeDeMeiaBadge,
+    build_pe_de_meia_licenciaturas_badge,
+)
+from estudante_br.sisu import engine as sisu_engine
+
+_SYNTH_NOTE = "Fixture sintética curada para testes offline (não representa cortes oficiais)"
+
+
+def _synthetic_df_shard() -> dict[str, Any]:
+    return {
+        "schema_version": "1.0",
+        "schema": "prouni-uf-v1",
+        "uf": "DF",
+        "generated_at": "2027-01-10T12:00:00Z",
+        "edicoes": ["2025-2", "2026-1", "2026-2"],
+        "modalidades_cobertas": ["AC"],
+        "ensino_coberto": ["Presencial", "Semipresencial", "EaD"],
+        "tables": {
+            "cursos": [
+                "Direito",
+                "Pedagogia",
+                "Matemática",
+                "Administração",
+                "Engenharia de Software",
+                "Física",
+                "História",
+            ],
+            "ies_sigla": ["CUEDF", "FEAC", "FNEX"],
+            "ies_nome": [
+                "Centro Universitário Exemplo DF (Sintético)",
+                "Faculdade Exemplo Águas Claras (Sintética)",
+                "Faculdade Nova Exemplo (Sintética)",
+            ],
+            "campi": ["Campus Asa Norte", "Unidade Águas Claras", "Campus Taguatinga"],
+            "municipios": ["Brasília", "Taguatinga"],
+            "graus": ["Bacharelado", "Licenciatura"],
+            "turnos": ["Noturno", "Matutino", "Integral", "Curso a distância"],
+            "ensino": ["Presencial", "Semipresencial", "EaD"],
+            "mod_codigos": ["AC"],
+        },
+        "ofertas": [
+            # 0. Direito Presencial Integral — cortes [640, 650, 660], mediana 650, vagas 4
+            [
+                999001,
+                999101,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                "I",
+                {
+                    "vagas_ult_edicao": {"0": 4},
+                    "semestres_ofertados": {"0": [0, 1, 2]},
+                    "cortes_chamada_1": {"0": [640.0, 650.0, 660.0]},
+                },
+            ],
+            # 1. Pedagogia Presencial Integral — [620, null, 640], mediana 630, vagas 2 (micro)
+            [
+                999001,
+                999102,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                0,
+                "I",
+                {
+                    "vagas_ult_edicao": {"0": 2},
+                    "semestres_ofertados": {"0": [0, 1, 2]},
+                    "cortes_chamada_1": {"0": [620.0, None, 640.0]},
+                },
+            ],
+            # 2. Matemática Semipresencial Parcial — Licenciatura (Pé-de-Meia BLOQUEADO!)
+            [
+                999002,
+                999201,
+                2,
+                1,
+                1,
+                1,
+                0,
+                1,
+                0,
+                1,
+                "P",
+                {
+                    "vagas_ult_edicao": {"0": 6},
+                    "semestres_ofertados": {"0": [0, 2]},
+                    "cortes_chamada_1": {"0": [510.0, None, 530.0]},
+                },
+            ],
+            # 3. Administração Presencial Parcial — conceito 2 (alerta_regularidade)
+            [
+                999002,
+                999202,
+                3,
+                1,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                "P",
+                {
+                    "vagas_ult_edicao": {"0": 8},
+                    "semestres_ofertados": {"0": [0, 1, 2]},
+                    "cortes_chamada_1": {"0": [700.0, 710.0, 720.0]},
+                },
+            ],
+            # 4. Eng. Software Presencial Integral — SC (Sem Conceito) + corte alto
+            [
+                999003,
+                999301,
+                4,
+                2,
+                2,
+                2,
+                1,
+                0,
+                2,
+                0,
+                "I",
+                {
+                    "vagas_ult_edicao": {"0": 1},
+                    "semestres_ofertados": {"0": [0, 1, 2]},
+                    "cortes_chamada_1": {"0": [680.0, 690.0, 695.0]},
+                },
+            ],
+            # 5. Física Presencial Parcial — sem nenhum corte (todos null)
+            [
+                999003,
+                999302,
+                5,
+                2,
+                2,
+                2,
+                1,
+                1,
+                0,
+                0,
+                "P",
+                {
+                    "vagas_ult_edicao": {"0": 3},
+                    "semestres_ofertados": {"0": [2]},
+                    "cortes_chamada_1": {"0": [None, None, None]},
+                },
+            ],
+            # 6. História EaD Parcial — Licenciatura (Pé-de-Meia BLOQUEADO!)
+            [
+                999001,
+                999103,
+                6,
+                0,
+                0,
+                0,
+                0,
+                1,
+                3,
+                2,
+                "P",
+                {
+                    "vagas_ult_edicao": {"0": 10},
+                    "semestres_ofertados": {"0": [0, 1, 2]},
+                    "cortes_chamada_1": {"0": [480.0, 485.0, 490.0]},
+                },
+            ],
+        ],
+        "qualidade_meta": {
+            "ciclo_enade": [2021, 2022, 2023, 2025],
+            "ciclo_cpc": [2021, 2022, 2023],
+            "ciclo_igc": [2021, 2022, 2023],
+            "ciclo_enamed": [2025, 2026],
+            "fonte": _SYNTH_NOTE,
+        },
+        "qualidade_ies": {
+            "999001": [4, 3.42, 2023],
+            "999002": [2, 1.78, 2023],
+            "999003": ["SC", None, 2023],
+        },
+        "qualidade_cursos": {
+            "999101": [4, 2022, 4, 3.6, 2022, 0],
+            "999102": [5, 2026, 4, 3.9, 2023, 1],
+            "999201": [3, 2021, 3, 2.8, 2021, 0],
+            "999202": [2, 2022, 2, 1.7, 2022, 0],
+            "999301": ["SC", 2025, None, None, None, 0],
+        },
+    }
+
+
+def _write_temp_prouni_catalog(tmp_path: Path, shard: dict[str, Any]) -> Path:
+    gz = gzip.compress(json.dumps(shard, ensure_ascii=False).encode("utf-8"), mtime=0)
+    shard_path = tmp_path / "prouni-DF.json.gz"
+    shard_path.write_bytes(gz)
+    manifest = {
+        "schema_version": "1.0",
+        "schema": "prouni-uf-v1",
+        "generated_at": "2027-01-10T12:00:00Z",
+        "release_tag": "data-prouni-2026-2",
+        "fonte": _SYNTH_NOTE,
+        "status": "ok",
+        "edicoes": shard["edicoes"],
+        "modalidades_cobertas": shard["modalidades_cobertas"],
+        "ensino_coberto": shard["ensino_coberto"],
+        "regime_cotas_por_edicao": {
+            "2025-2": "fila_exclusiva",
+            "2026-1": "fila_exclusiva",
+            "2026-2": "cascata_ac",
+        },
+        "total_ofertas": len(shard["ofertas"]),
+        "total_ufs": 1,
+        "emec_cobertura_ies_pct": 100.0,
+        "ufs": {
+            "DF": {
+                "uf": "DF",
+                "filename": "prouni-DF.json.gz",
+                "sha256": hashlib.sha256(gz).hexdigest(),
+                "size_bytes": len(gz),
+                "total_ofertas": len(shard["ofertas"]),
+                "total_ies": len({of[0] for of in shard["ofertas"]}),
+                "ofertas_com_corte": 6,
+                "qualidade_ies_cobertas": len(shard["qualidade_ies"]),
+                "qualidade_cursos_cobertos": len(shard["qualidade_cursos"]),
+            }
+        },
+        "resumo_nacional": None,
+    }
+    (tmp_path / "prouni-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return shard_path
+
+
+def test_core_qualidade_reexported_by_sisu_engine() -> None:
+    assert sisu_engine.IndicadoresQualidadeEmec is IndicadoresQualidadeEmec
+    assert sisu_engine.PeDeMeiaBadge is PeDeMeiaBadge
+
+    pm_cfg = load_params("2027-01").pe_de_meia_licenciaturas
+    assert (
+        build_pe_de_meia_licenciaturas_badge(
+            grau="Licenciatura",
+            media_simples=Decimal("660.00"),
+            elegivel_base=True,
+            pm_cfg=pm_cfg,
+            modalidade_ensino="Presencial",
+        )
+        is not None
+    )
+    assert (
+        build_pe_de_meia_licenciaturas_badge(
+            grau="Licenciatura",
+            media_simples=Decimal("660.00"),
+            elegivel_base=True,
+            pm_cfg=pm_cfg,
+            modalidade_ensino="Semipresencial",
+        )
+        is None
+    )
+    assert (
+        build_pe_de_meia_licenciaturas_badge(
+            grau="Licenciatura",
+            media_simples=Decimal("660.00"),
+            elegivel_base=True,
+            pm_cfg=pm_cfg,
+            modalidade_ensino="EaD",
+        )
+        is None
+    )
+
+
+def test_two_editions_discard_treineiro_redacao_zero_and_tiebreak() -> None:
+    shard = _synthetic_df_shard()
+    res = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(
+            uf="DF",
+            edicoes_enem=[
+                # Descartada: treineiro
+                ProuniEnemEdicaoInput(
+                    ano=2025,
+                    linguagens=Decimal("800"),
+                    humanas=Decimal("800"),
+                    natureza=Decimal("800"),
+                    matematica=Decimal("800"),
+                    redacao=Decimal("900"),
+                    treineiro=True,
+                ),
+                # Válida: média 660.00
+                ProuniEnemEdicaoInput(
+                    ano=2026,
+                    linguagens=Decimal("620"),
+                    humanas=Decimal("600"),
+                    natureza=Decimal("640"),
+                    matematica=Decimal("660"),
+                    redacao=Decimal("780"),
+                ),
+            ],
+        ),
+        shard,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    assert res.melhor_edicao_ano == 2026
+    assert res.media_simples_selecionada == Decimal("660.00")
+    assert res.atende_piso_enem is True
+    assert res.edicoes_validas == [2026]
+    assert len(res.edicoes_descartadas) == 1 and "treineiro" in res.edicoes_descartadas[0]
+    assert res.vetor_desempate.ordem_oficial == [
+        "redacao",
+        "linguagens",
+        "matematica",
+        "natureza",
+        "humanas",
+    ]
+    assert res.vetor_desempate.redacao == Decimal("780.00")
+
+    # Redação zerada descartada
+    res_zero = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(
+            uf="DF",
+            edicoes_enem=[
+                ProuniEnemEdicaoInput(
+                    ano=2026,
+                    linguagens=Decimal("700"),
+                    humanas=Decimal("700"),
+                    natureza=Decimal("700"),
+                    matematica=Decimal("700"),
+                    redacao=Decimal("0"),
+                )
+            ],
+        ),
+        shard,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    assert res_zero.melhor_edicao_ano is None
+    assert res_zero.media_simples_selecionada is None
+    assert res_zero.atende_piso_enem is False
+    assert any("redação zerada" in d for d in res_zero.edicoes_descartadas)
+
+    # Desempate entre 2 edições com média idêntica (650.00) -> maior Redação vence
+    res_tie = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(
+            uf="DF",
+            edicoes_enem=[
+                ProuniEnemEdicaoInput(
+                    ano=2025,
+                    linguagens=Decimal("600"),
+                    humanas=Decimal("600"),
+                    natureza=Decimal("600"),
+                    matematica=Decimal("600"),
+                    redacao=Decimal("850"),
+                ),
+                ProuniEnemEdicaoInput(
+                    ano=2026,
+                    linguagens=Decimal("650"),
+                    humanas=Decimal("650"),
+                    natureza=Decimal("650"),
+                    matematica=Decimal("650"),
+                    redacao=Decimal("650"),
+                ),
+            ],
+        ),
+        shard,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    assert res_tie.melhor_edicao_ano == 2025
+    assert res_tie.vetor_desempate.redacao == Decimal("850.00")
+
+
+def test_metrics_null_exclusion_situations_pe_de_meia_and_alerts(tmp_path: Path) -> None:
+    shard = _synthetic_df_shard()
+    shard_path = _write_temp_prouni_catalog(tmp_path, shard)
+
+    # Média 670.00:
+    # - Direito [640..660] -> acima_faixa_historica
+    # - Pedagogia Presencial [620, null, 640] -> mediana 630, micro=True, Pé-de-Meia ATIVO!
+    # - Eng. Software [680..695] -> proximo_ao_piso (670 >= 680 - 15), SC
+    # - Administração [700..720] -> abaixo_faixa_historica, alerta_regularidade
+    # - Física [null, null, null] -> sem_corte_historico
+    # - Matemática Semipresencial -> Pé-de-Meia None!
+    # - História EaD -> Pé-de-Meia None!
+    res = consultar_prouni_ofertas(
+        ProuniOfertasInput(
+            uf="DF",
+            nota_media_enem=Decimal("670.00"),
+            nota_redacao_enem=Decimal("740"),
+            perfil_escolar="bolsista_integral_privada",
+            ppi=True,
+            pcd=True,
+        ),
+        catalog_path=shard_path,
+    )
+    assert res.status == "ok"
+    assert res.total_ofertas_filtradas == 7
+    by_curso = {o.curso: o for o in res.ofertas}
+
+    assert by_curso["Direito"].situacao_referencia == "acima_faixa_historica"
+    assert by_curso["Direito"].corte_mediana == Decimal("650.00")
+    assert by_curso["Direito"].oferta_micro is False
+
+    ped = by_curso["Pedagogia"]
+    assert ped.cortes_por_edicao["2026-1"] is None
+    assert ped.n_semestres_ofertados == 3
+    assert ped.n_semestres_com_corte == 2
+    assert ped.corte_min == Decimal("620.00")
+    assert ped.corte_mediana == Decimal("630.00")
+    assert ped.corte_max == Decimal("640.00")
+    assert ped.oferta_micro is True
+    assert ped.pe_de_meia_licenciaturas is not None
+    assert ped.pe_de_meia_licenciaturas.elegivel_por_nota_e_grau is True
+    assert ped.qualidade_emec is not None and ped.qualidade_emec.enamed is True
+
+    assert by_curso["Matemática"].pe_de_meia_licenciaturas is None
+    assert by_curso["História"].pe_de_meia_licenciaturas is None
+
+    assert by_curso["Engenharia de Software"].situacao_referencia == "proximo_ao_piso"
+    assert by_curso["Engenharia de Software"].qualidade_emec is not None
+    assert by_curso["Engenharia de Software"].qualidade_emec.status_qualidade == "sem_conceito"
+
+    assert by_curso["Administração"].situacao_referencia == "abaixo_faixa_historica"
+    assert by_curso["Administração"].qualidade_emec is not None
+    assert by_curso["Administração"].qualidade_emec.status_qualidade == "alerta_regularidade"
+
+    fis = by_curso["Física"]
+    assert fis.situacao_referencia == "sem_corte_historico"
+    assert fis.corte_min is None and fis.corte_mediana is None and fis.corte_max is None
+    assert fis.n_semestres_ofertados == 1 and fis.n_semestres_com_corte == 0
+
+    # Alertas: prioridade 14.350, MVP cotas PPI/PcD, e quebra Decreto 12.917/2026
+    assert any("14.350/2022" in a for a in res.alertas)
+    assert any("PPI" in a and "MVP" in a for a in res.alertas)
+    assert any("PcD" in a and "MVP" in a for a in res.alertas)
+    assert any("12.917/2026" in a for a in res.alertas)
+
+    # Teste na_faixa_historica
+    res_in = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(uf="DF", nota_media_enem=Decimal("650.00"), curso_busca="direito"),
+        shard,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    assert len(res_in.ofertas) == 1
+    assert res_in.ofertas[0].situacao_referencia == "na_faixa_historica"
+
+
+def test_filters_zero_pii_and_awaiting_snapshot() -> None:
+    shard = _synthetic_df_shard()
+    # Filtros combinados
+    res_filt = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(
+            uf="DF",
+            nota_media_enem=Decimal("600.00"),
+            tipo_bolsa="parcial_50",
+            modalidade_ensino="Presencial",
+            ocultar_alerta_regularidade=True,
+            somente_com_corte=True,
+        ),
+        shard,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    # Administração (alerta_regularidade) e Física (sem corte) filtradas fora
+    assert res_filt.total_ofertas_filtradas == 0
+
+    res_mun = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(uf="DF", municipio_busca="taguatinga", ies_busca="fnex"),
+        shard,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    assert res_mun.total_ofertas_filtradas == 2
+
+    # Piso < 450
+    res_low = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(uf="DF", nota_media_enem=Decimal("449.99")),
+        shard,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    assert res_low.atende_piso_enem is False
+    assert any("450.00" in a for a in res_low.alertas)
+
+    # Zero-PII: chave proibida e CPF/email em campo textual
+    with pytest.raises(ValidationError):
+        ProuniOfertasInput(uf="DF", cpf="12345678901")  # type: ignore[call-arg]
+    with pytest.raises(ValidationError):
+        ProuniOfertasInput(uf="DF", curso_busca="Direito 123.456.789-01")
+    with pytest.raises(ValidationError):
+        ProuniOfertasInput(uf="DF", ies_busca="contato@ies.edu.br")
+
+    # awaiting_snapshot gracioso com manifesto embutido
+    res_wait = consultar_prouni_ofertas(ProuniOfertasInput(uf="DF", nota_media_enem=Decimal("650")))
+    assert res_wait.status == "awaiting_snapshot"
+    assert res_wait.ofertas == []
+    assert any("awaiting_snapshot" in a for a in res_wait.alertas)
