@@ -13,6 +13,10 @@ from datetime import date
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, NoReturn, TypeGuard
 
+from ecobr_core.snapshots import (
+    decompress_gzip_bytes_bounded,
+    read_regular_file_nofollow,
+)
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from estudante_br.core.params import TriEnemFaixasData
@@ -20,11 +24,19 @@ from estudante_br.core.snapshot import (
     ENEM_PROPRIO_CATALOG_FILENAME,
     ENEM_PROPRIO_MANIFEST_FILENAME,
     ESCOLAS_MANIFEST_FILENAME,
+    MAX_PROUNI_DECOMPRESSED_RESUMO_BYTES,
+    MAX_PROUNI_DECOMPRESSED_SHARD_BYTES,
+    MAX_PROUNI_RESUMO_BYTES,
+    MAX_PROUNI_SHARD_BYTES,
+    PROUNI_MANIFEST_FILENAME,
+    PROUNI_RESUMO_NACIONAL_FILENAME,
     TECNICO_CATALOG_FILENAME,
     TECNICO_MANIFEST_FILENAME,
     EnemProprioManifest,
     EscolasManifest,
+    ProuniManifest,
     TecnicoManifest,
+    _validate_prouni_simple_filename,
     compute_bytes_sha256,
 )
 from etl.compile_enem_proprio import (
@@ -102,6 +114,122 @@ _TRI_QUANTILE_KEYS: tuple[str, ...] = ("min", "p10", "p25", "p50", "p75", "p90",
 _MAX_SHORT_LABEL_LEN = 64
 _MAX_COR_LEN = 32
 _MAX_ITEM_STR_LEN = 80
+PROUNI_MIN_EMEC_COVERAGE_PCT = 85.0
+PROUNI_SHARD_WARN_RATIO = 0.90
+_PROUNI_SCHEMA_ID = "prouni-uf-v1"
+_PROUNI_EDITION_RE = re.compile(r"^[0-9]{4}-[12]\Z")
+_PROUNI_ALLOWED_UFS: frozenset[str] = frozenset(
+    {
+        "AC",
+        "AL",
+        "AP",
+        "AM",
+        "BA",
+        "CE",
+        "DF",
+        "ES",
+        "GO",
+        "MA",
+        "MT",
+        "MS",
+        "MG",
+        "PA",
+        "PB",
+        "PR",
+        "PE",
+        "PI",
+        "RJ",
+        "RN",
+        "RS",
+        "RO",
+        "RR",
+        "SC",
+        "SP",
+        "SE",
+        "TO",
+    }
+)
+_PROUNI_ALLOWED_ENSINO: frozenset[str] = frozenset({"Presencial", "Semipresencial", "EaD"})
+_PROUNI_ALLOWED_MODALIDADES: frozenset[str] = frozenset({"AC", "PPI", "PCD"})
+_ALLOWED_PROUNI_MANIFEST_KEYS: frozenset[str] = frozenset(
+    {
+        "schema_version",
+        "schema",
+        "generated_at",
+        "release_tag",
+        "fonte",
+        "status",
+        "edicoes",
+        "modalidades_cobertas",
+        "ensino_coberto",
+        "regime_cotas_por_edicao",
+        "total_ofertas",
+        "total_ufs",
+        "emec_cobertura_ies_pct",
+        "ufs",
+        "resumo_nacional",
+    }
+)
+_ALLOWED_PROUNI_UF_ENTRY_KEYS: frozenset[str] = frozenset(
+    {
+        "uf",
+        "filename",
+        "sha256",
+        "size_bytes",
+        "total_ofertas",
+        "total_ies",
+        "ofertas_com_corte",
+        "qualidade_ies_cobertas",
+        "qualidade_cursos_cobertos",
+    }
+)
+_ALLOWED_PROUNI_RESUMO_KEYS: frozenset[str] = frozenset(
+    {"filename", "sha256", "size_bytes", "total_cursos", "updated_at"}
+)
+_ALLOWED_PROUNI_SHARD_KEYS: frozenset[str] = frozenset(
+    {
+        "schema_version",
+        "schema",
+        "uf",
+        "generated_at",
+        "edicoes",
+        "modalidades_cobertas",
+        "ensino_coberto",
+        "tables",
+        "ofertas",
+        "qualidade_meta",
+        "qualidade_ies",
+        "qualidade_cursos",
+        "polos_ead_meta",
+    }
+)
+_REQUIRED_PROUNI_TABLES_KEYS: frozenset[str] = frozenset(
+    {
+        "cursos",
+        "ies_sigla",
+        "ies_nome",
+        "campi",
+        "municipios",
+        "graus",
+        "turnos",
+        "ensino",
+        "mod_codigos",
+    }
+)
+_ALLOWED_PROUNI_TABLES_KEYS: frozenset[str] = _REQUIRED_PROUNI_TABLES_KEYS | {"municipios_ibge"}
+_REQUIRED_PROUNI_SERIE_KEYS: frozenset[str] = frozenset(
+    {"vagas_ult_edicao", "semestres_ofertados", "cortes_chamada_1"}
+)
+_ALLOWED_PROUNI_SERIE_KEYS: frozenset[str] = _REQUIRED_PROUNI_SERIE_KEYS | {
+    "cortes_chamada_2",
+    "cortes_lista_espera",
+    "ocupacao",
+    "sel_proprio",
+    "polos_ead",
+}
+_ALLOWED_PROUNI_QUALIDADE_META_KEYS: frozenset[str] = frozenset(
+    {"ciclo_enade", "ciclo_cpc", "ciclo_igc", "ciclo_enamed", "enamed_norma", "fonte"}
+)
 
 
 class EnemArtifactMeta(BaseModel):
@@ -1617,9 +1745,436 @@ def validate_escolas_files(
     }
 
 
+def _validate_prouni_faixa(value: Any, context: str) -> None:
+    if value is None or value == "SC":
+        return
+    if not _is_strict_int(value) or value not in {1, 2, 3, 4, 5}:
+        raise ValueError(f"Faixa e-MEC inválida em {context}: {value!r}.")
+
+
+def _validate_prouni_shard_payload(
+    shard: dict[str, Any],
+    *,
+    uf: str,
+    entry: dict[str, Any],
+    context: str,
+) -> None:
+    extra_top = set(shard.keys()) - _ALLOWED_PROUNI_SHARD_KEYS
+    if extra_top:
+        raise ValueError(f"Chaves extras não permitidas em {context}: {sorted(extra_top)}.")
+    required_top = _ALLOWED_PROUNI_SHARD_KEYS - {"polos_ead_meta"}
+    missing_top = required_top - set(shard.keys())
+    if missing_top:
+        raise ValueError(f"Chaves obrigatórias ausentes em {context}: {sorted(missing_top)}.")
+    if shard["schema"] != _PROUNI_SCHEMA_ID:
+        raise ValueError(f"schema inválido em {context}: {shard['schema']!r}.")
+    if shard["uf"] != uf:
+        raise ValueError(f"uf divergente em {context}: {shard['uf']!r} != {uf!r}.")
+
+    edicoes = shard["edicoes"]
+    if not isinstance(edicoes, list) or not all(
+        isinstance(e, str) and _PROUNI_EDITION_RE.fullmatch(e) for e in edicoes
+    ):
+        raise ValueError(f"edicoes inválidas em {context}: {edicoes!r}.")
+    if edicoes != sorted(set(edicoes)):
+        raise ValueError(f"edicoes devem ser ordenadas e únicas em {context}.")
+    n_ed = len(edicoes)
+
+    tables = shard["tables"]
+    if not isinstance(tables, dict):
+        raise ValueError(f"tables deve ser objeto em {context}.")
+    extra_t = set(tables.keys()) - _ALLOWED_PROUNI_TABLES_KEYS
+    missing_t = _REQUIRED_PROUNI_TABLES_KEYS - set(tables.keys())
+    if extra_t or missing_t:
+        raise ValueError(
+            f"tables inválido em {context}: extras={sorted(extra_t)}, ausentes={sorted(missing_t)}."
+        )
+    for t_key in _REQUIRED_PROUNI_TABLES_KEYS:
+        if not isinstance(tables[t_key], list) or not all(
+            isinstance(x, str) for x in tables[t_key]
+        ):
+            raise ValueError(f"tables.{t_key} deve ser lista de strings em {context}.")
+    if "municipios_ibge" in tables and (
+        not isinstance(tables["municipios_ibge"], list)
+        or len(tables["municipios_ibge"]) != len(tables["municipios"])
+        or not all(_is_strict_int(x) for x in tables["municipios_ibge"])
+    ):
+        raise ValueError(f"tables.municipios_ibge inválido em {context}.")
+
+    ensino_list = tables["ensino"]
+    mod_list = tables["mod_codigos"]
+    if not set(ensino_list) <= _PROUNI_ALLOWED_ENSINO:
+        raise ValueError(f"tables.ensino fora do domínio fechado em {context}: {ensino_list!r}.")
+    if not set(mod_list) <= _PROUNI_ALLOWED_MODALIDADES:
+        raise ValueError(f"tables.mod_codigos fora do domínio fechado em {context}: {mod_list!r}.")
+    if set(shard["ensino_coberto"]) != set(ensino_list):
+        raise ValueError(f"ensino_coberto diverge de tables.ensino em {context}.")
+    if set(shard["modalidades_cobertas"]) != set(mod_list):
+        raise ValueError(f"modalidades_cobertas diverge de tables.mod_codigos em {context}.")
+
+    ofertas = shard["ofertas"]
+    if not isinstance(ofertas, list):
+        raise ValueError(f"ofertas deve ser lista em {context}.")
+    ies_ids_seen: set[int] = set()
+    ofertas_com_corte = 0
+    for idx, of in enumerate(ofertas):
+        of_ctx = f"{context}.ofertas[{idx}]"
+        if not isinstance(of, list) or len(of) != 12:
+            raise ValueError(f"Tupla de oferta inválida em {of_ctx} (esperado 12 elementos).")
+        co_ies, co_curso, ci, si, ni, cpi, mi, gi, ti, ei, tp_bolsa, serie = of
+        if not _is_strict_int(co_ies) or co_ies <= 0:
+            raise ValueError(f"co_ies inválido em {of_ctx}: {co_ies!r}.")
+        if not _is_strict_int(co_curso) or co_curso <= 0:
+            raise ValueError(f"co_curso inválido em {of_ctx}: {co_curso!r}.")
+        ies_ids_seen.add(co_ies)
+        _check_interned_str(tables["cursos"], ci, f"{of_ctx}.curso_idx")
+        _check_interned_str(tables["ies_sigla"], si, f"{of_ctx}.ies_sigla_idx")
+        _check_interned_str(tables["ies_nome"], ni, f"{of_ctx}.ies_nome_idx")
+        _check_interned_str(tables["campi"], cpi, f"{of_ctx}.campus_idx")
+        _check_interned_str(tables["municipios"], mi, f"{of_ctx}.municipio_idx")
+        _check_interned_str(tables["graus"], gi, f"{of_ctx}.grau_idx")
+        _check_interned_str(tables["turnos"], ti, f"{of_ctx}.turno_idx")
+        _check_interned_str(ensino_list, ei, f"{of_ctx}.ensino_idx")
+        if tp_bolsa not in {"I", "P"}:
+            raise ValueError(f"tipo_bolsa inválido em {of_ctx}: {tp_bolsa!r}.")
+        if not isinstance(serie, dict):
+            raise ValueError(f"serie deve ser objeto em {of_ctx}.")
+        extra_s = set(serie.keys()) - _ALLOWED_PROUNI_SERIE_KEYS
+        missing_s = _REQUIRED_PROUNI_SERIE_KEYS - set(serie.keys())
+        if extra_s or missing_s:
+            raise ValueError(
+                f"serie inválida em {of_ctx}: extras={sorted(extra_s)}, "
+                f"ausentes={sorted(missing_s)}."
+            )
+        vagas_ult = serie["vagas_ult_edicao"]
+        if not isinstance(vagas_ult, dict):
+            raise ValueError(f"vagas_ult_edicao inválido em {of_ctx}.")
+        for mk, v in vagas_ult.items():
+            if not str(mk).isdigit() or not (0 <= int(mk) < len(mod_list)):
+                raise ValueError(f"mod_idx inválido em {of_ctx}.vagas_ult_edicao: {mk!r}.")
+            if not _is_strict_int(v) or v < 0:
+                raise ValueError(f"vagas inválidas em {of_ctx}.vagas_ult_edicao[{mk!r}]: {v!r}.")
+
+        sem_of = serie["semestres_ofertados"]
+        if not isinstance(sem_of, dict):
+            raise ValueError(f"semestres_ofertados inválido em {of_ctx}.")
+        for mk, idxs in sem_of.items():
+            if not str(mk).isdigit() or not (0 <= int(mk) < len(mod_list)):
+                raise ValueError(f"mod_idx inválido em {of_ctx}.semestres_ofertados: {mk!r}.")
+            if not isinstance(idxs, list) or not all(
+                _is_strict_int(k) and 0 <= k < n_ed for k in idxs
+            ):
+                raise ValueError(f"índices inválidos em {of_ctx}.semestres_ofertados[{mk!r}].")
+
+        has_corte = False
+        for ck in ("cortes_chamada_1", "cortes_chamada_2", "cortes_lista_espera"):
+            if ck not in serie:
+                continue
+            cmap = serie[ck]
+            if not isinstance(cmap, dict):
+                raise ValueError(f"{ck} deve ser objeto em {of_ctx}.")
+            for mk, vec in cmap.items():
+                if not str(mk).isdigit() or not (0 <= int(mk) < len(mod_list)):
+                    raise ValueError(f"mod_idx inválido em {of_ctx}.{ck}: {mk!r}.")
+                if not isinstance(vec, list) or len(vec) != n_ed:
+                    raise ValueError(f"{of_ctx}.{ck}[{mk!r}] deve ter {n_ed} elementos.")
+                for val in vec:
+                    if val is None:
+                        continue
+                    if not _is_strict_number(val) or not (450.0 <= val <= 1000.0):
+                        raise ValueError(
+                            f"Corte fora do piso legal [450.00, 1000.00] em "
+                            f"{of_ctx}.{ck}[{mk!r}]: {val!r}."
+                        )
+                    if ck == "cortes_chamada_1":
+                        has_corte = True
+        if has_corte:
+            ofertas_com_corte += 1
+
+        if "ocupacao" in serie:
+            oc_map = serie["ocupacao"]
+            if not isinstance(oc_map, dict):
+                raise ValueError(f"ocupacao deve ser objeto em {of_ctx}.")
+            for mk, vec in oc_map.items():
+                if not str(mk).isdigit() or not (0 <= int(mk) < len(mod_list)):
+                    raise ValueError(f"mod_idx inválido em {of_ctx}.ocupacao: {mk!r}.")
+                if not isinstance(vec, list) or len(vec) != n_ed:
+                    raise ValueError(f"{of_ctx}.ocupacao[{mk!r}] deve ter {n_ed} elementos.")
+                sem_set = set(sem_of.get(mk, []))
+                for k, pair in enumerate(vec):
+                    if pair is None:
+                        continue
+                    if k not in sem_set:
+                        raise ValueError(
+                            f"ocupacao[{mk!r}][{k}] presente fora de semestres_ofertados em "
+                            f"{of_ctx}."
+                        )
+                    if not isinstance(pair, list) or len(pair) != 2:
+                        raise ValueError(f"Par de ocupacao inválido em {of_ctx}.ocupacao[{mk!r}].")
+                    oft, ocp = pair
+                    if not _is_strict_int(oft) or oft < 0:
+                        raise ValueError(f"bolsas_ofertadas inválido em {of_ctx}: {oft!r}.")
+                    if ocp is not None and (not _is_strict_int(ocp) or not (0 <= ocp <= oft)):
+                        raise ValueError(
+                            f"bolsas_ocupadas inválido em {of_ctx}: {ocp!r} (ofertadas={oft})."
+                        )
+                if vec and vec[-1] is not None and mk in vagas_ult and vec[-1][0] != vagas_ult[mk]:
+                    raise ValueError(
+                        f"ocupacao[{mk!r}][-1][0] ({vec[-1][0]}) diverge de "
+                        f"vagas_ult_edicao ({vagas_ult[mk]}) em {of_ctx}."
+                    )
+
+        if "sel_proprio" in serie and serie["sel_proprio"] is not None:
+            sp = serie["sel_proprio"]
+            if not _is_strict_int(sp) or sp not in {0, 1}:
+                raise ValueError(f"sel_proprio inválido em {of_ctx}: {sp!r}.")
+
+        if "polos_ead" in serie:
+            polos = serie["polos_ead"]
+            if not isinstance(polos, list) or not all(
+                _is_strict_int(p) and 0 <= p < len(tables["municipios"]) for p in polos
+            ):
+                raise ValueError(f"polos_ead inválido em {of_ctx}: {polos!r}.")
+
+    q_meta = shard["qualidade_meta"]
+    if not isinstance(q_meta, dict) or not (
+        set(q_meta.keys()) <= _ALLOWED_PROUNI_QUALIDADE_META_KEYS
+    ):
+        raise ValueError(f"qualidade_meta inválida em {context}.")
+
+    q_ies = shard["qualidade_ies"]
+    if not isinstance(q_ies, dict):
+        raise ValueError(f"qualidade_ies deve ser objeto em {context}.")
+    for k, qv in q_ies.items():
+        if not str(k).isdigit() or not isinstance(qv, list) or len(qv) != 3:
+            raise ValueError(f"qualidade_ies[{k!r}] inválida em {context}.")
+        _validate_prouni_faixa(qv[0], f"{context}.qualidade_ies[{k!r}]")
+        if qv[1] is not None and (not _is_strict_number(qv[1]) or not (0.0 <= qv[1] <= 5.0)):
+            raise ValueError(f"igc_continuo inválido em {context}.qualidade_ies[{k!r}].")
+
+    q_cur = shard["qualidade_cursos"]
+    if not isinstance(q_cur, dict):
+        raise ValueError(f"qualidade_cursos deve ser objeto em {context}.")
+    for k, qv in q_cur.items():
+        if not str(k).isdigit() or not isinstance(qv, list) or len(qv) != 6:
+            raise ValueError(f"qualidade_cursos[{k!r}] inválida em {context}.")
+        _validate_prouni_faixa(qv[0], f"{context}.qualidade_cursos[{k!r}].enade")
+        _validate_prouni_faixa(qv[2], f"{context}.qualidade_cursos[{k!r}].cpc")
+        if qv[3] is not None and (not _is_strict_number(qv[3]) or not (0.0 <= qv[3] <= 5.0)):
+            raise ValueError(f"cpc_continuo inválido em {context}.qualidade_cursos[{k!r}].")
+        if not _is_strict_int(qv[5]) or qv[5] not in {0, 1}:
+            raise ValueError(f"is_enamed inválido em {context}.qualidade_cursos[{k!r}]: {qv[5]!r}.")
+
+    if entry["total_ofertas"] != len(ofertas):
+        raise ValueError(
+            f"total_ofertas divergente em {context}: manifesto={entry['total_ofertas']}, "
+            f"shard={len(ofertas)}."
+        )
+    if entry["total_ies"] != len(ies_ids_seen):
+        raise ValueError(
+            f"total_ies divergente em {context}: manifesto={entry['total_ies']}, "
+            f"distinct co_ies={len(ies_ids_seen)}."
+        )
+    if entry["ofertas_com_corte"] != ofertas_com_corte:
+        raise ValueError(
+            f"ofertas_com_corte divergente em {context}: manifesto={entry['ofertas_com_corte']}, "
+            f"shard={ofertas_com_corte}."
+        )
+    if entry["qualidade_ies_cobertas"] != len(q_ies):
+        raise ValueError(f"qualidade_ies_cobertas divergente em {context}.")
+    if entry["qualidade_cursos_cobertos"] != len(q_cur):
+        raise ValueError(f"qualidade_cursos_cobertos divergente em {context}.")
+
+
+def validate_prouni_catalog(
+    manifest_path: Path,
+    *,
+    prouni_dir: Path | None = None,
+    allow_partial_ufs: bool = False,
+    min_emec_coverage_pct: float = PROUNI_MIN_EMEC_COVERAGE_PCT,
+) -> dict[str, Any]:
+    """Valida manifesto e shards ProUni (prouni-uf-v1), Zero-PII, SHA-256 e piso legal >= 450."""
+    if not manifest_path.exists():
+        raise FileNotFoundError(f"Manifesto ProUni não encontrado: {manifest_path}")
+
+    raw_manifest = json.loads(
+        manifest_path.read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+    )
+    if not isinstance(raw_manifest, dict):
+        raise ValueError(f"Manifesto ProUni inválido (esperado objeto): {manifest_path}")
+    # Zero-PII sempre no dict bruto ANTES de Pydantic/allowlist.
+    _assert_zero_pii(raw_manifest, context=manifest_path.name)
+
+    extra_m = set(raw_manifest.keys()) - _ALLOWED_PROUNI_MANIFEST_KEYS
+    if extra_m:
+        raise ValueError(
+            f"Chaves extras não permitidas em {manifest_path.name}: {sorted(extra_m)}."
+        )
+    required_m = _ALLOWED_PROUNI_MANIFEST_KEYS - {"resumo_nacional"}
+    missing_m = required_m - set(raw_manifest.keys())
+    if missing_m:
+        raise ValueError(
+            f"Chaves obrigatórias ausentes em {manifest_path.name}: {sorted(missing_m)}."
+        )
+
+    manifest = ProuniManifest.model_validate(raw_manifest)
+    if manifest.catalog_schema != _PROUNI_SCHEMA_ID:
+        raise ValueError(f"schema inválido em {manifest_path.name}: {manifest.catalog_schema!r}.")
+
+    if manifest.status == "awaiting_snapshot":
+        if manifest.total_ufs != 0 or manifest.total_ofertas != 0 or manifest.ufs:
+            raise ValueError(
+                "Manifesto ProUni com status='awaiting_snapshot' deve ter 0 UFs e 0 ofertas."
+            )
+        return {
+            "status": "awaiting_snapshot",
+            "total_ufs": 0,
+            "total_ofertas": 0,
+            "verified_shards": 0,
+            "max_shard_bytes": 0,
+            "warnings": [],
+        }
+
+    if len(manifest.ufs) != manifest.total_ufs:
+        raise ValueError(
+            f"total_ufs ({manifest.total_ufs}) diverge de len(ufs) ({len(manifest.ufs)})."
+        )
+    if not allow_partial_ufs and manifest.total_ufs != 27:
+        raise ValueError(
+            f"Manifesto ProUni em produção exige 27 UFs (recebido {manifest.total_ufs}). "
+            "Use allow_partial_ufs=True apenas para fixtures de teste."
+        )
+    if manifest.total_ufs == 0:
+        raise ValueError("Manifesto ProUni com status='ok' exige ao menos 1 UF.")
+
+    if not manifest.edicoes or not all(_PROUNI_EDITION_RE.fullmatch(e) for e in manifest.edicoes):
+        raise ValueError(f"edicoes inválidas no manifesto ProUni: {manifest.edicoes!r}.")
+    if manifest.edicoes != sorted(set(manifest.edicoes)):
+        raise ValueError("edicoes no manifesto ProUni devem ser ordenadas e sem duplicatas.")
+
+    if set(manifest.regime_cotas_por_edicao.keys()) != set(manifest.edicoes):
+        raise ValueError("regime_cotas_por_edicao deve conter exatamente as chaves de edicoes.")
+    for ed, reg in manifest.regime_cotas_por_edicao.items():
+        expected_reg = "fila_exclusiva" if ed <= "2026-1" else "cascata_ac"
+        if reg != expected_reg:
+            raise ValueError(
+                f"regime_cotas_por_edicao[{ed!r}]={reg!r} inválido (esperado {expected_reg!r})."
+            )
+
+    if not set(manifest.modalidades_cobertas) <= _PROUNI_ALLOWED_MODALIDADES:
+        raise ValueError(f"modalidades_cobertas inválidas: {manifest.modalidades_cobertas!r}.")
+    if not set(manifest.ensino_coberto) <= _PROUNI_ALLOWED_ENSINO:
+        raise ValueError(f"ensino_coberto inválido: {manifest.ensino_coberto!r}.")
+
+    if (
+        manifest.emec_cobertura_ies_pct is None
+        or not _is_strict_number(manifest.emec_cobertura_ies_pct)
+        or not (min_emec_coverage_pct <= manifest.emec_cobertura_ies_pct <= 100.0)
+    ):
+        raise ValueError(
+            f"emec_cobertura_ies_pct ({manifest.emec_cobertura_ies_pct!r}) abaixo do gate "
+            f"mínimo de {min_emec_coverage_pct}%."
+        )
+
+    warnings: list[str] = []
+    if manifest.resumo_nacional is not None:
+        raw_res = raw_manifest["resumo_nacional"]
+        if not isinstance(raw_res, dict) or set(raw_res.keys()) != _ALLOWED_PROUNI_RESUMO_KEYS:
+            raise ValueError("resumo_nacional com chaves inválidas no manifesto ProUni.")
+        safe_res = _validate_prouni_simple_filename(manifest.resumo_nacional.filename)
+        if not _SHA256_RE.fullmatch(manifest.resumo_nacional.sha256):
+            raise ValueError("sha256 inválido em resumo_nacional.")
+        if prouni_dir is not None:
+            res_path = prouni_dir / safe_res
+            if res_path.exists():
+                gz_res = read_regular_file_nofollow(res_path, MAX_PROUNI_RESUMO_BYTES + 1)
+                if len(gz_res) > MAX_PROUNI_RESUMO_BYTES:
+                    raise ValueError(f"resumo_nacional excede {MAX_PROUNI_RESUMO_BYTES} bytes.")
+                if len(gz_res) != manifest.resumo_nacional.size_bytes:
+                    raise ValueError("size_bytes divergente em resumo_nacional.")
+                if compute_bytes_sha256(gz_res) != manifest.resumo_nacional.sha256:
+                    raise ValueError("SHA-256 divergente em resumo_nacional.")
+                raw_res_json = decompress_gzip_bytes_bounded(
+                    gz_res, max_bytes=MAX_PROUNI_DECOMPRESSED_RESUMO_BYTES
+                )
+                res_obj = json.loads(
+                    raw_res_json.decode("utf-8"), parse_constant=_reject_json_constant
+                )
+                _assert_zero_pii(res_obj, context=safe_res)
+
+    verified_shards = 0
+    max_shard_bytes = 0
+    sum_ofertas = 0
+    for uf_key, entry_obj in manifest.ufs.items():
+        raw_entry = raw_manifest["ufs"][uf_key]
+        if set(raw_entry.keys()) != _ALLOWED_PROUNI_UF_ENTRY_KEYS:
+            raise ValueError(f"Chaves inválidas em ufs[{uf_key!r}]: {sorted(raw_entry.keys())}.")
+        if uf_key not in _PROUNI_ALLOWED_UFS or entry_obj.uf != uf_key:
+            raise ValueError(f"UF inválida ou divergente em ufs[{uf_key!r}].")
+        safe_fname = _validate_prouni_simple_filename(entry_obj.filename)
+        if not _SHA256_RE.fullmatch(entry_obj.sha256):
+            raise ValueError(f"sha256 inválido em ufs[{uf_key!r}].")
+        if entry_obj.size_bytes >= MAX_PROUNI_SHARD_BYTES:
+            raise ValueError(
+                f"Shard {safe_fname} excede o teto de 1 MiB ({MAX_PROUNI_SHARD_BYTES:,} bytes)."
+            )
+        if entry_obj.size_bytes >= int(MAX_PROUNI_SHARD_BYTES * PROUNI_SHARD_WARN_RATIO):
+            warnings.append(
+                f"Shard {safe_fname} acima de 90% do teto "
+                f"({entry_obj.size_bytes:,}/{MAX_PROUNI_SHARD_BYTES:,} bytes)."
+            )
+        max_shard_bytes = max(max_shard_bytes, entry_obj.size_bytes)
+        sum_ofertas += entry_obj.total_ofertas
+
+        if prouni_dir is not None:
+            shard_path = prouni_dir / safe_fname
+            if not shard_path.exists():
+                raise FileNotFoundError(f"Shard ProUni ausente: {shard_path}")
+            gz_bytes = read_regular_file_nofollow(shard_path, MAX_PROUNI_SHARD_BYTES + 1)
+            if len(gz_bytes) >= MAX_PROUNI_SHARD_BYTES:
+                raise ValueError(
+                    f"Shard {safe_fname} excede o teto de 1 MiB ({len(gz_bytes):,} bytes)."
+                )
+            if len(gz_bytes) != entry_obj.size_bytes:
+                raise ValueError(
+                    f"size_bytes divergente em {safe_fname}: manifesto={entry_obj.size_bytes}, "
+                    f"arquivo={len(gz_bytes)}."
+                )
+            if compute_bytes_sha256(gz_bytes) != entry_obj.sha256:
+                raise ValueError(f"SHA-256 divergente em {safe_fname}.")
+            raw_shard_bytes = decompress_gzip_bytes_bounded(
+                gz_bytes, max_bytes=MAX_PROUNI_DECOMPRESSED_SHARD_BYTES
+            )
+            shard_obj = json.loads(
+                raw_shard_bytes.decode("utf-8"), parse_constant=_reject_json_constant
+            )
+            if not isinstance(shard_obj, dict):
+                raise ValueError(f"Shard {safe_fname} inválido (esperado objeto JSON).")
+            _assert_zero_pii(shard_obj, context=safe_fname)
+            _validate_prouni_shard_payload(
+                shard_obj, uf=uf_key, entry=raw_entry, context=safe_fname
+            )
+            verified_shards += 1
+
+    if sum_ofertas != manifest.total_ofertas:
+        raise ValueError(
+            f"total_ofertas ({manifest.total_ofertas}) diverge da soma das UFs ({sum_ofertas})."
+        )
+
+    return {
+        "status": "ok",
+        "total_ufs": manifest.total_ufs,
+        "total_ofertas": manifest.total_ofertas,
+        "verified_shards": verified_shards,
+        "max_shard_bytes": max_shard_bytes,
+        "warnings": warnings,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Valida catálogos Técnico/CNCT, Escolas Básicas por UF e artefatos ENEM."
+        description="Valida catálogos Técnico/CNCT, Escolas Básicas por UF, ENEM e ProUni."
     )
     parser.add_argument(
         "--catalogs-dir",
@@ -1656,6 +2211,17 @@ def main(argv: list[str] | None = None) -> int:
         "--require-enem-proprio",
         action="store_true",
         help="Falha se enem-proprio-manifest.json/catalog estiver ausente.",
+    )
+    parser.add_argument(
+        "--prouni-dir",
+        type=Path,
+        default=None,
+        help="Diretório opcional contendo prouni-manifest.json e shards prouni-{UF}.json.gz.",
+    )
+    parser.add_argument(
+        "--require-prouni",
+        action="store_true",
+        help="Falha se prouni-manifest.json estiver ausente.",
     )
     args = parser.parse_args(argv)
 
@@ -1724,6 +2290,22 @@ def main(argv: list[str] | None = None) -> int:
             f"Catálogo/manifesto ENEM-próprio obrigatório ausente: {ep_cat_path} / {ep_man_path}"
         )
 
+    prouni_man = (
+        args.prouni_dir / PROUNI_MANIFEST_FILENAME
+        if args.prouni_dir and (args.prouni_dir / PROUNI_MANIFEST_FILENAME).exists()
+        else args.catalogs_dir / PROUNI_MANIFEST_FILENAME
+    )
+    prouni_status = ""
+    if prouni_man.exists():
+        prouni_summary = validate_prouni_catalog(prouni_man, prouni_dir=args.prouni_dir)
+        prouni_status = (
+            f" | ProUni OK ({prouni_summary['status']}, "
+            f"{prouni_summary['total_ufs']} UFs, "
+            f"{prouni_summary['total_ofertas']} ofertas)"
+        )
+    elif args.require_prouni:
+        raise FileNotFoundError(f"Manifesto ProUni obrigatório ausente: {prouni_man}")
+
     enem_escolas_note = (
         f", enem_escolas={esc_summary['verified_enem_escolas']:,}"
         if esc_summary["verified_enem_escolas"] > 0
@@ -1735,7 +2317,7 @@ def main(argv: list[str] | None = None) -> int:
         f"({esc_summary['total_escolas']:,} escolas em {esc_summary['total_ufs']} UFs, "
         f"maior shard={esc_summary['max_shard_bytes']:,} bytes, "
         f"shards verificados={esc_summary['verified_shards']}{enem_escolas_note}) | "
-        f"{enem_status}{ep_status}"
+        f"{enem_status}{ep_status}{prouni_status}"
     )
     return 0
 
@@ -1748,8 +2330,14 @@ __all__ = [
     "MAX_ENEM_OFFLINE_GZIP_BYTES",
     "MAX_ENEM_PROPRIO_GZIP_BYTES",
     "MAX_ESCOLA_SHARD_BYTES",
+    "MAX_PROUNI_RESUMO_BYTES",
+    "MAX_PROUNI_SHARD_BYTES",
     "MAX_TECNICO_GZIP_BYTES",
     "MIN_ENEM_GROUP_N",
+    "PROUNI_MANIFEST_FILENAME",
+    "PROUNI_MIN_EMEC_COVERAGE_PCT",
+    "PROUNI_RESUMO_NACIONAL_FILENAME",
+    "PROUNI_SHARD_WARN_RATIO",
     "EnemAlignmentSummary",
     "EnemArtifactMeta",
     "EnemManifest",
@@ -1759,6 +2347,7 @@ __all__ = [
     "validate_enem_proprio_files",
     "validate_escolas_enem_payload",
     "validate_escolas_files",
+    "validate_prouni_catalog",
     "validate_tecnico_files",
 ]
 
