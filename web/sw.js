@@ -56,6 +56,7 @@ const PRECACHE_URLS = [
   "./js/cotas.js",
   "./js/fies.js",
   "./js/prouni.js",
+  "./js/prouni-ofertas.js",
   "./js/seriados.js",
   "./js/olimpiadas.js",
   "./js/cr-ira.js",
