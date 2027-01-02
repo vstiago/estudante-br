@@ -1410,6 +1410,7 @@ STAGED_WEB_DATA_FILES: Final[tuple[str, ...]] = (
     "enem-tri-curvas.json.gz",
     "escolas-manifest.json",
     "manifest.json",
+    "prouni-manifest.json",
     "sisu-catalog.json.gz",
     "tecnico-catalog.json.gz",
     "tecnico-manifest.json",

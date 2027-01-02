@@ -838,6 +838,10 @@
               Verifique elegibilidade para bolsa integral (≤ 1,5 SM per capita) e parcial (≤ 3 SM),
               ordem legal de prioridade, cotas PPI/PcD e dispensa de renda para professores da rede pública.
             </p>
+            <div class="badges-row" style="margin:0.75rem 0">
+              <button type="button" id="btn-prouni-reusar-sisu" class="btn btn-sm">Usar minhas notas do ENEM/SISU</button>
+              <span id="prouni-reuse-feedback" class="badge badge-green" role="status" aria-live="polite" hidden></span>
+            </div>
             <div class="form-grid">
               <div class="field"><label for="prouni-renda">Renda familiar bruta mensal (R$)</label><input id="prouni-renda" class="num-input" type="number" min="0" step="0.01" value="3200" /></div>
               <div class="field"><label for="prouni-pessoas">Pessoas na família</label><input id="prouni-pessoas" class="num-input" type="number" min="1" max="50" value="3" /></div>
@@ -867,6 +871,47 @@
             </div>
           </form>
           <div id="prouni-result" class="sheet" aria-live="polite"></div>
+          <div id="prouni-ofertas-panel" class="sheet" style="margin-top:1rem" aria-labelledby="prouni-ofertas-heading">
+            <h3 id="prouni-ofertas-heading">Ofertas e notas de corte históricas (ProUni)</h3>
+            <p class="sheet-lead">
+              Consulte cortes históricos multi-semestre por UF/município (baixados sob demanda com verificação SHA-256).
+              Reutiliza UF, média ENEM, perfil escolar e cotas informados acima.
+            </p>
+            <div class="form-grid">
+              <div class="field"><label for="prouni-ofertas-curso">Curso</label><input id="prouni-ofertas-curso" type="text" maxlength="120" placeholder="Ex.: Direito, Pedagogia" autocomplete="off" /></div>
+              <div class="field"><label for="prouni-ofertas-municipio">Município</label><input id="prouni-ofertas-municipio" type="text" maxlength="120" placeholder="Ex.: Brasília" autocomplete="off" /></div>
+              <div class="field"><label for="prouni-ofertas-ies">Instituição (IES / sigla)</label><input id="prouni-ofertas-ies" type="text" maxlength="120" placeholder="Ex.: PUC, UNIP" autocomplete="off" /></div>
+              <div class="field"><label for="prouni-ofertas-turno">Turno</label><input id="prouni-ofertas-turno" type="text" maxlength="60" placeholder="Ex.: Noturno, Integral" autocomplete="off" /></div>
+              <div class="field">
+                <label for="prouni-ofertas-bolsa">Tipo de bolsa</label>
+                <select id="prouni-ofertas-bolsa">
+                  <option value="todas" selected>Todas (100% e 50%)</option>
+                  <option value="integral_100">Integral (100%)</option>
+                  <option value="parcial_50">Parcial (50%)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="prouni-ofertas-ensino">Modalidade de ensino</label>
+                <select id="prouni-ofertas-ensino">
+                  <option value="todas" selected>Todas</option>
+                  <option value="Presencial">Presencial</option>
+                  <option value="Semipresencial">Semipresencial</option>
+                  <option value="EaD">EaD</option>
+                </select>
+              </div>
+              <fieldset class="field full checkbox-stack">
+                <legend class="fieldset-title">Filtros de qualidade e corte</legend>
+                <label class="check-row"><input id="prouni-ofertas-ocultar-alerta" type="checkbox" /><span>Ocultar cursos com conceito SINAES/INEP 1 ou 2</span></label>
+                <label class="check-row"><input id="prouni-ofertas-somente-corte" type="checkbox" /><span>Mostrar apenas ofertas com corte histórico</span></label>
+              </fieldset>
+            </div>
+            <div class="badges-row" style="margin:0.75rem 0">
+              <button type="button" id="btn-prouni-buscar-ofertas" class="btn btn-primary btn-sm" aria-controls="prouni-ofertas-result">Buscar ofertas e cortes</button>
+              <span id="prouni-ofertas-status" class="badge badge-blue" role="status" aria-live="polite" hidden></span>
+            </div>
+            <div id="prouni-comparador" aria-live="polite" hidden></div>
+            <div id="prouni-ofertas-result" aria-live="polite"></div>
+          </div>
         </div>
       </section>
 
