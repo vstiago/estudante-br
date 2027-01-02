@@ -1122,6 +1122,15 @@ export function renderProuniOfertaCardHtml(oferta, selection = {}) {
   const faixaTxt = oferta.corte_mediana
     ? `${oferta.corte_min} – ${oferta.corte_mediana} – ${oferta.corte_max}`
     : "Sem corte";
+  const fmtMap = (m) => {
+    const ents = Object.entries(m || {});
+    if (ents.length === 0) return "";
+    return ents.map(([ed, val]) => `${ed}: ${val === null ? "Sem corte" : val}`).join(" · ");
+  };
+  const c2Txt = fmtMap(oferta.cortes_chamada_2_por_edicao);
+  const clTxt = fmtMap(oferta.cortes_lista_espera_por_edicao);
+  const ocupPct = oferta.taxa_ocupacao_ult_edicao_pct;
+  const casc = oferta.comparativo_cascata;
   const isOpt1 = selection.opt1Key === key;
   const isOpt2 = selection.opt2Key === key;
 
@@ -1131,6 +1140,8 @@ export function renderProuniOfertaCardHtml(oferta, selection = {}) {
         <span class="badge ${sitCls}">${esc(sitLabel)}</span>
         <span class="badge ${oferta.tipo_bolsa === "integral_100" ? "badge-green" : "badge-blue"}">${oferta.tipo_bolsa === "integral_100" ? "Bolsa 100%" : "Bolsa 50%"}</span>
         ${microBadge ? `<span class="badge ${microBadge.cls}">${esc(microBadge.label)}</span>` : ""}
+        ${oferta.processo_seletivo_proprio ? '<span class="badge badge-amber">Processo seletivo próprio</span>' : ""}
+        ${oferta.risco_nao_formacao_turma ? '<span class="badge badge-red">Risco: 0 bolsas ocupadas</span>' : ocupPct !== null && ocupPct !== undefined ? `<span class="badge badge-blue">Ocupação: ${esc(ocupPct)}%</span>` : ""}
         ${emecBadge ? `<span class="badge ${emecBadge[1]}">${esc(emecBadge[0])}</span>` : ""}
         ${emec?.enamed ? '<span class="badge badge-green">Enamed</span>' : ""}
         ${pm?.elegivel_por_nota_e_grau ? '<span class="badge badge-green">Pé-de-Meia Licenciaturas (Presencial)</span>' : ""}
@@ -1142,11 +1153,14 @@ export function renderProuniOfertaCardHtml(oferta, selection = {}) {
         Vagas última edição: ${esc(oferta.vagas_ult_edicao)}
       </div>
       <div class="meta-line" style="margin-top:0.25rem">
-        <strong>Faixa histórica (mín–mediana–máx):</strong> ${esc(faixaTxt)}
+        <strong>Faixa histórica 1ª chamada (mín–mediana–máx):</strong> ${esc(faixaTxt)}
         (${esc(oferta.n_semestres_com_corte)}/${esc(oferta.n_semestres_ofertados)} semestres com corte)
       </div>
-      <div class="meta-line"><strong>1º semestre:</strong> ${esc(fmtSeries(sem1))}</div>
-      <div class="meta-line"><strong>2º semestre:</strong> ${esc(fmtSeries(sem2))}</div>
+      <div class="meta-line"><strong>1ª chamada (1º sem):</strong> ${esc(fmtSeries(sem1))}</div>
+      <div class="meta-line"><strong>1ª chamada (2º sem):</strong> ${esc(fmtSeries(sem2))}</div>
+      ${c2Txt ? `<div class="meta-line"><strong>2ª chamada:</strong> ${esc(c2Txt)}</div>` : ""}
+      ${clTxt ? `<div class="meta-line"><strong>Lista de Espera:</strong> ${esc(clTxt)}</div>` : ""}
+      ${casc ? `<div class="alert-box alert-blue" style="margin-top:0.4rem"><strong>Cascata AC → ${esc(casc.via_cota)} (Decreto nº 12.917/2026):</strong> AC (${esc(casc.via_ac_mediana ?? "Sem corte")}) vs. ${esc(casc.via_cota)} (${esc(casc.via_cota_mediana ?? "Sem corte")}) — via mais acessível: <strong>${esc(casc.via_mais_acessivel)}</strong>.</div>` : ""}
       ${emec?.alerta_regularidade ? `<div class="alert-box alert-red" style="margin-top:0.4rem">${esc(emec.alerta_regularidade)}</div>` : ""}
       <div class="badges-row" style="margin-top:0.5rem">
         <button type="button" class="btn btn-sm" data-prouni-pick="1" data-prouni-key="${esc(key)}" aria-pressed="${isOpt1 ? "true" : "false"}">${isOpt1 ? "✓ 1ª opção" : "Comparar como 1ª opção"}</button>
@@ -1375,6 +1389,7 @@ export async function runProuniOfertas(app) {
       perfil_escolar: document.getElementById("prouni-perfil")?.value || "escola_publica_integral",
       ppi: document.getElementById("prouni-ppi")?.checked ?? false,
       pcd: document.getElementById("prouni-pcd")?.checked ?? false,
+      cota_aplicavel: document.getElementById("prouni-ofertas-cota")?.value || "AC",
       curso_busca: document.getElementById("prouni-ofertas-curso")?.value || "",
       municipio_busca: document.getElementById("prouni-ofertas-municipio")?.value || "",
       ies_busca: document.getElementById("prouni-ofertas-ies")?.value || "",
