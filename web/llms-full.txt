@@ -8,7 +8,7 @@
 - Pacote PyPI / CLI: `uvx estudante-br --help` (`estudante-br`)
 - Servidor MCP (`stdio`): `uvx estudante-br serve` / `estudante-br-mcp`
 - Official MCP Registry: `io.github.vstiago/estudante-br`
-- WebMCP no navegador: `navigator.modelContext` (41 tools `readOnlyHint: true`)
+- WebMCP no navegador: `navigator.modelContext` (42 tools `readOnlyHint: true`)
 
 ---
 
@@ -62,7 +62,7 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 
 ---
 
-## 5. Catálogo Completo das 41 Tools Read-Only
+## 5. Catálogo Completo das 42 Tools Read-Only
 
 > Nota para clientes MCP `stdio`: toda tool recebe um único parâmetro objeto `entrada` seguindo estritamente o esquema Pydantic abaixo. No WebMCP do navegador (`navigator.modelContext`), o adaptador aceita tanto o objeto direto quanto `{ "entrada": { ... } }`.
 
@@ -253,4 +253,6 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 - **Obrigatórios:** nenhum.
 - **Opcionais:** `competencias` (`{C1, C2, C3, C4, C5}` em múltiplos de 40), `faixa` (`<500|500-600|600-700|700-800|800+`), `incluir_sem_problemas`, `incluir_ausente`.
 
-> Demais 12 tools registradas no mesmo servidor MCP/WebMCP (41 no total): `simular_prouni_elegibilidade`, `calcular_vestibular_seriado`, `consultar_vagas_olimpicas`, `calcular_cr_ira_e_jubilamento`, `avaliar_extensao_e_acc`, `auditar_direitos_ies_privada`, `gerar_e_validar_abnt`, `avaliar_pos_graduacao_bolsas`, `consultar_catalogo_sucupira`, `estimar_tri_e_cronograma`, `consultar_acessibilidade_provas`, `avaliar_creche_transporte_merenda`.
+> Demais 13 tools registradas no mesmo servidor MCP/WebMCP (42 no total): `simular_prouni_elegibilidade`, `consultar_ofertas_prouni`, `calcular_vestibular_seriado`, `consultar_vagas_olimpicas`, `calcular_cr_ira_e_jubilamento`, `avaliar_extensao_e_acc`, `auditar_direitos_ies_privada`, `gerar_e_validar_abnt`, `avaliar_pos_graduacao_bolsas`, `consultar_catalogo_sucupira`, `estimar_tri_e_cronograma`, `consultar_acessibilidade_provas`, `avaliar_creche_transporte_merenda`.
+>
+> **Estado inicial do catálogo ProUni (`prouni-uf-v1`):** `consultar_ofertas_prouni` (e CLI `estudante-br prouni-ofertas` / `update-data --catalog prouni --uf <UF>`) retorna `status: "awaiting_snapshot"` enquanto o primeiro snapshot oficial (LAI Fala.BR — MEC/SESu SisProuni) não é publicado.

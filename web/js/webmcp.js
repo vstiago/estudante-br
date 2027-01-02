@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Adaptador WebMCP Zero-PII (`navigator.modelContext`) expondo as 41 ferramentas
+ * Adaptador WebMCP Zero-PII (`navigator.modelContext`) expondo as 42 ferramentas
  * read-only determinísticas do estudante-br diretamente no navegador.
  */
 
@@ -34,6 +34,10 @@ import { auditarDireitosIesPrivada } from "./ies-privada.js";
 import { consultarVagasOlimpicas } from "./olimpiadas.js";
 import { avaliarPosGraduacaoBolsas, consultarCatalogoSucupira } from "./pos-graduacao.js";
 import { simularProuniElegibilidade } from "./prouni.js";
+import {
+  consultarProuniOfertasComShard,
+  loadProuniOfertasCatalog,
+} from "./prouni-ofertas.js";
 import { calcularVestibularSeriado } from "./seriados.js";
 import { estimarTriECronograma } from "./tri-cronograma.js";
 import {
@@ -756,6 +760,7 @@ export function buildWebMcpTools(runtime) {
         "Verifica elegibilidade a bolsa integral (100% — até 1,5 SM) ou parcial (50% — até 3 SM) do ProUni (Leis 11.096/2005 e 14.350/2022, Decreto 12.917/2026), 6 faixas de prioridade escolar, cotas PPI/PcD em cascata e dispensa para professores.",
       inputSchema: {
         type: "object",
+        additionalProperties: false,
         required: ["renda_familiar_bruta_mensal", "pessoas_familia", "nota_media_enem", "nota_redacao_enem"],
         properties: {
           renda_familiar_bruta_mensal: { type: "number", minimum: 0 },
@@ -786,6 +791,120 @@ export function buildWebMcpTools(runtime) {
       run: (inp) => {
         const pd = getParamsData();
         return simularProuniElegibilidade(inp, resolveParams(pd, inp?.competencia));
+      },
+    },
+    {
+      name: "consultar_ofertas_prouni",
+      description:
+        "Consulta ofertas e notas de corte históricas multi-semestre do ProUni por UF (prouni-uf-v1, Zero-PII, piso legal 450.00, desempate oficial, qualidade e-MEC/Enamed e Pé-de-Meia Licenciaturas apenas presencial). Retorna awaiting_snapshot quando o catálogo oficial ainda aguarda publicação LAI.",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["uf"],
+        properties: {
+          uf: {
+            type: "string",
+            enum: [
+              "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO",
+              "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
+              "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+            ],
+          },
+          edicoes_enem: {
+            type: "array",
+            maxItems: 2,
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["ano", "linguagens", "humanas", "natureza", "matematica", "redacao"],
+              properties: {
+                ano: { type: "integer", minimum: 2010, maximum: 2030 },
+                linguagens: { type: "number", minimum: 0, maximum: 1000 },
+                humanas: { type: "number", minimum: 0, maximum: 1000 },
+                natureza: { type: "number", minimum: 0, maximum: 1000 },
+                matematica: { type: "number", minimum: 0, maximum: 1000 },
+                redacao: { type: "number", minimum: 0, maximum: 1000 },
+                treineiro: { type: "boolean" },
+              },
+            },
+          },
+          nota_media_enem: { type: "number", minimum: 0, maximum: 1000 },
+          nota_redacao_enem: { type: "number", minimum: 0, maximum: 1000 },
+          perfil_escolar: {
+            type: "string",
+            enum: [
+              "escola_publica_integral",
+              "publica_e_privada_integral",
+              "publica_e_privada_parcial_ou_sem_bolsa",
+              "bolsista_integral_privada",
+              "bolsista_parcial_privada",
+              "privada_sem_bolsa",
+              "pcd",
+              "professor_rede_publica",
+            ],
+          },
+          ppi: { type: "boolean" },
+          pcd: { type: "boolean" },
+          curso_busca: { type: "string", maxLength: 120 },
+          municipio_busca: { type: "string", maxLength: 120 },
+          ies_busca: { type: "string", maxLength: 120 },
+          tipo_bolsa: { type: "string", enum: ["todas", "integral_100", "parcial_50"] },
+          modalidade_ensino: {
+            type: "string",
+            enum: ["todas", "Presencial", "Semipresencial", "EaD"],
+          },
+          turno: { type: "string", maxLength: 60 },
+          ocultar_alerta_regularidade: { type: "boolean" },
+          somente_com_corte: { type: "boolean" },
+          limite: { type: "integer", minimum: 1, maximum: 200 },
+          competencia: { type: "string", enum: ["2026-12", "2027-01"] },
+        },
+      },
+      run: async (inp) => {
+        const pd = getParamsData();
+        const params = resolveParams(pd, inp?.competencia);
+        const uf = String(inp?.uf ?? "").trim().toUpperCase();
+        /** @type {Record<string, any> | null} */
+        let manifest = null;
+        try {
+          const resp = await globalThis.fetch("./data/prouni-manifest.json");
+          if (resp.ok) manifest = await resp.json();
+        } catch {
+          manifest = null;
+        }
+        if (!manifest || manifest.status === "awaiting_snapshot" || !manifest.ufs?.[uf]) {
+          return consultarProuniOfertasComShard(inp, null, params, {
+            status: "awaiting_snapshot",
+          });
+        }
+        const entry = manifest.ufs[uf];
+        const entryUf = String(entry?.uf ?? "").trim().toUpperCase();
+        if (entryUf !== uf) {
+          throw new Error(`UF divergente no manifesto ProUni: esperado '${uf}', obtido '${entryUf}'.`);
+        }
+        const safeFilename = entry?.filename;
+        if (
+          typeof safeFilename !== "string" ||
+          !safeFilename ||
+          safeFilename !== safeFilename.trim() ||
+          safeFilename.includes("\0") ||
+          safeFilename.includes("/") ||
+          safeFilename.includes("\\") ||
+          safeFilename === "." ||
+          safeFilename.includes("..") ||
+          /^[A-Za-z]:/.test(safeFilename)
+        ) {
+          throw new Error(`Nome de arquivo inseguro no manifesto ProUni: '${String(safeFilename)}'.`);
+        }
+        const shard = await loadProuniOfertasCatalog(uf, `./data/prouni/${safeFilename}`, {
+          sha256: entry.sha256,
+          sizeBytes: Number(entry.size_bytes),
+        });
+        return consultarProuniOfertasComShard(inp, shard, params, {
+          catalogoOrigem: `webmcp:${safeFilename}`,
+          catalogoSha256: entry.sha256,
+          regimeCotasPorEdicao: manifest.regime_cotas_por_edicao || null,
+        });
       },
     },
     {

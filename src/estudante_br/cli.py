@@ -1762,15 +1762,15 @@ def cmd_params(list_only: bool, competencia: str, as_json: bool) -> None:
 @main.command("update-data")
 @click.option(
     "--catalog",
-    type=click.Choice(["sisu", "tecnico", "escolas"]),
+    type=click.Choice(["sisu", "tecnico", "escolas", "prouni"]),
     default="sisu",
     show_default=True,
-    help="Catálogo alvo: sisu, tecnico ou escolas (requer --uf).",
+    help="Catálogo alvo: sisu, tecnico, escolas ou prouni (requer --uf).",
 )
 @click.option(
     "--uf",
     default=None,
-    help="Sigla da UF obrigatória quando --catalog escolas.",
+    help="Sigla da UF obrigatória quando --catalog escolas ou --catalog prouni.",
 )
 @click.option("--check-only", is_flag=True, help="Apenas verifica se há nova release sem baixar.")
 @click.option("--tag", default=None, help="Tag específica (ex.: data-sisu-2027-01).")
@@ -1786,9 +1786,10 @@ def cmd_update_data(
     cache_dir: Path | None,
     as_json: bool,
 ) -> None:
-    """Atualiza catálogos SISU, Técnico/CNCT ou shard UF de Escolas via GitHub Releases."""
+    """Atualiza catálogos SISU, Técnico/CNCT ou shard UF (Escolas/ProUni) via GitHub Releases."""
     from estudante_br.core.snapshot import (
         update_escolas_uf_snapshot,
+        update_prouni_uf_snapshot,
         update_tecnico_snapshot,
     )
 
@@ -1802,6 +1803,24 @@ def cmd_update_data(
             )
         elif catalog == "tecnico":
             res = update_tecnico_snapshot(
+                repo=repo,
+                tag=tag,
+                cache_dir=cache_dir,
+                check_only=check_only,
+            )
+        elif catalog == "prouni":
+            if not uf or not uf.strip():
+                raise click.UsageError("Informe --uf (ex.: --uf DF) ao usar --catalog prouni.")
+            from estudante_br.acesso.prouni_ofertas import ALL_BR_UFS
+
+            uf_norm = uf.strip().upper()
+            if uf_norm not in ALL_BR_UFS:
+                raise click.UsageError(
+                    f"UF inválida para --catalog prouni: {uf!r}. "
+                    "Informe uma sigla oficial (AC..TO)."
+                )
+            res = update_prouni_uf_snapshot(
+                uf=uf_norm,
                 repo=repo,
                 tag=tag,
                 cache_dir=cache_dir,
@@ -2072,6 +2091,138 @@ def cmd_prouni(
         f"Prioridade: {res.descricao_prioridade}",
         f"Aviso legal: {res.aviso_legal}",
     ]
+    _emit_model(res, as_json, lines)
+
+
+@main.command("prouni-ofertas")
+@click.option("--uf", required=True, help="Sigla da UF obrigatória (ex.: DF, SP).")
+@click.option("--nota-media", default=None, help="Média simples do ENEM (0 a 1000).")
+@click.option("--nota-redacao", default=None, help="Nota da redação do ENEM (0 a 1000).")
+@click.option(
+    "--perfil",
+    type=click.Choice(
+        [
+            "escola_publica_integral",
+            "publica_e_privada_integral",
+            "publica_e_privada_parcial_ou_sem_bolsa",
+            "bolsista_integral_privada",
+            "bolsista_parcial_privada",
+            "privada_sem_bolsa",
+            "pcd",
+            "professor_rede_publica",
+        ]
+    ),
+    default="escola_publica_integral",
+    show_default=True,
+)
+@click.option("--ppi", is_flag=True, help="Autodeclarado preto, pardo ou indígena (PPI).")
+@click.option("--pcd", is_flag=True, help="Pessoa com deficiência (PcD).")
+@click.option("--curso", default="", help="Filtro textual por nome do curso.")
+@click.option("--municipio", default="", help="Filtro textual por município.")
+@click.option("--ies", default="", help="Filtro textual por sigla/nome da IES.")
+@click.option(
+    "--tipo-bolsa",
+    type=click.Choice(["todas", "integral_100", "parcial_50"]),
+    default="todas",
+    show_default=True,
+)
+@click.option(
+    "--ensino",
+    type=click.Choice(["todas", "Presencial", "Semipresencial", "EaD"]),
+    default="todas",
+    show_default=True,
+)
+@click.option("--turno", default="", help="Filtro textual por turno.")
+@click.option("--ocultar-alerta", is_flag=True, help="Oculta cursos com conceito e-MEC 1 ou 2.")
+@click.option("--somente-com-corte", is_flag=True, help="Apenas ofertas com corte histórico.")
+@click.option("--limite", type=int, default=30, show_default=True)
+@click.option("--competencia", default="2027-01", show_default=True)
+@click.option("--catalog-path", type=click.Path(path_type=Path), default=None)
+@click.option("--cache-dir", type=click.Path(path_type=Path), default=None)
+@click.option("--json", "as_json", is_flag=True, help="Emite resposta JSON completa.")
+def cmd_prouni_ofertas(
+    uf: str,
+    nota_media: str | None,
+    nota_redacao: str | None,
+    perfil: str,
+    ppi: bool,
+    pcd: bool,
+    curso: str,
+    municipio: str,
+    ies: str,
+    tipo_bolsa: str,
+    ensino: str,
+    turno: str,
+    ocultar_alerta: bool,
+    somente_com_corte: bool,
+    limite: int,
+    competencia: str,
+    catalog_path: Path | None,
+    cache_dir: Path | None,
+    as_json: bool,
+) -> None:
+    """Consulta ofertas e notas de corte históricas do ProUni sobre shards UF."""
+    from estudante_br.acesso.prouni_ofertas import (
+        ModalidadeEnsinoFiltro,
+        ProuniOfertasInput,
+        TipoBolsaFiltro,
+        consultar_prouni_ofertas,
+    )
+
+    try:
+        entrada = ProuniOfertasInput(
+            uf=uf,
+            nota_media_enem=_dec_req(nota_media) if nota_media is not None else None,
+            nota_redacao_enem=_dec_req(nota_redacao) if nota_redacao is not None else None,
+            perfil_escolar=cast(PerfilEscolarProuni, perfil),
+            ppi=ppi,
+            pcd=pcd,
+            curso_busca=curso,
+            municipio_busca=municipio,
+            ies_busca=ies,
+            tipo_bolsa=cast(TipoBolsaFiltro, tipo_bolsa),
+            modalidade_ensino=cast(ModalidadeEnsinoFiltro, ensino),
+            turno=turno,
+            ocultar_alerta_regularidade=ocultar_alerta,
+            somente_com_corte=somente_com_corte,
+            limite=limite,
+            competencia=competencia,
+        )
+        res = consultar_prouni_ofertas(entrada, catalog_path=catalog_path, cache_dir=cache_dir)
+    except (ValidationError, ValueError, FileNotFoundError, LookupError) as exc:
+        raise click.ClickException(_format_cli_error(exc)) from exc
+
+    if res.status == "awaiting_snapshot":
+        lines = [
+            f"ProUni Ofertas ({res.uf}): aguardando snapshot oficial (status=awaiting_snapshot).",
+            *res.alertas,
+            f"Aviso legal: {res.aviso_legal}",
+        ]
+    else:
+        lines = [
+            f"ProUni Ofertas ({res.uf}) | Origem: {res.catalogo_origem} | "
+            f"Filtradas: {res.total_ofertas_filtradas}",
+        ]
+        for of in res.ofertas:
+            faixa = (
+                f"{of.corte_min}-{of.corte_mediana}-{of.corte_max}"
+                if of.corte_mediana is not None
+                else "Sem corte"
+            )
+            pm_tag = (
+                " | Pé-de-Meia Lic. (Presencial)"
+                if (
+                    of.pe_de_meia_licenciaturas
+                    and of.pe_de_meia_licenciaturas.elegivel_por_nota_e_grau
+                )
+                else ""
+            )
+            lines.append(
+                f"  - {of.curso} ({of.ies_sigla or of.ies_nome}) | {of.modalidade_ensino} · "
+                f"{of.turno} · {of.tipo_bolsa} | Faixa: {faixa} | {of.situacao_referencia}{pm_tag}"
+            )
+        lines.extend(res.alertas)
+        lines.append(f"Aviso legal: {res.aviso_legal}")
     _emit_model(res, as_json, lines)
 
 

@@ -485,9 +485,9 @@ def test_mcp_four_new_tools_and_escolas_enem(
 
     async def _run() -> None:
         tools = await server.list_tools()
-        assert len(tools) == 41
+        assert len(tools) == 42
         by_name = {t.name: t for t in tools}
-        # Annotations obrigatórias em TODAS as 41 tools MCP
+        # Annotations obrigatórias em TODAS as 42 tools MCP
         for tool in tools:
             ann = tool.annotations
             assert ann is not None, tool.name
@@ -659,7 +659,7 @@ def test_mcp_four_new_tools_and_escolas_enem(
 
 def test_cross_surface_parity_and_wiring() -> None:
     mcp_names = sorted(t.name for t in asyncio.run(create_mcp_server().list_tools()))
-    assert len(mcp_names) == 41
+    assert len(mcp_names) == 42
 
     webmcp_text = WEBMCP_JS.read_text(encoding="utf-8")
     webmcp_names = sorted(re.findall(r'^\s{6}name:\s*"([a-z0-9_]+)",', webmcp_text, re.M))
@@ -670,9 +670,9 @@ def test_cross_surface_parity_and_wiring() -> None:
 
     llms_text = LLMS_TXT.read_text(encoding="utf-8")
     llms_full_text = LLMS_FULL_TXT.read_text(encoding="utf-8")
-    assert "41 tools read-only" in llms_text
-    assert "41 tools `readOnlyHint: true`" in llms_full_text
-    assert "41 Tools Read-Only" in llms_full_text
+    assert "42 tools read-only" in llms_text
+    assert "42 tools `readOnlyHint: true`" in llms_full_text
+    assert "42 Tools Read-Only" in llms_full_text
     assert "NU_INSCRICAO" in llms_full_text
     assert "NU_SEQUENCIAL" in llms_full_text
     assert "CO_ESCOLA" in llms_full_text
@@ -683,7 +683,7 @@ def test_cross_surface_parity_and_wiring() -> None:
 
     server_data = json.loads(SERVER_JSON.read_text(encoding="utf-8"))
     assert server_data["version"] == __version__
-    assert "41 tools" in server_data["description"]
+    assert "42 tools" in server_data["description"]
     assert len(server_data["description"]) <= 100
 
     sw_text = SW_JS.read_text(encoding="utf-8")
@@ -795,7 +795,7 @@ const tools = buildWebMcpTools({{
   ensureEnemCadernos: async () => {{ calls.cadernos += 1; return enemCadernosData; }},
   ensureEnemHabilidades: async () => {{ calls.hab += 1; return enemHabilidadesData; }},
 }});
-assert.equal(tools.length, 41);
+assert.equal(tools.length, 42);
 for (const t of tools) {{
   assert.equal(t.annotations.readOnlyHint, true, t.name);
   assert.equal(t.annotations.destructiveHint, false, t.name);

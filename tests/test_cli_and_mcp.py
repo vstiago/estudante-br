@@ -763,10 +763,11 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
 
     async def _run() -> dict[str, Any]:
         tools = await server.list_tools()
-        assert len(tools) == 41
+        assert len(tools) == 42
         names = {t.name for t in tools}
         assert {
             "simular_prouni_elegibilidade",
+            "consultar_ofertas_prouni",
             "calcular_vestibular_seriado",
             "consultar_vagas_olimpicas",
             "calcular_cr_ira_e_jubilamento",
@@ -965,6 +966,7 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
         "consultar_catalogo_sucupira",
         "consultar_catalogo_tecnico",
         "consultar_meia_entrada_e_passe_livre",
+        "consultar_ofertas_prouni",
         "consultar_percentil_enem",
         "consultar_vagas_olimpicas",
         "diagnosticar_habilidades_enem",
@@ -992,10 +994,16 @@ def test_mcp_server_in_memory_tools_annotations_resources_and_zero_pii(
 
 
 def test_mcp_stdio_client_subprocess_e2e() -> None:
+    import os
+
+    src_path = str(Path(__file__).resolve().parent.parent / "src")
+    proc_env = {**os.environ, "PYTHONPATH": src_path}
+
     async def _e2e() -> None:
         server_params = StdioServerParameters(
             command=sys.executable,
             args=["-m", "estudante_br.cli", "serve"],
+            env=proc_env,
         )
         async with (
             stdio_client(server_params) as (read, write),
@@ -1005,7 +1013,7 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert init_res.server_info.name == "estudante-br"
 
             tools_res = await session.list_tools()
-            assert len(tools_res.tools) == 41
+            assert len(tools_res.tools) == 42
 
             prompts_res = await session.list_prompts()
             assert len(prompts_res.prompts) == 7
@@ -1095,3 +1103,205 @@ def test_mcp_stdio_client_subprocess_e2e() -> None:
             assert err_res.is_error is True
 
     asyncio.run(_e2e())
+
+
+def test_wbs_20_4_2_prouni_cli_mcp_and_webmcp_parity(tmp_path: Path) -> None:
+    import asyncio
+    import json
+    import shutil
+    import subprocess
+    from unittest.mock import patch
+
+    from click.testing import CliRunner
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from estudante_br import cli
+    from estudante_br.mcp_server import create_mcp_server
+
+    runner = CliRunner()
+    # 1. CLI prouni-ofertas em awaiting_snapshot (manifesto embutido)
+    res_wait = runner.invoke(cli.main, ["prouni-ofertas", "--uf", "DF", "--json"])
+    assert res_wait.exit_code == 0, res_wait.output
+    data_wait = json.loads(res_wait.output)
+    assert data_wait["status"] == "awaiting_snapshot"
+    assert data_wait["ofertas"] == []
+
+    # 2. CLI prouni-ofertas sobre fixture DF curada (copiada com nome prouni-manifest.json)
+    fix_dir = Path(__file__).resolve().parent / "fixtures"
+    cat_dir = tmp_path / "prouni_fix"
+    cat_dir.mkdir()
+    shard_dst = cat_dir / "prouni_DF_sample.json.gz"
+    shard_dst.write_bytes((fix_dir / "prouni_DF_sample.json.gz").read_bytes())
+    (cat_dir / "prouni-manifest.json").write_bytes(
+        (fix_dir / "prouni_manifest_sample.json").read_bytes()
+    )
+    res_df = runner.invoke(
+        cli.main,
+        [
+            "prouni-ofertas",
+            "--uf",
+            "DF",
+            "--nota-media",
+            "670",
+            "--catalog-path",
+            str(shard_dst),
+        ],
+    )
+    assert res_df.exit_code == 0, res_df.output
+    assert "Direito" in res_df.output
+    assert "Pé-de-Meia Lic. (Presencial)" in res_df.output
+    assert "Sem corte" in res_df.output
+
+    # 3. CLI update-data --catalog prouni exige --uf e suporta --check-only mockado
+    res_no_uf = runner.invoke(cli.main, ["update-data", "--catalog", "prouni"])
+    assert res_no_uf.exit_code != 0
+    assert "--uf" in res_no_uf.output
+
+    man_bytes = (fix_dir / "prouni_manifest_sample.json").read_bytes()
+    with (
+        patch(
+            "estudante_br.core.snapshot._discover_release_assets",
+            return_value=(
+                "data-prouni-2026-2",
+                {
+                    "prouni-manifest.json": "https://example.test/prouni-manifest.json",
+                    "prouni-DF.json.gz": "https://example.test/prouni-DF.json.gz",
+                },
+            ),
+        ),
+        patch("estudante_br.core.snapshot._http_get_bytes", return_value=man_bytes),
+    ):
+        upd = runner.invoke(
+            cli.main,
+            [
+                "update-data",
+                "--catalog",
+                "prouni",
+                "--uf",
+                "DF",
+                "--check-only",
+                "--cache-dir",
+                str(tmp_path / "cache"),
+                "--json",
+            ],
+        )
+    assert upd.exit_code == 0, upd.output
+    assert json.loads(upd.output)["tag_release"] == "data-prouni-2026-2"
+
+    # 4. MCP: consultar_ofertas_prouni (42 tools, additionalProperties: false, Zero-PII)
+    server = create_mcp_server()
+
+    async def _check_mcp() -> dict[str, object]:
+        tools = {t.name: t for t in await server.list_tools()}
+        assert len(tools) == 42
+        assert "consultar_ofertas_prouni" in tools
+        sim_desc = tools["simular_prouni_elegibilidade"].description or ""
+        assert "12.917/2026" in sim_desc and "6 faixas" in sim_desc and "cascata" in sim_desc
+
+        from mcp.types import CallToolResult
+
+        of_tool = tools["consultar_ofertas_prouni"]
+        params_schema = of_tool.input_schema
+        defs = params_schema.get("$defs", {})
+        inp_schema = defs.get("ProuniOfertasInput", params_schema)
+        assert inp_schema.get("additionalProperties") is False
+
+        ok_res = await server.call_tool("consultar_ofertas_prouni", {"entrada": {"uf": "DF"}})
+        assert isinstance(ok_res, CallToolResult)
+        assert ok_res.structured_content is not None
+        assert ok_res.structured_content["status"] == "awaiting_snapshot"
+
+        with pytest.raises((ToolError, ValueError)):
+            await server.call_tool(
+                "consultar_ofertas_prouni",
+                {"entrada": {"uf": "DF", "campo_extra": 123}},
+            )
+        with pytest.raises((ToolError, ValueError)):
+            await server.call_tool(
+                "consultar_ofertas_prouni",
+                {"entrada": {"uf": "DF", "curso_busca": "Direito 123.456.789-01"}},
+            )
+        return dict(inp_schema.get("properties", {}))
+
+    mcp_props = asyncio.run(_check_mcp())
+
+    # 5. WebMCP: paridade exata de schema + additionalProperties: false em ambas tools ProUni
+    node = shutil.which("node")
+    assert node is not None
+    script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { buildWebMcpTools } from "./web/js/webmcp.js";
+
+const expectedProps = JSON.parse(fs.readFileSync(0, "utf8"));
+const tools = Object.fromEntries(buildWebMcpTools(() => ({})).map((t) => [t.name, t]));
+assert.equal(Object.keys(tools).length, 42);
+assert.equal(tools.simular_prouni_elegibilidade.inputSchema.additionalProperties, false);
+assert.equal(tools.consultar_ofertas_prouni.inputSchema.additionalProperties, false);
+assert.deepEqual(
+  Object.keys(tools.consultar_ofertas_prouni.inputSchema.properties).sort(),
+  Object.keys(expectedProps).sort(),
+);
+console.log("WEBMCP_PROUNI_OK");
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        input=json.dumps(mcp_props),
+        text=True,
+        capture_output=True,
+        cwd=Path(__file__).resolve().parent.parent,
+    )
+    assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
+    assert proc.stdout.strip() == "WEBMCP_PROUNI_OK"
+
+    # 6. CLI update-data --catalog prouni rejeita UF inválida localmente sem acessar rede
+    res_bad_uf = runner.invoke(cli.main, ["update-data", "--catalog", "prouni", "--uf", "ZZ"])
+    assert res_bad_uf.exit_code != 0
+    assert "inválida" in res_bad_uf.output.lower()
+
+    # 7. B1 WebMCP: rejeita '../evil.json.gz' e entry.uf divergente antes de buscar o shard
+    sec_script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { buildWebMcpTools } from "./web/js/webmcp.js";
+
+const paramsData = JSON.parse(fs.readFileSync("./web/data/params.json", "utf8"));
+const tools = Object.fromEntries(buildWebMcpTools({ paramsData }).map((t) => [t.name, t]));
+assert.equal(tools.consultar_ofertas_prouni.inputSchema.properties.uf.enum.length, 27);
+assert.deepEqual(
+  tools.consultar_ofertas_prouni.inputSchema.properties.competencia.enum,
+  ["2026-12", "2027-01"],
+);
+
+const origFetch = globalThis.fetch;
+let shardFetches = 0;
+const sha = "a".repeat(64);
+for (const [label, entry, re] of [
+  ["dotdot", { uf: "DF", filename: "../evil.json.gz", sha256: sha, size_bytes: 100 }, /inseguro/],
+  ["drive", { uf: "DF", filename: "C:evil.json.gz", sha256: sha, size_bytes: 100 }, /inseguro/],
+  ["uf_diff", { uf: "SP", filename: "prouni-SP.json.gz", sha256: sha, size_bytes: 100 }, /diverg/],
+]) {
+  shardFetches = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("prouni-manifest.json")) {
+      return new Response(JSON.stringify({ status: "ok", ufs: { DF: entry } }), { status: 200 });
+    }
+    shardFetches += 1;
+    throw new Error(`Shard não deveria ser baixado em ${label}`);
+  };
+  const out = await tools.consultar_ofertas_prouni.execute({ uf: "DF" });
+  assert.equal(out.ok, false, `Esperado erro em ${label}`);
+  assert.match(String(out.error), re, `Mensagem inesperada em ${label}: ${out.error}`);
+  assert.equal(shardFetches, 0, `Fetch indevido do shard em ${label}`);
+}
+globalThis.fetch = origFetch;
+console.log("WEBMCP_B1_OK");
+"""
+    sec_proc = subprocess.run(
+        [node, "--input-type=module", "-e", sec_script],
+        text=True,
+        capture_output=True,
+        cwd=Path(__file__).resolve().parent.parent,
+    )
+    assert sec_proc.returncode == 0, f"STDERR:\n{sec_proc.stderr}\nSTDOUT:\n{sec_proc.stdout}"
+    assert sec_proc.stdout.strip() == "WEBMCP_B1_OK"
