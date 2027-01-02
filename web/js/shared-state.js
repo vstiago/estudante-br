@@ -31,6 +31,7 @@ export const SHARED_FIELD_LINKS = Object.freeze({
     type: "uf",
     controls: [
       "sisu-uf",
+      "prouni-uf",
       "meia-uf",
       "tec-etec-uf",
       "eja-cert-uf",
@@ -45,6 +46,7 @@ export const SHARED_FIELD_LINKS = Object.freeze({
     type: "money",
     controls: [
       "cotas-renda",
+      "prouni-renda",
       "fies-renda",
       "bolsas-renda",
       "tec-cotas-renda",
@@ -57,6 +59,7 @@ export const SHARED_FIELD_LINKS = Object.freeze({
     type: "int",
     controls: [
       "cotas-pessoas",
+      "prouni-pessoas",
       "fies-pessoas",
       "bolsas-pessoas",
       "tec-cotas-pessoas",
@@ -91,6 +94,7 @@ export const SHARED_FIELD_LINKS = Object.freeze({
     type: "bool",
     controls: [
       "cotas-pcd",
+      "prouni-pcd",
       "ep-pcd",
       "bolsas-pcd",
       "estagio-pcd",

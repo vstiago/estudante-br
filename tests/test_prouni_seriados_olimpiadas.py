@@ -46,7 +46,7 @@ def test_prouni_integral_parcial_professor_e_inelegivel() -> None:
     )
     assert parcial.elegivel is True
     assert parcial.modalidade_bolsa == "parcial_50"
-    assert parcial.prioridade_legal == 3
+    assert parcial.prioridade_legal == 5
     assert parcial.pode_combinar_fies_50 is True
 
     professor = simular_prouni_elegibilidade(
@@ -311,3 +311,106 @@ console.log('OK');
         check=True,
     )
     assert proc.stdout.strip() == "OK"
+
+
+def test_prouni_6_faixas_decreto_12917_e_paridade_js() -> None:
+    import json
+    import subprocess
+    from pathlib import Path
+
+    from estudante_br.acesso.prouni import PerfilEscolarProuni
+
+    expected_tiers: list[tuple[PerfilEscolarProuni, int, bool, bool]] = [
+        ("professor_rede_publica", 1, True, True),
+        ("escola_publica_integral", 2, False, False),
+        ("publica_e_privada_integral", 3, False, False),
+        ("publica_e_privada_parcial_ou_sem_bolsa", 4, False, False),
+        ("bolsista_integral_privada", 5, False, False),
+        ("bolsista_parcial_privada", 6, False, False),
+        ("privada_sem_bolsa", 6, False, False),
+        ("pcd", 6, False, False),
+    ]
+
+    root = Path(__file__).resolve().parent.parent
+    params_data = json.loads((root / "web" / "data" / "params.json").read_text(encoding="utf-8"))
+    cases: list[dict[str, object]] = []
+    for perfil, tier, lic, diploma in expected_tiers:
+        inp = ProuniInput(
+            renda_familiar_bruta_mensal=Decimal("2000.00"),
+            pessoas_familia=2,
+            nota_media_enem=Decimal("640"),
+            nota_redacao_enem=Decimal("700"),
+            perfil_escolar=perfil,
+            curso_licenciatura_ou_pedagogia=lic,
+            possui_diploma_superior=diploma,
+            ppi=(perfil == "publica_e_privada_integral"),
+            pcd=(perfil == "bolsista_parcial_privada"),
+            uf="DF",
+            competencia="2027-01",
+        )
+        py_res = simular_prouni_elegibilidade(inp)
+        assert py_res.elegivel is True
+        assert py_res.prioridade_legal == tier
+        assert any("12.917" in c.norma for c in py_res.citacoes_legais)
+        assert any(
+            "88/2026" in a and "12.917/2026" in a and "14.350/2022" in a for a in py_res.alertas
+        )
+        if py_res.elegivel_cota_ppi or py_res.elegivel_cota_pcd:
+            assert any(
+                "12.917/2026" in a and "Ampla Concorrência" in a and "2026/2" in a
+                for a in py_res.alertas
+            )
+        if perfil == "pcd":
+            assert py_res.elegivel_cota_pcd is True
+        cases.append(
+            {
+                "input": inp.model_dump(mode="json"),
+                "py": {
+                    "elegivel": py_res.elegivel,
+                    "modalidade_bolsa": py_res.modalidade_bolsa,
+                    "prioridade_legal": py_res.prioridade_legal,
+                    "descricao_prioridade": py_res.descricao_prioridade,
+                    "elegivel_cota_ppi": py_res.elegivel_cota_ppi,
+                    "elegivel_cota_pcd": py_res.elegivel_cota_pcd,
+                    "alertas": py_res.alertas,
+                    "citacoes_legais": [
+                        {
+                            "norma": c.norma,
+                            "dispositivo": c.dispositivo,
+                            "url_oficial": c.url_oficial,
+                        }
+                        for c in py_res.citacoes_legais
+                    ],
+                },
+            }
+        )
+
+    payload = json.dumps({"params": params_data["parametros"]["2027-01"], "cases": cases})
+    script = """
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { simularProuniElegibilidade } from './web/js/prouni.js';
+
+const { params, cases } = JSON.parse(fs.readFileSync(0, 'utf8'));
+for (const { input, py } of cases) {
+  const js = simularProuniElegibilidade(input, params);
+  assert.equal(js.elegivel, py.elegivel);
+  assert.equal(js.modalidade_bolsa, py.modalidade_bolsa);
+  assert.equal(js.prioridade_legal, py.prioridade_legal);
+  assert.equal(js.descricao_prioridade, py.descricao_prioridade);
+  assert.equal(js.elegivel_cota_ppi, py.elegivel_cota_ppi);
+  assert.equal(js.elegivel_cota_pcd, py.elegivel_cota_pcd);
+  assert.deepEqual(js.alertas, py.alertas);
+  assert.deepEqual(js.citacoes_legais, py.citacoes_legais);
+}
+console.log('PARITY_OK');
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        cwd=root,
+        input=payload,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert proc.stdout.strip() == "PARITY_OK"

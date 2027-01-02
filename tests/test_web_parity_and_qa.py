@@ -2045,8 +2045,14 @@ def test_wave3_r1_regressions() -> None:
     node_script = r"""
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { applySharedProfileToDoc } from "./web/js/shared-state.js";
+import { SHARED_FIELD_LINKS, applySharedProfileToDoc } from "./web/js/shared-state.js";
 import { registerEstudanteWebMcp, buildWebMcpTools } from "./web/js/webmcp.js";
+
+// 0. Controles prouni-* vinculados ao perfil compartilhado Zero-PII
+assert.ok(SHARED_FIELD_LINKS.uf.controls.includes("prouni-uf"));
+assert.ok(SHARED_FIELD_LINKS.renda_familiar.controls.includes("prouni-renda"));
+assert.ok(SHARED_FIELD_LINKS.pessoas_familia.controls.includes("prouni-pessoas"));
+assert.ok(SHARED_FIELD_LINKS.pcd.controls.includes("prouni-pcd"));
 
 // 1. applySharedProfileToDoc(doc, profile) does not mutate sessionStorage
 let setCalls = 0;
@@ -2058,14 +2064,33 @@ const spyStorage = {
 const idadeEl = {
   id: "cotas-idade", type: "number", min: "0", max: "120", value: "", tagName: "INPUT",
 };
+const prouniUfEl = { id: "prouni-uf", type: "text", value: "", tagName: "INPUT" };
+const prouniRendaEl = { id: "prouni-renda", type: "number", value: "", tagName: "INPUT" };
+const prouniPessoasEl = { id: "prouni-pessoas", type: "number", value: "", tagName: "INPUT" };
+const prouniPcdEl = { id: "prouni-pcd", type: "checkbox", checked: false, tagName: "INPUT" };
+const els = {
+  "cotas-idade": idadeEl,
+  "prouni-uf": prouniUfEl,
+  "prouni-renda": prouniRendaEl,
+  "prouni-pessoas": prouniPessoasEl,
+  "prouni-pcd": prouniPcdEl,
+};
 const applied = applySharedProfileToDoc(
-  { getElementById: (id) => (id === "cotas-idade" ? idadeEl : null) },
-  { idade: 19 },
+  { getElementById: (id) => els[id] || null },
+  { idade: 19, uf: "DF", renda_familiar: "3200.50", pessoas_familia: "3", pcd: true },
   spyStorage,
 );
 assert.equal(setCalls, 0);
 assert.ok(applied.includes("cotas-idade"));
+assert.ok(applied.includes("prouni-uf"));
+assert.ok(applied.includes("prouni-renda"));
+assert.ok(applied.includes("prouni-pessoas"));
+assert.ok(applied.includes("prouni-pcd"));
 assert.equal(idadeEl.value, "19");
+assert.equal(prouniUfEl.value, "DF");
+assert.equal(prouniRendaEl.value, "3200.50");
+assert.equal(prouniPessoasEl.value, "3");
+assert.equal(prouniPcdEl.checked, true);
 
 // 2. registerEstudanteWebMcp awaits async registerTool and allows clean texto_rascunho
 const regNames = [];
