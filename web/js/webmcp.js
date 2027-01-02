@@ -845,6 +845,7 @@ export function buildWebMcpTools(runtime) {
           },
           ppi: { type: "boolean" },
           pcd: { type: "boolean" },
+          cota_aplicavel: { type: "string", enum: ["AC", "PPI", "PCD"] },
           curso_busca: { type: "string", maxLength: 120 },
           municipio_busca: { type: "string", maxLength: 120 },
           ies_busca: { type: "string", maxLength: 120 },

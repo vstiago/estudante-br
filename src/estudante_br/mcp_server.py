@@ -748,9 +748,9 @@ def create_mcp_server() -> MCPServer:
         title="Consultar Ofertas e Cortes Históricos do ProUni",
         description=(
             "Consulta ofertas e notas de corte históricas multi-semestre do ProUni por UF "
-            "(prouni-uf-v1, Zero-PII, piso legal 450.00, desempate oficial, qualidade e-MEC/Enamed "
-            "e Pé-de-Meia Licenciaturas apenas presencial). Retorna awaiting_snapshot quando o "
-            "catálogo oficial ainda aguarda publicação LAI."
+            "(prouni-uf-v1, Zero-PII, piso 450.00, cascata AC → cotas PPI/PcD via cota_aplicavel, "
+            "3 chamadas separadas, taxa de ocupação, prova própria, e-MEC/Enamed e Pé-de-Meia "
+            "Licenciaturas apenas presencial). Retorna awaiting_snapshot antes do snapshot LAI."
         ),
         annotations=_READ_ONLY_ANNOTATIONS,
     )
