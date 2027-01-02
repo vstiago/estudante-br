@@ -109,6 +109,14 @@ def test_compile_27_ufs_deterministic_and_null_preserved(tmp_path: Path) -> None
     assert c1_ac == [640.0, None]
     assert ac_shard["ofertas"][0][11]["semestres_ofertados"]["0"] == [0, 1]
 
+    from etl.validate_catalogs import validate_prouni_catalog
+
+    val_27 = validate_prouni_catalog(
+        out_a / "prouni-manifest.json", prouni_dir=out_a, allow_partial_ufs=False
+    )
+    assert val_27["verified_shards"] == 27
+    assert val_27["total_ofertas"] == 27
+
 
 def test_parse_cutoff_and_pii_guards(tmp_path: Path) -> None:
     assert parse_prouni_cutoff("", context="t") is None
@@ -212,6 +220,12 @@ def test_curated_df_fixture_covers_required_scenarios() -> None:
     faixas_ies = {v[0] for v in shard["qualidade_ies"].values()}
     assert 2 in faixas_ies and "SC" in faixas_ies and 4 in faixas_ies
     assert any(v[5] == 1 for v in shard["qualidade_cursos"].values())
+
+    from etl.validate_catalogs import validate_prouni_catalog
+
+    val_df = validate_prouni_catalog(man_path, prouni_dir=FIXTURES_DIR, allow_partial_ufs=True)
+    assert val_df["verified_shards"] == 1
+    assert val_df["total_ofertas"] == 7
 
 
 def test_compile_prouni_uf_has_no_top_level_heavy_imports() -> None:
