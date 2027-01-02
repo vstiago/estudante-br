@@ -1,12 +1,12 @@
 # Árvore WBS (Work Breakdown Structure) — `estudante-br`
 
-> **Visão de Roadmap:** MVP **`v0.1.0`** entregue (14/12/2026) antes do resultado do ENEM 2026 (`18/01/2027`), expandido para **toda a jornada educacional brasileira** — Ensino Técnico/IFs & EJA (`v0.2.0`), Educação Básica & Direitos Escolares (`v0.3.0`), Catálogos Oficiais & Qualidade INEP/e-MEC/CNCT (`v0.4.0`), Paridade UX / Hub Inteligente / Dossiê / Link+QR / WebMCP (`v0.5.0`), **Pré-SISU 2027: Social Cards, SEO/Busca, Agentes & Estratégia SISU (`v0.6.0`)**, patch normativo **`Normativa 2027-01`** na janela do DOU/SISU, **Estudo Offline Opt-In com SM-2 & Redação INEP Zero-AI (`v0.7.0` / `v0.7.1`)**, **ProUni Completo, Vestibulares Seriados & Vagas Olímpicas (`v0.9.0`)**, **Vida Universitária, IES Privada & ABNT Offline (`v0.10.0`)**, **Pós-Graduação, CAPES/CNPq & Catálogo Sucupira (`v0.11.0`)**, **Estudo TRI/Cronograma `.ics`, Acessibilidade em Provas & Creche/PNATE (`v0.12.0`)**, **Inteligência Empírica ENEM 2023–2025 (`v0.13.0`)**, e **ENEM fora do SISU (`WBS 14` / `v0.14.0`)**.
+> **Visão de Roadmap:** MVP **`v0.1.0`** entregue (14/12/2026) antes do resultado do ENEM 2026 (`18/01/2027`), expandido para **toda a jornada educacional brasileira** — Ensino Técnico/IFs & EJA (`v0.2.0`), Educação Básica & Direitos Escolares (`v0.3.0`), Catálogos Oficiais & Qualidade INEP/e-MEC/CNCT (`v0.4.0`), Paridade UX / Hub Inteligente / Dossiê / Link+QR / WebMCP (`v0.5.0`), **Pré-SISU 2027: Social Cards, SEO/Busca, Agentes & Estratégia SISU (`v0.6.0`)**, patch normativo **`Normativa 2027-01`** na janela do DOU/SISU, **Estudo Offline Opt-In com SM-2 & Redação INEP Zero-AI (`v0.7.0` / `v0.7.1`)**, **ProUni Completo, Vestibulares Seriados & Vagas Olímpicas (`v0.9.0`)**, **Vida Universitária, IES Privada & ABNT Offline (`v0.10.0`)**, **Pós-Graduação, CAPES/CNPq & Catálogo Sucupira (`v0.11.0`)**, **Estudo TRI/Cronograma `.ics`, Acessibilidade em Provas & Creche/PNATE (`v0.12.0`)**, **Inteligência Empírica ENEM 2023–2025 (`v0.13.0`)**, **ENEM fora do SISU (`WBS 14` / `v0.14.0`)**, e **ProUni Empírico (`WBS 20`: `v0.15.0` MVP & `v0.16.0` Expansão)**.
 
 ---
 
 ## Decisões Arquiteturais Aprovadas
 
-1. **Repositório & Gestão:** Repositório público [`vstiago/estudante-br`](https://github.com/vstiago/estudante-br) sob licença **MIT**, estruturado nesta árvore WBS e rastreado via Milestones (`#1`–`#15`) + Issues no GitHub.
+1. **Repositório & Gestão:** Repositório público [`vstiago/estudante-br`](https://github.com/vstiago/estudante-br) sob licença **MIT**, estruturado nesta árvore WBS e rastreado via Milestones (`#1`–`#17`) + Issues no GitHub.
 2. **Catálogo SISU no PWA (Opção A):** Distribuição de catálogo compacto **Brasil inteiro** (~400 KB comprimido via `gzip` + *string interning*) pré-cacheado pelo Service Worker (`DecompressionStream` nativo no navegador), eliminando DuckDB-Wasm e permitindo busca nacional offline em < 10 ms.
 3. **Empacotamento no PyPI (`uvx estudante-br`):** Snapshot mais recente embutido diretamente no wheel Python (~1,16 MiB, abaixo do teto de 1,5 MiB, com todos os catálogos leves) para funcionar **100% offline logo após a instalação**, com atualização opt-in via `estudante-br update-data` validada por SHA-256 nos GitHub Releases (e fallback automático via `releases.atom`).
 4. **Série Histórica Inicial:** Lançamento `v0.1.0` com cortes oficiais do **SISU 2024 + SISU 2025** combinados às vagas e pesos oficiais compilados (`6.863` ofertas / `124` IES / `26` UFs), com checagem de cortes 2026 na `v0.6.0` e atualização definitiva em **`Normativa 2027-01`** após o Decreto do Salário Mínimo 2027 e abertura da `sisu-api.sisu.mec.gov.br`.
@@ -22,6 +22,7 @@
 8. **Estratégia de Catálogos (`v0.4.0`):** Catálogo único nacional `.json.gz` para **SISU** e **Rede Federal / CNCT / Demanda ETEC** (poucos milhares de registros) vs. snapshots `.json.gz` **particionados por UF sob demanda** para **Escolas de Educação Básica** (Censo Escolar + IDEB INEP, ~181 mil estabelecimentos), cacheando no Service Worker e na CLI (`--uf <UF>`) apenas o estado consultado.
 9. **Social Cards, SEO Indexável, Agentes & Redação Determinística Zero-AI (`v0.6.0`–`v0.7.0`):** Cartões OG PNG `1200×630` dedicados por rota + gerador client-side Canvas 2D Zero-PII (`1080×1080` e `1200×630` com QR offline); subpáginas `/<slug>/` pré-abertas antes da hidratação JS com `JSON-LD` (`WebApplication`, `BreadcrumbList`, `FAQPage`) e verificação Google Search Console; documentação `llms-full.txt`, 6 `@server.prompt` no MCP Server, refinamento de schemas das 22 tools e sincronização WebMCP; e módulo de Redação ENEM (`v0.7.0`) estritamente sem IA e sem persistência de rascunho (grade de 5 competências INEP + auditor de Nota Zero + linter estrutural RegEx em RAM).
 10. **Seleções ENEM fora do SISU (`WBS 14` / `v0.14.0`, consolidando `v0.8.0`):** Universidades como **USP** (ENEM-USP / FUVEST), **Unicamp** (ENEM-Unicamp / COMVEST), **Unesp** (Unesp-Enem / VUNESP), **UERJ**, **UnB** e **UFPA** não participam do SISU do MEC. Além do guia informativo no `/sisu/`, a **`v0.14.0`** entrega o catálogo compacto `enem-proprio-v1` (`.json.gz` separado do SISU, zero notas de corte inventadas), motor determinístico Python `Decimal` ↔ JS `BigInt` (`#40`), rota PWA `/enem-proprio/`, CLI, MCP/WebMCP `simular_enem_fora_sisu`, calendário `.ics` e cartão PNG sem dados pessoais (`#41`).
+11. **ProUni Empírico (`WBS 20`: `v0.15.0` MVP & `v0.16.0` Expansão):** O MVP (`v0.15.0`) cobre ofertas **Presencial e Semipresencial** sobre o schema compacto extensível `prouni-uf-v1` particionado em **27 shards por UF** (`< 1 MiB/UF`, fora do wheel PyPI e do pré-cache do Service Worker, carregados sob demanda com SHA-256 verificado). Estabelece protocolo oficial **LAI** via Fala.BR (MEC/SESu — SisProuni 2023/1–2026/2, **Zero-PII na origem**), cruzamento de qualidade **e-MEC/INEP + Enamed 2026** via módulo ETL compartilhado (`etl/emec_quality.py`) e atualização normativa **Decreto nº 12.917/2026** (concorrência em cascata AC → cotas PPI/PcD) + **6 faixas de prioridade escolar da Lei nº 14.350/2022**. A expansão (`v0.16.0`) evolui o mesmo contrato `prouni-uf-v1` sem *breaking change* para ingerir a base oficial LAI (cotas PPI/PcD, chamadas separadas 1ª/2ª/Lista de Espera, ocupação real e prova própria da IES), adicionar modelagem compacta de polos **EaD** com travas regulatórias do **Decreto nº 12.456/2025** (vedando Direito, Medicina, Enfermagem, Odontologia e Psicologia e preservando bloqueio do Pé-de-Meia Licenciaturas) e automatizar atualizações semestrais via GitHub Actions/Releases.
 
 ---
 
@@ -123,30 +124,52 @@ estudante-br
 │   ├── 18.3 Direito à Vaga em Creche (`Tema 548 STF`), Transporte (`PNATE`) & (`PNAE`) ... [#63 ✅]
 │   └── 18.4 Integração PWA (`/estudo/`, `/acessibilidade-provas/`, `/basica/`) (`v0.12.0`) [#64 ✅]
 │
-└── 19. Inteligência Empírica ENEM 2023–2025 [M15: v0.13.0 ✅]
-    ├── 19.1 Pipeline ETL & Validação de Microdados ENEM 2023–2025 ................ [#82 ✅]
-    │   ├── 19.1.1 Compilador em streaming Python 3.12 puro (`etl/compile_enem.py`)  [#83 ✅]
-    │   └── 19.1.2 `EnemManifest` & `validate_enem_artifacts` (Zero-PII/Copyright) . [#84 ✅]
-    ├── 19.2 Curvas TRI Reais, Percentis ECDF & ROI Marginal SISU ................. [#85 ✅]
-    │   ├── 19.2.1 Curvas TRI reais 2023–2025 (P10–P90 & deriva Multi-ENEM) ........ [#86 ✅]
-    │   ├── 19.2.2 Percentis ECDF Brasil/UF (`enem-percentis.json.gz`, `n >= 10`) .. [#87 ✅]
-    │   └── 19.2.3 ROI Marginal SISU (+5 acertos × pesos) & cronograma `.ics` ...... [#88 ✅]
-    ├── 19.3 Motor TRI 3PL EAP, Autópsia de Distratores & GPS de Habilidades ........ [#89 ✅]
-    │   ├── 19.3.1 Motor TRI 3PL EAP não oficial INEP (`MAE = 0.0083 pt`) .......... [#90 ✅]
-    │   ├── 19.3.2 Autópsia de distratores (`enem-itens`/`enem-cadernos`) & SM-2 ... [#91 ✅]
-    │   └── 19.3.3 GPS de Habilidades H1–H30, fadiga & Inglês vs. Espanhol ......... [#92 ✅]
-    ├── 19.4 Estatísticas Reais de Redação ENEM 2025 & Gargalos ................... [#93 ✅]
-    │   ├── 19.4.1 Estatísticas agregadas 2025 (`redacao_2025_estatisticas.toml`) .. [#94 ✅]
-    │   └── 19.4.2 UI `/redacao/`: gargalos, subjetividade AV1–AV4 & card PNG ..... [#95 ✅]
-    ├── 19.5 ENEM por Escola (*Delta vs. Pares*) em Shards por UF ................... [#96 ✅]
-    │   ├── 19.5.1 ETL ENEM 2024–2025 nos shards por UF (`compile_escolas_uf.py`) .. [#97 ✅]
-    │   └── 19.5.2 `col_delta_p50_iqr_v1`, *Delta vs. Pares* & UI `/escolas/` ...... [#98 ✅]
-    └── 19.6 CLI/MCP/WebMCP, QA, Acessibilidade & Release `v0.13.0` ................. [#99 ✅]
-        ├── 19.6.1 4 tools ENEM na CLI/MCP/WebMCP (total: 40 tools `read_only`) ... [#100 ✅]
-        ├── 19.6.2 QA completo, A11y WAI-ARIA, `docs/WBS.md` & prep. `v0.13.0` .... [#101 ✅]
-        ├── 19.6.3 Testes Node `stdin` UTF-8 & auditoria Zero-Copyright canônica .. [#116 ✅]
-        ├── 19.6.4 Hardening menor (validação ETL, `escolas` & CLI redação) ....... [#117 ✅]
-        └── 19.6.5 `// @ts-check` em `redacao`/`escolas`/`webmcp.js` & `WBS.md` ... [#118 ✅]
+├── 19. Inteligência Empírica ENEM 2023–2025 [M15: v0.13.0 ✅]
+│   ├── 19.1 Pipeline ETL & Validação de Microdados ENEM 2023–2025 ................ [#82 ✅]
+│   │   ├── 19.1.1 Compilador em streaming Python 3.12 puro (`etl/compile_enem.py`)  [#83 ✅]
+│   │   └── 19.1.2 `EnemManifest` & `validate_enem_artifacts` (Zero-PII/Copyright) . [#84 ✅]
+│   ├── 19.2 Curvas TRI Reais, Percentis ECDF & ROI Marginal SISU ................. [#85 ✅]
+│   │   ├── 19.2.1 Curvas TRI reais 2023–2025 (P10–P90 & deriva Multi-ENEM) ........ [#86 ✅]
+│   │   ├── 19.2.2 Percentis ECDF Brasil/UF (`enem-percentis.json.gz`, `n >= 10`) .. [#87 ✅]
+│   │   └── 19.2.3 ROI Marginal SISU (+5 acertos × pesos) & cronograma `.ics` ...... [#88 ✅]
+│   ├── 19.3 Motor TRI 3PL EAP, Autópsia de Distratores & GPS de Habilidades ........ [#89 ✅]
+│   │   ├── 19.3.1 Motor TRI 3PL EAP não oficial INEP (`MAE = 0.0083 pt`) .......... [#90 ✅]
+│   │   ├── 19.3.2 Autópsia de distratores (`enem-itens`/`enem-cadernos`) & SM-2 ... [#91 ✅]
+│   │   └── 19.3.3 GPS de Habilidades H1–H30, fadiga & Inglês vs. Espanhol ......... [#92 ✅]
+│   ├── 19.4 Estatísticas Reais de Redação ENEM 2025 & Gargalos ................... [#93 ✅]
+│   │   ├── 19.4.1 Estatísticas agregadas 2025 (`redacao_2025_estatisticas.toml`) .. [#94 ✅]
+│   │   └── 19.4.2 UI `/redacao/`: gargalos, subjetividade AV1–AV4 & card PNG ..... [#95 ✅]
+│   ├── 19.5 ENEM por Escola (*Delta vs. Pares*) em Shards por UF ................... [#96 ✅]
+│   │   ├── 19.5.1 ETL ENEM 2024–2025 nos shards por UF (`compile_escolas_uf.py`) .. [#97 ✅]
+│   │   └── 19.5.2 `col_delta_p50_iqr_v1`, *Delta vs. Pares* & UI `/escolas/` ...... [#98 ✅]
+│   └── 19.6 CLI/MCP/WebMCP, QA, Acessibilidade & Release `v0.13.0` ................. [#99 ✅]
+│       ├── 19.6.1 4 tools ENEM na CLI/MCP/WebMCP (total: 40 tools `read_only`) ... [#100 ✅]
+│       ├── 19.6.2 QA completo, A11y WAI-ARIA, `docs/WBS.md` & prep. `v0.13.0` .... [#101 ✅]
+│       ├── 19.6.3 Testes Node `stdin` UTF-8 & auditoria Zero-Copyright canônica .. [#116 ✅]
+│       ├── 19.6.4 Hardening menor (validação ETL, `escolas` & CLI redação) ....... [#117 ✅]
+│       └── 19.6.5 `// @ts-check` em `redacao`/`escolas`/`webmcp.js` & `WBS.md` ... [#118 ✅]
+│
+└── 20. ProUni Empírico: Ofertas, Cortes Históricos & Qualidade e-MEC [M16: v0.15.0 📋 · M17: v0.16.0 📋]
+    ├── 20.1 Protocolo LAI (SisProuni), Schema `prouni-uf-v1` & Normativa 2026 .... [#141 📋]
+    │   ├── 20.1.1 Minuta LAI (Fala.BR/MEC-SESu) & contrato `prouni-uf-v1` ........ [#147 📋]
+    │   └── 20.1.2 Normativa 2026 (Dec. 12.917, 6 faixas 14.350 & `shared-state`) . [#148 📋]
+    ├── 20.2 Pipeline ETL MVP, Qualidade e-MEC/Enamed 2026 & Validação ............ [#142 📋]
+    │   ├── 20.2.1 Módulo compartilhado `etl/emec_quality.py` & Enamed 2026 ....... [#149 📋]
+    │   ├── 20.2.2 Compilador `etl/compile_prouni_uf.py` (27 UFs + fixture DF) .... [#150 📋]
+    │   └── 20.2.3 Validador estrito, guarda Zero-PII, `< 1 MiB/UF` & loaders ..... [#151 📋]
+    ├── 20.3 Motor Determinístico de Ofertas & Cortes Históricos (Python ↔ JS) .... [#143 📋]
+    │   ├── 20.3.1 Motor Python `Decimal` (`prouni_ofertas.py`, 2 edições ENEM) ... [#152 📋]
+    │   └── 20.3.2 Paridade JS `BigInt` (`prouni-ofertas.js`, golden tests) ....... [#153 📋]
+    ├── 20.4 Integração `/prouni/`, CLI, MCP v2 / WebMCP, QA & Release `v0.15.0` .. [#144 📋]
+    │   ├── 20.4.1 UI `/prouni/`: busca UF/mun., reusar ENEM, 1ª×2ª & SW bypass ... [#154 📋]
+    │   ├── 20.4.2 CLI, MCP v2 & WebMCP (`consultar_ofertas_prouni`) .............. [#155 📋]
+    │   └── 20.4.3 Deploy Pages (shards), QA, A11y, `docs/WBS.md` & `v0.15.0` ..... [#156 📋]
+    ├── 20.5 Expansão Pós-LAI: Cotas PPI/PcD, Múltiplas Chamadas & Ocupação ....... [#145 📋]
+    │   ├── 20.5.1 Ingestão oficial LAI (SisProuni): cotas, chamadas & ocupação ... [#157 📋]
+    │   └── 20.5.2 Motor & UI pós-LAI: cascata AC → cotas, ociosidade & prova IES . [#158 📋]
+    └── 20.6 Expansão EaD Compacta, Índice Nacional & Automação Semestral (`v0.16`) [#146 📋]
+        ├── 20.6.1 Modelagem compacta EaD (`< 1 MiB` SP) & Dec. 12.456/2025 ....... [#159 📋]
+        └── 20.6.2 Workflow semestral, índice nacional leve & Release `v0.16.0` ... [#160 📋]
 ```
 
 ---
@@ -234,6 +257,26 @@ estudante-br
 | **19.6.3** | [#116](https://github.com/vstiago/estudante-br/issues/116) | ✅ | Testes Node via `stdin` UTF-8 & auditoria Zero-Copyright recursiva com `FORBIDDEN_COPYRIGHT_KEYS` canônica | `v0.13.0` ([M15](https://github.com/vstiago/estudante-br/milestone/15)) | Média | [#101](https://github.com/vstiago/estudante-br/issues/101) |
 | **19.6.4** | [#117](https://github.com/vstiago/estudante-br/issues/117) | ✅ | Hardening menor: validação de anos em `ufs[*].enem_escolas_por_ano`, anotação `object` em `classificar_faixa_ideb_em` e top 2 competências divergentes em `redacao-stats` | `v0.13.0` ([M15](https://github.com/vstiago/estudante-br/milestone/15)) | Baixa | [#116](https://github.com/vstiago/estudante-br/issues/116) |
 | **19.6.5** | [#118](https://github.com/vstiago/estudante-br/issues/118) | ✅ | Habilitar `// @ts-check` com JSDoc limpo em `redacao.js`, `escolas.js` e `webmcp.js`, polimentos de `#95` & atualizar `docs/WBS.md` | `v0.13.0` ([M15](https://github.com/vstiago/estudante-br/milestone/15)) | Baixa | [#117](https://github.com/vstiago/estudante-br/issues/117) |
+| **20.1** | [#141](https://github.com/vstiago/estudante-br/issues/141) | 📋 | *(Épico)* Protocolo LAI Oficial (SisProuni), Contrato de Schema & Atualização Normativa ProUni 2026 | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | — |
+| **20.1.1** | [#147](https://github.com/vstiago/estudante-br/issues/147) | 📋 | Especificação do Pedido LAI (Fala.BR / MEC-SESu) & Contrato de Schema `prouni-uf-v1` | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#141](https://github.com/vstiago/estudante-br/issues/141) |
+| **20.1.2** | [#148](https://github.com/vstiago/estudante-br/issues/148) | 📋 | Atualização Normativa ProUni 2026 (`Decreto 12.917/2026` Cascata, 6 Faixas `Lei 14.350/2022` & `shared-state.js`) | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#141](https://github.com/vstiago/estudante-br/issues/141) |
+| **20.2** | [#142](https://github.com/vstiago/estudante-br/issues/142) | 📋 | *(Épico)* Pipeline ETL MVP ProUni (Presencial/Semipresencial), Qualidade e-MEC/Enamed 2026 & Validação | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#141](https://github.com/vstiago/estudante-br/issues/141) |
+| **20.2.1** | [#149](https://github.com/vstiago/estudante-br/issues/149) | 📋 | Extrair Módulo Compartilhado e-MEC/INEP (`etl/emec_quality.py`) & Adicionar Enamed 2026 | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#142](https://github.com/vstiago/estudante-br/issues/142), [#147](https://github.com/vstiago/estudante-br/issues/147) |
+| **20.2.2** | [#150](https://github.com/vstiago/estudante-br/issues/150) | 📋 | Compilador ETL MVP `etl/compile_prouni_uf.py` (27 Shards UF, Presencial/Semipresencial & Fixture DF) | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#142](https://github.com/vstiago/estudante-br/issues/142), [#147](https://github.com/vstiago/estudante-br/issues/147), [#149](https://github.com/vstiago/estudante-br/issues/149) |
+| **20.2.3** | [#151](https://github.com/vstiago/estudante-br/issues/151) | 📋 | Validador Estrito ProUni, Guarda Zero-PII (`PDA_PROUNI`), Budget `< 1 MiB/UF` & Loaders Python/JS | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#142](https://github.com/vstiago/estudante-br/issues/142), [#150](https://github.com/vstiago/estudante-br/issues/150) |
+| **20.3** | [#143](https://github.com/vstiago/estudante-br/issues/143) | 📋 | *(Épico)* Motor Determinístico de Ofertas & Cortes Históricos ProUni (Paridade Python ↔ JS) | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#141](https://github.com/vstiago/estudante-br/issues/141), [#142](https://github.com/vstiago/estudante-br/issues/142) |
+| **20.3.1** | [#152](https://github.com/vstiago/estudante-br/issues/152) | 📋 | Motor Python `Decimal` (`prouni_ofertas.py`): 2 Edições ENEM, Estabilidade Multi-Semestre & Salvaguardas | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#143](https://github.com/vstiago/estudante-br/issues/143), [#148](https://github.com/vstiago/estudante-br/issues/148), [#151](https://github.com/vstiago/estudante-br/issues/151) |
+| **20.3.2** | [#153](https://github.com/vstiago/estudante-br/issues/153) | 📋 | Paridade JS `BigInt` (`web/js/prouni-ofertas.js`, `// @ts-check`) & Suíte Golden Python ↔ Node | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#143](https://github.com/vstiago/estudante-br/issues/143), [#152](https://github.com/vstiago/estudante-br/issues/152) |
+| **20.4** | [#144](https://github.com/vstiago/estudante-br/issues/144) | 📋 | *(Épico)* Integração `/prouni/` (Fluxo ENEM), CLI, MCP v2 / WebMCP, QA & Release `v0.15.0` | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#143](https://github.com/vstiago/estudante-br/issues/143) |
+| **20.4.1** | [#154](https://github.com/vstiago/estudante-br/issues/154) | 📋 | UI `/prouni/`: Busca por UF/Município, Botão "Reusar Notas ENEM/SISU", 1ª×2ª Opção & SW Bypass | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#144](https://github.com/vstiago/estudante-br/issues/144), [#153](https://github.com/vstiago/estudante-br/issues/153) |
+| **20.4.2** | [#155](https://github.com/vstiago/estudante-br/issues/155) | 📋 | CLI (`prouni-ofertas` + `update-data --catalog prouni`), MCP v2 & WebMCP (`consultar_ofertas_prouni`) | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#144](https://github.com/vstiago/estudante-br/issues/144), [#153](https://github.com/vstiago/estudante-br/issues/153) |
+| **20.4.3** | [#156](https://github.com/vstiago/estudante-br/issues/156) | 📋 | Build/Deploy Pages (`prouni` shards), QA Completo, A11y WAI-ARIA, `docs/WBS.md` & Release `v0.15.0` | `v0.15.0` ([M16](https://github.com/vstiago/estudante-br/milestone/16)) | Alta | [#144](https://github.com/vstiago/estudante-br/issues/144), [#154](https://github.com/vstiago/estudante-br/issues/154), [#155](https://github.com/vstiago/estudante-br/issues/155) |
+| **20.5** | [#145](https://github.com/vstiago/estudante-br/issues/145) | 📋 | *(Épico)* Ingestão da Base Oficial LAI (SisProuni): Cotas PPI/PcD, Múltiplas Chamadas & Ocupação Real | `v0.16.0` ([M17](https://github.com/vstiago/estudante-br/milestone/17)) | Média | [#141](https://github.com/vstiago/estudante-br/issues/141), [#144](https://github.com/vstiago/estudante-br/issues/144) |
+| **20.5.1** | [#157](https://github.com/vstiago/estudante-br/issues/157) | 📋 | Ingestão da Extração Oficial LAI (SisProuni): Cotas PPI/PcD, 1ª/2ª Chamada/Lista de Espera & Ocupação | `v0.16.0` ([M17](https://github.com/vstiago/estudante-br/milestone/17)) | Média | [#145](https://github.com/vstiago/estudante-br/issues/145), [#147](https://github.com/vstiago/estudante-br/issues/147), [#151](https://github.com/vstiago/estudante-br/issues/151) |
+| **20.5.2** | [#158](https://github.com/vstiago/estudante-br/issues/158) | 📋 | Motor & UI Pós-LAI: Simulação em Cascata AC → Cotas PPI/PcD, Taxa de Ocupação & Prova Própria da IES | `v0.16.0` ([M17](https://github.com/vstiago/estudante-br/milestone/17)) | Média | [#145](https://github.com/vstiago/estudante-br/issues/145), [#157](https://github.com/vstiago/estudante-br/issues/157), [#156](https://github.com/vstiago/estudante-br/issues/156) |
+| **20.6** | [#146](https://github.com/vstiago/estudante-br/issues/146) | 📋 | *(Épico)* Expansão EaD Compacta (`Decreto 12.456/2025`), Índice Nacional Leve & Automação Semestral (`v0.16.0`) | `v0.16.0` ([M17](https://github.com/vstiago/estudante-br/milestone/17)) | Média | [#144](https://github.com/vstiago/estudante-br/issues/144), [#145](https://github.com/vstiago/estudante-br/issues/145) |
+| **20.6.1** | [#159](https://github.com/vstiago/estudante-br/issues/159) | 📋 | Modelagem Compacta de Polos EaD (`< 1 MiB` em SP) & Alertas do Novo Marco EaD (`Decreto 12.456/2025`) | `v0.16.0` ([M17](https://github.com/vstiago/estudante-br/milestone/17)) | Média | [#146](https://github.com/vstiago/estudante-br/issues/146), [#156](https://github.com/vstiago/estudante-br/issues/156) |
+| **20.6.2** | [#160](https://github.com/vstiago/estudante-br/issues/160) | 📋 | Workflow Semestral (`etl-prouni-snapshot.yml`), Índice Nacional Leve & Release `v0.16.0` | `v0.16.0` ([M17](https://github.com/vstiago/estudante-br/milestone/17)) | Média | [#146](https://github.com/vstiago/estudante-br/issues/146), [#158](https://github.com/vstiago/estudante-br/issues/158), [#159](https://github.com/vstiago/estudante-br/issues/159) |
 
 > **Nota Empírica Transparente — WBS 19 (`v0.13.0`):**
 > - **Orçamento offline ENEM (Service Worker):** `240.473 / 409.600 B` (**`58,7%`** do teto de `400 KiB`) somando os 5 artefatos `.json.gz`: `enem-tri-curvas.json.gz` (`16.679 B`), `enem-percentis.json.gz` (`84.571 B`), `enem-itens-2023-2025.json.gz` (`111.603 B`), `enem-cadernos-2023-2025.json.gz` (`21.870 B`) e `enem-habilidades.json.gz` (`5.750 B`).
@@ -264,5 +307,7 @@ estudante-br
 | **`v0.12.1` — SM 2027 Definitivo, Virada 2027 & Boot Modular** | Dez/2026 (25/12/2026) | ✅ Entregue | `#70`–`#80` (`Refs #14`) | Salário mínimo 2027 definitivo (`Decreto nº 13.219/2026`), calendário SISU/ProUni/FIES/Pé-de-Meia 2027, SEO/FAQ Onda 3, Hub `ENEM & Vestibular`, boot modular e tipagem JSDoc `strictNullChecks` |
 | **`v0.13.0` — Inteligência Empírica ENEM 2023–2025** | Dez/2026 (27/12/2026) | ✅ Entregue | `#82`–`#101`, `#116`–`#118` (`WBS 19.1`–`19.6`) | ETL streaming puro (2023–2025), curvas reais P10–P90, percentis ECDF BR/UF, ROI marginal SISU, motor TRI 3PL EAP não oficial INEP (`MAE = 0.0083 pt`), autópsia de distratores, GPS H1–H30, estatísticas reais Redação 2025, ENEM por escola (*Delta vs. Pares*), CLI/MCP/WebMCP (**40 tools**) e orçamento offline ENEM `240.473 / 409.600 B` (`58,7%`) |
 | **`v0.14.0` — ENEM fora do SISU (USP, Unicamp, Unesp & Guias)** | Dez/2026 (28/12/2026) | ✅ Preparada (sem tag) | `#39`–`#41` (`WBS 14.1`–`14.3`) | Catálogo compacto `enem-proprio-v1` (`4.147 B` gzip, 6 instituições / 61 ofertas, zero cortes inventados), motor Python `Decimal` ↔ JS `BigInt`, rota PWA `/enem-proprio/` (**28 módulos**), CLI `enem-proprio`, MCP/WebMCP `simular_enem_fora_sisu` (**41 tools**), calendário `.ics` (ENEM-USP, Enem-Unicamp e Unesp-Enem) e cartão PNG sem dados pessoais |
+| **`v0.15.0` — ProUni Empírico (MVP)** | Jan/2027 | 📋 Planejado | `#141`–`#144`, `#147`–`#156` (`WBS 20.1`–`20.4`) | Protocolo LAI (Fala.BR/SisProuni), schema `prouni-uf-v1` em 27 shards por UF (`< 1 MiB/UF`, Presencial/Semipresencial), normativa 2026 (`Decreto 12.917/2026` cascata + 6 faixas `Lei 14.350/2022`), qualidade e-MEC/Enamed 2026 (`etl/emec_quality.py`), motor Python `Decimal` ↔ JS `BigInt`, busca `/prouni/` com reuso de notas ENEM/SISU, CLI, MCP v2 & WebMCP (`consultar_ofertas_prouni`) |
+| **`v0.16.0` — ProUni Empírico (Expansão LAI, Cotas & EaD)** | Pós-resposta LAI (2027) | 📋 Planejado | `#145`–`#146`, `#157`–`#160` (`WBS 20.5`–`20.6`) | Ingestão da base oficial LAI (SisProuni): cotas PPI/PcD em cascata, cortes separados (1ª/2ª chamada/Lista de Espera), taxa real de ocupação e prova própria da IES; modelagem compacta de polos EaD (`< 1 MiB` em SP) com travas do `Decreto 12.456/2025`; índice nacional leve (`<= 64 KiB` gzip) e workflow semestral (`etl-prouni-snapshot.yml`) |
 
 
