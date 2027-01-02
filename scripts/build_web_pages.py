@@ -1386,11 +1386,12 @@ def _copy_prouni_shards(
     if not man_src.exists():
         raise FileNotFoundError(f"Manifesto ProUni ausente em --prouni-dir: {man_src}")
 
+    from etl.validate_catalogs import validate_prouni_catalog
+
     from estudante_br.core.snapshot import (
         MAX_PROUNI_SHARD_BYTES,
         _validate_prouni_simple_filename,
     )
-    from etl.validate_catalogs import validate_prouni_catalog
 
     validate_prouni_catalog(
         man_src,

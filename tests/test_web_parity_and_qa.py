@@ -2979,3 +2979,61 @@ console.log("UI_PROUNI_OK");
     )
     assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
     assert proc.stdout.strip() == "UI_PROUNI_OK"
+
+
+def test_wbs_20_4_3_prouni_pages_build_faq_and_workflows(tmp_path: Path) -> None:
+    import hashlib
+
+    from scripts.build_web_pages import build_site, stage_web_data
+
+    # .gitignore e workflows CI/Pages
+    gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert "web/data/prouni-manifest.json" in gitignore
+
+    ci_yml = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    pages_yml = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    assert "--require-sw-bypass /data/prouni/" in ci_yml
+    assert "--require-sw-bypass /data/prouni/" in pages_yml
+    assert "data-prouni-" in pages_yml
+    assert "--prouni-dir /tmp/prouni_shards" in pages_yml
+
+    # Stage + build_site com fixture DF sintética em --prouni-dir
+    stage_web_data(root=ROOT)
+    fix_dir = ROOT / "tests" / "fixtures"
+    prouni_in = tmp_path / "prouni_in"
+    prouni_in.mkdir()
+    shard_src = fix_dir / "prouni_DF_sample.json.gz"
+    (prouni_in / "prouni_DF_sample.json.gz").write_bytes(shard_src.read_bytes())
+    (prouni_in / "prouni-manifest.json").write_bytes(
+        (fix_dir / "prouni_manifest_sample.json").read_bytes()
+    )
+
+    site_out = tmp_path / "_site"
+    count, errors = build_site(
+        WEB_DIR,
+        site_out,
+        prouni_dir=prouni_in,
+        prouni_allow_partial_ufs=True,
+    )
+    assert errors == []
+    assert count == 28
+
+    copied_shard = site_out / "data" / "prouni" / "prouni_DF_sample.json.gz"
+    assert copied_shard.is_file()
+    assert (
+        hashlib.sha256(copied_shard.read_bytes()).hexdigest()
+        == hashlib.sha256(shard_src.read_bytes()).hexdigest()
+    )
+    copied_man = json.loads(
+        (site_out / "data" / "prouni-manifest.json").read_text(encoding="utf-8")
+    )
+    assert copied_man["total_ufs"] == 1
+    assert copied_man["total_ofertas"] == 7
+
+    # FAQ/JSON-LD da rota /prouni/
+    prouni_html = (site_out / "prouni" / "index.html").read_text(encoding="utf-8")
+    assert "Decreto nº 12.917/2026" in prouni_html
+    assert "Lei nº 14.350/2022" in prouni_html
+    assert "cortes históricos" in prouni_html
+    assert "Pé-de-Meia Licenciaturas" in prouni_html
+    assert "apenas para cursos presenciais" in prouni_html
