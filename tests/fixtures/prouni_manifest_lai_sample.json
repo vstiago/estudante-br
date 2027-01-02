@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0",
+  "schema": "prouni-uf-v1",
+  "generated_at": "2027-01-10T12:00:00Z",
+  "release_tag": "data-prouni-2026-2",
+  "fonte": "Fixture sintética LAI curada para testes offline (não representa cortes oficiais)",
+  "status": "ok",
+  "edicoes": [
+    "2025-2",
+    "2026-1",
+    "2026-2"
+  ],
+  "modalidades_cobertas": [
+    "AC",
+    "PCD",
+    "PPI"
+  ],
+  "ensino_coberto": [
+    "Presencial",
+    "Semipresencial"
+  ],
+  "regime_cotas_por_edicao": {
+    "2025-2": "fila_exclusiva",
+    "2026-1": "fila_exclusiva",
+    "2026-2": "cascata_ac"
+  },
+  "total_ofertas": 4,
+  "total_ufs": 1,
+  "emec_cobertura_ies_pct": 100.0,
+  "ufs": {
+    "DF": {
+      "uf": "DF",
+      "filename": "prouni_DF_lai_sample.json.gz",
+      "sha256": "9795f01da0a9d9b10ab6dd6b77e92c95e23230a4cbd411e479b72f2e5e973f2c",
+      "size_bytes": 945,
+      "total_ofertas": 4,
+      "total_ies": 2,
+      "ofertas_com_corte": 3,
+      "qualidade_ies_cobertas": 2,
+      "qualidade_cursos_cobertos": 4
+    }
+  },
+  "resumo_nacional": null
+}
