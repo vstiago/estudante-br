@@ -3093,8 +3093,8 @@ const laiCard = renderProuniOfertaCardHtml({
 assert.ok(!laiCard.includes("<script>"));
 assert.ok(laiCard.includes("Processo seletivo próprio"));
 assert.ok(laiCard.includes("Ocupação: 66.67%"));
-assert.ok(laiCard.includes("2ª chamada:"));
-assert.ok(laiCard.includes("Lista de Espera:"));
+assert.ok(laiCard.includes("2ª chamada (AC):"));
+assert.ok(laiCard.includes("Lista de Espera (AC):"));
 assert.ok(laiCard.includes("2026-1: Sem corte"));
 assert.ok(laiCard.includes("Cascata AC → PPI"));
 
@@ -3129,6 +3129,41 @@ const riskCard = renderProuniOfertaCardHtml({
   pe_de_meia_licenciaturas: null,
 });
 assert.ok(riskCard.includes("Risco: 0 bolsas ocupadas"));
+assert.ok(laiCard.includes("2ª chamada (AC):"));
+assert.ok(laiCard.includes("Lista de Espera (AC):"));
+
+const eadCard = renderProuniOfertaCardHtml({
+  co_ies: 888002,
+  co_curso: 888201,
+  ies_sigla: "CUEAD",
+  ies_nome: "Centro EaD",
+  curso: "Psicologia",
+  campus: "Polos EaD (SP)",
+  municipio: "São Paulo",
+  uf: "SP",
+  grau: "Bacharelado",
+  turno: "Curso a distância",
+  modalidade_ensino: "EaD",
+  tipo_bolsa: "integral_100",
+  vagas_ult_edicao: 600,
+  n_semestres_ofertados: 1,
+  n_semestres_com_corte: 1,
+  cortes_por_edicao: { "2026-2": "590.00" },
+  cortes_chamada_2_por_edicao: {},
+  cortes_lista_espera_por_edicao: {},
+  corte_min: "590.00",
+  corte_mediana: "590.00",
+  corte_max: "590.00",
+  situacao_referencia: "acima_faixa_historica",
+  n_polos_ead: 300,
+  nota_qualidade_ead: "Conceitos CPC e ENADE do curso-matriz (CO_CURSO).",
+  alerta_marco_ead_2025: "Aviso regulatório (Decreto nº 12.456/2025).",
+  qualidade_emec: null,
+  pe_de_meia_licenciaturas: null,
+});
+assert.ok(eadCard.includes("300 polos EaD"));
+assert.ok(eadCard.includes("CO_CURSO"));
+assert.ok(eadCard.includes("12.456/2025"));
 console.log("UI_LAI_OK");
 """
     proc = subprocess.run(

@@ -665,3 +665,17 @@ def test_prouni_validator_and_python_loader_security(tmp_path: Path) -> None:
     mp_c2.write_text(json.dumps(m_c2), encoding="utf-8")
     with pytest.raises(ValueError, match="cortes_chamada_2"):
         validate_prouni_catalog(mp_c2, prouni_dir=mp_c2.parent, allow_partial_ufs=True)
+
+    for bad_label, bad_polos in (
+        ("polos_dup", [0, 0]),
+        ("polos_bool", [True]),
+        ("polos_oob", [99]),
+        ("polos_unsorted", [1, 0]),
+    ):
+        b_shard = json.loads(json.dumps(base_shard))
+        if len(b_shard["tables"]["municipios"]) < 2:
+            b_shard["tables"]["municipios"].append("Taguatinga")
+        b_shard["ofertas"][0][11]["polos_ead"] = bad_polos
+        mp_p = _write_tampered(bad_label, b_shard)
+        with pytest.raises(ValueError, match="polos_ead"):
+            validate_prouni_catalog(mp_p, prouni_dir=mp_p.parent, allow_partial_ufs=True)

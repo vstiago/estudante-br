@@ -471,3 +471,104 @@ def test_lai_source_format_calls_ocupacao_and_fixture(tmp_path: Path) -> None:
     lai_man = json.loads(lai_man_path.read_text(encoding="utf-8"))
     assert lai_man["modalidades_cobertas"] == ["AC", "PCD", "PPI"]
     assert "sintética" in lai_man["fonte"].lower()
+
+
+def test_ead_sp_300_poles_compact_and_split(tmp_path: Path) -> None:
+    from etl.validate_catalogs import validate_prouni_catalog
+
+    sp_rows: list[RawProuniOfferRow] = [
+        RawProuniOfferRow(
+            edicao="2026-2",
+            co_ies=888001,
+            no_ies="Universidade Paulista Sintética",
+            sg_ies="UPS",
+            co_curso=888101,
+            no_curso="Direito",
+            ds_grau="Bacharelado",
+            no_local_oferta="Campus Paulista",
+            co_municipio_ibge=3550308,
+            no_municipio="São Paulo",
+            sg_uf="SP",
+            ds_turno="Noturno",
+            ds_modalidade_ensino="Presencial",
+            tipo_bolsa="I",
+            modalidade_concorrencia="AC",
+            bolsas_ofertadas=5,
+            bolsas_ocupadas=5,
+            corte_chamada_1=680.0,
+            corte_chamada_2=None,
+            corte_lista_espera=None,
+            sel_proprio=0,
+        )
+    ]
+    for i in range(300):
+        sp_rows.append(
+            RawProuniOfferRow(
+                edicao="2026-2",
+                co_ies=888002,
+                no_ies="Centro Univ. EaD Sintético",
+                sg_ies="CUEAD",
+                co_curso=888201,
+                no_curso="Psicologia",
+                ds_grau="Bacharelado",
+                no_local_oferta=f"Polo {i:03d}",
+                co_municipio_ibge=3500001 + i,
+                no_municipio=f"Município SP {i:03d}",
+                sg_uf="SP",
+                ds_turno="Curso a distância",
+                ds_modalidade_ensino="EaD",
+                tipo_bolsa="I",
+                modalidade_concorrencia="AC",
+                bolsas_ofertadas=2,
+                bolsas_ocupadas=1,
+                corte_chamada_1=590.0 + (i % 10),
+                corte_chamada_2=None,
+                corte_lista_espera=None,
+                sel_proprio=0,
+            )
+        )
+
+    q_recs = [
+        QualityRecord("igc", 2023, 888001, None, 4, 3.5),
+        QualityRecord("igc", 2023, 888002, None, 3, 2.8),
+    ]
+    out_dir = tmp_path / "sp_ead"
+    res = compile_prouni_catalog(
+        sp_rows,
+        output_dir=out_dir,
+        quality_records=q_recs,
+        allow_partial_ufs=True,
+        generated_at="2027-01-10T12:00:00Z",
+    )
+    sp_entry = res["manifest"]["ufs"]["SP"]
+    assert sp_entry["size_bytes"] < 1_048_576
+    assert sp_entry["total_ofertas"] == 2  # 1 Presencial + 1 EaD agrupado (300 polos)
+    shard = json.loads(gzip.decompress((out_dir / "prouni-SP.json.gz").read_bytes()))
+    ead_of = next(o for o in shard["ofertas"] if shard["tables"]["ensino"][o[9]] == "EaD")
+    polos = ead_of[11]["polos_ead"]
+    assert len(polos) == 300
+    assert polos == sorted(set(polos))
+    assert ead_of[11]["vagas_ult_edicao"]["0"] == 600
+    assert ead_of[11]["ocupacao"]["0"][-1] == [600, 300]
+    assert ead_of[11]["cortes_chamada_1"]["0"][-1] == 590.0
+    validate_prouni_catalog(
+        out_dir / "prouni-manifest.json", prouni_dir=out_dir, allow_partial_ufs=True
+    )
+
+    # Split determinístico presencial/ead quando ultrapassa split_threshold_bytes
+    split_dir = tmp_path / "sp_split"
+    res_split = compile_prouni_catalog(
+        sp_rows,
+        output_dir=split_dir,
+        quality_records=q_recs,
+        allow_partial_ufs=True,
+        generated_at="2027-01-10T12:00:00Z",
+        split_threshold_bytes=500,
+    )
+    split_shards = res_split["manifest"]["ufs"]["SP"]["split_shards"]
+    assert set(split_shards.keys()) == {"presencial", "ead"}
+    assert (split_dir / "prouni-SP-presencial.json.gz").is_file()
+    assert (split_dir / "prouni-SP-ead.json.gz").is_file()
+    validate_prouni_catalog(
+        split_dir / "prouni-manifest.json", prouni_dir=split_dir, allow_partial_ufs=True
+    )
