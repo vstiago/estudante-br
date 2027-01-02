@@ -26,7 +26,7 @@ Ao interpretar a série histórica **`2023/1`–`2026/2`**, consumidores e compi
 | Marco Normativo | Vigência | Efeito sobre os Dados do SisProuni |
 |---|---|---|
 | **Decreto nº 12.917/2026** | A partir de **`2026-2`** (efeito comparativo pré vs. pós) | Altera a mecânica de concorrência das cotas **PPI/PcD** de **fila exclusiva** (`fila_exclusiva`) para **concorrência em cascata** (`cascata_ac`: cotistas disputam primeiro a Ampla Concorrência e, se não alcançarem nota, concorrem automaticamente às bolsas reservadas). Séries pré e pós-`2026-2` não devem ser agregadas sem sinalização metodológica no manifesto (`regime_cotas_por_edicao`). |
-| **Decreto nº 12.456/2025** (Novo Marco EaD) | A partir de **2025** (transição regulatória) | Veda a oferta na modalidade **EaD** para **Direito, Medicina, Enfermagem, Odontologia e Psicologia**. Registros históricos EaD anteriores à restrição devem ser mantidos apenas com alerta regulatório explícito na camada de exibição/motor na `v0.16.0` (nunca misturados com ofertas presenciais nem elegíveis ao Pé-de-Meia Licenciaturas). |
+| **Decreto nº 12.456/2025** (Novo Marco EaD) | A partir de **2025** (transição regulatória) | Veda a oferta na modalidade **EaD** para **Direito, Medicina, Enfermagem, Odontologia e Psicologia**. Registros históricos EaD anteriores à restrição devem ser mantidos apenas com alerta regulatório explícito na camada de exibição/motor na `v0.16.0` (nunca misturados com ofertas presenciais). **Pé-de-Meia Licenciaturas** exige curso estritamente **Presencial** (bloqueado tanto em `EaD` quanto em `Semipresencial`). |
 
 ---
 
@@ -71,8 +71,8 @@ Copie e cole o texto abaixo ao registrar pedido de acesso à informação na pla
 > | 13 | `SG_UF` | Sigla da Unidade da Federação (2 letras). |
 > | 14 | `DS_TURNO` | Turno de funcionamento (`Matutino`, `Vespertino`, `Noturno`, `Integral`, `Curso a distância`). |
 > | 15 | `DS_MODALIDADE_ENSINO` | Modalidade de ensino (`Presencial`, `Semipresencial` ou `EaD`). |
-> | 16 | `TP_BOLSA` | Tipo da bolsa (`Integral` ou `Parcial`). |
-> | 17 | `DS_MODALIDADE_CONCORRENCIA` | Modalidade de concorrência (`AC` — Ampla Concorrência, `PPI` — Pretos, Pardos e Indígenas, `PcD` — Pessoa com Deficiência). |
+> | 16 | `TP_BOLSA` | Tipo da bolsa (`Integral` ou `Parcial`; normalizado no ETL para `"I"` / `"P"`). |
+> | 17 | `DS_MODALIDADE_CONCORRENCIA` | Modalidade de concorrência (`AC` — Ampla Concorrência, `PPI` — Pretos, Pardos e Indígenas, `PcD` — Pessoa com Deficiência; normalizado no ETL para `"AC"` / `"PPI"` / `"PCD"`). |
 > | 18 | `QT_BOLSAS_OFERTADAS` | Quantidade total de bolsas ofertadas no recorte da linha. |
 > | 19 | `QT_BOLSAS_OCUPADAS` | Quantidade de bolsas efetivamente ocupadas/aprovadas ao final da edição (ou da etapa especificada). |
 > | 20 | `NU_NOTA_CORTE_CHAMADA_1` | Nota de corte oficial da **1ª chamada** (escala ENEM; vazio se sem inscritos). |
@@ -102,7 +102,7 @@ O schema **`prouni-uf-v1`** foi projetado para operar sob as mesmas restrições
 
 - **27 partições estaduais** (`prouni-AC.json.gz` … `prouni-TO.json.gz`) + **1 manifesto nacional** (`prouni-manifest.json`).
 - **Teto rígido por shard:** `MAX_PROUNI_SHARD_BYTES = 1_048_576` (**1 MiB gzip**), com alerta preventivo em **90%** (`943_718 B`).
-- **Fora do wheel PyPI e fora do precache do Service Worker:** os *shards* ficam publicados no GitHub Releases (`data-prouni-YYYY-S`) e/ou servidos em `web/data/prouni/` com download sob demanda apenas da UF consultada.
+- **Fora do wheel PyPI e fora do precache do Service Worker:** os *shards* ficam publicados no GitHub Releases (`data-prouni-YYYY-S`) e/ou servidos em `web/data/prouni/` com download sob demanda apenas da UF consultada. A rota `/data/prouni/` deve ser adicionada a `VERIFIED_DATA_BYPASS_PATHS` em [`web/sw.js`](../web/sw.js) (mesmo padrão de `/data/escolas/`), preservando intacto o teto offline ENEM (`400 KiB` / `240.473 B` atuais).
 - **Evolução sem *breaking change* (`v0.15.0` → `v0.16.0`):** campos extras pós-LAI vivem em slots **opcionais** (nunca alteram a posição ou o significado dos índices existentes de `ofertas` nem removem campos do MVP).
 
 ### 3.1 Manifesto Nacional: `prouni-manifest.json`
@@ -120,12 +120,12 @@ Publicado ao lado dos *shards* estaduais e embutido opcionalmente em `src/estuda
 | `edicoes` | `string[]` | Sim | Lista ordenada de edições semestrais presentes (`^\d{4}-[12]$`, ex.: `["2024-1", "2024-2", "2025-1", "2025-2"]`). |
 | `modalidades_cobertas` | `string[]` | Sim | Subconjunto de `["AC", "PPI", "PCD"]` (no MVP: `["AC"]`). |
 | `ensino_coberto` | `string[]` | Sim | Subconjunto de `["Presencial", "Semipresencial", "EaD"]` (no MVP: `["Presencial", "Semipresencial"]`). |
-| `regime_cotas_por_edicao` | `object` (`edicao -> "fila_exclusiva" \| "cascata_ac"`) | Sim | Mapa que documenta a quebra estrutural do **Decreto nº 12.917/2026** (`"fila_exclusiva"` até `"2026-1"`, `"cascata_ac"` a partir de `"2026-2"`). |
+| `regime_cotas_por_edicao` | `object` (`edicao -> "fila_exclusiva" \| "cascata_ac"`) | Sim | Mapa que documenta a quebra estrutural do **Decreto nº 12.917/2026**: deve cumprir `set(keys) == set(edicoes)`, com `"fila_exclusiva"` para edições `<= "2026-1"` e `"cascata_ac"` para edições `>= "2026-2"`. |
 | `total_ofertas` | `int >= 0` | Sim | Soma de `total_ofertas` em todas as entradas de `ufs`. |
-| `total_ufs` | `int` (`0..27`) | Sim | Quantidade de UFs presentes em `ufs` (`27` quando `status == "ok"`, `0` em `awaiting_snapshot`). |
-| `emec_cobertura_ies_pct` | `float \| null` (`0..100`) | Sim | Percentual de IES distintas do catálogo cruzadas com indicadores e-MEC/INEP (`IGC`). |
+| `total_ufs` | `int` (`0..27`) | Sim | Quantidade de UFs presentes em `ufs`: `27` em produção quando `status == "ok"`, `0` em `awaiting_snapshot`. Fixtures parciais de teste (`1..26` UFs com `status == "ok"`) são aceitas exclusivamente quando o validador é invocado com `allow_partial_ufs=True`. |
+| `emec_cobertura_ies_pct` | `float \| null` (`0..100`) | Sim | Percentual de `co_ies` distintas presentes em `ofertas` que possuem entrada correspondente em `qualidade_ies` (inclui registros `"SC"` quando a IES consta na base e-MEC/INEP; cobertura apenas de IGC numérico `1..5` pode ser derivada filtrando `igc_faixa`). |
 | `ufs` | `object` (`SG_UF -> ProuniUfEntry`) | Sim | Dicionário indexado pela sigla da UF em maiúsculas (`"AC"`, …, `"TO"`). |
-| `resumo_nacional` | `object \| null` | Opcional (`v0.16.0`) | Slot reservado para metadados do índice nacional leve (`prouni-resumo-nacional.json.gz`, `<= 64 KiB` gzip): `{filename, sha256, size_bytes, total_cursos, updated_at}`. |
+| `resumo_nacional` | `object \| null` | Opcional (`v0.16.0`) | Slot reservado para metadados do índice nacional leve (`prouni-resumo-nacional.json.gz`, `<= 64 KiB` gzip): `{filename, sha256, size_bytes, total_cursos, updated_at}`. Deve validar `filename`, `sha256` e `size_bytes <= 65_536` **antes** da descompressão gzip limitada. |
 
 #### Estrutura de `ProuniUfEntry` (`manifest.ufs[SG_UF]`)
 
@@ -136,7 +136,7 @@ Publicado ao lado dos *shards* estaduais e embutido opcionalmente em `src/estuda
 | `sha256` | `string` | Sim | Hash SHA-256 hexadecimal minúsculo (`^[0-9a-f]{64}$`) do arquivo `.json.gz`. |
 | `size_bytes` | `int` (`1 <= n < 1_048_576`) | Sim | Tamanho exato em bytes do arquivo `.json.gz` (validado **antes** da descompressão). |
 | `total_ofertas` | `int >= 0` | Sim | Número de tuplas no array `ofertas` do shard. |
-| `total_ies` | `int >= 0` | Sim | Número de IES distintas em `tables.ies_sigla` / `ofertas`. |
+| `total_ies` | `int >= 0` | Sim | Número de `co_ies` distintos presentes em `ofertas` (não usar `tables.ies_sigla`, pois siglas podem ser vazias `""` ou repetidas entre IES distintas). |
 | `ofertas_com_corte` | `int >= 0` | Sim | Quantidade de ofertas com ao menos uma nota de corte não nula em `cortes_chamada_1`. |
 | `qualidade_ies_cobertas` | `int >= 0` | Sim | Quantidade de chaves em `qualidade_ies` no shard. |
 | `qualidade_cursos_cobertos` | `int >= 0` | Sim | Quantidade de chaves em `qualidade_cursos` no shard. |
@@ -209,7 +209,7 @@ Usar objeto nomeado compacto para o bloco de métricas (em vez de índices numé
 | `cortes_chamada_1` | `object` (`mod_idx -> (float \| null)[]`) | Sim | Vetor alinhado a `edicoes` com nota de corte da **1ª chamada** (`450.00 <= x <= 1000.00` ou `null` = sem inscritos/sem corte na edição). |
 | `cortes_chamada_2` | `object` (`mod_idx -> (float \| null)[]`) | Opcional (`v0.16.0`) | Nota de corte da **2ª chamada**, alinhada a `edicoes`. Nunca misturada com `cortes_chamada_1`. |
 | `cortes_lista_espera` | `object` (`mod_idx -> (float \| null)[]`) | Opcional (`v0.16.0`) | Nota de corte da **Lista de Espera**, alinhada a `edicoes`. |
-| `ocupacao` | `object` (`mod_idx -> [int, int \| null][]`) | Opcional (`v0.16.0`) | Vetor alinhado a `edicoes` com pares `[bolsas_ofertadas, bolsas_ocupadas]`, onde `0 <= bolsas_ocupadas <= bolsas_ofertadas` (ou `null` se indisponível na edição). |
+| `ocupacao` | `object` (`mod_idx -> ([int, int \| null] \| null)[]`) | Opcional (`v0.16.0`) | Vetor alinhado a `edicoes` com pares `[bolsas_ofertadas, bolsas_ocupadas]` (`0 <= bolsas_ocupadas <= bolsas_ofertadas`) ou `null` quando não houve oferta/dado na edição. Quando o último elemento não for nulo, `ocupacao[m][-1][0] == vagas_ult_edicao[m]`; índices com `ocupacao[m][k] != null` devem ser consistentes com `semestres_ofertados[m]`. |
 | `sel_proprio` | `0 \| 1` | Opcional (`v0.16.0`) | `1` se a IES exige processo seletivo próprio adicional; `0` caso contrário; ausente/`null` quando não informado. |
 | `polos_ead` | `int[]` | Opcional (`v0.16.0`) | Índices em `tables.municipios` dos municípios-polo associados à oferta EaD agrupada por `(co_ies, co_curso, turno)` dentro da UF. |
 
@@ -229,12 +229,13 @@ O shard reutiliza exatamente o mesmo formato compacto de tuplas já validado em 
     "fonte": "INEP/MEC Indicadores de Qualidade (ENADE/Enamed, CPC e IGC)"
   }
   ```
+  *Nota:* `ciclo_enamed` é uma adição nova prevista em `#149` (`etl/emec_quality.py`); atualmente `etl/enrich_sisu_emec.py` emite apenas `ciclo_enade`, `ciclo_cpc`, `ciclo_igc` e `fonte`.
 - **`qualidade_ies[str(co_ies)]`:** `[igc_faixa, igc_continuo, igc_ano]`
-  - `igc_faixa`: inteiro `1..5` ou `null`
+  - `igc_faixa`: `ConceitoFaixa = int | Literal["SC"] | None` (`1..5`, `"SC"` — Sem Conceito, ou `null`)
   - `igc_continuo`: float finito `0.0..5.0` ou `null`
   - `igc_ano`: inteiro (ex.: `2023`) ou `null`
 - **`qualidade_cursos[str(co_curso)]`:** `[enade_faixa, enade_ano, cpc_faixa, cpc_continuo, cpc_ano, is_enamed]`
-  - `enade_faixa` / `cpc_faixa`: inteiro `1..5` ou `null`
+  - `enade_faixa` / `cpc_faixa`: `ConceitoFaixa = int | Literal["SC"] | None` (`1..5`, `"SC"` — Sem Conceito, ou `null`)
   - `cpc_continuo`: float finito `0.0..5.0` ou `null`
   - `enade_ano` / `cpc_ano`: inteiro ou `null`
   - `is_enamed`: `0` (ENADE tradicional) ou `1` (avaliado via **Enamed**)
@@ -252,34 +253,45 @@ Todo manifesto e shard `prouni-uf-v1` (em produção ou fixture de teste) deve s
 |---|---|---|
 | Edição semestral | Regex `^[0-9]{4}-[12]\Z` (ordem cronológica estrita, sem duplicatas) | Indexação determinística `YYYY-1` / `YYYY-2` |
 | Sigla UF | Uma das 27 siglas oficiais (`AC`..`TO`), coincidente com a chave em `manifest.ufs` | Previne shards órfãos ou duplicados |
-| `tipo_bolsa` | `"I"` (Integral) ou `"P"` (Parcial) | Domínio fechado do ProUni |
-| `tables.ensino[*]` | `"Presencial"`, `"Semipresencial"` ou `"EaD"` | Alinhado à classificação MEC / Decreto nº 12.456/2025 |
-| `tables.mod_codigos[*]` | `"AC"`, `"PPI"` ou `"PCD"` | Modalidades de concorrência ProUni |
-| Regime de cotas | `"fila_exclusiva"` ou `"cascata_ac"` em `regime_cotas_por_edicao` | Sinaliza quebra estrutural do Decreto nº 12.917/2026 (`2026-2+`) |
-| **Nota de corte** | `null` OU número finito (`not bool`, sem `NaN`/`Infinity`) com **`450.00 <= corte <= 1000.00`** | Piso legal de média ENEM do ProUni (Portaria Normativa MEC nº 1/2015) — **`0` é proibido** (`null` = sem inscritos/sem corte) |
-| **Vagas / Ocupação** | Inteiros estritos (`not bool`); `vagas >= 0`; em `ocupacao`, **`0 <= bolsas_ocupadas <= bolsas_ofertadas`** | Previne corrupção ou inversão de contagens |
+| `tipo_bolsa` | `"I"` (Integral) ou `"P"` (Parcial) — normalização LAI: `Integral -> "I"`, `Parcial -> "P"` | Domínio fechado do ProUni |
+| `tables.ensino[*]` | `"Presencial"`, `"Semipresencial"` ou `"EaD"` (deve coincidir com `ensino_coberto`) | Alinhado à classificação MEC / Decreto nº 12.456/2025 |
+| `tables.mod_codigos[*]` | `"AC"`, `"PPI"` ou `"PCD"` — normalização LAI: `PcD -> "PCD"` | Modalidades de concorrência ProUni |
+| Regime de cotas | `set(regime_cotas_por_edicao.keys()) == set(edicoes)`; valores `"fila_exclusiva"` (`<= "2026-1"`) ou `"cascata_ac"` (`>= "2026-2"`) | Sinaliza quebra estrutural do Decreto nº 12.917/2026 (`2026-2+`) |
+| **Nota de corte** | `null` OU número finito (`not bool`, sem `NaN`/`Infinity`) com **`450.00 <= corte <= 1000.00`** | Portaria Normativa MEC nº 1/2015, art. 12, § 3º (média aritmética simples, `redacao > 0`, descarte de treineiro, melhor das 2 últimas edições e desempate Redação > LC > MT > CN > CH); Lei nº 11.096/2005; Lei nº 14.350/2022; Portaria INEP nº 624/2026 — **`0` é proibido** (`null` = sem inscritos/sem corte) |
+| **Vagas / Ocupação** | Inteiros estritos (`not bool`); `vagas >= 0`; em `ocupacao`, `null` ou `[ofertadas, ocupadas]` com **`0 <= ocupadas <= ofertadas`** e `ocupacao[m][-1][0] == vagas_ult_edicao[m]` quando não nulo; consistência com `semestres_ofertados[m]` | Previne corrupção ou inversão de contagens |
 | **Flag `sel_proprio`** | Ausente, `null`, `0` ou `1` (inteiro estrito) | Processo seletivo próprio adicional da IES |
-| **Qualidade e-MEC** | `igc_faixa`, `enade_faixa`, `cpc_faixa` em `{1,2,3,4,5}` ou `null`; contínuos em `[0.0, 5.0]` ou `null`; `is_enamed` em `{0, 1}` | Compatível com `etl/validate_snapshot.py` |
+| **Qualidade e-MEC** | `igc_faixa`, `enade_faixa`, `cpc_faixa` em `{1,2,3,4,5} \| "SC" \| null`; contínuos em `[0.0, 5.0]` ou `null`; `is_enamed` em `{0, 1}` | Compatível com `ConceitoFaixa` em `etl/enrich_sisu_emec.py` e `etl/validate_snapshot.py` |
+| **Contagem `total_ufs`** | `27` em produção (`status == "ok"`); `0` em `awaiting_snapshot`; fixtures parciais exigem `allow_partial_ufs=True` no validador | Evita publicação acidental de snapshot incompleto |
 | ***String interning*** | Todo índice `*_idx`, chave de `mod_idx`, elemento de `semestres_ofertados` ou `polos_ead` deve ser inteiro estrito dentro dos limites do array alvo | Evita *out-of-bounds* em Python/JS |
 | **Tamanhos de vetores** | `cortes_chamada_1[m]`, `cortes_chamada_2[m]`, `cortes_lista_espera[m]` e `ocupacao[m]` têm exatamente `len(edicoes)` elementos | Alinhamento temporal garantido |
 | **JSON estrito** | Rejeitar `NaN`, `Infinity` e `-Infinity` (`parse_constant=_reject_json_constant`) | Compatibilidade estrita JSON ↔ JS |
 
 ### 4.2 Integridade Criptográfica & Orçamento de Tamanho
 
-- **`filename`:** apenas nome de arquivo simples (`prouni-{UF}.json.gz`), sem `\x00`, `\`, `/`, `..`, drive ou caminho absoluto (espelha `EnemArtifactMeta._validate_filename` em `etl/validate_catalogs.py`).
+- **`filename`:** apenas nome de arquivo simples (`prouni-{UF}.json.gz`, ou `prouni-resumo-nacional.json.gz`), sem `\x00`, `\`, `/`, `..`, drive ou caminho absoluto — **mais estrito** que `EnemArtifactMeta._validate_filename` em `etl/validate_catalogs.py` (que permite subdiretórios relativos com `/`).
 - **`sha256`:** regex `^[0-9a-f]{64}\Z`.
-- **Verificação pré-descompressão:** `len(gz_bytes) == entry.size_bytes` e `compute_bytes_sha256(gz_bytes) == entry.sha256` devem ser validados **antes** de descomprimir o payload gzip (mitigação contra *gzip bomb* e arquivos truncados/adulterados).
+- **Verificação pré-descompressão:** `len(gz_bytes) == entry.size_bytes` e `compute_bytes_sha256(gz_bytes) == entry.sha256` devem ser validados **antes** de descomprimir o payload gzip (mitigação contra *gzip bomb* e arquivos truncados/adulterados). O mesmo vale para `resumo_nacional` (`prouni-resumo-nacional.json.gz`, exigindo `size_bytes <= 65_536` antes de descomprimir).
 - **Orçamento por shard:** `MAX_PROUNI_SHARD_BYTES = 1_048_576` (**1 MiB gzip**, estritamente menor). O compilador emite aviso preventivo ao ultrapassar `90%` (`943_718 B`, especialmente relevante para `SP` na expansão EaD da `v0.16.0`).
-- **Teto de descompressão segura:** usar `decompress_gzip_bytes_bounded(..., max_bytes=_MAX_DECOMPRESSED_CATALOG_BYTES)` (já existente em `ecobr_core.snapshots`).
+- **Teto de descompressão segura:** usar `decompress_gzip_bytes_bounded` (importado de `ecobr_core.snapshots` em `src/estudante_br/core/snapshot.py`). Embora o teto genérico de catálogo em `snapshot.py` seja `_MAX_DECOMPRESSED_CATALOG_BYTES = 256 * 1024 * 1024` (linha 34), recomenda-se teto dedicado menor para *shards* `< 1 MiB` (ex.: `16–32 MiB`) e para `resumo_nacional` (`<= 1 MiB`).
 - **Proteção contra sobrescrita parcial (`v0.16.0`):** workflows de atualização devem exigir `min_offers` mínimo antes de publicar nova tag `data-prouni-YYYY-S`.
 
 ### 4.3 Guarda Zero-PII Ampliada (`FORBIDDEN_PII_KEYS` + `PDA_PROUNI`)
 
-Além das chaves já bloqueadas em [`etl/schema.py`](../etl/schema.py) (`CPF`, `NOME`, `NU_INSCRICAO`, `NU_IDADE`, `TP_SEXO`, `Q001`–`Q025`, etc.), o validador ProUni (`#151` / `WBS 20.2.3`) deve bloquear recursivamente chaves oriundas do conjunto legado **`PDA_PROUNI` (2005–2020)** e sinônimos demográficos individuais:
+Além das chaves já bloqueadas em [`etl/schema.py`](../etl/schema.py) (`CPF`, `NOME`, `NU_INSCRICAO`, `NU_IDADE`, `TP_SEXO`, `Q001`–`Q025`, etc.), o validador ProUni (`#151` / `WBS 20.2.3`) deve bloquear recursivamente chaves oriundas do conjunto legado **`PDA_PROUNI` (2005–2020)** e sinônimos demográficos/contato individuais. **Importante:** `assert_zero_pii` deve rodar **sempre sobre o dicionário JSON bruto** *antes* de modelos Pydantic com `extra="ignore"` descartarem chaves desconhecidas.
 
 ```text
 CPF_BENEFICIARIO
 CPF_BENEFICIARIO_BOLSA
+NU_CPF
+NOME_BENEFICIARIO
+NO_BENEFICIARIO
+MATRICULA
+EMAIL
+TELEFONE
+ENDERECO
+LOGRADOURO
+CEP
+RG
 SEXO_BENEFICIARIO
 SEXO_BENEFICIARIO_BOLSA
 RACA_BENEFICIARIO
@@ -296,7 +308,6 @@ MUNICIPIO_RESIDENCIA
 UF_RESIDENCIA
 RACA_COR
 PESSOA_COM_DEFICIENCIA
-NO_BENEFICIARIO
 ```
 
 ### 4.4 Política `k-anonymity` (`min_group_n >= 10`)
@@ -324,6 +335,7 @@ Espelhando `EscolasUfEntry` e `EscolasManifest`:
   - `filename`, `sha256`, `size_bytes`, `total_cursos`, `updated_at`.
 - `ProuniManifest(BaseModel)` (`frozen=True, extra="ignore"`):
   - `schema_version`, `schema` (via `Field(alias="schema")` + `populate_by_name=True`, mesmo padrão de `EnemProprioManifest`), `generated_at`, `release_tag`, `fonte`, `status`, `edicoes`, `modalidades_cobertas`, `ensino_coberto`, `regime_cotas_por_edicao`, `total_ofertas`, `total_ufs`, `emec_cobertura_ies_pct`, `ufs: dict[str, ProuniUfEntry]`, `resumo_nacional: ProuniResumoNacionalMeta | None = None`.
+  - *Ordem de validação:* executar `assert_zero_pii(raw_dict)` **antes** de `ProuniManifest.model_validate(raw_dict)`, impedindo que `extra="ignore"` descarte silenciosamente chaves PII proibidas.
 
 ### 5.2 Loaders & Precedência de Resolução
 
@@ -376,7 +388,9 @@ Na issue `#151` (`WBS 20.2.3`), `validate_prouni_catalog` reutilizará diretamen
 }
 ```
 
-#### (b) Estado populado ilustrativo (1 UF sintética — `DF`)
+#### (b) Estado populado ilustrativo (fixture parcial: 1 UF sintética — `DF`, validada com `allow_partial_ufs=True`)
+
+*Nota:* em produção, `status == "ok"` exige `total_ufs == 27`. Este exemplo usa apenas `DF` (`total_ufs: 1`) para ilustrar o formato com fixture parcial.
 
 ```json
 {
@@ -491,7 +505,7 @@ Mesmo schema `prouni-uf-v1`, estendido sem *breaking change* com:
   "generated_at": "2027-06-15T12:00:00Z",
   "edicoes": ["2025-2", "2026-1", "2026-2"],
   "modalidades_cobertas": ["AC", "PPI", "PCD"],
-  "ensino_coberto": ["Presencial", "Semipresencial", "EaD"],
+  "ensino_coberto": ["Presencial", "EaD"],
   "tables": {
     "cursos": ["Medicina", "Administração"],
     "ies_sigla": ["IESEX"],
