@@ -40,6 +40,7 @@ const VALID_PERFIS = new Set([
 
 const VALID_TIPO_BOLSA = new Set(["todas", "integral_100", "parcial_50"]);
 const VALID_MODALIDADE_ENSINO = new Set(["todas", "Presencial", "Semipresencial", "EaD"]);
+const VALID_COTA_APLICAVEL = new Set(["AC", "PPI", "PCD"]);
 
 /** @type {Readonly<Record<string, number>>} */
 const SITUACAO_ORDER = {
@@ -639,6 +640,7 @@ function buildAlerts(
   perfilEscolar,
   ppi,
   pcd,
+  cotaAplicavel,
   modalidadesCobertas,
   atendePiso,
   mediaCents,
@@ -660,13 +662,13 @@ function buildAlerts(
         "quando há disputa pela mesma bolsa.",
     );
   }
-  if (ppi && !modalidadesCobertas.includes("PPI")) {
+  if ((ppi || cotaAplicavel === "PPI") && !modalidadesCobertas.includes("PPI")) {
     alertas.push(
       "Escopo MVP: o snapshot carregado contém apenas cortes de Ampla Concorrência (AC); " +
         "séries históricas de cotas PPI serão incluídas após resposta oficial LAI (v0.16.0).",
     );
   }
-  if (pcd && !modalidadesCobertas.includes("PCD")) {
+  if ((pcd || cotaAplicavel === "PCD") && !modalidadesCobertas.includes("PCD")) {
     alertas.push(
       "Escopo MVP: o snapshot carregado contém apenas cortes de Ampla Concorrência (AC); " +
         "séries históricas de cotas PcD serão incluídas após resposta oficial LAI (v0.16.0).",
@@ -732,6 +734,10 @@ export function consultarProuniOfertasComShard(entrada, shard, params, meta = {}
 
   const ppi = Boolean(entrada.ppi);
   const pcd = Boolean(entrada.pcd);
+  const cotaAplicavel = String(entrada.cota_aplicavel ?? "AC").trim().toUpperCase();
+  if (!VALID_COTA_APLICAVEL.has(cotaAplicavel)) {
+    throw new Error(`cota_aplicavel inválida: '${String(entrada.cota_aplicavel)}'.`);
+  }
   const ocultarAlerta = Boolean(entrada.ocultar_alerta_regularidade);
   const somenteComCorte = Boolean(entrada.somente_com_corte);
 
@@ -750,7 +756,17 @@ export function consultarProuniOfertasComShard(entrada, shard, params, meta = {}
       "Catálogo empírico ProUni ainda aguarda primeira compilação oficial " +
         "(status=awaiting_snapshot). Nenhum corte histórico foi inventado; " +
         "use a calculadora de elegibilidade em /prouni/ ou aguarde o snapshot LAI.",
-      ...buildAlerts(perfilEscolar, ppi, pcd, [], nota.atendePiso, nota.mediaCents, notaMinCents, {}),
+      ...buildAlerts(
+        perfilEscolar,
+        ppi,
+        pcd,
+        cotaAplicavel,
+        [],
+        nota.atendePiso,
+        nota.mediaCents,
+        notaMinCents,
+        {},
+      ),
     ];
     return {
       status: "awaiting_snapshot",
@@ -790,6 +806,7 @@ export function consultarProuniOfertasComShard(entrada, shard, params, meta = {}
     perfilEscolar,
     ppi,
     pcd,
+    cotaAplicavel,
     modCobertas,
     nota.atendePiso,
     nota.mediaCents,
@@ -905,6 +922,113 @@ export function consultarProuniOfertasComShard(entrada, shard, params, meta = {}
         : null;
     const situacao = classificarSituacao(nota.mediaCents, corteMinCents, corteMaxCents);
 
+    /** @type {Record<string, string | null>} */
+    const cortesC2PorEdicao = {};
+    const c2MapRaw = serie?.cortes_chamada_2;
+    if (c2MapRaw && typeof c2MapRaw === "object" && Object.prototype.hasOwnProperty.call(c2MapRaw, modIdxStr)) {
+      const c2Vec = c2MapRaw[modIdxStr];
+      for (let idxEd = 0; idxEd < edicoesCat.length; idxEd += 1) {
+        const edLabel = edicoesCat[idxEd];
+        const rawC2 = Array.isArray(c2Vec) && idxEd < c2Vec.length ? c2Vec[idxEd] : null;
+        cortesC2PorEdicao[edLabel] =
+          rawC2 === null || rawC2 === undefined ? null : fromScaled(parseCentsStrict(rawC2), 2);
+      }
+    }
+
+    /** @type {Record<string, string | null>} */
+    const cortesClPorEdicao = {};
+    const clMapRaw = serie?.cortes_lista_espera;
+    if (clMapRaw && typeof clMapRaw === "object" && Object.prototype.hasOwnProperty.call(clMapRaw, modIdxStr)) {
+      const clVec = clMapRaw[modIdxStr];
+      for (let idxEd = 0; idxEd < edicoesCat.length; idxEd += 1) {
+        const edLabel = edicoesCat[idxEd];
+        const rawCl = Array.isArray(clVec) && idxEd < clVec.length ? clVec[idxEd] : null;
+        cortesClPorEdicao[edLabel] =
+          rawCl === null || rawCl === undefined ? null : fromScaled(parseCentsStrict(rawCl), 2);
+      }
+    }
+
+    /** @type {string | null} */
+    let taxaOcupPct = null;
+    let riscoNaoForm = false;
+    const ocMapRaw = serie?.ocupacao;
+    if (ocMapRaw && typeof ocMapRaw === "object" && Object.prototype.hasOwnProperty.call(ocMapRaw, modIdxStr)) {
+      const ocVec = ocMapRaw[modIdxStr];
+      if (Array.isArray(ocVec) && ocVec.length === edicoesCat.length && ocVec.length > 0) {
+        const lastPair = ocVec[ocVec.length - 1];
+        if (Array.isArray(lastPair) && lastPair.length === 2) {
+          const [oftVal, ocpVal] = lastPair;
+          if (oftVal !== null && oftVal !== undefined && ocpVal !== null && ocpVal !== undefined) {
+            const oftI = BigInt(Math.trunc(Number(oftVal)));
+            const ocpI = BigInt(Math.trunc(Number(ocpVal)));
+            if (oftI > 0n) {
+              taxaOcupPct = fromScaled(divHalfUpBigInt(ocpI * 10000n, oftI), 2);
+            }
+            if (ocpI === 0n) {
+              riscoNaoForm = true;
+            }
+          }
+        }
+      }
+    }
+
+    const selProprio = Number(serie?.sel_proprio ?? 0) === 1;
+
+    /** @type {Record<string, any> | null} */
+    let comparativoCascata = null;
+    let modalidadeAvaliada = targetMod;
+    if ((cotaAplicavel === "PPI" || cotaAplicavel === "PCD") && tMods.includes(cotaAplicavel)) {
+      const cotaIdxStr = String(tMods.indexOf(cotaAplicavel));
+      const c1All = serie?.cortes_chamada_1;
+      if (c1All && typeof c1All === "object" && Object.prototype.hasOwnProperty.call(c1All, cotaIdxStr)) {
+        const cotaVec = c1All[cotaIdxStr];
+        /** @type {bigint[]} */
+        const cotaValidos = [];
+        for (let idxEd = 0; idxEd < edicoesCat.length; idxEd += 1) {
+          const rawV = Array.isArray(cotaVec) && idxEd < cotaVec.length ? cotaVec[idxEd] : null;
+          if (rawV !== null && rawV !== undefined) {
+            cotaValidos.push(parseCentsStrict(rawV));
+          }
+        }
+        /** @type {bigint | null} */
+        let cotaMinC = null;
+        /** @type {bigint | null} */
+        let cotaMaxC = null;
+        if (cotaValidos.length > 0) {
+          cotaMinC = cotaValidos[0];
+          cotaMaxC = cotaValidos[0];
+          for (let i = 1; i < cotaValidos.length; i += 1) {
+            if (cotaValidos[i] < cotaMinC) cotaMinC = cotaValidos[i];
+            if (cotaValidos[i] > cotaMaxC) cotaMaxC = cotaValidos[i];
+          }
+        }
+        const cotaMedC = calcularMedianaCents(cotaValidos);
+        const cotaSit = classificarSituacao(nota.mediaCents, cotaMinC, cotaMaxC);
+        /** @type {"AC" | "PPI" | "PCD" | "sem_corte"} */
+        let viaMais = "AC";
+        if (corteMedianaCents === null && cotaMedC === null) {
+          viaMais = "sem_corte";
+        } else if (corteMedianaCents === null) {
+          viaMais = /** @type {"PPI" | "PCD"} */ (cotaAplicavel);
+        } else if (cotaMedC === null) {
+          viaMais = "AC";
+        } else if (cotaMedC < corteMedianaCents) {
+          viaMais = /** @type {"PPI" | "PCD"} */ (cotaAplicavel);
+        }
+        comparativoCascata = {
+          via_ac_situacao: situacao,
+          via_ac_mediana: corteMedianaCents !== null ? fromScaled(corteMedianaCents, 2) : null,
+          via_cota: cotaAplicavel,
+          via_cota_situacao: cotaSit,
+          via_cota_mediana: cotaMedC !== null ? fromScaled(cotaMedC, 2) : null,
+          via_mais_acessivel: viaMais,
+        };
+        if (viaMais === "PPI" || viaMais === "PCD") {
+          modalidadeAvaliada = viaMais;
+        }
+      }
+    }
+
     const grauStr = tGraus[gi];
     const peDeMeia =
       nota.mediaCents !== null
@@ -927,16 +1051,23 @@ export function consultarProuniOfertasComShard(entrada, shard, params, meta = {}
         modalidade_ensino: ensinoStr,
         tipo_bolsa: tipoBolsa,
         modalidade_concorrencia: targetMod,
+        modalidade_avaliada: modalidadeAvaliada,
         vagas_ult_edicao: vagasUlt,
         oferta_micro: vagasUlt <= 2,
         n_semestres_ofertados: semIdxs.length,
         n_semestres_com_corte: cortesValidos.length,
         cortes_por_edicao: cortesPorEdicao,
+        cortes_chamada_2_por_edicao: cortesC2PorEdicao,
+        cortes_lista_espera_por_edicao: cortesClPorEdicao,
         corte_min: corteMinCents !== null ? fromScaled(corteMinCents, 2) : null,
         corte_mediana: corteMedianaCents !== null ? fromScaled(corteMedianaCents, 2) : null,
         corte_max: corteMaxCents !== null ? fromScaled(corteMaxCents, 2) : null,
         margem_vs_mediana: margemMedCents !== null ? fromScaled(margemMedCents, 2) : null,
         situacao_referencia: situacao,
+        taxa_ocupacao_ult_edicao_pct: taxaOcupPct,
+        risco_nao_formacao_turma: riscoNaoForm,
+        processo_seletivo_proprio: selProprio,
+        comparativo_cascata: comparativoCascata,
         qualidade_emec: qualEmec,
         pe_de_meia_licenciaturas: peDeMeia,
       },
