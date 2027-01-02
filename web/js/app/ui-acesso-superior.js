@@ -1129,8 +1129,10 @@ export function renderProuniOfertaCardHtml(oferta, selection = {}) {
   };
   const c2Txt = fmtMap(oferta.cortes_chamada_2_por_edicao);
   const clTxt = fmtMap(oferta.cortes_lista_espera_por_edicao);
+  const acSuffix = oferta.comparativo_cascata ? " (AC)" : "";
   const ocupPct = oferta.taxa_ocupacao_ult_edicao_pct;
   const casc = oferta.comparativo_cascata;
+  const nPolos = oferta.n_polos_ead;
   const isOpt1 = selection.opt1Key === key;
   const isOpt2 = selection.opt2Key === key;
 
@@ -1139,6 +1141,7 @@ export function renderProuniOfertaCardHtml(oferta, selection = {}) {
       <div class="badges-row" style="margin-bottom:0.4rem">
         <span class="badge ${sitCls}">${esc(sitLabel)}</span>
         <span class="badge ${oferta.tipo_bolsa === "integral_100" ? "badge-green" : "badge-blue"}">${oferta.tipo_bolsa === "integral_100" ? "Bolsa 100%" : "Bolsa 50%"}</span>
+        ${nPolos !== null && nPolos !== undefined ? `<span class="badge badge-blue">${esc(nPolos)} ${nPolos === 1 ? "polo EaD" : "polos EaD"}</span>` : ""}
         ${microBadge ? `<span class="badge ${microBadge.cls}">${esc(microBadge.label)}</span>` : ""}
         ${oferta.processo_seletivo_proprio ? '<span class="badge badge-amber">Processo seletivo próprio</span>' : ""}
         ${oferta.risco_nao_formacao_turma ? '<span class="badge badge-red">Risco: 0 bolsas ocupadas</span>' : ocupPct !== null && ocupPct !== undefined ? `<span class="badge badge-blue">Ocupação: ${esc(ocupPct)}%</span>` : ""}
@@ -1158,9 +1161,11 @@ export function renderProuniOfertaCardHtml(oferta, selection = {}) {
       </div>
       <div class="meta-line"><strong>1ª chamada (1º sem):</strong> ${esc(fmtSeries(sem1))}</div>
       <div class="meta-line"><strong>1ª chamada (2º sem):</strong> ${esc(fmtSeries(sem2))}</div>
-      ${c2Txt ? `<div class="meta-line"><strong>2ª chamada:</strong> ${esc(c2Txt)}</div>` : ""}
-      ${clTxt ? `<div class="meta-line"><strong>Lista de Espera:</strong> ${esc(clTxt)}</div>` : ""}
+      ${c2Txt ? `<div class="meta-line"><strong>2ª chamada${esc(acSuffix)}:</strong> ${esc(c2Txt)}</div>` : ""}
+      ${clTxt ? `<div class="meta-line"><strong>Lista de Espera${esc(acSuffix)}:</strong> ${esc(clTxt)}</div>` : ""}
       ${casc ? `<div class="alert-box alert-blue" style="margin-top:0.4rem"><strong>Cascata AC → ${esc(casc.via_cota)} (Decreto nº 12.917/2026):</strong> AC (${esc(casc.via_ac_mediana ?? "Sem corte")}) vs. ${esc(casc.via_cota)} (${esc(casc.via_cota_mediana ?? "Sem corte")}) — via mais acessível: <strong>${esc(casc.via_mais_acessivel)}</strong>.</div>` : ""}
+      ${oferta.nota_qualidade_ead ? `<div class="alert-box alert-blue" style="margin-top:0.4rem">${esc(oferta.nota_qualidade_ead)}</div>` : ""}
+      ${oferta.alerta_marco_ead_2025 ? `<div class="alert-box alert-red" style="margin-top:0.4rem">${esc(oferta.alerta_marco_ead_2025)}</div>` : ""}
       ${emec?.alerta_regularidade ? `<div class="alert-box alert-red" style="margin-top:0.4rem">${esc(emec.alerta_regularidade)}</div>` : ""}
       <div class="badges-row" style="margin-top:0.5rem">
         <button type="button" class="btn btn-sm" data-prouni-pick="1" data-prouni-key="${esc(key)}" aria-pressed="${isOpt1 ? "true" : "false"}">${isOpt1 ? "✓ 1ª opção" : "Comparar como 1ª opção"}</button>

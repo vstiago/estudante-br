@@ -675,3 +675,137 @@ def test_post_lai_cascade_calls_ocupacao_and_mvp_alert() -> None:
     )
     assert res_z.ofertas[0].taxa_ocupacao_ult_edicao_pct is None
     assert res_z.ofertas[0].risco_nao_formacao_turma is True
+
+
+def _synthetic_ead_shard() -> dict[str, Any]:
+    cursos = [
+        "Direito",
+        "Medicina",
+        "Enfermagem",
+        "Odontologia",
+        "Psicologia",
+        "Pedagogia",
+        "Medicina Veterinária",
+    ]
+    ofertas = [
+        [
+            888001,
+            888000 + i,
+            i,
+            0,
+            0,
+            0,
+            0,
+            1 if c == "Pedagogia" else 0,
+            1,
+            2,  # EaD
+            "I",
+            {
+                "vagas_ult_edicao": {"0": 100},
+                "semestres_ofertados": {"0": [0]},
+                "cortes_chamada_1": {"0": [600.0]},
+                "polos_ead": [0, 1, 2],
+            },
+        ]
+        for i, c in enumerate(cursos)
+    ]
+    # Adiciona Pedagogia Presencial (0) e Semipresencial (1) para testar ordenação e Pé-de-Meia
+    ofertas.append(
+        [
+            888002,
+            888100,
+            5,
+            1,
+            1,
+            1,
+            0,
+            1,
+            0,
+            0,  # Presencial
+            "I",
+            {
+                "vagas_ult_edicao": {"0": 4},
+                "semestres_ofertados": {"0": [0]},
+                "cortes_chamada_1": {"0": [690.0]},
+            },
+        ]
+    )
+    ofertas.append(
+        [
+            888002,
+            888101,
+            5,
+            1,
+            1,
+            1,
+            0,
+            1,
+            0,
+            1,  # Semipresencial
+            "I",
+            {
+                "vagas_ult_edicao": {"0": 4},
+                "semestres_ofertados": {"0": [0]},
+                "cortes_chamada_1": {"0": [640.0]},
+            },
+        ]
+    )
+    return {
+        "schema_version": "1.0",
+        "schema": "prouni-uf-v1",
+        "uf": "SP",
+        "generated_at": "2027-01-10T12:00:00Z",
+        "edicoes": ["2026-2"],
+        "modalidades_cobertas": ["AC"],
+        "ensino_coberto": ["Presencial", "Semipresencial", "EaD"],
+        "tables": {
+            "cursos": cursos,
+            "ies_sigla": ["EADX", "PRESX"],
+            "ies_nome": ["IES EaD Sintética", "IES Presencial Sintética"],
+            "campi": ["Polos EaD (SP)", "Campus Sede"],
+            "municipios": ["São Paulo", "Campinas", "Santos"],
+            "graus": ["Bacharelado", "Licenciatura"],
+            "turnos": ["Noturno", "Curso a distância"],
+            "ensino": ["Presencial", "Semipresencial", "EaD"],
+            "mod_codigos": ["AC"],
+        },
+        "ofertas": ofertas,
+        "qualidade_meta": {"igc_ano": 2023, "enade_ano_max": 2025, "cpc_ano_max": 2023},
+        "qualidade_ies": {},
+        "qualidade_cursos": {},
+    }
+
+
+def test_ead_sorting_decree_12456_and_pe_de_meia_blocked() -> None:
+    shard = _synthetic_ead_shard()
+    res = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(uf="SP", nota_media_enem=Decimal("700.00")),
+        shard,
+        catalogo_origem="sintetico:ead",
+        catalogo_sha256="0" * 64,
+    )
+    # Ordenação: Presencial (0) -> Semipresencial (1) -> EaD (2)
+    ensinos = [o.modalidade_ensino for o in res.ofertas]
+    assert ensinos[0] == "Presencial"
+    assert ensinos[1] == "Semipresencial"
+    assert all(e == "EaD" for e in ensinos[2:])
+
+    ead_ofs = [o for o in res.ofertas if o.modalidade_ensino == "EaD"]
+    for of in ead_ofs:
+        assert of.n_polos_ead == 3
+        assert of.nota_qualidade_ead is not None and "CO_CURSO" in of.nota_qualidade_ead
+        if of.curso in {"Direito", "Medicina", "Enfermagem", "Odontologia", "Psicologia"}:
+            assert of.alerta_marco_ead_2025 is not None
+            assert "12.456/2025" in of.alerta_marco_ead_2025
+        else:
+            assert of.alerta_marco_ead_2025 is None
+            assert of.pe_de_meia_licenciaturas is None  # Bloqueado em EaD!
+
+    med_vet = next(o for o in ead_ofs if o.curso == "Medicina Veterinária")
+    assert med_vet.alerta_marco_ead_2025 is None
+
+    pres_ped = next(o for o in res.ofertas if o.modalidade_ensino == "Presencial")
+    semi_ped = next(o for o in res.ofertas if o.modalidade_ensino == "Semipresencial")
+    assert pres_ped.pe_de_meia_licenciaturas is not None
+    assert pres_ped.pe_de_meia_licenciaturas.elegivel_por_nota_e_grau is True
+    assert semi_ped.pe_de_meia_licenciaturas is None  # Bloqueado em Semipresencial!

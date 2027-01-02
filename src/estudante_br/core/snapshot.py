@@ -28,7 +28,7 @@ from ecobr_core.snapshots import (
 from ecobr_core.snapshots import (
     atomic_write_text as _atomic_write_text,
 )
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
 from estudante_br.core.zero_pii import assert_no_prouni_pii_keys
 
@@ -147,17 +147,15 @@ class EnemProprioManifest(BaseModel):
 _PROUNI_SHA256_RE = re.compile(r"^[0-9a-f]{64}\Z")
 
 
-class ProuniUfEntry(BaseModel):
-    """Metadados SHA-256 de um shard estadual ProUni (prouni-uf-v1)."""
+class ProuniSplitShardEntry(BaseModel):
+    """Metadados SHA-256 de uma partição split (presencial ou ead) de shard ProUni."""
 
-    model_config = ConfigDict(frozen=True, extra="ignore")
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
-    uf: str
     filename: str
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     size_bytes: StrictInt = Field(gt=0, lt=MAX_PROUNI_SHARD_BYTES)
     total_ofertas: StrictInt = Field(ge=0)
-    total_ies: StrictInt = Field(ge=0)
     ofertas_com_corte: StrictInt = Field(ge=0)
     qualidade_ies_cobertas: StrictInt = Field(ge=0)
     qualidade_cursos_cobertos: StrictInt = Field(ge=0)
@@ -166,8 +164,44 @@ class ProuniUfEntry(BaseModel):
     @classmethod
     def _validate_sha256_strict(cls, value: str) -> str:
         if not _PROUNI_SHA256_RE.fullmatch(value):
+            raise ValueError(f"sha256 inválido em ProuniSplitShardEntry: {value!r}.")
+        return value
+
+
+class ProuniUfEntry(BaseModel):
+    """Metadados SHA-256 de um shard estadual ProUni (prouni-uf-v1)."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    uf: str
+    filename: str | None = None
+    sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    size_bytes: StrictInt | None = Field(default=None, gt=0, lt=MAX_PROUNI_SHARD_BYTES)
+    total_ofertas: StrictInt = Field(ge=0)
+    total_ies: StrictInt = Field(ge=0)
+    ofertas_com_corte: StrictInt = Field(ge=0)
+    qualidade_ies_cobertas: StrictInt = Field(ge=0)
+    qualidade_cursos_cobertos: StrictInt = Field(ge=0)
+    split_shards: dict[str, ProuniSplitShardEntry] | None = None
+
+    @field_validator("sha256")
+    @classmethod
+    def _validate_sha256_strict(cls, value: str | None) -> str | None:
+        if value is not None and not _PROUNI_SHA256_RE.fullmatch(value):
             raise ValueError(f"sha256 inválido em ProuniUfEntry: {value!r}.")
         return value
+
+    @model_validator(mode="after")
+    def _validate_primary_or_split(self) -> ProuniUfEntry:
+        has_primary = (
+            self.filename is not None and self.sha256 is not None and self.size_bytes is not None
+        )
+        has_split = bool(self.split_shards)
+        if not has_primary and not has_split:
+            raise ValueError(
+                "ProuniUfEntry exige filename/sha256/size_bytes ou split_shards não vazio."
+            )
+        return self
 
 
 class ProuniResumoNacionalMeta(BaseModel):
@@ -796,24 +830,32 @@ def _parse_prouni_manifest_json(
     return ProuniManifest.model_validate(raw_obj)
 
 
+def _require_primary_prouni_entry(entry: ProuniUfEntry, *, context: str) -> tuple[str, str, int]:
+    if entry.filename is None or entry.sha256 is None or entry.size_bytes is None:
+        raise ValueError(
+            f"Entrada ProUni '{context}' utiliza apenas split_shards (sem shard combinado < 1 MiB)."
+        )
+    return _validate_prouni_simple_filename(entry.filename), entry.sha256, entry.size_bytes
+
+
 def _decompress_and_verify_prouni_shard(
     gz_bytes: bytes,
     entry: ProuniUfEntry,
     *,
     context: str,
 ) -> dict[str, Any]:
-    _validate_prouni_simple_filename(entry.filename)
+    _safe_name, expected_sha, expected_size = _require_primary_prouni_entry(entry, context=context)
     if len(gz_bytes) >= MAX_PROUNI_SHARD_BYTES:
         raise ValueError(
             f"Shard ProUni '{context}' excede o teto de 1 MiB "
             f"({len(gz_bytes):,} >= {MAX_PROUNI_SHARD_BYTES:,} bytes)."
         )
-    if len(gz_bytes) != entry.size_bytes:
+    if len(gz_bytes) != expected_size:
         raise ValueError(
             f"Tamanho divergente no shard ProUni '{context}': "
-            f"esperado {entry.size_bytes}, recebido {len(gz_bytes)}."
+            f"esperado {expected_size}, recebido {len(gz_bytes)}."
         )
-    if not verify_bytes_sha256(gz_bytes, entry.sha256):
+    if not verify_bytes_sha256(gz_bytes, expected_sha):
         raise ValueError(f"SHA-256 divergente no shard ProUni '{context}'.")
     raw = decompress_gzip_bytes_bounded(gz_bytes, max_bytes=MAX_PROUNI_DECOMPRESSED_SHARD_BYTES)
     data: Any = json.loads(raw.decode("utf-8"), parse_constant=_reject_json_constant)
@@ -877,7 +919,7 @@ def load_prouni_uf(
         entry = sib_man.ufs.get(uf_code)
         if entry is None:
             raise LookupError(f"UF '{uf_code}' ausente no manifesto '{man_path}'.")
-        _validate_prouni_simple_filename(entry.filename)
+        _require_primary_prouni_entry(entry, context=str(man_path))
         gz_bytes = read_regular_file_nofollow(catalog_path, MAX_PROUNI_SHARD_BYTES)
         data = _decompress_and_verify_prouni_shard(gz_bytes, entry, context=str(catalog_path))
         return data, entry, f"arquivo:{catalog_path}"
@@ -891,7 +933,7 @@ def load_prouni_uf(
             env_man = _parse_prouni_manifest_json(raw_man, context=str(man_path))
             entry = env_man.ufs.get(uf_code)
             if entry is not None:
-                safe_name = _validate_prouni_simple_filename(entry.filename)
+                safe_name, _s, _sz = _require_primary_prouni_entry(entry, context=str(man_path))
                 shard_path = base_dir / safe_name
                 if shard_path.exists():
                     gz_bytes = read_regular_file_nofollow(shard_path, MAX_PROUNI_SHARD_BYTES)
@@ -910,7 +952,7 @@ def load_prouni_uf(
     entry = manifest.ufs.get(uf_code)
     if entry is None:
         raise LookupError(f"UF '{uf_code}' não encontrada no manifesto ProUni.")
-    safe_name = _validate_prouni_simple_filename(entry.filename)
+    safe_name, _s, _sz = _require_primary_prouni_entry(entry, context=uf_code)
     cached_uf = prouni_cache / safe_name
     if not cached_uf.exists():
         raise FileNotFoundError(
@@ -941,7 +983,7 @@ def update_prouni_uf_snapshot(
     target_tag = tag or (local_manifest.release_tag or None)
     hint_filename = (
         _validate_prouni_simple_filename(local_entry.filename)
-        if local_entry is not None
+        if local_entry is not None and local_entry.filename is not None
         else f"prouni-{uf_code}.json.gz"
     )
     cached_uf = prouni_cache / hint_filename
@@ -967,16 +1009,18 @@ def update_prouni_uf_snapshot(
     remote_entry = remote_manifest.ufs.get(uf_code)
     if remote_entry is None:
         raise LookupError(f"UF '{uf_code}' ausente no manifesto remoto de {rel_tag}.")
-    safe_name = _validate_prouni_simple_filename(remote_entry.filename)
+    safe_name, remote_sha, remote_size = _require_primary_prouni_entry(
+        remote_entry, context=f"{rel_tag}/{uf_code}"
+    )
     cached_uf = prouni_cache / safe_name
 
-    if prev_sha == remote_entry.sha256:
+    if prev_sha == remote_sha:
         return SnapshotUpdateResult(
             atualizado=False,
             origem=f"cache:{cached_uf}",
             tag_release=rel_tag,
             sha256_anterior=prev_sha,
-            sha256_novo=remote_entry.sha256,
+            sha256_novo=remote_sha,
             total_ofertas=remote_entry.total_ofertas,
             cache_path=str(cached_uf),
             mensagem=f"Ofertas ProUni de {uf_code} já estão sincronizadas ({rel_tag}).",
@@ -988,12 +1032,12 @@ def update_prouni_uf_snapshot(
             origem="ausente" if not prev_sha else f"cache:{cached_uf}",
             tag_release=rel_tag,
             sha256_anterior=prev_sha,
-            sha256_novo=remote_entry.sha256,
+            sha256_novo=remote_sha,
             total_ofertas=remote_entry.total_ofertas,
             cache_path=str(cached_uf),
             mensagem=(
                 f"Shard ProUni {uf_code} disponível na release {rel_tag} "
-                f"({remote_entry.size_bytes:,} bytes). Execute sem --check-only."
+                f"({remote_size:,} bytes). Execute sem --check-only."
             ),
         )
 
@@ -1010,7 +1054,7 @@ def update_prouni_uf_snapshot(
         origem=f"cache:{cached_uf}",
         tag_release=rel_tag,
         sha256_anterior=prev_sha,
-        sha256_novo=remote_entry.sha256,
+        sha256_novo=remote_sha,
         total_ofertas=remote_entry.total_ofertas,
         cache_path=str(cached_uf),
         mensagem=f"Ofertas ProUni de {uf_code} baixadas e verificadas via SHA-256 ({rel_tag}).",

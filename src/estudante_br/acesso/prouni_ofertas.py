@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from collections.abc import Mapping
 from decimal import ROUND_HALF_UP, Decimal
@@ -82,6 +83,23 @@ _SITUACAO_ORDER: dict[SituacaoReferenciaProuni, int] = {
     "abaixo_faixa_historica": 3,
     "sem_corte_historico": 4,
 }
+_ENSINO_ORDER: dict[str, int] = {
+    "Presencial": 0,
+    "Semipresencial": 1,
+    "EaD": 2,
+}
+_CURSOS_VEDADOS_EAD_2025_RE = re.compile(
+    r"\b(DIREITO|ENFERMAGEM|ODONTOLOGIA|PSICOLOGIA)\b|\bMEDICINA\b(?!\s+VETERINARIA\b)"
+)
+NOTA_QUALIDADE_EAD = (
+    "Atenção: os conceitos CPC e ENADE exibidos referem-se ao curso-matriz (CO_CURSO) "
+    "no INEP/e-MEC, não ao polo local."
+)
+ALERTA_MARCO_EAD_2025 = (
+    "Aviso regulatório (Decreto nº 12.456/2025 — Novo Marco EaD): este curso integra a "
+    "lista de áreas vedadas à oferta EaD (Direito, Medicina, Enfermagem, Odontologia e "
+    "Psicologia). Confirme a modalidade vigente no Portal e-MEC."
+)
 
 
 def _fold_text(value: str) -> str:
@@ -263,6 +281,9 @@ class ResultadoOfertaProuni(BaseModel):
     risco_nao_formacao_turma: bool = False
     processo_seletivo_proprio: bool = False
     comparativo_cascata: ComparativoCascataProuni | None = None
+    n_polos_ead: int | None = None
+    nota_qualidade_ead: str | None = None
+    alerta_marco_ead_2025: str | None = None
     qualidade_emec: IndicadoresQualidadeEmec | None = None
     pe_de_meia_licenciaturas: PeDeMeiaBadge | None = None
 
@@ -691,6 +712,17 @@ def consultar_prouni_ofertas_com_shard(
                 if via_mais in {"PPI", "PCD"}:
                     modalidade_avaliada = via_mais
 
+        n_polos_ead: int | None = None
+        nota_qualidade_ead: str | None = None
+        alerta_marco_ead_2025: str | None = None
+        if ensino_str == "EaD":
+            raw_polos = serie.get("polos_ead")
+            if isinstance(raw_polos, list):
+                n_polos_ead = len(raw_polos)
+            nota_qualidade_ead = NOTA_QUALIDADE_EAD
+            if _CURSOS_VEDADOS_EAD_2025_RE.search(_fold_text(curso_str)):
+                alerta_marco_ead_2025 = ALERTA_MARCO_EAD_2025
+
         grau_str = t_graus[gi]
         pe_de_meia: PeDeMeiaBadge | None = None
         if media is not None:
@@ -734,6 +766,9 @@ def consultar_prouni_ofertas_com_shard(
                 risco_nao_formacao_turma=risco_nao_form,
                 processo_seletivo_proprio=sel_proprio,
                 comparativo_cascata=comparativo_cascata,
+                n_polos_ead=n_polos_ead,
+                nota_qualidade_ead=nota_qualidade_ead,
+                alerta_marco_ead_2025=alerta_marco_ead_2025,
                 qualidade_emec=qual_emec,
                 pe_de_meia_licenciaturas=pe_de_meia,
             )
@@ -742,6 +777,7 @@ def consultar_prouni_ofertas_com_shard(
     avaliadas.sort(
         key=lambda o: (
             0 if o.n_semestres_com_corte > 0 else 1,
+            _ENSINO_ORDER.get(o.modalidade_ensino, 9),
             _SITUACAO_ORDER[o.situacao_referencia],
             abs(o.margem_vs_mediana) if o.margem_vs_mediana is not None else Decimal("9999"),
             1 if o.oferta_micro else 0,
@@ -837,7 +873,7 @@ def consultar_prouni_ofertas(
         entrada,
         shard,
         catalogo_origem=origem,
-        catalogo_sha256=entry.sha256,
+        catalogo_sha256=entry.sha256 or "",
         regime_cotas_por_edicao=regime,
     )
 

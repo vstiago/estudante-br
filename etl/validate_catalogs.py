@@ -183,6 +183,17 @@ _ALLOWED_PROUNI_UF_ENTRY_KEYS: frozenset[str] = frozenset(
         "qualidade_cursos_cobertos",
     }
 )
+_ALLOWED_PROUNI_SPLIT_ENTRY_KEYS: frozenset[str] = frozenset(
+    {
+        "filename",
+        "sha256",
+        "size_bytes",
+        "total_ofertas",
+        "ofertas_com_corte",
+        "qualidade_ies_cobertas",
+        "qualidade_cursos_cobertos",
+    }
+)
 _ALLOWED_PROUNI_RESUMO_KEYS: frozenset[str] = frozenset(
     {"filename", "sha256", "size_bytes", "total_cursos", "updated_at"}
 )
@@ -1960,6 +1971,10 @@ def _validate_prouni_shard_payload(
                 _is_strict_int(p) and 0 <= p < len(tables["municipios"]) for p in polos
             ):
                 raise ValueError(f"polos_ead inválido em {of_ctx}: {polos!r}.")
+            if len(set(polos)) != len(polos):
+                raise ValueError(f"polos_ead contém índices duplicados em {of_ctx}: {polos!r}.")
+            if polos != sorted(polos):
+                raise ValueError(f"polos_ead deve estar ordenado em {of_ctx}: {polos!r}.")
 
     _assert_prouni_min_group_n(shard, context=context)
 
@@ -2145,64 +2160,155 @@ def validate_prouni_catalog(
     sum_ofertas = 0
     for uf_key, entry_obj in manifest.ufs.items():
         raw_entry = raw_manifest["ufs"][uf_key]
-        if set(raw_entry.keys()) != _ALLOWED_PROUNI_UF_ENTRY_KEYS:
+        raw_keys = set(raw_entry.keys())
+        if not (
+            raw_keys == _ALLOWED_PROUNI_UF_ENTRY_KEYS
+            or raw_keys == (_ALLOWED_PROUNI_UF_ENTRY_KEYS | {"split_shards"})
+        ):
             raise ValueError(f"Chaves inválidas em ufs[{uf_key!r}]: {sorted(raw_entry.keys())}.")
+        split_entries: dict[str, dict[str, Any]] = {}
+        if "split_shards" in raw_entry:
+            ss = raw_entry["split_shards"]
+            if not isinstance(ss, dict) or not ss or not set(ss.keys()) <= {"presencial", "ead"}:
+                raise ValueError(f"split_shards inválido em ufs[{uf_key!r}].")
+            for sk, sv in ss.items():
+                if not isinstance(sv, dict) or set(sv.keys()) != _ALLOWED_PROUNI_SPLIT_ENTRY_KEYS:
+                    raise ValueError(
+                        f"Chaves inválidas em split_shards[{sk!r}] de ufs[{uf_key!r}]."
+                    )
+                _validate_prouni_simple_filename(str(sv["filename"]))
+                if not _SHA256_RE.fullmatch(str(sv["sha256"])):
+                    raise ValueError(f"sha256 inválido em split_shards[{sk!r}].")
+                sb = sv["size_bytes"]
+                if not _is_strict_int(sb) or not (1 <= sb < MAX_PROUNI_SHARD_BYTES):
+                    raise ValueError(
+                        f"size_bytes inválido em split_shards[{sk!r}] de ufs[{uf_key!r}]: {sb!r}."
+                    )
+                split_entries[sk] = sv
         if uf_key not in _PROUNI_ALLOWED_UFS or entry_obj.uf != uf_key:
             raise ValueError(f"UF inválida ou divergente em ufs[{uf_key!r}].")
-        safe_fname = _validate_prouni_simple_filename(entry_obj.filename)
-        if not _SHA256_RE.fullmatch(entry_obj.sha256):
-            raise ValueError(f"sha256 inválido em ufs[{uf_key!r}].")
-        if entry_obj.size_bytes >= MAX_PROUNI_SHARD_BYTES:
-            raise ValueError(
-                f"Shard {safe_fname} excede o teto de 1 MiB ({MAX_PROUNI_SHARD_BYTES:,} bytes)."
-            )
-        if entry_obj.size_bytes >= int(MAX_PROUNI_SHARD_BYTES * PROUNI_SHARD_WARN_RATIO):
-            warnings.append(
-                f"Shard {safe_fname} acima de 90% do teto "
-                f"({entry_obj.size_bytes:,}/{MAX_PROUNI_SHARD_BYTES:,} bytes)."
-            )
-        max_shard_bytes = max(max_shard_bytes, entry_obj.size_bytes)
-        sum_ofertas += entry_obj.total_ofertas
 
-        if prouni_dir is not None:
-            shard_path = prouni_dir / safe_fname
-            if not shard_path.exists():
-                raise FileNotFoundError(f"Shard ProUni ausente: {shard_path}")
-            gz_bytes = read_regular_file_nofollow(shard_path, MAX_PROUNI_SHARD_BYTES + 1)
-            if len(gz_bytes) >= MAX_PROUNI_SHARD_BYTES:
-                raise ValueError(
-                    f"Shard {safe_fname} excede o teto de 1 MiB ({len(gz_bytes):,} bytes)."
-                )
-            if len(gz_bytes) != entry_obj.size_bytes:
-                raise ValueError(
-                    f"size_bytes divergente em {safe_fname}: manifesto={entry_obj.size_bytes}, "
-                    f"arquivo={len(gz_bytes)}."
-                )
-            if compute_bytes_sha256(gz_bytes) != entry_obj.sha256:
-                raise ValueError(f"SHA-256 divergente em {safe_fname}.")
-            raw_shard_bytes = decompress_gzip_bytes_bounded(
-                gz_bytes, max_bytes=MAX_PROUNI_DECOMPRESSED_SHARD_BYTES
+        sum_ofertas += entry_obj.total_ofertas
+        has_primary = (
+            entry_obj.filename is not None
+            and entry_obj.sha256 is not None
+            and entry_obj.size_bytes is not None
+        )
+        if not has_primary and not split_entries:
+            raise ValueError(
+                f"ufs[{uf_key!r}] deve informar shard principal ou split_shards válido."
             )
-            shard_obj = json.loads(
-                raw_shard_bytes.decode("utf-8"), parse_constant=_reject_json_constant
-            )
-            if not isinstance(shard_obj, dict):
-                raise ValueError(f"Shard {safe_fname} inválido (esperado objeto JSON).")
-            _assert_zero_pii(shard_obj, context=safe_fname)
-            _validate_prouni_shard_payload(
-                shard_obj, uf=uf_key, entry=raw_entry, context=safe_fname
-            )
-            if not (set(shard_obj["edicoes"]) <= set(manifest.edicoes)):
-                raise ValueError(f"edicoes de {safe_fname} contém itens ausentes no manifesto.")
-            if not (set(shard_obj["ensino_coberto"]) <= set(manifest.ensino_coberto)):
+
+        if has_primary:
+            assert entry_obj.filename is not None
+            assert entry_obj.sha256 is not None
+            assert entry_obj.size_bytes is not None
+            safe_fname = _validate_prouni_simple_filename(entry_obj.filename)
+            if not _SHA256_RE.fullmatch(entry_obj.sha256):
+                raise ValueError(f"sha256 inválido em ufs[{uf_key!r}].")
+            if entry_obj.size_bytes >= MAX_PROUNI_SHARD_BYTES:
                 raise ValueError(
-                    f"ensino_coberto de {safe_fname} contém itens ausentes no manifesto."
+                    f"Shard {safe_fname} excede o teto de 1 MiB ({MAX_PROUNI_SHARD_BYTES:,} bytes)."
                 )
-            if not (set(shard_obj["modalidades_cobertas"]) <= set(manifest.modalidades_cobertas)):
-                raise ValueError(
-                    f"modalidades_cobertas de {safe_fname} contém itens ausentes no manifesto."
+            if entry_obj.size_bytes >= int(MAX_PROUNI_SHARD_BYTES * PROUNI_SHARD_WARN_RATIO):
+                warnings.append(
+                    f"Shard {safe_fname} acima de 90% do teto "
+                    f"({entry_obj.size_bytes:,}/{MAX_PROUNI_SHARD_BYTES:,} bytes)."
                 )
-            verified_shards += 1
+            max_shard_bytes = max(max_shard_bytes, entry_obj.size_bytes)
+
+            if prouni_dir is not None:
+                shard_path = prouni_dir / safe_fname
+                if not shard_path.exists():
+                    raise FileNotFoundError(f"Shard ProUni ausente: {shard_path}")
+                gz_bytes = read_regular_file_nofollow(shard_path, MAX_PROUNI_SHARD_BYTES + 1)
+                if len(gz_bytes) >= MAX_PROUNI_SHARD_BYTES:
+                    raise ValueError(
+                        f"Shard {safe_fname} excede o teto de 1 MiB ({len(gz_bytes):,} bytes)."
+                    )
+                if len(gz_bytes) != entry_obj.size_bytes:
+                    raise ValueError(
+                        f"size_bytes divergente em {safe_fname}: manifesto={entry_obj.size_bytes}, "
+                        f"arquivo={len(gz_bytes)}."
+                    )
+                if compute_bytes_sha256(gz_bytes) != entry_obj.sha256:
+                    raise ValueError(f"SHA-256 divergente em {safe_fname}.")
+                raw_shard_bytes = decompress_gzip_bytes_bounded(
+                    gz_bytes, max_bytes=MAX_PROUNI_DECOMPRESSED_SHARD_BYTES
+                )
+                shard_obj = json.loads(
+                    raw_shard_bytes.decode("utf-8"), parse_constant=_reject_json_constant
+                )
+                if not isinstance(shard_obj, dict):
+                    raise ValueError(f"Shard {safe_fname} inválido (esperado objeto JSON).")
+                _assert_zero_pii(shard_obj, context=safe_fname)
+                _validate_prouni_shard_payload(
+                    shard_obj, uf=uf_key, entry=raw_entry, context=safe_fname
+                )
+                if not (set(shard_obj["edicoes"]) <= set(manifest.edicoes)):
+                    raise ValueError(f"edicoes de {safe_fname} contém itens ausentes no manifesto.")
+                if not (set(shard_obj["ensino_coberto"]) <= set(manifest.ensino_coberto)):
+                    raise ValueError(
+                        f"ensino_coberto de {safe_fname} contém itens ausentes no manifesto."
+                    )
+                if not (
+                    set(shard_obj["modalidades_cobertas"]) <= set(manifest.modalidades_cobertas)
+                ):
+                    raise ValueError(
+                        f"modalidades_cobertas de {safe_fname} contém itens ausentes no manifesto."
+                    )
+                verified_shards += 1
+
+        for _sk, sv in split_entries.items():
+            s_fname = _validate_prouni_simple_filename(str(sv["filename"]))
+            s_sha = str(sv["sha256"])
+            s_size = int(sv["size_bytes"])
+            max_shard_bytes = max(max_shard_bytes, s_size)
+            if prouni_dir is not None:
+                s_path = prouni_dir / s_fname
+                if not s_path.exists():
+                    raise FileNotFoundError(f"Shard split ProUni ausente: {s_path}")
+                s_gz = read_regular_file_nofollow(s_path, MAX_PROUNI_SHARD_BYTES + 1)
+                if len(s_gz) >= MAX_PROUNI_SHARD_BYTES:
+                    raise ValueError(
+                        f"Shard split {s_fname} excede o teto de 1 MiB ({len(s_gz):,} bytes)."
+                    )
+                if len(s_gz) != s_size:
+                    raise ValueError(
+                        f"size_bytes divergente em {s_fname}: manifesto={s_size}, "
+                        f"arquivo={len(s_gz)}."
+                    )
+                if compute_bytes_sha256(s_gz) != s_sha:
+                    raise ValueError(f"SHA-256 divergente em {s_fname}.")
+                s_raw = decompress_gzip_bytes_bounded(
+                    s_gz, max_bytes=MAX_PROUNI_DECOMPRESSED_SHARD_BYTES
+                )
+                s_obj = json.loads(s_raw.decode("utf-8"), parse_constant=_reject_json_constant)
+                if not isinstance(s_obj, dict):
+                    raise ValueError(f"Shard split {s_fname} inválido (esperado objeto JSON).")
+                _assert_zero_pii(s_obj, context=s_fname)
+                s_ies_count = len(
+                    {int(o[0]) for o in s_obj.get("ofertas", []) if isinstance(o, list)}
+                )
+                s_entry_dict: dict[str, Any] = {
+                    **sv,
+                    "uf": uf_key,
+                    "total_ies": s_ies_count,
+                }
+                _validate_prouni_shard_payload(
+                    s_obj, uf=uf_key, entry=s_entry_dict, context=s_fname
+                )
+                if not (set(s_obj["edicoes"]) <= set(manifest.edicoes)):
+                    raise ValueError(f"edicoes de {s_fname} contém itens ausentes no manifesto.")
+                if not (set(s_obj["ensino_coberto"]) <= set(manifest.ensino_coberto)):
+                    raise ValueError(
+                        f"ensino_coberto de {s_fname} contém itens ausentes no manifesto."
+                    )
+                if not (set(s_obj["modalidades_cobertas"]) <= set(manifest.modalidades_cobertas)):
+                    raise ValueError(
+                        f"modalidades_cobertas de {s_fname} contém itens ausentes no manifesto."
+                    )
+                verified_shards += 1
 
     if sum_ofertas != manifest.total_ofertas:
         raise ValueError(

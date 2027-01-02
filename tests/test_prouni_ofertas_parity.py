@@ -472,3 +472,142 @@ console.log(`GOLDEN_LAI_OK:${cases.length}`);
     )
     assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
     assert proc.stdout.strip() == f"GOLDEN_LAI_OK:{len(payload_cases)}"
+
+
+def test_golden_parity_ead_sorting_poles_and_decree_12456() -> None:
+    node = shutil.which("node")
+    assert node is not None
+    cursos = [
+        "Direito",
+        "Medicina",
+        "Enfermagem",
+        "Odontologia",
+        "Psicologia",
+        "Pedagogia",
+        "Medicina Veterinária",
+    ]
+    ofertas: list[Any] = [
+        [
+            888001,
+            888000 + i,
+            i,
+            0,
+            0,
+            0,
+            0,
+            1 if c == "Pedagogia" else 0,
+            1,
+            2,
+            "I",
+            {
+                "vagas_ult_edicao": {"0": 100},
+                "semestres_ofertados": {"0": [0]},
+                "cortes_chamada_1": {"0": [600.0]},
+                "polos_ead": [0, 1, 2],
+            },
+        ]
+        for i, c in enumerate(cursos)
+    ]
+    ofertas.append(
+        [
+            888002,
+            888100,
+            5,
+            1,
+            1,
+            1,
+            0,
+            1,
+            0,
+            0,
+            "I",
+            {
+                "vagas_ult_edicao": {"0": 4},
+                "semestres_ofertados": {"0": [0]},
+                "cortes_chamada_1": {"0": [690.0]},
+            },
+        ]
+    )
+    ofertas.append(
+        [
+            888002,
+            888101,
+            5,
+            1,
+            1,
+            1,
+            0,
+            1,
+            0,
+            1,
+            "I",
+            {
+                "vagas_ult_edicao": {"0": 4},
+                "semestres_ofertados": {"0": [0]},
+                "cortes_chamada_1": {"0": [640.0]},
+            },
+        ]
+    )
+    shard: dict[str, Any] = {
+        "schema_version": "1.0",
+        "schema": "prouni-uf-v1",
+        "uf": "SP",
+        "generated_at": "2027-01-10T12:00:00Z",
+        "edicoes": ["2026-2"],
+        "modalidades_cobertas": ["AC"],
+        "ensino_coberto": ["Presencial", "Semipresencial", "EaD"],
+        "tables": {
+            "cursos": cursos,
+            "ies_sigla": ["EADX", "PRESX"],
+            "ies_nome": ["IES EaD Sintética", "IES Presencial Sintética"],
+            "campi": ["Polos EaD (SP)", "Campus Sede"],
+            "municipios": ["São Paulo", "Campinas", "Santos"],
+            "graus": ["Bacharelado", "Licenciatura"],
+            "turnos": ["Noturno", "Curso a distância"],
+            "ensino": ["Presencial", "Semipresencial", "EaD"],
+            "mod_codigos": ["AC"],
+        },
+        "ofertas": ofertas,
+        "qualidade_meta": {"igc_ano": 2023, "enade_ano_max": 2025, "cpc_ano_max": 2023},
+        "qualidade_ies": {},
+        "qualidade_cursos": {},
+    }
+    params_2027 = json.loads((ROOT / "web/data/params.json").read_text(encoding="utf-8"))[
+        "parametros"
+    ]["2027-01"]
+    inp = ProuniOfertasInput(uf="SP", nota_media_enem=Decimal("700.00"))
+    py_res = consultar_prouni_ofertas_com_shard(
+        inp, shard, catalogo_origem="sintetico:ead", catalogo_sha256="0" * 64
+    )
+    payload = json.dumps(
+        {
+            "params": params_2027,
+            "input": inp.model_dump(mode="json"),
+            "shard": shard,
+            "expected": py_res.model_dump(mode="json"),
+        },
+        ensure_ascii=False,
+    )
+    script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { consultarProuniOfertasComShard } from "./web/js/prouni-ofertas.js";
+
+const { params, input, shard, expected } = JSON.parse(fs.readFileSync(0, "utf8"));
+const actual = consultarProuniOfertasComShard(input, shard, params, {
+  catalogoOrigem: "sintetico:ead",
+  catalogoSha256: "0".repeat(64),
+});
+assert.deepEqual(actual, expected);
+console.log("GOLDEN_EAD_OK");
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        input=payload,
+        text=True,
+        capture_output=True,
+        cwd=ROOT,
+        encoding="utf-8",
+    )
+    assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
+    assert proc.stdout.strip() == "GOLDEN_EAD_OK"

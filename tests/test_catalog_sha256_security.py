@@ -665,3 +665,77 @@ def test_prouni_validator_and_python_loader_security(tmp_path: Path) -> None:
     mp_c2.write_text(json.dumps(m_c2), encoding="utf-8")
     with pytest.raises(ValueError, match="cortes_chamada_2"):
         validate_prouni_catalog(mp_c2, prouni_dir=mp_c2.parent, allow_partial_ufs=True)
+
+    for bad_label, bad_polos in (
+        ("polos_null", None),
+        ("polos_dup", [0, 0]),
+        ("polos_bool", [True]),
+        ("polos_oob", [99]),
+        ("polos_unsorted", [1, 0]),
+    ):
+        b_shard = json.loads(json.dumps(base_shard))
+        if len(b_shard["tables"]["municipios"]) < 2:
+            b_shard["tables"]["municipios"].append("Taguatinga")
+        b_shard["ofertas"][0][11]["polos_ead"] = bad_polos
+        mp_p = _write_tampered(bad_label, b_shard)
+        with pytest.raises(ValueError, match="polos_ead"):
+            validate_prouni_catalog(mp_p, prouni_dir=mp_p.parent, allow_partial_ufs=True)
+
+    # B-4: split_shards vazio, chave extra, ausente, SHA-256 adulterado e PII em disco
+    s_dir = lai_dir / "split_sec"
+    s_dir.mkdir()
+    s_gz = _gz.compress(json.dumps(base_shard).encode("utf-8"), mtime=0)
+    (s_dir / "prouni-DF-presencial.json.gz").write_bytes(s_gz)
+    s_sha = _hl.sha256(s_gz).hexdigest()
+    valid_split_entry = {
+        "filename": "prouni-DF-presencial.json.gz",
+        "sha256": s_sha,
+        "size_bytes": len(s_gz),
+        "total_ofertas": 1,
+        "ofertas_com_corte": 1,
+        "qualidade_ies_cobertas": 0,
+        "qualidade_cursos_cobertos": 0,
+    }
+    base_man_obj = json.loads(man_l.read_text(encoding="utf-8"))
+    base_man_obj["ufs"]["DF"]["filename"] = None
+    base_man_obj["ufs"]["DF"]["sha256"] = None
+    base_man_obj["ufs"]["DF"]["size_bytes"] = None
+    mp_s = s_dir / "prouni-manifest.json"
+
+    for mut_val, err_cls, err_pat in (
+        ({}, ValueError, "split_shards"),
+        (
+            {"presencial": {**valid_split_entry, "extra": 1}},
+            ValueError,
+            r"Chaves inválidas|extra_forbidden",
+        ),
+        (
+            {"presencial": {**valid_split_entry, "filename": "missing.json.gz"}},
+            FileNotFoundError,
+            "ausente",
+        ),
+        ({"presencial": {**valid_split_entry, "sha256": "0" * 64}}, ValueError, "SHA-256"),
+    ):
+        m_mut = json.loads(json.dumps(base_man_obj))
+        m_mut["ufs"]["DF"]["split_shards"] = mut_val
+        mp_s.write_text(json.dumps(m_mut), encoding="utf-8")
+        with pytest.raises(err_cls, match=err_pat):
+            validate_prouni_catalog(mp_s, prouni_dir=s_dir, allow_partial_ufs=True)
+
+    # Split shard com PII em disco é bloqueado
+    pii_shard = json.loads(json.dumps(base_shard))
+    pii_shard["cpf"] = "12345678901"
+    pii_gz = _gz.compress(json.dumps(pii_shard).encode("utf-8"), mtime=0)
+    (s_dir / "prouni-DF-pii.json.gz").write_bytes(pii_gz)
+    m_pii = json.loads(json.dumps(base_man_obj))
+    m_pii["ufs"]["DF"]["split_shards"] = {
+        "presencial": {
+            **valid_split_entry,
+            "filename": "prouni-DF-pii.json.gz",
+            "sha256": _hl.sha256(pii_gz).hexdigest(),
+            "size_bytes": len(pii_gz),
+        }
+    }
+    mp_s.write_text(json.dumps(m_pii), encoding="utf-8")
+    with pytest.raises(ValueError, match="PII"):
+        validate_prouni_catalog(mp_s, prouni_dir=s_dir, allow_partial_ufs=True)

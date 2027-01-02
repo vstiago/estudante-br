@@ -51,6 +51,23 @@ const SITUACAO_ORDER = {
   sem_corte_historico: 4,
 };
 
+/** @type {Readonly<Record<string, number>>} */
+const ENSINO_ORDER = {
+  Presencial: 0,
+  Semipresencial: 1,
+  EaD: 2,
+};
+
+const CURSOS_VEDADOS_EAD_2025_RE =
+  /\b(DIREITO|ENFERMAGEM|ODONTOLOGIA|PSICOLOGIA)\b|\bMEDICINA\b(?!\s+VETERINARIA\b)/;
+const NOTA_QUALIDADE_EAD =
+  "Atenção: os conceitos CPC e ENADE exibidos referem-se ao curso-matriz (CO_CURSO) " +
+  "no INEP/e-MEC, não ao polo local.";
+const ALERTA_MARCO_EAD_2025 =
+  "Aviso regulatório (Decreto nº 12.456/2025 — Novo Marco EaD): este curso integra a " +
+  "lista de áreas vedadas à oferta EaD (Direito, Medicina, Enfermagem, Odontologia e " +
+  "Psicologia). Confirme a modalidade vigente no Portal e-MEC.";
+
 const MARGEM_PROXIMO_PISO_CENTS = 1500n; // 15.00
 const BIG_SENTINEL_CENTS = 999900n; // 9999.00
 const SCALE_EXACT = 8;
@@ -1029,6 +1046,22 @@ export function consultarProuniOfertasComShard(entrada, shard, params, meta = {}
       }
     }
 
+    /** @type {number | null} */
+    let nPolosEad = null;
+    /** @type {string | null} */
+    let notaQualidadeEad = null;
+    /** @type {string | null} */
+    let alertaMarcoEad2025 = null;
+    if (ensinoStr === "EaD") {
+      if (Array.isArray(serie?.polos_ead)) {
+        nPolosEad = serie.polos_ead.length;
+      }
+      notaQualidadeEad = NOTA_QUALIDADE_EAD;
+      if (CURSOS_VEDADOS_EAD_2025_RE.test(foldText(cursoStr))) {
+        alertaMarcoEad2025 = ALERTA_MARCO_EAD_2025;
+      }
+    }
+
     const grauStr = tGraus[gi];
     const peDeMeia =
       nota.mediaCents !== null
@@ -1068,6 +1101,9 @@ export function consultarProuniOfertasComShard(entrada, shard, params, meta = {}
         risco_nao_formacao_turma: riscoNaoForm,
         processo_seletivo_proprio: selProprio,
         comparativo_cascata: comparativoCascata,
+        n_polos_ead: nPolosEad,
+        nota_qualidade_ead: notaQualidadeEad,
+        alerta_marco_ead_2025: alertaMarcoEad2025,
         qualidade_emec: qualEmec,
         pe_de_meia_licenciaturas: peDeMeia,
       },
@@ -1080,6 +1116,9 @@ export function consultarProuniOfertasComShard(entrada, shard, params, meta = {}
     const ha = oa.n_semestres_com_corte > 0 ? 0 : 1;
     const hb = ob.n_semestres_com_corte > 0 ? 0 : 1;
     if (ha !== hb) return ha - hb;
+    const ea = ENSINO_ORDER[oa.modalidade_ensino] ?? 9;
+    const eb = ENSINO_ORDER[ob.modalidade_ensino] ?? 9;
+    if (ea !== eb) return ea - eb;
     const sa = SITUACAO_ORDER[oa.situacao_referencia];
     const sb = SITUACAO_ORDER[ob.situacao_referencia];
     if (sa !== sb) return sa - sb;
