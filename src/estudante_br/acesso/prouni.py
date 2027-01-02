@@ -1,4 +1,4 @@
-"""Simulador completo de elegibilidade e prioridade do ProUni (Leis 11.096/2005 e 14.350/2022)."""
+"""Simulador de elegibilidade do ProUni (Leis 11.096/05 e 14.350/22; Dec. 12.917/26)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ from estudante_br.core.zero_pii import StrictZeroPIIModel
 
 PerfilEscolarProuni = Literal[
     "escola_publica_integral",
+    "publica_e_privada_integral",
+    "publica_e_privada_parcial_ou_sem_bolsa",
     "bolsista_integral_privada",
     "bolsista_parcial_privada",
     "privada_sem_bolsa",
@@ -109,6 +111,8 @@ class ProuniResult(BaseModel):
     aviso_legal: str
 
 
+# Ordem legal das 6 faixas de prioridade (Lei nº 14.350/2022 / Edital MEC/SESu nº 2/2026,
+# item 3.3.1), preservando compatibilidade retroativa com os valores legados.
 _PRIORIDADE_MAP: dict[PerfilEscolarProuni, tuple[int, str]] = {
     "professor_rede_publica": (
         1,
@@ -117,23 +121,36 @@ _PRIORIDADE_MAP: dict[PerfilEscolarProuni, tuple[int, str]] = {
     ),
     "escola_publica_integral": (
         2,
-        "Ensino médio completo em escola pública (1ª prioridade entre estudantes)",
+        "Ensino médio completo em escola pública (2ª faixa — 1ª prioridade entre estudantes)",
+    ),
+    "publica_e_privada_integral": (
+        3,
+        "Ensino médio em escola pública e privada como bolsista integral "
+        "(3ª faixa — Lei nº 14.350/2022)",
+    ),
+    "publica_e_privada_parcial_ou_sem_bolsa": (
+        4,
+        "Ensino médio em escola pública e privada como bolsista parcial ou sem bolsa "
+        "(4ª faixa — Lei nº 14.350/2022)",
     ),
     "bolsista_integral_privada": (
-        3,
-        "Ensino médio completo em escola privada com bolsa integral (2ª prioridade)",
+        5,
+        "Ensino médio completo em escola privada com bolsa integral "
+        "(5ª faixa — Lei nº 14.350/2022)",
     ),
     "bolsista_parcial_privada": (
-        4,
-        "Ensino médio completo em escola privada com bolsa parcial (3ª prioridade)",
+        6,
+        "Ensino médio completo em escola privada com bolsa parcial "
+        "(6ª faixa — Lei nº 14.350/2022)",
     ),
     "privada_sem_bolsa": (
-        5,
-        "Ensino médio em escola privada sem bolsa (elegível conforme Lei nº 14.350/2022)",
+        6,
+        "Ensino médio completo em escola privada sem bolsa (6ª faixa — Lei nº 14.350/2022)",
     ),
     "pcd": (
         6,
-        "Pessoa com deficiência (PcD) — elegível independente de escola pública",
+        "Pessoa com deficiência (PcD) — elegível independente de escola pública "
+        "(padrão legado na 6ª faixa; informe o histórico escolar se cursou rede pública/bolsa)",
     ),
 }
 
@@ -211,7 +228,10 @@ def simular_prouni_elegibilidade(inp: ProuniInput) -> ProuniResult:
     if elegivel_cota_ppi or elegivel_cota_pcd:
         alertas.append(
             f"Percentual de cotas PPI/PcD no ProUni é proporcional à população da UF ({uf_up}) "
-            "segundo o último censo do IBGE."
+            "segundo o último censo do IBGE. Pelo Decreto nº 12.917/2026 (vigente a partir de "
+            "2026/2, revogando a fila exclusiva de 2022–2026/1), cotistas disputam primeiro a "
+            "Ampla Concorrência e, se não alcançarem nota, concorrem automaticamente às bolsas "
+            "reservadas."
         )
     nota_min_pdm = params.pe_de_meia_licenciaturas.nota_minima_enem_media_simples
     if elegivel and inp.nota_media_enem >= nota_min_pdm and inp.curso_licenciatura_ou_pedagogia:
@@ -225,6 +245,8 @@ def simular_prouni_elegibilidade(inp: ProuniInput) -> ProuniResult:
         alertas.append(
             "ProUni 2027/1: o edital de seleção de candidatos ainda não foi publicado "
             "(publicado apenas o Edital MEC/SESu nº 88/2026 de adesão das IES). "
+            "As regras de cascata (Decreto nº 12.917/2026) e as 6 faixas de prioridade "
+            "(Lei nº 14.350/2022) permanecem como referência até a publicação do edital. "
             "Acompanhe o Portal Acesso Único."
         )
 
@@ -236,8 +258,12 @@ def simular_prouni_elegibilidade(inp: ProuniInput) -> ProuniResult:
         ),
         LegalCitation(
             norma="Lei nº 14.350/2022",
-            dispositivo="regras de prioridade, cotas e comprovação",
+            dispositivo="6 faixas de prioridade escolar, cotas e comprovação",
             url_oficial="https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14350.htm",
+        ),
+        LegalCitation(
+            norma="Decreto nº 12.917, de 31/03/2026",
+            dispositivo="concorrência em cascata (AC → cotas PPI/PcD a partir de 2026/2)",
         ),
     ]
 

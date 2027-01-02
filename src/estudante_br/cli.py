@@ -2014,6 +2014,8 @@ def cmd_pack_validar(
     type=click.Choice(
         [
             "escola_publica_integral",
+            "publica_e_privada_integral",
+            "publica_e_privada_parcial_ou_sem_bolsa",
             "bolsista_integral_privada",
             "bolsista_parcial_privada",
             "privada_sem_bolsa",

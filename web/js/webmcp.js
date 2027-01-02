@@ -753,7 +753,7 @@ export function buildWebMcpTools(runtime) {
     {
       name: "simular_prouni_elegibilidade",
       description:
-        "Verifica elegibilidade a bolsa integral (100% — até 1,5 SM) ou parcial (50% — até 3 SM) do ProUni (Leis 11.096/2005 e 14.350/2022), prioridade legal, cotas PPI/PcD e dispensa para professores.",
+        "Verifica elegibilidade a bolsa integral (100% — até 1,5 SM) ou parcial (50% — até 3 SM) do ProUni (Leis 11.096/2005 e 14.350/2022, Decreto 12.917/2026), 6 faixas de prioridade escolar, cotas PPI/PcD em cascata e dispensa para professores.",
       inputSchema: {
         type: "object",
         required: ["renda_familiar_bruta_mensal", "pessoas_familia", "nota_media_enem", "nota_redacao_enem"],
@@ -766,6 +766,8 @@ export function buildWebMcpTools(runtime) {
             type: "string",
             enum: [
               "escola_publica_integral",
+              "publica_e_privada_integral",
+              "publica_e_privada_parcial_ou_sem_bolsa",
               "bolsista_integral_privada",
               "bolsista_parcial_privada",
               "privada_sem_bolsa",
