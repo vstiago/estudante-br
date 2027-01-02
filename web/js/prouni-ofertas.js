@@ -552,26 +552,36 @@ function baseCitacoes() {
       norma: "Lei nº 11.096/2005",
       dispositivo: "arts. 1º e 2º",
       url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2005/lei/l11096.htm",
+      resumo: null,
+      provisional: false,
     },
     {
       norma: "Lei nº 14.350/2022",
       dispositivo: "6 faixas de prioridade escolar, cotas e comprovação",
       url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14350.htm",
+      resumo: null,
+      provisional: false,
     },
     {
       norma: "Decreto nº 12.917, de 31/03/2026",
       dispositivo: "concorrência em cascata (AC → cotas PPI/PcD a partir de 2026/2)",
       url_oficial: null,
+      resumo: null,
+      provisional: false,
     },
     {
       norma: "Portaria Normativa MEC nº 1/2015",
       dispositivo: "art. 12, § 3º (desempate Redação > LC > MT > CN > CH)",
       url_oficial: null,
+      resumo: null,
+      provisional: false,
     },
     {
       norma: "Lei nº 10.861/2004 (SINAES)",
       dispositivo: "indicadores de qualidade ENADE/Enamed, CPC e IGC",
       url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l10861.htm",
+      resumo: null,
+      provisional: false,
     },
   ];
 }
@@ -710,12 +720,12 @@ export function consultarProuniOfertasComShard(entrada, shard, params, meta = {}
   const municipioBusca = String(entrada.municipio_busca ?? "");
   const iesBusca = String(entrada.ies_busca ?? "");
   const turnoBusca = String(entrada.turno ?? "");
-  const piiMsg = checkTextFieldPII({
-    curso_busca: cursoBusca,
-    municipio_busca: municipioBusca,
-    ies_busca: iesBusca,
-    turno: turnoBusca,
-  });
+  const piiMsg = checkTextFieldPII([
+    ["curso_busca", cursoBusca],
+    ["municipio_busca", municipioBusca],
+    ["ies_busca", iesBusca],
+    ["turno", turnoBusca],
+  ]);
   if (piiMsg) {
     throw new Error(piiMsg);
   }
