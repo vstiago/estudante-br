@@ -89,7 +89,7 @@ _ENSINO_ORDER: dict[str, int] = {
     "EaD": 2,
 }
 _CURSOS_VEDADOS_EAD_2025_RE = re.compile(
-    r"\b(DIREITO|MEDICINA|ENFERMAGEM|ODONTOLOGIA|PSICOLOGIA)\b"
+    r"\b(DIREITO|ENFERMAGEM|ODONTOLOGIA|PSICOLOGIA)\b|\bMEDICINA\b(?!\s+VETERINARIA\b)"
 )
 NOTA_QUALIDADE_EAD = (
     "Atenção: os conceitos CPC e ENADE exibidos referem-se ao curso-matriz (CO_CURSO) "
@@ -873,7 +873,7 @@ def consultar_prouni_ofertas(
         entrada,
         shard,
         catalogo_origem=origem,
-        catalogo_sha256=entry.sha256,
+        catalogo_sha256=entry.sha256 or "",
         regime_cotas_por_edicao=regime,
     )
 

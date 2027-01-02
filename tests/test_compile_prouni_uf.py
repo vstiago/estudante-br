@@ -572,3 +572,67 @@ def test_ead_sp_300_poles_compact_and_split(tmp_path: Path) -> None:
     validate_prouni_catalog(
         split_dir / "prouni-manifest.json", prouni_dir=split_dir, allow_partial_ufs=True
     )
+
+    # B-2: se qualquer polo EaD tiver bolsas_ocupadas=None na mesma edição, ocupacao vira None
+    partial_rows = [
+        RawProuniOfferRow(
+            "2026-2",
+            888002,
+            "CUEAD",
+            "CE",
+            888201,
+            "Pedagogia",
+            "Licenciatura",
+            "Polo 1",
+            3500001,
+            "SP1",
+            "SP",
+            "Curso a distância",
+            "EaD",
+            "I",
+            "AC",
+            4,
+            2,
+            600.0,
+            None,
+            None,
+            0,
+        ),
+        RawProuniOfferRow(
+            "2026-2",
+            888002,
+            "CUEAD",
+            "CE",
+            888201,
+            "Pedagogia",
+            "Licenciatura",
+            "Polo 2",
+            3500002,
+            "SP2",
+            "SP",
+            "Curso a distância",
+            "EaD",
+            "I",
+            "AC",
+            3,
+            None,
+            580.0,
+            None,
+            None,
+            0,
+        ),
+    ]
+    part_dir = tmp_path / "sp_partial_oc"
+    compile_prouni_catalog(
+        partial_rows,
+        output_dir=part_dir,
+        quality_records=[QualityRecord("igc", 2023, 888002, None, 3, 2.8)],
+        allow_partial_ufs=True,
+        generated_at="2027-01-10T12:00:00Z",
+    )
+    p_shard = json.loads(gzip.decompress((part_dir / "prouni-SP.json.gz").read_bytes()))
+    assert p_shard["ofertas"][0][11]["vagas_ult_edicao"]["0"] == 7
+    assert p_shard["ofertas"][0][11].get("ocupacao", {}).get("0", [None])[-1] is None
+    validate_prouni_catalog(
+        part_dir / "prouni-manifest.json", prouni_dir=part_dir, allow_partial_ufs=True
+    )

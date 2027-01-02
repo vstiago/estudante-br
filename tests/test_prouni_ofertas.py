@@ -678,7 +678,15 @@ def test_post_lai_cascade_calls_ocupacao_and_mvp_alert() -> None:
 
 
 def _synthetic_ead_shard() -> dict[str, Any]:
-    cursos = ["Direito", "Medicina", "Enfermagem", "Odontologia", "Psicologia", "Pedagogia"]
+    cursos = [
+        "Direito",
+        "Medicina",
+        "Enfermagem",
+        "Odontologia",
+        "Psicologia",
+        "Pedagogia",
+        "Medicina Veterinária",
+    ]
     ofertas = [
         [
             888001,
@@ -792,6 +800,9 @@ def test_ead_sorting_decree_12456_and_pe_de_meia_blocked() -> None:
         else:
             assert of.alerta_marco_ead_2025 is None
             assert of.pe_de_meia_licenciaturas is None  # Bloqueado em EaD!
+
+    med_vet = next(o for o in ead_ofs if o.curso == "Medicina Veterinária")
+    assert med_vet.alerta_marco_ead_2025 is None
 
     pres_ped = next(o for o in res.ofertas if o.modalidade_ensino == "Presencial")
     semi_ped = next(o for o in res.ofertas if o.modalidade_ensino == "Semipresencial")

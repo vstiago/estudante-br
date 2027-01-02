@@ -477,7 +477,15 @@ console.log(`GOLDEN_LAI_OK:${cases.length}`);
 def test_golden_parity_ead_sorting_poles_and_decree_12456() -> None:
     node = shutil.which("node")
     assert node is not None
-    cursos = ["Direito", "Medicina", "Enfermagem", "Odontologia", "Psicologia", "Pedagogia"]
+    cursos = [
+        "Direito",
+        "Medicina",
+        "Enfermagem",
+        "Odontologia",
+        "Psicologia",
+        "Pedagogia",
+        "Medicina Veterinária",
+    ]
     ofertas: list[Any] = [
         [
             888001,

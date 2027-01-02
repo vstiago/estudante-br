@@ -566,9 +566,16 @@ def _build_uf_shard_payload(
         has_c2 = False
         has_cl = False
         has_oc = False
+        oc_missing_eds: dict[str, set[int]] = {}
         sel_proprio: int | None = None
         has_corte_oferta = False
 
+        # Regra de agregação EaD por (co_ies, co_curso, turno):
+        # - Cortes (1ª, 2ª, Lista de Espera): menor corte não nulo entre os polos.
+        # - Bolsas ofertadas/ocupadas: soma entre polos; se QUALQUER polo na mesma edição
+        #   tiver bolsas_ocupadas=None, marca oc_vec[ed_idx]=None (evita soma parcial e
+        #   preserva o invariante ocupacao[m][-1][0] == vagas_ult_edicao[m]).
+        # - Municípios-polo: serie.polos_ead é a fonte autoritativa (ordenado/deduplicado).
         seen_mod_ed: set[tuple[str, int]] = set()
         for item in sorted(grp, key=lambda x: (x.modalidade_concorrencia, x.edicao)):
             mk = str(t_mods.intern(item.modalidade_concorrencia))
@@ -580,7 +587,6 @@ def _build_uf_shard_payload(
                         f"co_curso={co_curso}, modalidade={item.modalidade_concorrencia}, "
                         f"edicao={item.edicao})."
                     )
-                # Em EaD agrupado por (co_ies, co_curso, turno), agrega polos sem inflar cortes.
                 c1_vec = c1_map[mk]
                 if item.corte_chamada_1 is not None:
                     cur_c1 = c1_vec[ed_idx]
@@ -608,7 +614,11 @@ def _build_uf_shard_payload(
                         if cur_cl is None
                         else min(cur_cl, item.corte_lista_espera)
                     )
-                if item.bolsas_ocupadas is not None:
+                if item.bolsas_ocupadas is None:
+                    oc_missing_eds.setdefault(mk, set()).add(ed_idx)
+                    if mk in oc_map:
+                        oc_map[mk][ed_idx] = None
+                elif ed_idx not in oc_missing_eds.get(mk, set()):
                     has_oc = True
                     oc_vec = oc_map.setdefault(mk, [None] * n_ed)
                     cur_oc = oc_vec[ed_idx]
@@ -637,7 +647,9 @@ def _build_uf_shard_payload(
             if item.corte_lista_espera is not None:
                 has_cl = True
                 cl_map.setdefault(mk, [None] * n_ed)[ed_idx] = item.corte_lista_espera
-            if item.bolsas_ocupadas is not None:
+            if item.bolsas_ocupadas is None:
+                oc_missing_eds.setdefault(mk, set()).add(ed_idx)
+            else:
                 has_oc = True
                 oc_map.setdefault(mk, [None] * n_ed)[ed_idx] = [
                     item.bolsas_ofertadas,
@@ -850,7 +862,6 @@ def compile_prouni_catalog(
 
     edicoes = sorted({r.edicao for r in resolved_rows})
     ed_to_idx = {ed: idx for idx, ed in enumerate(edicoes)}
-    n_ed = len(edicoes)
     modalidades_global = sorted({r.modalidade_concorrencia for r in resolved_rows})
     ensino_global = sorted({r.ds_modalidade_ensino for r in resolved_rows})
     regime_cotas = {ed: ("fila_exclusiva" if ed <= "2026-1" else "cascata_ac") for ed in edicoes}
@@ -877,6 +888,7 @@ def compile_prouni_catalog(
     total_ofertas_global = 0
 
     for uf in target_ufs:
+        uf_rows = rows_by_uf.get(uf, [])
         shard_obj, n_ofertas, n_ies, n_com_corte, n_q_ies, n_q_cur = _build_uf_shard_payload(
             uf=uf,
             uf_rows=uf_rows,
@@ -939,17 +951,30 @@ def compile_prouni_catalog(
         fname = _validate_prouni_simple_filename(shard_filename_template.format(uf=uf))
         if len(gz_bytes) < MAX_PROUNI_SHARD_BYTES:
             _atomic_write_bytes(output_dir / fname, gz_bytes)
-        entry_uf: dict[str, Any] = {
-            "uf": uf,
-            "filename": fname,
-            "sha256": hashlib.sha256(gz_bytes).hexdigest(),
-            "size_bytes": len(gz_bytes),
-            "total_ofertas": n_ofertas,
-            "total_ies": n_ies,
-            "ofertas_com_corte": n_com_corte,
-            "qualidade_ies_cobertas": n_q_ies,
-            "qualidade_cursos_cobertos": n_q_cur,
-        }
+            entry_uf: dict[str, Any] = {
+                "uf": uf,
+                "filename": fname,
+                "sha256": hashlib.sha256(gz_bytes).hexdigest(),
+                "size_bytes": len(gz_bytes),
+                "total_ofertas": n_ofertas,
+                "total_ies": n_ies,
+                "ofertas_com_corte": n_com_corte,
+                "qualidade_ies_cobertas": n_q_ies,
+                "qualidade_cursos_cobertos": n_q_cur,
+            }
+        else:
+            # Combinado >= 1 MiB e split gerado: não referencia arquivo inexistente nem size>=1MiB.
+            entry_uf = {
+                "uf": uf,
+                "filename": None,
+                "sha256": None,
+                "size_bytes": None,
+                "total_ofertas": n_ofertas,
+                "total_ies": n_ies,
+                "ofertas_com_corte": n_com_corte,
+                "qualidade_ies_cobertas": n_q_ies,
+                "qualidade_cursos_cobertos": n_q_cur,
+            }
         if split_meta is not None:
             entry_uf["split_shards"] = split_meta
         manifest_ufs[uf] = entry_uf

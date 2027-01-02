@@ -58,7 +58,8 @@ const ENSINO_ORDER = {
   EaD: 2,
 };
 
-const CURSOS_VEDADOS_EAD_2025_RE = /\b(DIREITO|MEDICINA|ENFERMAGEM|ODONTOLOGIA|PSICOLOGIA)\b/;
+const CURSOS_VEDADOS_EAD_2025_RE =
+  /\b(DIREITO|ENFERMAGEM|ODONTOLOGIA|PSICOLOGIA)\b|\bMEDICINA\b(?!\s+VETERINARIA\b)/;
 const NOTA_QUALIDADE_EAD =
   "Atenção: os conceitos CPC e ENADE exibidos referem-se ao curso-matriz (CO_CURSO) " +
   "no INEP/e-MEC, não ao polo local.";
