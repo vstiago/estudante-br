@@ -795,7 +795,7 @@ const tools = buildWebMcpTools({{
   ensureEnemCadernos: async () => {{ calls.cadernos += 1; return enemCadernosData; }},
   ensureEnemHabilidades: async () => {{ calls.hab += 1; return enemHabilidadesData; }},
 }});
-assert.equal(tools.length, 41);
+assert.equal(tools.length, 42);
 for (const t of tools) {{
   assert.equal(t.annotations.readOnlyHint, true, t.name);
   assert.equal(t.annotations.destructiveHint, false, t.name);

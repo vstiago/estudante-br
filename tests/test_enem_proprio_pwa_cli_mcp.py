@@ -502,7 +502,7 @@ const tools = buildWebMcpTools({{
     sha256: payload.sha256,
   }}),
 }});
-assert.equal(tools.length, 41);
+assert.equal(tools.length, 42);
 const tool = tools.find((t) => t.name === "simular_enem_fora_sisu");
 assert.ok(tool);
 assert.equal(tool.annotations.readOnlyHint, true);
