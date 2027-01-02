@@ -196,9 +196,10 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
         ),
         og_alt="Simulador ProUni Completo (Leis 11.096 e 14.350) — estudante-br",
         legal_summary=(
-            "Lei nº 11.096/2005 e Lei nº 14.350/2022: bolsas integrais e parciais, ordem de "
-            "prioridade, cotas proporcionais ao IBGE, exceção para docentes e Edital MEC/SESu "
-            "nº 88/2026 (adesão IES 2027/1)."
+            "Lei nº 11.096/2005, Lei nº 14.350/2022 (6 faixas de prioridade escolar) e Decreto "
+            "nº 12.917/2026 (concorrência em cascata AC → cotas PPI/PcD a partir de 2026/2): "
+            "consulta de bolsas e cortes históricos multi-semestre (prouni-uf-v1), indicadores "
+            "e-MEC/Enamed e Edital MEC/SESu nº 88/2026 (adesão IES 2027/1)."
         ),
         faqs=(
             (
@@ -206,6 +207,21 @@ TOOL_PAGES: Final[tuple[ToolPageSpec, ...]] = (
                 "Bolsa integral (100%) exige renda familiar bruta per capita de até 1,5 salário "
                 "mínimo (R$ 2.614,50 a partir de 01/01/2027 pelo Decreto nº 13.219/2026); bolsa "
                 "parcial (50%) admite até 3 salários mínimos per capita (R$ 5.229,00 em 2027).",
+            ),
+            (
+                "O que mudou no ProUni com o Decreto nº 12.917/2026 e a Lei nº 14.350/2022?",
+                "A partir do ProUni 2026/2, candidatos cotistas PPI e PcD concorrem primeiro na "
+                "Ampla Concorrência (AC) e, se não pré-selecionados, em cascata nas vagas de "
+                "cota. A Lei nº 14.350/2022 define 6 faixas de prioridade escolar, mantendo "
+                "professores da rede pública na 1ª faixa para licenciatura/pedagogia.",
+            ),
+            (
+                "Como funciona a consulta de bolsas e cortes históricos e o Pé-de-Meia?",
+                "Os cortes históricos por UF (prouni-uf-v1) são carregados sob demanda com "
+                "verificação SHA-256 pré-descompressão; enquanto aguardam resposta LAI "
+                "(Fala.BR/MEC-SESu), nenhum corte é inventado. O selo Pé-de-Meia Licenciaturas "
+                "(média simples >= 650) vale apenas para cursos presenciais, nunca "
+                "semipresencial ou EaD.",
             ),
             (
                 "Qual documentação é exigida para comprovar informações no ProUni 2027/1?",
@@ -1357,11 +1373,61 @@ def _copy_escolas_shards(output_dir: Path, escolas_dir: Path) -> None:
         )
 
 
+def _copy_prouni_shards(
+    output_dir: Path,
+    prouni_dir: Path,
+    *,
+    allow_partial_ufs: bool = False,
+) -> None:
+    """Valida e copia shards UF ProUni (prouni-uf-v1) para output_dir/data/prouni/."""
+    import hashlib
+
+    man_src = prouni_dir / "prouni-manifest.json"
+    if not man_src.exists():
+        raise FileNotFoundError(f"Manifesto ProUni ausente em --prouni-dir: {man_src}")
+
+    from etl.validate_catalogs import validate_prouni_catalog
+
+    from estudante_br.core.snapshot import (
+        MAX_PROUNI_SHARD_BYTES,
+        _validate_prouni_simple_filename,
+    )
+
+    validate_prouni_catalog(
+        man_src,
+        prouni_dir=prouni_dir,
+        allow_partial_ufs=allow_partial_ufs,
+    )
+    manifest = json.loads(man_src.read_text(encoding="utf-8"))
+    if manifest.get("status") != "awaiting_snapshot":
+        dest_dir = output_dir / "data" / "prouni"
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        for uf, entry in sorted(manifest.get("ufs", {}).items()):
+            fname = _validate_prouni_simple_filename(str(entry["filename"]))
+            src = prouni_dir / fname
+            raw = src.read_bytes()
+            if len(raw) >= MAX_PROUNI_SHARD_BYTES:
+                raise ValueError(f"Shard ProUni {uf} excede 1 MiB ({len(raw):,} bytes).")
+            digest = hashlib.sha256(raw).hexdigest()
+            if digest != str(entry["sha256"]):
+                raise ValueError(
+                    f"SHA-256 divergente no shard ProUni {uf}: "
+                    f"esperado={entry['sha256']}, atual={digest}"
+                )
+            (dest_dir / fname).write_bytes(raw)
+    (output_dir / "data" / "prouni-manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+
 def build_site(
     web_dir: Path = WEB_DIR,
     output_dir: Path | None = None,
     *,
     escolas_dir: Path | None = None,
+    prouni_dir: Path | None = None,
+    prouni_allow_partial_ufs: bool = False,
 ) -> tuple[int, list[str]]:
     """Valida web/ e, se output_dir for fornecido, compila _site completo com subpáginas."""
     errors = validate_web_integrity(web_dir)
@@ -1397,6 +1463,8 @@ def build_site(
     (output_dir / "sitemap.xml").write_text(render_sitemap_xml(), encoding="utf-8")
     if escolas_dir is not None:
         _copy_escolas_shards(output_dir, escolas_dir)
+    if prouni_dir is not None:
+        _copy_prouni_shards(output_dir, prouni_dir, allow_partial_ufs=prouni_allow_partial_ufs)
     return len(TOOL_PAGES), []
 
 
@@ -1423,7 +1491,7 @@ def stage_web_data(
     web_data_dir: Path | None = None,
     check: bool = False,
 ) -> list[Path]:
-    """Copia (ou valida) os 12 arquivos canônicos de ``src/estudante_br/data/catalogs/``."""
+    """Copia (ou valida) os 13 arquivos canônicos de ``src/estudante_br/data/catalogs/``."""
     src_dir = root / "src" / "estudante_br" / "data" / "catalogs"
     dest_dir = web_data_dir if web_data_dir is not None else root / "web" / "data"
     mappings = [DataStageMapping(src_dir / name, dest_dir / name) for name in STAGED_WEB_DATA_FILES]
@@ -1439,7 +1507,7 @@ def main(argv: list[str] | None = None) -> int:
         "--stage-data-only",
         action="store_true",
         help=(
-            "Apenas copia os 12 arquivos canônicos de "
+            "Apenas copia os 13 arquivos canônicos de "
             "src/estudante_br/data/catalogs/ para web/data/."
         ),
     )
@@ -1464,6 +1532,17 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help="Diretório com shards escolas-{UF}.json.gz para embutir em output-dir/data/escolas/.",
+    )
+    parser.add_argument(
+        "--prouni-dir",
+        type=Path,
+        default=None,
+        help="Diretório com shards prouni-{UF}.json.gz para embutir em output-dir/data/prouni/.",
+    )
+    parser.add_argument(
+        "--prouni-allow-partial-ufs",
+        action="store_true",
+        help="Permite conjunto parcial de UFs ao validar --prouni-dir (apenas testes/preview).",
     )
     args = parser.parse_args(argv)
 
@@ -1512,6 +1591,8 @@ def main(argv: list[str] | None = None) -> int:
             WEB_DIR,
             args.output_dir,
             escolas_dir=args.escolas_dir,
+            prouni_dir=args.prouni_dir,
+            prouni_allow_partial_ufs=args.prouni_allow_partial_ufs,
         )
         if build_errors:
             for err in build_errors:
