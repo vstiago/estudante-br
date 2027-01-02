@@ -9,9 +9,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from estudante_br.core.zero_pii import PDA_PROUNI_FORBIDDEN_PII_KEYS
+
 SCHEMA_VERSION = "1.0"
 
-# Colunas de identificação / socioeconômico / respostas brutas proibidas em saídas ENEM.
+# Colunas de identificação / socioeconômico / respostas brutas proibidas em saídas ENEM e ProUni.
 FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
     {
         "NU_INSCRICAO",
@@ -36,6 +38,7 @@ FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
         "TX_RESPOSTAS_CN",
         "TX_RESPOSTAS_MT",
         *[f"Q{i:03d}" for i in range(1, 26)],
+        *PDA_PROUNI_FORBIDDEN_PII_KEYS,
     }
 )
 

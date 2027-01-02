@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "schema": "prouni-uf-v1",
+  "generated_at": "2027-01-02T00:00:00Z",
+  "release_tag": "",
+  "fonte": "Aguardando primeira compilação oficial (MEC/SESu SisProuni + INEP/e-MEC)",
+  "status": "awaiting_snapshot",
+  "edicoes": [],
+  "modalidades_cobertas": [],
+  "ensino_coberto": [],
+  "regime_cotas_por_edicao": {},
+  "total_ofertas": 0,
+  "total_ufs": 0,
+  "emec_cobertura_ies_pct": null,
+  "ufs": {},
+  "resumo_nacional": null
+}
