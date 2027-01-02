@@ -32,6 +32,7 @@ web/data/enem-proprio-manifest.json
 web/data/enem-tri-curvas.json.gz
 web/data/escolas-manifest.json
 web/data/manifest.json
+web/data/prouni-manifest.json
 web/data/sisu-catalog.json.gz
 web/data/tecnico-catalog.json.gz
 web/data/tecnico-manifest.json

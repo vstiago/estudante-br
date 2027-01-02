@@ -106,6 +106,7 @@ def export_web_assets(
         ).read_bytes(),
         web_data_dir / "tecnico-manifest.json": (cat_dir / "tecnico-manifest.json").read_bytes(),
         web_data_dir / "escolas-manifest.json": (cat_dir / "escolas-manifest.json").read_bytes(),
+        web_data_dir / "prouni-manifest.json": (cat_dir / "prouni-manifest.json").read_bytes(),
         web_data_dir / "enem-proprio-catalog.json.gz": (
             cat_dir / "enem-proprio-catalog.json.gz"
         ).read_bytes(),
