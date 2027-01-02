@@ -1954,12 +1954,16 @@ def _validate_prouni_shard_payload(
             if not _is_strict_int(sp) or sp not in {0, 1}:
                 raise ValueError(f"sel_proprio inválido em {of_ctx}: {sp!r}.")
 
-        if "polos_ead" in serie:
+        if "polos_ead" in serie and serie["polos_ead"] is not None:
             polos = serie["polos_ead"]
             if not isinstance(polos, list) or not all(
                 _is_strict_int(p) and 0 <= p < len(tables["municipios"]) for p in polos
             ):
                 raise ValueError(f"polos_ead inválido em {of_ctx}: {polos!r}.")
+            if len(set(polos)) != len(polos):
+                raise ValueError(f"polos_ead contém índices duplicados em {of_ctx}: {polos!r}.")
+            if polos != sorted(polos):
+                raise ValueError(f"polos_ead deve estar ordenado em {of_ctx}: {polos!r}.")
 
     _assert_prouni_min_group_n(shard, context=context)
 
@@ -2145,8 +2149,27 @@ def validate_prouni_catalog(
     sum_ofertas = 0
     for uf_key, entry_obj in manifest.ufs.items():
         raw_entry = raw_manifest["ufs"][uf_key]
-        if set(raw_entry.keys()) != _ALLOWED_PROUNI_UF_ENTRY_KEYS:
+        raw_keys = set(raw_entry.keys())
+        if not (
+            raw_keys == _ALLOWED_PROUNI_UF_ENTRY_KEYS
+            or raw_keys == (_ALLOWED_PROUNI_UF_ENTRY_KEYS | {"split_shards"})
+        ):
             raise ValueError(f"Chaves inválidas em ufs[{uf_key!r}]: {sorted(raw_entry.keys())}.")
+        if "split_shards" in raw_entry:
+            ss = raw_entry["split_shards"]
+            if not isinstance(ss, dict) or not set(ss.keys()) <= {"presencial", "ead"}:
+                raise ValueError(f"split_shards inválido em ufs[{uf_key!r}].")
+            for sk, sv in ss.items():
+                if not isinstance(sv, dict):
+                    raise ValueError(f"split_shards[{sk!r}] deve ser objeto em ufs[{uf_key!r}].")
+                _validate_prouni_simple_filename(str(sv.get("filename", "")))
+                if not _SHA256_RE.fullmatch(str(sv.get("sha256", ""))):
+                    raise ValueError(f"sha256 inválido em split_shards[{sk!r}].")
+                sb = sv.get("size_bytes")
+                if not _is_strict_int(sb) or not (1 <= sb < MAX_PROUNI_SHARD_BYTES):
+                    raise ValueError(
+                        f"size_bytes inválido em split_shards[{sk!r}] de ufs[{uf_key!r}]: {sb!r}."
+                    )
         if uf_key not in _PROUNI_ALLOWED_UFS or entry_obj.uf != uf_key:
             raise ValueError(f"UF inválida ou divergente em ufs[{uf_key!r}].")
         safe_fname = _validate_prouni_simple_filename(entry_obj.filename)

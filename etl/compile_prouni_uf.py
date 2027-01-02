@@ -38,6 +38,7 @@ PROUNI_SCHEMA_VERSION = "1.0"
 PROUNI_MANIFEST_FILENAME = "prouni-manifest.json"
 MAX_PROUNI_SHARD_BYTES = 1_048_576
 PROUNI_SHARD_WARN_RATIO = 0.90
+PROUNI_EAD_SPLIT_THRESHOLD_BYTES = 921_600  # 900 KiB
 MIN_PROUNI_CUTOFF = 450.0
 MAX_PROUNI_CUTOFF = 1000.0
 MAX_PROUNI_INPUT_CSV_BYTES = 256 * 1024 * 1024
@@ -419,6 +420,323 @@ def deduplicate_emec_cadastro(entries: Iterable[EmecCadastroEntry]) -> list[Emec
     return [seen[k] for k in sorted(seen.keys())]
 
 
+def _compress_prouni_shard(shard_obj: dict[str, Any]) -> bytes:
+    raw_json = json.dumps(
+        shard_obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
+    return gzip.compress(raw_json, compresslevel=9, mtime=0)
+
+
+def _build_uf_shard_payload(
+    *,
+    uf: str,
+    uf_rows: list[RawProuniOfferRow],
+    edicoes: list[str],
+    ed_to_idx: dict[str, int],
+    q_meta: dict[str, Any],
+    q_ies_all: dict[str, list[Any]],
+    q_cursos_all: dict[str, list[Any]],
+    ts: str,
+) -> tuple[dict[str, Any], int, int, int, int, int]:
+    """Constrói payload prouni-uf-v1 agrupando polos EaD por (co_ies, co_curso, turno)."""
+    n_ed = len(edicoes)
+    t_cursos = _StringInterner()
+    t_sigla = _StringInterner()
+    t_nome = _StringInterner()
+    t_campi = _StringInterner()
+    t_mun = _StringInterner()
+    t_graus = _StringInterner()
+    t_turnos = _StringInterner()
+    t_ensino = _StringInterner()
+    t_mods = _StringInterner()
+    mun_ibge_map: dict[str, int | None] = {}
+
+    for val in sorted({r.no_curso for r in uf_rows}):
+        t_cursos.intern(val)
+    for val in sorted({r.sg_ies for r in uf_rows}):
+        t_sigla.intern(val)
+    for val in sorted({r.no_ies for r in uf_rows}):
+        t_nome.intern(val)
+    campi_vals = {
+        (f"Polos EaD ({uf})" if r.ds_modalidade_ensino == "EaD" else r.no_local_oferta)
+        for r in uf_rows
+    }
+    for val in sorted(campi_vals):
+        t_campi.intern(val)
+    for val in sorted({r.no_municipio for r in uf_rows}):
+        t_mun.intern(val)
+    for val in sorted({r.ds_grau for r in uf_rows}):
+        t_graus.intern(val)
+    for val in sorted({r.ds_turno for r in uf_rows}):
+        t_turnos.intern(val)
+    uf_ensino = sorted({r.ds_modalidade_ensino for r in uf_rows})
+    for val in uf_ensino:
+        t_ensino.intern(val)
+    uf_mods = sorted({r.modalidade_concorrencia for r in uf_rows})
+    for val in uf_mods:
+        t_mods.intern(val)
+    for r in uf_rows:
+        if r.no_municipio not in mun_ibge_map and r.co_municipio_ibge is not None:
+            mun_ibge_map[r.no_municipio] = r.co_municipio_ibge
+
+    grouped: dict[tuple[Any, ...], list[RawProuniOfferRow]] = {}
+    for r in uf_rows:
+        assert r.co_curso is not None
+        if r.ds_modalidade_ensino == "EaD":
+            key: tuple[Any, ...] = (
+                "EAD",
+                r.co_ies,
+                r.co_curso,
+                r.no_curso,
+                r.sg_ies,
+                r.no_ies,
+                r.ds_grau,
+                r.ds_turno,
+                r.ds_modalidade_ensino,
+                r.tipo_bolsa,
+            )
+        else:
+            key = (
+                "PRES",
+                r.co_ies,
+                r.co_curso,
+                r.no_curso,
+                r.sg_ies,
+                r.no_ies,
+                r.no_local_oferta,
+                r.no_municipio,
+                r.ds_grau,
+                r.ds_turno,
+                r.ds_modalidade_ensino,
+                r.tipo_bolsa,
+            )
+        grouped.setdefault(key, []).append(r)
+
+    ofertas: list[list[Any]] = []
+    uf_ies_ids: set[int] = set()
+    uf_course_ids: set[int] = set()
+    ofertas_com_corte = 0
+
+    for key in sorted(grouped.keys()):
+        grp = grouped[key]
+        is_ead_grp = key[0] == "EAD"
+        if is_ead_grp:
+            (
+                _kind,
+                co_ies,
+                co_curso,
+                no_curso,
+                sg_ies,
+                no_ies,
+                ds_grau,
+                ds_turno,
+                ds_ensino,
+                tipo_bolsa,
+            ) = key
+            no_local = f"Polos EaD ({uf})"
+            polo_muns = sorted({item.no_municipio for item in grp})
+            no_mun = polo_muns[0]
+            polos_ead_idxs: list[int] | None = sorted({t_mun.intern(m) for m in polo_muns})
+        else:
+            (
+                _kind,
+                co_ies,
+                co_curso,
+                no_curso,
+                sg_ies,
+                no_ies,
+                no_local,
+                no_mun,
+                ds_grau,
+                ds_turno,
+                ds_ensino,
+                tipo_bolsa,
+            ) = key
+            polos_ead_idxs = None
+
+        uf_ies_ids.add(co_ies)
+        uf_course_ids.add(co_curso)
+
+        vagas_ult: dict[str, int] = {}
+        sem_of: dict[str, list[int]] = {}
+        c1_map: dict[str, list[float | None]] = {}
+        c2_map: dict[str, list[float | None]] = {}
+        cl_map: dict[str, list[float | None]] = {}
+        oc_map: dict[str, list[list[int | None] | None]] = {}
+        has_c2 = False
+        has_cl = False
+        has_oc = False
+        sel_proprio: int | None = None
+        has_corte_oferta = False
+
+        seen_mod_ed: set[tuple[str, int]] = set()
+        for item in sorted(grp, key=lambda x: (x.modalidade_concorrencia, x.edicao)):
+            mk = str(t_mods.intern(item.modalidade_concorrencia))
+            ed_idx = ed_to_idx[item.edicao]
+            if (mk, ed_idx) in seen_mod_ed:
+                if not is_ead_grp:
+                    raise ValueError(
+                        f"Linha duplicada detectada para oferta (co_ies={co_ies}, "
+                        f"co_curso={co_curso}, modalidade={item.modalidade_concorrencia}, "
+                        f"edicao={item.edicao})."
+                    )
+                # Em EaD agrupado por (co_ies, co_curso, turno), agrega polos sem inflar cortes.
+                c1_vec = c1_map[mk]
+                if item.corte_chamada_1 is not None:
+                    cur_c1 = c1_vec[ed_idx]
+                    c1_vec[ed_idx] = (
+                        item.corte_chamada_1
+                        if cur_c1 is None
+                        else min(cur_c1, item.corte_chamada_1)
+                    )
+                    has_corte_oferta = True
+                if item.corte_chamada_2 is not None:
+                    has_c2 = True
+                    c2_vec = c2_map.setdefault(mk, [None] * n_ed)
+                    cur_c2 = c2_vec[ed_idx]
+                    c2_vec[ed_idx] = (
+                        item.corte_chamada_2
+                        if cur_c2 is None
+                        else min(cur_c2, item.corte_chamada_2)
+                    )
+                if item.corte_lista_espera is not None:
+                    has_cl = True
+                    cl_vec = cl_map.setdefault(mk, [None] * n_ed)
+                    cur_cl = cl_vec[ed_idx]
+                    cl_vec[ed_idx] = (
+                        item.corte_lista_espera
+                        if cur_cl is None
+                        else min(cur_cl, item.corte_lista_espera)
+                    )
+                if item.bolsas_ocupadas is not None:
+                    has_oc = True
+                    oc_vec = oc_map.setdefault(mk, [None] * n_ed)
+                    cur_oc = oc_vec[ed_idx]
+                    if cur_oc is None:
+                        oc_vec[ed_idx] = [item.bolsas_ofertadas, item.bolsas_ocupadas]
+                    else:
+                        oc_vec[ed_idx] = [
+                            int(cur_oc[0] or 0) + item.bolsas_ofertadas,
+                            int(cur_oc[1] or 0) + item.bolsas_ocupadas,
+                        ]
+                if ed_idx == n_ed - 1:
+                    vagas_ult[mk] = vagas_ult.get(mk, 0) + item.bolsas_ofertadas
+                if item.sel_proprio is not None:
+                    sel_proprio = max(sel_proprio or 0, item.sel_proprio)
+                continue
+
+            seen_mod_ed.add((mk, ed_idx))
+            sem_of.setdefault(mk, []).append(ed_idx)
+            c1_vec = c1_map.setdefault(mk, [None] * n_ed)
+            c1_vec[ed_idx] = item.corte_chamada_1
+            if item.corte_chamada_1 is not None:
+                has_corte_oferta = True
+            if item.corte_chamada_2 is not None:
+                has_c2 = True
+                c2_map.setdefault(mk, [None] * n_ed)[ed_idx] = item.corte_chamada_2
+            if item.corte_lista_espera is not None:
+                has_cl = True
+                cl_map.setdefault(mk, [None] * n_ed)[ed_idx] = item.corte_lista_espera
+            if item.bolsas_ocupadas is not None:
+                has_oc = True
+                oc_map.setdefault(mk, [None] * n_ed)[ed_idx] = [
+                    item.bolsas_ofertadas,
+                    item.bolsas_ocupadas,
+                ]
+            if ed_idx == n_ed - 1:
+                vagas_ult[mk] = item.bolsas_ofertadas
+            else:
+                vagas_ult.setdefault(mk, 0)
+            if item.sel_proprio is not None:
+                sel_proprio = max(sel_proprio or 0, item.sel_proprio)
+
+        for mk in list(sem_of.keys()):
+            sem_of[mk] = sorted(sem_of[mk])
+        if has_corte_oferta:
+            ofertas_com_corte += 1
+
+        serie: dict[str, Any] = {
+            "vagas_ult_edicao": vagas_ult,
+            "semestres_ofertados": sem_of,
+            "cortes_chamada_1": c1_map,
+        }
+        if has_c2:
+            for mk in sem_of:
+                c2_map.setdefault(mk, [None] * n_ed)
+            serie["cortes_chamada_2"] = c2_map
+        if has_cl:
+            for mk in sem_of:
+                cl_map.setdefault(mk, [None] * n_ed)
+            serie["cortes_lista_espera"] = cl_map
+        if has_oc:
+            for mk in sem_of:
+                oc_map.setdefault(mk, [None] * n_ed)
+            serie["ocupacao"] = oc_map
+        if sel_proprio is not None:
+            serie["sel_proprio"] = sel_proprio
+        if polos_ead_idxs is not None:
+            serie["polos_ead"] = polos_ead_idxs
+
+        ofertas.append(
+            [
+                co_ies,
+                co_curso,
+                t_cursos.intern(no_curso),
+                t_sigla.intern(sg_ies),
+                t_nome.intern(no_ies),
+                t_campi.intern(no_local),
+                t_mun.intern(no_mun),
+                t_graus.intern(ds_grau),
+                t_turnos.intern(ds_turno),
+                t_ensino.intern(ds_ensino),
+                tipo_bolsa,
+                serie,
+            ]
+        )
+
+    tables_dict: dict[str, Any] = {
+        "cursos": t_cursos.values,
+        "ies_sigla": t_sigla.values,
+        "ies_nome": t_nome.values,
+        "campi": t_campi.values,
+        "municipios": t_mun.values,
+        "graus": t_graus.values,
+        "turnos": t_turnos.values,
+        "ensino": t_ensino.values,
+        "mod_codigos": t_mods.values,
+    }
+    if t_mun.values and all(mun_ibge_map.get(m) is not None for m in t_mun.values):
+        tables_dict["municipios_ibge"] = [int(mun_ibge_map[m] or 0) for m in t_mun.values]
+
+    uf_q_ies = {str(i): q_ies_all[str(i)] for i in sorted(uf_ies_ids) if str(i) in q_ies_all}
+    uf_q_cursos = {
+        str(c): q_cursos_all[str(c)] for c in sorted(uf_course_ids) if str(c) in q_cursos_all
+    }
+
+    shard_obj: dict[str, Any] = {
+        "schema_version": PROUNI_SCHEMA_VERSION,
+        "schema": PROUNI_SCHEMA_ID,
+        "uf": uf,
+        "generated_at": ts,
+        "edicoes": edicoes,
+        "modalidades_cobertas": uf_mods,
+        "ensino_coberto": uf_ensino,
+        "tables": tables_dict,
+        "ofertas": ofertas,
+        "qualidade_meta": q_meta,
+        "qualidade_ies": uf_q_ies,
+        "qualidade_cursos": uf_q_cursos,
+    }
+    return (
+        shard_obj,
+        len(ofertas),
+        len(uf_ies_ids),
+        ofertas_com_corte,
+        len(uf_q_ies),
+        len(uf_q_cursos),
+    )
+
+
 def compile_prouni_catalog(
     rows: Iterable[RawProuniOfferRow],
     *,
@@ -432,6 +750,7 @@ def compile_prouni_catalog(
     include_enamed_meta: bool = True,
     manifest_filename: str = PROUNI_MANIFEST_FILENAME,
     shard_filename_template: str = "prouni-{uf}.json.gz",
+    split_threshold_bytes: int = PROUNI_EAD_SPLIT_THRESHOLD_BYTES,
 ) -> dict[str, Any]:
     """Compila ofertas ProUni em shards gzip determinísticos (mtime=0) + manifesto SHA-256."""
     all_rows = list(rows)
@@ -558,217 +877,59 @@ def compile_prouni_catalog(
     total_ofertas_global = 0
 
     for uf in target_ufs:
-        uf_rows = rows_by_uf.get(uf, [])
-        t_cursos = _StringInterner()
-        t_sigla = _StringInterner()
-        t_nome = _StringInterner()
-        t_campi = _StringInterner()
-        t_mun = _StringInterner()
-        t_graus = _StringInterner()
-        t_turnos = _StringInterner()
-        t_ensino = _StringInterner()
-        t_mods = _StringInterner()
-        mun_ibge_map: dict[str, int | None] = {}
+        shard_obj, n_ofertas, n_ies, n_com_corte, n_q_ies, n_q_cur = _build_uf_shard_payload(
+            uf=uf,
+            uf_rows=uf_rows,
+            edicoes=edicoes,
+            ed_to_idx=ed_to_idx,
+            q_meta=q_meta,
+            q_ies_all=q_ies_all,
+            q_cursos_all=q_cursos_all,
+            ts=ts,
+        )
+        gz_bytes = _compress_prouni_shard(shard_obj)
 
-        # Pré-internação ordenada para determinismo completo entre execuções.
-        for val in sorted({r.no_curso for r in uf_rows}):
-            t_cursos.intern(val)
-        for val in sorted({r.sg_ies for r in uf_rows}):
-            t_sigla.intern(val)
-        for val in sorted({r.no_ies for r in uf_rows}):
-            t_nome.intern(val)
-        for val in sorted({r.no_local_oferta for r in uf_rows}):
-            t_campi.intern(val)
-        for val in sorted({r.no_municipio for r in uf_rows}):
-            t_mun.intern(val)
-        for val in sorted({r.ds_grau for r in uf_rows}):
-            t_graus.intern(val)
-        for val in sorted({r.ds_turno for r in uf_rows}):
-            t_turnos.intern(val)
-        uf_ensino = sorted({r.ds_modalidade_ensino for r in uf_rows})
-        for val in uf_ensino:
-            t_ensino.intern(val)
-        uf_mods = sorted({r.modalidade_concorrencia for r in uf_rows})
-        for val in uf_mods:
-            t_mods.intern(val)
-        for r in uf_rows:
-            if r.no_municipio not in mun_ibge_map and r.co_municipio_ibge is not None:
-                mun_ibge_map[r.no_municipio] = r.co_municipio_ibge
-
-        grouped: dict[
-            tuple[int, int, str, str, str, str, str, str, str, str, str],
-            list[RawProuniOfferRow],
-        ] = {}
-        for r in uf_rows:
-            assert r.co_curso is not None
-            key = (
-                r.co_ies,
-                r.co_curso,
-                r.no_curso,
-                r.sg_ies,
-                r.no_ies,
-                r.no_local_oferta,
-                r.no_municipio,
-                r.ds_grau,
-                r.ds_turno,
-                r.ds_modalidade_ensino,
-                r.tipo_bolsa,
-            )
-            grouped.setdefault(key, []).append(r)
-
-        ofertas: list[list[Any]] = []
-        uf_ies_ids: set[int] = set()
-        uf_course_ids: set[int] = set()
-        ofertas_com_corte = 0
-
-        for key in sorted(grouped.keys()):
-            (
-                co_ies,
-                co_curso,
-                no_curso,
-                sg_ies,
-                no_ies,
-                no_local,
-                no_mun,
-                ds_grau,
-                ds_turno,
-                ds_ensino,
-                tipo_bolsa,
-            ) = key
-            grp = grouped[key]
-            uf_ies_ids.add(co_ies)
-            uf_course_ids.add(co_curso)
-
-            vagas_ult: dict[str, int] = {}
-            sem_of: dict[str, list[int]] = {}
-            c1_map: dict[str, list[float | None]] = {}
-            c2_map: dict[str, list[float | None]] = {}
-            cl_map: dict[str, list[float | None]] = {}
-            oc_map: dict[str, list[list[int | None] | None]] = {}
-            has_c2 = False
-            has_cl = False
-            has_oc = False
-            sel_proprio: int | None = None
-            has_corte_oferta = False
-
-            seen_mod_ed: set[tuple[str, int]] = set()
-            for item in sorted(grp, key=lambda x: (x.modalidade_concorrencia, x.edicao)):
-                mk = str(t_mods.intern(item.modalidade_concorrencia))
-                ed_idx = ed_to_idx[item.edicao]
-                if (mk, ed_idx) in seen_mod_ed:
+        has_ead = any(r.ds_modalidade_ensino == "EaD" for r in uf_rows)
+        has_pres = any(r.ds_modalidade_ensino != "EaD" for r in uf_rows)
+        split_meta: dict[str, dict[str, Any]] | None = None
+        if len(gz_bytes) > split_threshold_bytes and has_ead and has_pres:
+            pres_rows = [r for r in uf_rows if r.ds_modalidade_ensino != "EaD"]
+            ead_rows = [r for r in uf_rows if r.ds_modalidade_ensino == "EaD"]
+            split_meta = {}
+            for kind, part_rows in (("presencial", pres_rows), ("ead", ead_rows)):
+                p_obj, p_of, _p_ies, p_corte, p_qi, p_qc = _build_uf_shard_payload(
+                    uf=uf,
+                    uf_rows=part_rows,
+                    edicoes=edicoes,
+                    ed_to_idx=ed_to_idx,
+                    q_meta=q_meta,
+                    q_ies_all=q_ies_all,
+                    q_cursos_all=q_cursos_all,
+                    ts=ts,
+                )
+                p_gz = _compress_prouni_shard(p_obj)
+                if len(p_gz) >= MAX_PROUNI_SHARD_BYTES:
                     raise ValueError(
-                        f"Linha duplicada detectada para oferta (co_ies={co_ies}, "
-                        f"co_curso={co_curso}, modalidade={item.modalidade_concorrencia}, "
-                        f"edicao={item.edicao})."
+                        f"Shard split prouni-{uf}-{kind}.json.gz excede 1 MiB "
+                        f"({len(p_gz):,} bytes)."
                     )
-                seen_mod_ed.add((mk, ed_idx))
-                sem_list = sem_of.setdefault(mk, [])
-                sem_list.append(ed_idx)
-                c1_vec = c1_map.setdefault(mk, [None] * n_ed)
-                c1_vec[ed_idx] = item.corte_chamada_1
-                if item.corte_chamada_1 is not None:
-                    has_corte_oferta = True
-
-                if item.corte_chamada_2 is not None:
-                    has_c2 = True
-                    c2_vec = c2_map.setdefault(mk, [None] * n_ed)
-                    c2_vec[ed_idx] = item.corte_chamada_2
-                if item.corte_lista_espera is not None:
-                    has_cl = True
-                    cl_vec = cl_map.setdefault(mk, [None] * n_ed)
-                    cl_vec[ed_idx] = item.corte_lista_espera
-                if item.bolsas_ocupadas is not None:
-                    has_oc = True
-                    oc_vec = oc_map.setdefault(mk, [None] * n_ed)
-                    oc_vec[ed_idx] = [item.bolsas_ofertadas, item.bolsas_ocupadas]
-                if ed_idx == n_ed - 1:
-                    vagas_ult[mk] = item.bolsas_ofertadas
-                else:
-                    vagas_ult.setdefault(mk, 0)
-                if item.sel_proprio is not None:
-                    sel_proprio = max(sel_proprio or 0, item.sel_proprio)
-
-            for mk in list(sem_of.keys()):
-                sem_of[mk] = sorted(sem_of[mk])
-            if has_corte_oferta:
-                ofertas_com_corte += 1
-
-            serie: dict[str, Any] = {
-                "vagas_ult_edicao": vagas_ult,
-                "semestres_ofertados": sem_of,
-                "cortes_chamada_1": c1_map,
-            }
-            if has_c2:
-                for mk in sem_of:
-                    c2_map.setdefault(mk, [None] * n_ed)
-                serie["cortes_chamada_2"] = c2_map
-            if has_cl:
-                for mk in sem_of:
-                    cl_map.setdefault(mk, [None] * n_ed)
-                serie["cortes_lista_espera"] = cl_map
-            if has_oc:
-                for mk in sem_of:
-                    oc_map.setdefault(mk, [None] * n_ed)
-                serie["ocupacao"] = oc_map
-            if sel_proprio is not None:
-                serie["sel_proprio"] = sel_proprio
-
-            ofertas.append(
-                [
-                    co_ies,
-                    co_curso,
-                    t_cursos.intern(no_curso),
-                    t_sigla.intern(sg_ies),
-                    t_nome.intern(no_ies),
-                    t_campi.intern(no_local),
-                    t_mun.intern(no_mun),
-                    t_graus.intern(ds_grau),
-                    t_turnos.intern(ds_turno),
-                    t_ensino.intern(ds_ensino),
-                    tipo_bolsa,
-                    serie,
-                ]
+                p_fname = _validate_prouni_simple_filename(f"prouni-{uf}-{kind}.json.gz")
+                _atomic_write_bytes(output_dir / p_fname, p_gz)
+                split_meta[kind] = {
+                    "filename": p_fname,
+                    "sha256": hashlib.sha256(p_gz).hexdigest(),
+                    "size_bytes": len(p_gz),
+                    "total_ofertas": p_of,
+                    "ofertas_com_corte": p_corte,
+                    "qualidade_ies_cobertas": p_qi,
+                    "qualidade_cursos_cobertos": p_qc,
+                }
+            warnings.append(
+                f"Shard prouni-{uf}.json.gz excedeu {split_threshold_bytes:,} B "
+                f"({len(gz_bytes):,} B); gerados shards split presencial/ead."
             )
 
-        tables_dict: dict[str, Any] = {
-            "cursos": t_cursos.values,
-            "ies_sigla": t_sigla.values,
-            "ies_nome": t_nome.values,
-            "campi": t_campi.values,
-            "municipios": t_mun.values,
-            "graus": t_graus.values,
-            "turnos": t_turnos.values,
-            "ensino": t_ensino.values,
-            "mod_codigos": t_mods.values,
-        }
-        if t_mun.values and all(mun_ibge_map.get(m) is not None for m in t_mun.values):
-            tables_dict["municipios_ibge"] = [int(mun_ibge_map[m] or 0) for m in t_mun.values]
-
-        uf_q_ies = {str(i): q_ies_all[str(i)] for i in sorted(uf_ies_ids) if str(i) in q_ies_all}
-        uf_q_cursos = {
-            str(c): q_cursos_all[str(c)] for c in sorted(uf_course_ids) if str(c) in q_cursos_all
-        }
-
-        shard_obj: dict[str, Any] = {
-            "schema_version": PROUNI_SCHEMA_VERSION,
-            "schema": PROUNI_SCHEMA_ID,
-            "uf": uf,
-            "generated_at": ts,
-            "edicoes": edicoes,
-            "modalidades_cobertas": uf_mods,
-            "ensino_coberto": uf_ensino,
-            "tables": tables_dict,
-            "ofertas": ofertas,
-            "qualidade_meta": q_meta,
-            "qualidade_ies": uf_q_ies,
-            "qualidade_cursos": uf_q_cursos,
-        }
-
-        raw_json = json.dumps(
-            shard_obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False
-        ).encode("utf-8")
-        gz_bytes = gzip.compress(raw_json, compresslevel=9, mtime=0)
-        if len(gz_bytes) >= MAX_PROUNI_SHARD_BYTES:
+        if len(gz_bytes) >= MAX_PROUNI_SHARD_BYTES and split_meta is None:
             raise ValueError(
                 f"Shard prouni-{uf}.json.gz excede o teto de 1 MiB ({len(gz_bytes):,} bytes)."
             )
@@ -776,19 +937,23 @@ def compile_prouni_catalog(
             warnings.append(f"Shard prouni-{uf}.json.gz acima de 90% ({len(gz_bytes):,} bytes).")
 
         fname = _validate_prouni_simple_filename(shard_filename_template.format(uf=uf))
-        _atomic_write_bytes(output_dir / fname, gz_bytes)
-        manifest_ufs[uf] = {
+        if len(gz_bytes) < MAX_PROUNI_SHARD_BYTES:
+            _atomic_write_bytes(output_dir / fname, gz_bytes)
+        entry_uf: dict[str, Any] = {
             "uf": uf,
             "filename": fname,
             "sha256": hashlib.sha256(gz_bytes).hexdigest(),
             "size_bytes": len(gz_bytes),
-            "total_ofertas": len(ofertas),
-            "total_ies": len(uf_ies_ids),
-            "ofertas_com_corte": ofertas_com_corte,
-            "qualidade_ies_cobertas": len(uf_q_ies),
-            "qualidade_cursos_cobertos": len(uf_q_cursos),
+            "total_ofertas": n_ofertas,
+            "total_ies": n_ies,
+            "ofertas_com_corte": n_com_corte,
+            "qualidade_ies_cobertas": n_q_ies,
+            "qualidade_cursos_cobertos": n_q_cur,
         }
-        total_ofertas_global += len(ofertas)
+        if split_meta is not None:
+            entry_uf["split_shards"] = split_meta
+        manifest_ufs[uf] = entry_uf
+        total_ofertas_global += n_ofertas
 
     manifest: dict[str, Any] = {
         "schema_version": PROUNI_SCHEMA_VERSION,
