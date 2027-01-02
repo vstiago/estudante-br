@@ -2,9 +2,10 @@
  * Controladores de interface para Ensino Superior (SISU, Cotas, FIES/ProUni e PNAES/Bolsas).
  */
 
+import { divHalfUpBigInt, fromScaled } from "../../vendor/ecobr/decimal-math.js";
 import { loadVerifiedCatalogArtifact } from "../catalog-verified.js";
 import { checkTextFieldPII, divRoundHalfUp, formatBRL, parseBigScaled } from "../money.js";
-import { loadEngine } from "./loaders.js";
+import { loadEngine, loadProuniManifest } from "./loaders.js";
 import {
   ACUMULO_LABELS,
   BOLSAS_LABELS,
@@ -948,8 +949,393 @@ export async function runProuni(app) {
       ${renderPassosBox(res.passos, "Documentação e próximos passos do ProUni")}
       ${renderCitations(res.citacoes_legais, res.aviso_legal)}
     `;
+
+    // Conecta resultado de elegibilidade (100% / 50%) ao filtro padrão caso usuário não tenha editado manualmente
+    const bolsaSel = document.getElementById("prouni-ofertas-bolsa");
+    if (
+      bolsaSel &&
+      bolsaSel.dataset.userEdited !== "true" &&
+      (res.modalidade_bolsa === "integral_100" || res.modalidade_bolsa === "parcial_50")
+    ) {
+      bolsaSel.value = res.modalidade_bolsa;
+    }
+
+    bindProuniOfertasUi(app);
   } catch (err) {
     out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+  }
+}
+
+/**
+ * Distingue claramente `vagas === 0` de micro-oferta `1–2 bolsas` (PR167-COR-M2).
+ * @param {number} vagas
+ * @returns {{ label: string, cls: string } | null}
+ */
+export function formatProuniMicroBadge(vagas) {
+  const n = Math.trunc(Number(vagas) || 0);
+  if (n <= 0) {
+    return { label: "Sem vagas na última edição", cls: "badge-red" };
+  }
+  if (n <= 2) {
+    return {
+      label: `Micro-oferta: ${n} ${n === 1 ? "bolsa" : "bolsas"}`,
+      cls: "badge-amber",
+    };
+  }
+  return null;
+}
+
+/**
+ * Renderiza estado honesto quando o catálogo oficial ProUni ainda aguarda resposta LAI.
+ * @param {string} uf
+ * @returns {string}
+ */
+export function renderProuniAwaitingSnapshotHtml(uf) {
+  const cleanUf = esc(String(uf || "BR").toUpperCase());
+  return `
+    <div class="alert-box alert-blue" role="status">
+      <strong>Catálogo oficial aguardando publicação (${cleanUf}):</strong>
+      a base histórica de cortes por UF ainda está aguardando resposta do protocolo LAI
+      (Fala.BR — MEC/SESu SisProuni). Nenhum corte histórico foi fabricado.
+      Você já pode usar a calculadora de elegibilidade acima e o comparador de regras 2026.
+    </div>
+  `;
+}
+
+/**
+ * @param {Record<string, any>} oferta
+ * @returns {string}
+ */
+function prouniOfferKey(oferta) {
+  return `${oferta.co_ies}-${oferta.co_curso}-${oferta.tipo_bolsa}-${oferta.turno}-${oferta.modalidade_ensino}`;
+}
+
+/**
+ * @param {Record<string, any> | null} opt1
+ * @param {Record<string, any> | null} opt2
+ * @returns {string}
+ */
+export function renderProuniComparadorHtml(opt1, opt2) {
+  if (!opt1 && !opt2) return "";
+  const renderSlot = (label, item) => {
+    if (!item) {
+      return `<div class="kpi-box"><div class="kpi-label">${esc(label)}</div><div class="meta-line">Nenhuma oferta selecionada.</div></div>`;
+    }
+    const faixa = item.corte_mediana
+      ? `${item.corte_min} – ${item.corte_mediana} – ${item.corte_max}`
+      : "Sem corte histórico";
+    return `
+      <div class="kpi-box">
+        <div class="kpi-label">${esc(label)}</div>
+        <div><strong>${esc(item.curso)}</strong> — ${esc(item.ies_sigla || item.ies_nome)}</div>
+        <div class="meta-line">${esc(item.modalidade_ensino)} · ${esc(item.turno)} · ${item.tipo_bolsa === "integral_100" ? "100%" : "50%"}</div>
+        <div class="meta-line">Faixa histórica: ${esc(faixa)}</div>
+      </div>
+    `;
+  };
+  return `
+    <div class="result-card" style="margin-bottom:1rem">
+      <div class="badges-row" style="margin-bottom:0.5rem">
+        <strong>Comparador 1ª × 2ª opção</strong>
+        <button type="button" class="btn btn-sm" data-prouni-clear-comp="true">Limpar seleção</button>
+      </div>
+      <div class="kpi-strip">${renderSlot("1ª opção", opt1)}${renderSlot("2ª opção", opt2)}</div>
+      <div class="alert-box alert-amber" style="margin-top:0.5rem">
+        <strong>Regra da Lista de Espera:</strong> no ProUni, você pode manifestar interesse na
+        <strong>Lista de Espera da 1ª opção</strong> (ou da 2ª caso não tenha sido pré-selecionado
+        na 1ª). Confira sempre a prioridade no edital oficial do MEC.
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Renderiza cartão acessível e 100% escapado de oferta ProUni.
+ * @param {Record<string, any>} oferta
+ * @param {{ opt1Key?: string | null, opt2Key?: string | null }} [selection]
+ * @returns {string}
+ */
+export function renderProuniOfertaCardHtml(oferta, selection = {}) {
+  const key = prouniOfferKey(oferta);
+  const sitLabels = {
+    acima_faixa_historica: ["Acima da faixa histórica", "badge-green"],
+    na_faixa_historica: ["Na faixa histórica", "badge-blue"],
+    proximo_ao_piso: ["Próximo ao piso histórico", "badge-amber"],
+    abaixo_faixa_historica: ["Abaixo da faixa histórica", "badge-red"],
+    sem_corte_historico: ["Sem corte histórico", "badge-blue"],
+  };
+  const [sitLabel, sitCls] = sitLabels[oferta.situacao_referencia] || [
+    oferta.situacao_referencia,
+    "badge-blue",
+  ];
+  const microBadge = formatProuniMicroBadge(oferta.vagas_ult_edicao);
+  const emec = oferta.qualidade_emec;
+  const emecBadgeMap = {
+    excelencia: ["e-MEC: Excelência (4–5)", "badge-green"],
+    satisfatorio: ["e-MEC: Satisfatório (3)", "badge-blue"],
+    alerta_regularidade: ["e-MEC: Alerta (1–2)", "badge-red"],
+    sem_conceito: ["e-MEC: Sem Conceito (SC)", "badge-blue"],
+    nao_avaliado_ciclo: ["e-MEC: Não avaliado", "badge-blue"],
+  };
+  const emecBadge = emec ? emecBadgeMap[emec.status_qualidade] : null;
+  const pm = oferta.pe_de_meia_licenciaturas;
+  const cortes = oferta.cortes_por_edicao || {};
+  const sem1 = Object.entries(cortes).filter(([ed]) => ed.endsWith("-1"));
+  const sem2 = Object.entries(cortes).filter(([ed]) => ed.endsWith("-2"));
+  const fmtSeries = (entries) =>
+    entries.length === 0
+      ? "—"
+      : entries.map(([ed, val]) => `${ed}: ${val === null ? "Sem corte" : val}`).join(" · ");
+  const faixaTxt = oferta.corte_mediana
+    ? `${oferta.corte_min} – ${oferta.corte_mediana} – ${oferta.corte_max}`
+    : "Sem corte";
+  const isOpt1 = selection.opt1Key === key;
+  const isOpt2 = selection.opt2Key === key;
+
+  return `
+    <article class="result-card" style="margin-bottom:0.75rem">
+      <div class="badges-row" style="margin-bottom:0.4rem">
+        <span class="badge ${sitCls}">${esc(sitLabel)}</span>
+        <span class="badge ${oferta.tipo_bolsa === "integral_100" ? "badge-green" : "badge-blue"}">${oferta.tipo_bolsa === "integral_100" ? "Bolsa 100%" : "Bolsa 50%"}</span>
+        ${microBadge ? `<span class="badge ${microBadge.cls}">${esc(microBadge.label)}</span>` : ""}
+        ${emecBadge ? `<span class="badge ${emecBadge[1]}">${esc(emecBadge[0])}</span>` : ""}
+        ${emec?.enamed ? '<span class="badge badge-green">Enamed</span>' : ""}
+        ${pm?.elegivel_por_nota_e_grau ? '<span class="badge badge-green">Pé-de-Meia Licenciaturas (Presencial)</span>' : ""}
+      </div>
+      <h4>${esc(oferta.curso)} — ${esc(oferta.ies_sigla || oferta.ies_nome)}</h4>
+      <div class="meta-line">
+        ${esc(oferta.ies_nome)} · ${esc(oferta.campus)} (${esc(oferta.municipio)}/${esc(oferta.uf)}) ·
+        ${esc(oferta.grau)} · ${esc(oferta.modalidade_ensino)} · ${esc(oferta.turno)} ·
+        Vagas última edição: ${esc(oferta.vagas_ult_edicao)}
+      </div>
+      <div class="meta-line" style="margin-top:0.25rem">
+        <strong>Faixa histórica (mín–mediana–máx):</strong> ${esc(faixaTxt)}
+        (${esc(oferta.n_semestres_com_corte)}/${esc(oferta.n_semestres_ofertados)} semestres com corte)
+      </div>
+      <div class="meta-line"><strong>1º semestre:</strong> ${esc(fmtSeries(sem1))}</div>
+      <div class="meta-line"><strong>2º semestre:</strong> ${esc(fmtSeries(sem2))}</div>
+      ${emec?.alerta_regularidade ? `<div class="alert-box alert-red" style="margin-top:0.4rem">${esc(emec.alerta_regularidade)}</div>` : ""}
+      <div class="badges-row" style="margin-top:0.5rem">
+        <button type="button" class="btn btn-sm" data-prouni-pick="1" data-prouni-key="${esc(key)}" aria-pressed="${isOpt1 ? "true" : "false"}">${isOpt1 ? "✓ 1ª opção" : "Comparar como 1ª opção"}</button>
+        <button type="button" class="btn btn-sm" data-prouni-pick="2" data-prouni-key="${esc(key)}" aria-pressed="${isOpt2 ? "true" : "false"}">${isOpt2 ? "✓ 2ª opção" : "Comparar como 2ª opção"}</button>
+        ${oferta.tipo_bolsa === "parcial_50" ? '<button type="button" class="btn btn-sm" data-prouni-fies="true">Simular 50% restante no FIES</button>' : ""}
+      </div>
+    </article>
+  `;
+}
+
+function applySisuScoresToProuniForm(app) {
+  const editions = Array.isArray(app.enemEditions) ? app.enemEditions : [];
+  const valid = editions
+    .filter((ed) => !ed.treineiro && Number(ed.redacao) > 0)
+    .sort((a, b) => Number(b.ano) - Number(a.ano))
+    .slice(0, 2);
+  if (valid.length === 0) return { count: 0, bestYear: null };
+
+  const scoreOf = (ed) => {
+    const sum =
+      parseBigScaled(ed.linguagens || 0, 2) +
+      parseBigScaled(ed.humanas || 0, 2) +
+      parseBigScaled(ed.natureza || 0, 2) +
+      parseBigScaled(ed.matematica || 0, 2) +
+      parseBigScaled(ed.redacao || 0, 2);
+    return sum;
+  };
+  let best = valid[0];
+  let bestSum = scoreOf(best);
+  for (let i = 1; i < valid.length; i += 1) {
+    const s = scoreOf(valid[i]);
+    if (s > bestSum) {
+      best = valid[i];
+      bestSum = s;
+    }
+  }
+  const mediaCents = divHalfUpBigInt(bestSum, 5n);
+  const media = fromScaled(mediaCents, 2);
+  const notaEl = document.getElementById("prouni-nota-enem");
+  const redEl = document.getElementById("prouni-redacao");
+  if (notaEl) notaEl.value = media;
+  if (redEl) redEl.value = String(best.redacao);
+  app._prouniEnemEditions = valid;
+  return { count: valid.length, bestYear: best.ano, media };
+}
+
+function refreshProuniComparador(app) {
+  const compEl = document.getElementById("prouni-comparador");
+  if (!compEl) return;
+  const html = renderProuniComparadorHtml(app._prouniOpt1 || null, app._prouniOpt2 || null);
+  compEl.innerHTML = html;
+  compEl.hidden = !html;
+}
+
+function bindProuniOfertasUi(app) {
+  const bolsaSel = document.getElementById("prouni-ofertas-bolsa");
+  if (bolsaSel && bolsaSel.dataset.boundEdit !== "true") {
+    bolsaSel.dataset.boundEdit = "true";
+    bolsaSel.addEventListener("change", () => {
+      bolsaSel.dataset.userEdited = "true";
+    });
+  }
+
+  const btnReuse = document.getElementById("btn-prouni-reusar-sisu");
+  if (btnReuse && btnReuse.dataset.bound !== "true") {
+    btnReuse.dataset.bound = "true";
+    btnReuse.addEventListener("click", () => {
+      const info = applySisuScoresToProuniForm(app);
+      const fb = document.getElementById("prouni-reuse-feedback");
+      if (fb) {
+        fb.hidden = false;
+        fb.className = info.count > 0 ? "badge badge-green" : "badge badge-amber";
+        fb.textContent =
+          info.count > 0
+            ? `${info.count} edição(ões) importada(s) — melhor: ENEM ${info.bestYear} (${info.media})`
+            : "Nenhuma edição válida (não treineiro, redação > 0) no Simulador SISU.";
+      }
+      if (info.count > 0) void runProuni(app);
+    });
+  }
+
+  const btnBuscar = document.getElementById("btn-prouni-buscar-ofertas");
+  if (btnBuscar && btnBuscar.dataset.bound !== "true") {
+    btnBuscar.dataset.bound = "true";
+    btnBuscar.addEventListener("click", () => {
+      void runProuniOfertas(app);
+    });
+  }
+
+  const resEl = document.getElementById("prouni-ofertas-result");
+  if (resEl && resEl.dataset.bound !== "true") {
+    resEl.dataset.bound = "true";
+    resEl.addEventListener("click", (ev) => {
+      const target = ev.target instanceof Element ? ev.target.closest("button") : null;
+      if (!target) return;
+      if (target.dataset.prouniFies === "true") {
+        const renda = document.getElementById("prouni-renda")?.value;
+        const pessoas = document.getElementById("prouni-pessoas")?.value;
+        const nota = document.getElementById("prouni-nota-enem")?.value;
+        const setIf = (id, v) => {
+          const el = document.getElementById(id);
+          if (el && v !== undefined && v !== "") el.value = String(v);
+        };
+        setIf("fies-renda", renda);
+        setIf("fies-pessoas", pessoas);
+        setIf("fies-nota-enem", nota);
+        if (typeof app.selectTab === "function") {
+          void app.selectTab("fies", true, { scrollTop: true });
+        }
+        return;
+      }
+      const pick = target.dataset.prouniPick;
+      const key = target.dataset.prouniKey;
+      if (pick && key && Array.isArray(app._prouniLastOfertas)) {
+        const found = app._prouniLastOfertas.find((o) => prouniOfferKey(o) === key);
+        if (found) {
+          if (pick === "1") app._prouniOpt1 = found;
+          if (pick === "2") app._prouniOpt2 = found;
+          refreshProuniComparador(app);
+          renderProuniOfertasCards(app, app._prouniLastOfertas);
+        }
+      }
+    });
+  }
+
+  const compEl = document.getElementById("prouni-comparador");
+  if (compEl && compEl.dataset.bound !== "true") {
+    compEl.dataset.bound = "true";
+    compEl.addEventListener("click", (ev) => {
+      const target = ev.target instanceof Element ? ev.target.closest("button") : null;
+      if (target?.dataset.prouniClearComp === "true") {
+        app._prouniOpt1 = null;
+        app._prouniOpt2 = null;
+        refreshProuniComparador(app);
+        if (Array.isArray(app._prouniLastOfertas)) {
+          renderProuniOfertasCards(app, app._prouniLastOfertas);
+        }
+      }
+    });
+  }
+}
+
+function renderProuniOfertasCards(app, ofertas) {
+  const resEl = document.getElementById("prouni-ofertas-result");
+  if (!resEl) return;
+  const opt1Key = app._prouniOpt1 ? prouniOfferKey(app._prouniOpt1) : null;
+  const opt2Key = app._prouniOpt2 ? prouniOfferKey(app._prouniOpt2) : null;
+  if (ofertas.length === 0) {
+    resEl.innerHTML =
+      '<div class="alert-box alert-blue">Nenhuma oferta corresponde aos filtros selecionados.</div>';
+    return;
+  }
+  resEl.innerHTML =
+    (app._prouniLastAlertsHtml || "") +
+    ofertas.map((o) => renderProuniOfertaCardHtml(o, { opt1Key, opt2Key })).join("");
+}
+
+export async function runProuniOfertas(app) {
+  const out = document.getElementById("prouni-ofertas-result");
+  const statusEl = document.getElementById("prouni-ofertas-status");
+  if (!out) return;
+
+  const uf = (document.getElementById("prouni-uf")?.value || "SP").trim().toUpperCase();
+  if (statusEl) {
+    statusEl.hidden = false;
+    statusEl.textContent = "Verificando catálogo ProUni...";
+  }
+  try {
+    const manifest = await loadProuniManifest();
+    if (!manifest || manifest.status === "awaiting_snapshot") {
+      out.innerHTML = renderProuniAwaitingSnapshotHtml(uf);
+      if (statusEl) statusEl.textContent = "Aguardando snapshot oficial (LAI)";
+      return;
+    }
+    const entry = manifest.ufs?.[uf];
+    if (!entry) {
+      out.innerHTML = renderProuniAwaitingSnapshotHtml(uf);
+      if (statusEl) statusEl.textContent = `UF ${uf} indisponível`;
+      return;
+    }
+
+    const { consultarProuniOfertasComShard, loadProuniOfertasCatalog } =
+      await loadEngine("prouni-ofertas");
+    const shard = await loadProuniOfertasCatalog(uf, `./data/prouni/${entry.filename}`, {
+      sha256: entry.sha256,
+      sizeBytes: Number(entry.size_bytes),
+    });
+
+    const entrada = {
+      uf,
+      edicoes_enem: Array.isArray(app._prouniEnemEditions) ? app._prouniEnemEditions : [],
+      nota_media_enem: document.getElementById("prouni-nota-enem")?.value || null,
+      nota_redacao_enem: document.getElementById("prouni-redacao")?.value || null,
+      perfil_escolar: document.getElementById("prouni-perfil")?.value || "escola_publica_integral",
+      ppi: document.getElementById("prouni-ppi")?.checked ?? false,
+      pcd: document.getElementById("prouni-pcd")?.checked ?? false,
+      curso_busca: document.getElementById("prouni-ofertas-curso")?.value || "",
+      municipio_busca: document.getElementById("prouni-ofertas-municipio")?.value || "",
+      ies_busca: document.getElementById("prouni-ofertas-ies")?.value || "",
+      turno: document.getElementById("prouni-ofertas-turno")?.value || "",
+      tipo_bolsa: document.getElementById("prouni-ofertas-bolsa")?.value || "todas",
+      modalidade_ensino: document.getElementById("prouni-ofertas-ensino")?.value || "todas",
+      ocultar_alerta_regularidade:
+        document.getElementById("prouni-ofertas-ocultar-alerta")?.checked ?? false,
+      somente_com_corte: document.getElementById("prouni-ofertas-somente-corte")?.checked ?? false,
+      limite: 30,
+    };
+
+    const res = consultarProuniOfertasComShard(entrada, shard, app.getActiveParams(), {
+      catalogoOrigem: `pwa:${entry.filename}`,
+      catalogoSha256: entry.sha256,
+      regimeCotasPorEdicao: manifest.regime_cotas_por_edicao || null,
+    });
+    app._prouniLastOfertas = res.ofertas;
+    app._prouniLastAlertsHtml = renderAlerts(res.alertas, "alert-amber");
+    if (statusEl) {
+      statusEl.textContent = `${res.total_ofertas_filtradas} oferta(s) em ${res.uf}`;
+    }
+    renderProuniOfertasCards(app, res.ofertas);
+  } catch (err) {
+    out.innerHTML = `<div class="alert-box alert-red">${esc(err instanceof Error ? err.message : String(err))}</div>`;
+    if (statusEl) statusEl.textContent = "Erro ao carregar catálogo";
   }
 }
 
