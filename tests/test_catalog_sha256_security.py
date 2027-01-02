@@ -619,3 +619,49 @@ def test_prouni_validator_and_python_loader_security(tmp_path: Path) -> None:
     assert upd.atualizado is True
     assert upd.sha256_anterior == ""
     assert (prouni_sub / "prouni-DF.json.gz").read_bytes() == rem_gz_bytes
+
+    # 13. Pós-LAI: min_group_n < 10, sel_proprio inválido e chamada_2 fora de semestres_ofertados
+    import gzip as _gz
+    import hashlib as _hl
+
+    lai_dir = tmp_path / "lai_val"
+    lai_dir.mkdir()
+    man_l, shard_l = _build_synthetic_prouni_fixture(lai_dir)
+    base_shard = json.loads(_gz.decompress(shard_l.read_bytes()).decode("utf-8"))
+
+    def _write_tampered(name: str, obj: dict[str, object]) -> Path:
+        sub = lai_dir / name
+        sub.mkdir()
+        gz = _gz.compress(json.dumps(obj).encode("utf-8"), mtime=0)
+        (sub / "prouni-DF.json.gz").write_bytes(gz)
+        m_obj = json.loads(man_l.read_text(encoding="utf-8"))
+        m_obj["ufs"]["DF"]["sha256"] = _hl.sha256(gz).hexdigest()
+        m_obj["ufs"]["DF"]["size_bytes"] = len(gz)
+        mp = sub / "prouni-manifest.json"
+        mp.write_text(json.dumps(m_obj), encoding="utf-8")
+        return mp
+
+    bad_grp = json.loads(json.dumps(base_shard))
+    bad_grp["qualidade_meta"]["n_grupo"] = 9
+    mp_grp = _write_tampered("bad_grp", bad_grp)
+    with pytest.raises(ValueError, match="min_group_n"):
+        validate_prouni_catalog(mp_grp, prouni_dir=mp_grp.parent, allow_partial_ufs=True)
+
+    bad_sp = json.loads(json.dumps(base_shard))
+    bad_sp["ofertas"][0][11]["sel_proprio"] = "1"
+    mp_sp = _write_tampered("bad_sp", bad_sp)
+    with pytest.raises(ValueError, match="sel_proprio"):
+        validate_prouni_catalog(mp_sp, prouni_dir=mp_sp.parent, allow_partial_ufs=True)
+
+    bad_c2 = json.loads(json.dumps(base_shard))
+    bad_c2["edicoes"] = ["2026-1", "2026-2"]
+    bad_c2["ofertas"][0][11]["semestres_ofertados"] = {"0": [0]}
+    bad_c2["ofertas"][0][11]["cortes_chamada_1"] = {"0": [650.0, None]}
+    bad_c2["ofertas"][0][11]["cortes_chamada_2"] = {"0": [None, 640.0]}
+    mp_c2 = _write_tampered("bad_c2", bad_c2)
+    m_c2 = json.loads(mp_c2.read_text(encoding="utf-8"))
+    m_c2["edicoes"] = ["2026-1", "2026-2"]
+    m_c2["regime_cotas_por_edicao"] = {"2026-1": "fila_exclusiva", "2026-2": "cascata_ac"}
+    mp_c2.write_text(json.dumps(m_c2), encoding="utf-8")
+    with pytest.raises(ValueError, match="cortes_chamada_2"):
+        validate_prouni_catalog(mp_c2, prouni_dir=mp_c2.parent, allow_partial_ufs=True)
