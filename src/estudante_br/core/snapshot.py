@@ -7,8 +7,8 @@ import logging
 import os
 from functools import lru_cache
 from importlib import resources
-from pathlib import Path
-from typing import Any
+from pathlib import Path, PureWindowsPath
+from typing import Any, Literal, NoReturn
 
 from ecobr_core.snapshots import (
     GITHUB_RELEASE_ALLOWED_HOSTS,
@@ -29,10 +29,16 @@ from ecobr_core.snapshots import (
 )
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
+from estudante_br.core.zero_pii import assert_no_prouni_pii_keys
+
 logger = logging.getLogger(__name__)
 
 _MAX_DECOMPRESSED_CATALOG_BYTES = 256 * 1024 * 1024
 _MAX_DOWNLOAD_BYTES = 128 * 1024 * 1024
+MAX_PROUNI_SHARD_BYTES = 1_048_576
+MAX_PROUNI_RESUMO_BYTES = 65_536
+MAX_PROUNI_DECOMPRESSED_SHARD_BYTES = 32 * 1024 * 1024
+MAX_PROUNI_DECOMPRESSED_RESUMO_BYTES = 1024 * 1024
 
 DEFAULT_GITHUB_REPO = "vstiago/estudante-br"
 CATALOG_FILENAME = "sisu-catalog.json.gz"
@@ -42,6 +48,8 @@ TECNICO_MANIFEST_FILENAME = "tecnico-manifest.json"
 ESCOLAS_MANIFEST_FILENAME = "escolas-manifest.json"
 ENEM_PROPRIO_CATALOG_FILENAME = "enem-proprio-catalog.json.gz"
 ENEM_PROPRIO_MANIFEST_FILENAME = "enem-proprio-manifest.json"
+PROUNI_MANIFEST_FILENAME = "prouni-manifest.json"
+PROUNI_RESUMO_NACIONAL_FILENAME = "prouni-resumo-nacional.json.gz"
 
 
 class SnapshotManifest(BaseModel):
@@ -133,6 +141,56 @@ class EnemProprioManifest(BaseModel):
     fonte: str
     nota: str
     generated_at: str
+
+
+class ProuniUfEntry(BaseModel):
+    """Metadados SHA-256 de um shard estadual ProUni (prouni-uf-v1)."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    uf: str
+    filename: str
+    sha256: str
+    size_bytes: StrictInt = Field(gt=0, lt=MAX_PROUNI_SHARD_BYTES)
+    total_ofertas: StrictInt = Field(ge=0)
+    total_ies: StrictInt = Field(ge=0)
+    ofertas_com_corte: StrictInt = Field(ge=0)
+    qualidade_ies_cobertas: StrictInt = Field(ge=0)
+    qualidade_cursos_cobertos: StrictInt = Field(ge=0)
+
+
+class ProuniResumoNacionalMeta(BaseModel):
+    """Metadados opcionais do índice nacional leve ProUni (<= 64 KiB gzip)."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    filename: str
+    sha256: str
+    size_bytes: StrictInt = Field(gt=0, le=MAX_PROUNI_RESUMO_BYTES)
+    total_cursos: StrictInt = Field(ge=0)
+    updated_at: str
+
+
+class ProuniManifest(BaseModel):
+    """Índice nacional dos 27 shards estaduais ProUni (prouni-uf-v1)."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore", populate_by_name=True)
+
+    schema_version: str
+    catalog_schema: str = Field(alias="schema")
+    generated_at: str
+    release_tag: str
+    fonte: str
+    status: Literal["ok", "awaiting_snapshot"]
+    edicoes: list[str]
+    modalidades_cobertas: list[str]
+    ensino_coberto: list[str]
+    regime_cotas_por_edicao: dict[str, Literal["fila_exclusiva", "cascata_ac"]]
+    total_ofertas: StrictInt = Field(ge=0)
+    total_ufs: StrictInt = Field(ge=0, le=27)
+    emec_cobertura_ies_pct: float | None = None
+    ufs: dict[str, ProuniUfEntry]
+    resumo_nacional: ProuniResumoNacionalMeta | None = None
 
 
 class SnapshotUpdateResult(BaseModel):
@@ -695,6 +753,249 @@ def update_escolas_uf_snapshot(
     )
 
 
+def _reject_json_constant(token: str) -> NoReturn:
+    raise ValueError(f"Constante JSON não permitida (NaN/Infinity): {token!r}.")
+
+
+def _validate_prouni_simple_filename(value: str) -> str:
+    if not value or value != value.strip():
+        raise ValueError(f"filename ProUni vazio ou inválido: {value!r}.")
+    if "\x00" in value or "/" in value or "\\" in value or value == "." or ".." in value:
+        raise ValueError(f"filename ProUni inseguro (não pode conter separadores): {value!r}.")
+    win_path = PureWindowsPath(value)
+    if win_path.drive or win_path.is_absolute():
+        raise ValueError(f"filename ProUni absoluto/drive proibido: {value!r}.")
+    return value
+
+
+def _parse_prouni_manifest_json(
+    raw_text: str, *, context: str = PROUNI_MANIFEST_FILENAME
+) -> ProuniManifest:
+    raw_obj: Any = json.loads(raw_text, parse_constant=_reject_json_constant)
+    if not isinstance(raw_obj, dict):
+        raise ValueError(f"Manifesto ProUni inválido em {context}: esperado objeto JSON.")
+    assert_no_prouni_pii_keys(raw_obj, context=context)
+    return ProuniManifest.model_validate(raw_obj)
+
+
+def _decompress_and_verify_prouni_shard(
+    gz_bytes: bytes,
+    entry: ProuniUfEntry,
+    *,
+    context: str,
+) -> dict[str, Any]:
+    _validate_prouni_simple_filename(entry.filename)
+    if len(gz_bytes) >= MAX_PROUNI_SHARD_BYTES:
+        raise ValueError(
+            f"Shard ProUni '{context}' excede o teto de 1 MiB "
+            f"({len(gz_bytes):,} >= {MAX_PROUNI_SHARD_BYTES:,} bytes)."
+        )
+    if len(gz_bytes) != entry.size_bytes:
+        raise ValueError(
+            f"Tamanho divergente no shard ProUni '{context}': "
+            f"esperado {entry.size_bytes}, recebido {len(gz_bytes)}."
+        )
+    if not verify_bytes_sha256(gz_bytes, entry.sha256):
+        raise ValueError(f"SHA-256 divergente no shard ProUni '{context}'.")
+    raw = decompress_gzip_bytes_bounded(gz_bytes, max_bytes=MAX_PROUNI_DECOMPRESSED_SHARD_BYTES)
+    data: Any = json.loads(raw.decode("utf-8"), parse_constant=_reject_json_constant)
+    if not isinstance(data, dict):
+        raise ValueError(f"Payload JSON inválido no shard ProUni '{context}': esperado objeto.")
+    assert_no_prouni_pii_keys(data, context=context)
+    return data
+
+
+@lru_cache(maxsize=1)
+def _load_embedded_prouni_manifest() -> ProuniManifest:
+    pkg = resources.files("estudante_br.data.catalogs")
+    raw = pkg.joinpath(PROUNI_MANIFEST_FILENAME).read_text(encoding="utf-8")
+    return _parse_prouni_manifest_json(raw, context=f"embutido:{PROUNI_MANIFEST_FILENAME}")
+
+
+def load_prouni_manifest(cache_dir: Path | None = None) -> ProuniManifest:
+    """Carrega manifesto nacional ProUni (env -> cache local -> embutido awaiting_snapshot)."""
+    env_man = os.environ.get("ESTUDANTE_BR_PROUNI_MANIFEST_PATH")
+    if env_man and Path(env_man).exists():
+        raw_env = read_regular_file_nofollow(Path(env_man), _MAX_DOWNLOAD_BYTES).decode("utf-8")
+        return _parse_prouni_manifest_json(raw_env, context=env_man)
+
+    env_dir = os.environ.get("ESTUDANTE_BR_PROUNI_DIR")
+    if env_dir and (Path(env_dir) / PROUNI_MANIFEST_FILENAME).exists():
+        man_path = Path(env_dir) / PROUNI_MANIFEST_FILENAME
+        raw_dir = read_regular_file_nofollow(man_path, _MAX_DOWNLOAD_BYTES).decode("utf-8")
+        return _parse_prouni_manifest_json(raw_dir, context=str(man_path))
+
+    resolved_cache = cache_dir or get_default_cache_dir()
+    cached_man = resolved_cache / "prouni" / PROUNI_MANIFEST_FILENAME
+    if cached_man.exists():
+        try:
+            raw_cache = read_regular_file_nofollow(cached_man, _MAX_DOWNLOAD_BYTES).decode("utf-8")
+            return _parse_prouni_manifest_json(raw_cache, context=str(cached_man))
+        except Exception as exc:
+            logger.warning("Falha ao ler cache de prouni-manifest (%s); usando embutido.", exc)
+
+    return _load_embedded_prouni_manifest()
+
+
+def load_prouni_uf(
+    uf: str,
+    catalog_path: Path | None = None,
+    cache_dir: Path | None = None,
+) -> tuple[dict[str, Any], ProuniUfEntry, str]:
+    """Carrega shard estadual ProUni validando filename, size_bytes, SHA-256 e Zero-PII."""
+    uf_code = uf.strip().upper()
+    if len(uf_code) != 2 or not uf_code.isalpha() or not uf_code.isascii():
+        raise ValueError(f"UF inválida para consulta ProUni: {uf!r}.")
+
+    if catalog_path is not None:
+        man_path = catalog_path.parent / PROUNI_MANIFEST_FILENAME
+        if not man_path.exists():
+            raise FileNotFoundError(
+                f"Manifesto irmão '{PROUNI_MANIFEST_FILENAME}' obrigatório ao carregar "
+                f"'{catalog_path}'."
+            )
+        raw_man = read_regular_file_nofollow(man_path, _MAX_DOWNLOAD_BYTES).decode("utf-8")
+        sib_man = _parse_prouni_manifest_json(raw_man, context=str(man_path))
+        entry = sib_man.ufs.get(uf_code)
+        if entry is None:
+            raise LookupError(f"UF '{uf_code}' ausente no manifesto '{man_path}'.")
+        _validate_prouni_simple_filename(entry.filename)
+        gz_bytes = read_regular_file_nofollow(catalog_path, MAX_PROUNI_SHARD_BYTES)
+        data = _decompress_and_verify_prouni_shard(gz_bytes, entry, context=str(catalog_path))
+        return data, entry, f"arquivo:{catalog_path}"
+
+    env_dir = os.environ.get("ESTUDANTE_BR_PROUNI_DIR")
+    if env_dir:
+        base_dir = Path(env_dir)
+        man_path = base_dir / PROUNI_MANIFEST_FILENAME
+        if man_path.exists():
+            raw_man = read_regular_file_nofollow(man_path, _MAX_DOWNLOAD_BYTES).decode("utf-8")
+            env_man = _parse_prouni_manifest_json(raw_man, context=str(man_path))
+            entry = env_man.ufs.get(uf_code)
+            if entry is not None:
+                safe_name = _validate_prouni_simple_filename(entry.filename)
+                shard_path = base_dir / safe_name
+                if shard_path.exists():
+                    gz_bytes = read_regular_file_nofollow(shard_path, MAX_PROUNI_SHARD_BYTES)
+                    data = _decompress_and_verify_prouni_shard(
+                        gz_bytes, entry, context=str(shard_path)
+                    )
+                    return data, entry, f"env:{shard_path}"
+
+    resolved_cache = cache_dir or get_default_cache_dir()
+    prouni_cache = resolved_cache / "prouni"
+    manifest = load_prouni_manifest(cache_dir=resolved_cache)
+    if manifest.status == "awaiting_snapshot":
+        raise FileNotFoundError(
+            "Catálogo ProUni ainda aguarda primeira compilação oficial (status=awaiting_snapshot)."
+        )
+    entry = manifest.ufs.get(uf_code)
+    if entry is None:
+        raise LookupError(f"UF '{uf_code}' não encontrada no manifesto ProUni.")
+    safe_name = _validate_prouni_simple_filename(entry.filename)
+    cached_uf = prouni_cache / safe_name
+    if not cached_uf.exists():
+        raise FileNotFoundError(
+            f"Shard ProUni de '{uf_code}' não encontrado no cache ({cached_uf}). "
+            f"Execute 'estudante-br update-data --catalog prouni --uf {uf_code}'."
+        )
+    gz_bytes = read_regular_file_nofollow(cached_uf, MAX_PROUNI_SHARD_BYTES)
+    data = _decompress_and_verify_prouni_shard(gz_bytes, entry, context=str(cached_uf))
+    return data, entry, f"cache:{cached_uf}"
+
+
+def update_prouni_uf_snapshot(
+    uf: str,
+    repo: str = DEFAULT_GITHUB_REPO,
+    tag: str | None = None,
+    cache_dir: Path | None = None,
+    check_only: bool = False,
+) -> SnapshotUpdateResult:
+    """Baixa sob demanda um shard UF ProUni verificando size_bytes, SHA-256 e Zero-PII."""
+    uf_code = uf.strip().upper()
+    if len(uf_code) != 2 or not uf_code.isalpha() or not uf_code.isascii():
+        raise ValueError(f"UF inválida para download ProUni: {uf!r}.")
+
+    resolved_cache = cache_dir or get_default_cache_dir()
+    prouni_cache = resolved_cache / "prouni"
+    local_manifest = load_prouni_manifest(cache_dir=resolved_cache)
+    local_entry = local_manifest.ufs.get(uf_code)
+    target_tag = tag or (local_manifest.release_tag or None)
+    hint_filename = (
+        _validate_prouni_simple_filename(local_entry.filename)
+        if local_entry is not None
+        else f"prouni-{uf_code}.json.gz"
+    )
+    cached_uf = prouni_cache / hint_filename
+    prev_sha = (
+        compute_bytes_sha256(read_regular_file_nofollow(cached_uf, MAX_PROUNI_SHARD_BYTES))
+        if cached_uf.exists()
+        else ""
+    )
+
+    rel_tag, assets = _discover_release_assets(
+        repo=repo,
+        tag=target_tag,
+        tag_prefix="data-prouni-",
+        filenames=[PROUNI_MANIFEST_FILENAME, hint_filename],
+    )
+    remote_manifest = _parse_prouni_manifest_json(
+        _http_get_bytes(assets[PROUNI_MANIFEST_FILENAME]).decode("utf-8"),
+        context=f"{rel_tag}/{PROUNI_MANIFEST_FILENAME}",
+    )
+    remote_entry = remote_manifest.ufs.get(uf_code)
+    if remote_entry is None:
+        raise LookupError(f"UF '{uf_code}' ausente no manifesto remoto de {rel_tag}.")
+    safe_name = _validate_prouni_simple_filename(remote_entry.filename)
+    cached_uf = prouni_cache / safe_name
+
+    if prev_sha == remote_entry.sha256:
+        return SnapshotUpdateResult(
+            atualizado=False,
+            origem=f"cache:{cached_uf}",
+            tag_release=rel_tag,
+            sha256_anterior=prev_sha,
+            sha256_novo=remote_entry.sha256,
+            total_ofertas=remote_entry.total_ofertas,
+            cache_path=str(cached_uf),
+            mensagem=f"Ofertas ProUni de {uf_code} já estão sincronizadas ({rel_tag}).",
+        )
+
+    if check_only:
+        return SnapshotUpdateResult(
+            atualizado=False,
+            origem="ausente" if not prev_sha else f"cache:{cached_uf}",
+            tag_release=rel_tag,
+            sha256_anterior=prev_sha,
+            sha256_novo=remote_entry.sha256,
+            total_ofertas=remote_entry.total_ofertas,
+            cache_path=str(cached_uf),
+            mensagem=(
+                f"Shard ProUni {uf_code} disponível na release {rel_tag} "
+                f"({remote_entry.size_bytes:,} bytes). Execute sem --check-only."
+            ),
+        )
+
+    gz_bytes = _http_get_bytes(assets[safe_name])
+    _decompress_and_verify_prouni_shard(gz_bytes, remote_entry, context=f"{rel_tag}/{safe_name}")
+    _atomic_write_bytes(cached_uf, gz_bytes)
+    _atomic_write_text(
+        prouni_cache / PROUNI_MANIFEST_FILENAME,
+        remote_manifest.model_dump_json(indent=2) + "\n",
+    )
+
+    return SnapshotUpdateResult(
+        atualizado=True,
+        origem=f"cache:{cached_uf}",
+        tag_release=rel_tag,
+        sha256_anterior=prev_sha,
+        sha256_novo=remote_entry.sha256,
+        total_ofertas=remote_entry.total_ofertas,
+        cache_path=str(cached_uf),
+        mensagem=f"Ofertas ProUni de {uf_code} baixadas e verificadas via SHA-256 ({rel_tag}).",
+    )
+
+
 __all__ = [
     "CATALOG_FILENAME",
     "DEFAULT_GITHUB_REPO",
@@ -702,11 +1003,20 @@ __all__ = [
     "ENEM_PROPRIO_MANIFEST_FILENAME",
     "ESCOLAS_MANIFEST_FILENAME",
     "MANIFEST_FILENAME",
+    "MAX_PROUNI_DECOMPRESSED_RESUMO_BYTES",
+    "MAX_PROUNI_DECOMPRESSED_SHARD_BYTES",
+    "MAX_PROUNI_RESUMO_BYTES",
+    "MAX_PROUNI_SHARD_BYTES",
+    "PROUNI_MANIFEST_FILENAME",
+    "PROUNI_RESUMO_NACIONAL_FILENAME",
     "TECNICO_CATALOG_FILENAME",
     "TECNICO_MANIFEST_FILENAME",
     "EnemProprioManifest",
     "EscolasManifest",
     "EscolasUfEntry",
+    "ProuniManifest",
+    "ProuniResumoNacionalMeta",
+    "ProuniUfEntry",
     "SnapshotManifest",
     "SnapshotUpdateResult",
     "TecnicoManifest",
@@ -714,9 +1024,12 @@ __all__ = [
     "get_default_cache_dir",
     "load_escolas_manifest",
     "load_escolas_uf",
+    "load_prouni_manifest",
+    "load_prouni_uf",
     "load_sisu_catalog",
     "load_tecnico_catalog",
     "update_escolas_uf_snapshot",
+    "update_prouni_uf_snapshot",
     "update_sisu_snapshot",
     "update_tecnico_snapshot",
     "verify_sha256",
