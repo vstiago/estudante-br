@@ -1811,8 +1811,16 @@ def cmd_update_data(
         elif catalog == "prouni":
             if not uf or not uf.strip():
                 raise click.UsageError("Informe --uf (ex.: --uf DF) ao usar --catalog prouni.")
+            from estudante_br.acesso.prouni_ofertas import ALL_BR_UFS
+
+            uf_norm = uf.strip().upper()
+            if uf_norm not in ALL_BR_UFS:
+                raise click.UsageError(
+                    f"UF inválida para --catalog prouni: {uf!r}. "
+                    "Informe uma sigla oficial (AC..TO)."
+                )
             res = update_prouni_uf_snapshot(
-                uf=uf,
+                uf=uf_norm,
                 repo=repo,
                 tag=tag,
                 cache_dir=cache_dir,

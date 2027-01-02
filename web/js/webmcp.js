@@ -802,7 +802,14 @@ export function buildWebMcpTools(runtime) {
         additionalProperties: false,
         required: ["uf"],
         properties: {
-          uf: { type: "string", minLength: 2, maxLength: 2 },
+          uf: {
+            type: "string",
+            enum: [
+              "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO",
+              "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
+              "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+            ],
+          },
           edicoes_enem: {
             type: "array",
             maxItems: 2,
@@ -850,7 +857,7 @@ export function buildWebMcpTools(runtime) {
           ocultar_alerta_regularidade: { type: "boolean" },
           somente_com_corte: { type: "boolean" },
           limite: { type: "integer", minimum: 1, maximum: 200 },
-          competencia: { type: "string" },
+          competencia: { type: "string", enum: ["2026-12", "2027-01"] },
         },
       },
       run: async (inp) => {
@@ -871,12 +878,30 @@ export function buildWebMcpTools(runtime) {
           });
         }
         const entry = manifest.ufs[uf];
-        const shard = await loadProuniOfertasCatalog(uf, `./data/prouni/${entry.filename}`, {
+        const entryUf = String(entry?.uf ?? "").trim().toUpperCase();
+        if (entryUf !== uf) {
+          throw new Error(`UF divergente no manifesto ProUni: esperado '${uf}', obtido '${entryUf}'.`);
+        }
+        const safeFilename = entry?.filename;
+        if (
+          typeof safeFilename !== "string" ||
+          !safeFilename ||
+          safeFilename !== safeFilename.trim() ||
+          safeFilename.includes("\0") ||
+          safeFilename.includes("/") ||
+          safeFilename.includes("\\") ||
+          safeFilename === "." ||
+          safeFilename.includes("..") ||
+          /^[A-Za-z]:/.test(safeFilename)
+        ) {
+          throw new Error(`Nome de arquivo inseguro no manifesto ProUni: '${String(safeFilename)}'.`);
+        }
+        const shard = await loadProuniOfertasCatalog(uf, `./data/prouni/${safeFilename}`, {
           sha256: entry.sha256,
           sizeBytes: Number(entry.size_bytes),
         });
         return consultarProuniOfertasComShard(inp, shard, params, {
-          catalogoOrigem: `webmcp:${entry.filename}`,
+          catalogoOrigem: `webmcp:${safeFilename}`,
           catalogoSha256: entry.sha256,
           regimeCotasPorEdicao: manifest.regime_cotas_por_edicao || null,
         });

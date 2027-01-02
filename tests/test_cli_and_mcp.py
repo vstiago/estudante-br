@@ -1253,3 +1253,55 @@ console.log("WEBMCP_PROUNI_OK");
     )
     assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
     assert proc.stdout.strip() == "WEBMCP_PROUNI_OK"
+
+    # 6. CLI update-data --catalog prouni rejeita UF inválida localmente sem acessar rede
+    res_bad_uf = runner.invoke(cli.main, ["update-data", "--catalog", "prouni", "--uf", "ZZ"])
+    assert res_bad_uf.exit_code != 0
+    assert "inválida" in res_bad_uf.output.lower()
+
+    # 7. B1 WebMCP: rejeita '../evil.json.gz' e entry.uf divergente antes de buscar o shard
+    sec_script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { buildWebMcpTools } from "./web/js/webmcp.js";
+
+const paramsData = JSON.parse(fs.readFileSync("./web/data/params.json", "utf8"));
+const tools = Object.fromEntries(buildWebMcpTools({ paramsData }).map((t) => [t.name, t]));
+assert.equal(tools.consultar_ofertas_prouni.inputSchema.properties.uf.enum.length, 27);
+assert.deepEqual(
+  tools.consultar_ofertas_prouni.inputSchema.properties.competencia.enum,
+  ["2026-12", "2027-01"],
+);
+
+const origFetch = globalThis.fetch;
+let shardFetches = 0;
+const sha = "a".repeat(64);
+for (const [label, entry, re] of [
+  ["dotdot", { uf: "DF", filename: "../evil.json.gz", sha256: sha, size_bytes: 100 }, /inseguro/],
+  ["drive", { uf: "DF", filename: "C:evil.json.gz", sha256: sha, size_bytes: 100 }, /inseguro/],
+  ["uf_diff", { uf: "SP", filename: "prouni-SP.json.gz", sha256: sha, size_bytes: 100 }, /diverg/],
+]) {
+  shardFetches = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("prouni-manifest.json")) {
+      return new Response(JSON.stringify({ status: "ok", ufs: { DF: entry } }), { status: 200 });
+    }
+    shardFetches += 1;
+    throw new Error(`Shard não deveria ser baixado em ${label}`);
+  };
+  const out = await tools.consultar_ofertas_prouni.execute({ uf: "DF" });
+  assert.equal(out.ok, false, `Esperado erro em ${label}`);
+  assert.match(String(out.error), re, `Mensagem inesperada em ${label}: ${out.error}`);
+  assert.equal(shardFetches, 0, `Fetch indevido do shard em ${label}`);
+}
+globalThis.fetch = origFetch;
+console.log("WEBMCP_B1_OK");
+"""
+    sec_proc = subprocess.run(
+        [node, "--input-type=module", "-e", sec_script],
+        text=True,
+        capture_output=True,
+        cwd=Path(__file__).resolve().parent.parent,
+    )
+    assert sec_proc.returncode == 0, f"STDERR:\n{sec_proc.stderr}\nSTDOUT:\n{sec_proc.stdout}"
+    assert sec_proc.stdout.strip() == "WEBMCP_B1_OK"
