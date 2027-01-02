@@ -1878,7 +1878,8 @@ def _validate_prouni_shard_payload(
                     raise ValueError(f"mod_idx inválido em {of_ctx}.{ck}: {mk!r}.")
                 if not isinstance(vec, list) or len(vec) != n_ed:
                     raise ValueError(f"{of_ctx}.{ck}[{mk!r}] deve ter {n_ed} elementos.")
-                for val in vec:
+                sem_set = set(sem_of.get(mk, []))
+                for k, val in enumerate(vec):
                     if val is None:
                         continue
                     if not _is_strict_number(val) or not (450.0 <= val <= 1000.0):
@@ -1887,6 +1888,11 @@ def _validate_prouni_shard_payload(
                             f"{of_ctx}.{ck}[{mk!r}]: {val!r}."
                         )
                     if ck == "cortes_chamada_1":
+                        if k not in sem_set:
+                            raise ValueError(
+                                f"cortes_chamada_1[{mk!r}][{k}] presente fora de "
+                                f"semestres_ofertados em {of_ctx}."
+                            )
                         has_corte = True
         if has_corte:
             ofertas_com_corte += 1
@@ -1951,6 +1957,8 @@ def _validate_prouni_shard_payload(
         _validate_prouni_faixa(qv[0], f"{context}.qualidade_ies[{k!r}]")
         if qv[1] is not None and (not _is_strict_number(qv[1]) or not (0.0 <= qv[1] <= 5.0)):
             raise ValueError(f"igc_continuo inválido em {context}.qualidade_ies[{k!r}].")
+        if qv[2] is not None and not _is_strict_int(qv[2]):
+            raise ValueError(f"igc_ano inválido em {context}.qualidade_ies[{k!r}]: {qv[2]!r}.")
 
     q_cur = shard["qualidade_cursos"]
     if not isinstance(q_cur, dict):
@@ -1959,9 +1967,13 @@ def _validate_prouni_shard_payload(
         if not str(k).isdigit() or not isinstance(qv, list) or len(qv) != 6:
             raise ValueError(f"qualidade_cursos[{k!r}] inválida em {context}.")
         _validate_prouni_faixa(qv[0], f"{context}.qualidade_cursos[{k!r}].enade")
+        if qv[1] is not None and not _is_strict_int(qv[1]):
+            raise ValueError(f"enade_ano inválido em {context}.qualidade_cursos[{k!r}]: {qv[1]!r}.")
         _validate_prouni_faixa(qv[2], f"{context}.qualidade_cursos[{k!r}].cpc")
         if qv[3] is not None and (not _is_strict_number(qv[3]) or not (0.0 <= qv[3] <= 5.0)):
             raise ValueError(f"cpc_continuo inválido em {context}.qualidade_cursos[{k!r}].")
+        if qv[4] is not None and not _is_strict_int(qv[4]):
+            raise ValueError(f"cpc_ano inválido em {context}.qualidade_cursos[{k!r}]: {qv[4]!r}.")
         if not _is_strict_int(qv[5]) or qv[5] not in {0, 1}:
             raise ValueError(f"is_enamed inválido em {context}.qualidade_cursos[{k!r}]: {qv[5]!r}.")
 
@@ -1997,8 +2009,9 @@ def validate_prouni_catalog(
     if not manifest_path.exists():
         raise FileNotFoundError(f"Manifesto ProUni não encontrado: {manifest_path}")
 
+    raw_manifest_bytes = read_regular_file_nofollow(manifest_path, 16 * 1024 * 1024)
     raw_manifest = json.loads(
-        manifest_path.read_text(encoding="utf-8"),
+        raw_manifest_bytes.decode("utf-8"),
         parse_constant=_reject_json_constant,
     )
     if not isinstance(raw_manifest, dict):
@@ -2017,6 +2030,10 @@ def validate_prouni_catalog(
         raise ValueError(
             f"Chaves obrigatórias ausentes em {manifest_path.name}: {sorted(missing_m)}."
         )
+
+    raw_pct = raw_manifest["emec_cobertura_ies_pct"]
+    if raw_pct is not None and not _is_strict_number(raw_pct):
+        raise ValueError(f"emec_cobertura_ies_pct inválido (esperado número/null): {raw_pct!r}.")
 
     manifest = ProuniManifest.model_validate(raw_manifest)
     if manifest.catalog_schema != _PROUNI_SCHEMA_ID:
@@ -2087,21 +2104,20 @@ def validate_prouni_catalog(
             raise ValueError("sha256 inválido em resumo_nacional.")
         if prouni_dir is not None:
             res_path = prouni_dir / safe_res
-            if res_path.exists():
-                gz_res = read_regular_file_nofollow(res_path, MAX_PROUNI_RESUMO_BYTES + 1)
-                if len(gz_res) > MAX_PROUNI_RESUMO_BYTES:
-                    raise ValueError(f"resumo_nacional excede {MAX_PROUNI_RESUMO_BYTES} bytes.")
-                if len(gz_res) != manifest.resumo_nacional.size_bytes:
-                    raise ValueError("size_bytes divergente em resumo_nacional.")
-                if compute_bytes_sha256(gz_res) != manifest.resumo_nacional.sha256:
-                    raise ValueError("SHA-256 divergente em resumo_nacional.")
-                raw_res_json = decompress_gzip_bytes_bounded(
-                    gz_res, max_bytes=MAX_PROUNI_DECOMPRESSED_RESUMO_BYTES
-                )
-                res_obj = json.loads(
-                    raw_res_json.decode("utf-8"), parse_constant=_reject_json_constant
-                )
-                _assert_zero_pii(res_obj, context=safe_res)
+            if not res_path.exists():
+                raise FileNotFoundError(f"Resumo nacional ProUni ausente: {res_path}")
+            gz_res = read_regular_file_nofollow(res_path, MAX_PROUNI_RESUMO_BYTES + 1)
+            if len(gz_res) > MAX_PROUNI_RESUMO_BYTES:
+                raise ValueError(f"resumo_nacional excede {MAX_PROUNI_RESUMO_BYTES} bytes.")
+            if len(gz_res) != manifest.resumo_nacional.size_bytes:
+                raise ValueError("size_bytes divergente em resumo_nacional.")
+            if compute_bytes_sha256(gz_res) != manifest.resumo_nacional.sha256:
+                raise ValueError("SHA-256 divergente em resumo_nacional.")
+            raw_res_json = decompress_gzip_bytes_bounded(
+                gz_res, max_bytes=MAX_PROUNI_DECOMPRESSED_RESUMO_BYTES
+            )
+            res_obj = json.loads(raw_res_json.decode("utf-8"), parse_constant=_reject_json_constant)
+            _assert_zero_pii(res_obj, context=safe_res)
 
     verified_shards = 0
     max_shard_bytes = 0
@@ -2155,6 +2171,16 @@ def validate_prouni_catalog(
             _validate_prouni_shard_payload(
                 shard_obj, uf=uf_key, entry=raw_entry, context=safe_fname
             )
+            if not (set(shard_obj["edicoes"]) <= set(manifest.edicoes)):
+                raise ValueError(f"edicoes de {safe_fname} contém itens ausentes no manifesto.")
+            if not (set(shard_obj["ensino_coberto"]) <= set(manifest.ensino_coberto)):
+                raise ValueError(
+                    f"ensino_coberto de {safe_fname} contém itens ausentes no manifesto."
+                )
+            if not (set(shard_obj["modalidades_cobertas"]) <= set(manifest.modalidades_cobertas)):
+                raise ValueError(
+                    f"modalidades_cobertas de {safe_fname} contém itens ausentes no manifesto."
+                )
             verified_shards += 1
 
     if sum_ofertas != manifest.total_ofertas:

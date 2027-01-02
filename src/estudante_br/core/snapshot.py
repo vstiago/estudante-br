@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path, PureWindowsPath
@@ -27,7 +28,7 @@ from ecobr_core.snapshots import (
 from ecobr_core.snapshots import (
     atomic_write_text as _atomic_write_text,
 )
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 from estudante_br.core.zero_pii import assert_no_prouni_pii_keys
 
@@ -143,6 +144,9 @@ class EnemProprioManifest(BaseModel):
     generated_at: str
 
 
+_PROUNI_SHA256_RE = re.compile(r"^[0-9a-f]{64}\Z")
+
+
 class ProuniUfEntry(BaseModel):
     """Metadados SHA-256 de um shard estadual ProUni (prouni-uf-v1)."""
 
@@ -150,13 +154,20 @@ class ProuniUfEntry(BaseModel):
 
     uf: str
     filename: str
-    sha256: str
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     size_bytes: StrictInt = Field(gt=0, lt=MAX_PROUNI_SHARD_BYTES)
     total_ofertas: StrictInt = Field(ge=0)
     total_ies: StrictInt = Field(ge=0)
     ofertas_com_corte: StrictInt = Field(ge=0)
     qualidade_ies_cobertas: StrictInt = Field(ge=0)
     qualidade_cursos_cobertos: StrictInt = Field(ge=0)
+
+    @field_validator("sha256")
+    @classmethod
+    def _validate_sha256_strict(cls, value: str) -> str:
+        if not _PROUNI_SHA256_RE.fullmatch(value):
+            raise ValueError(f"sha256 inválido em ProuniUfEntry: {value!r}.")
+        return value
 
 
 class ProuniResumoNacionalMeta(BaseModel):
@@ -165,10 +176,17 @@ class ProuniResumoNacionalMeta(BaseModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
 
     filename: str
-    sha256: str
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     size_bytes: StrictInt = Field(gt=0, le=MAX_PROUNI_RESUMO_BYTES)
     total_cursos: StrictInt = Field(ge=0)
     updated_at: str
+
+    @field_validator("sha256")
+    @classmethod
+    def _validate_sha256_strict(cls, value: str) -> str:
+        if not _PROUNI_SHA256_RE.fullmatch(value):
+            raise ValueError(f"sha256 inválido em ProuniResumoNacionalMeta: {value!r}.")
+        return value
 
 
 class ProuniManifest(BaseModel):
@@ -927,11 +945,14 @@ def update_prouni_uf_snapshot(
         else f"prouni-{uf_code}.json.gz"
     )
     cached_uf = prouni_cache / hint_filename
-    prev_sha = (
-        compute_bytes_sha256(read_regular_file_nofollow(cached_uf, MAX_PROUNI_SHARD_BYTES))
-        if cached_uf.exists()
-        else ""
-    )
+    prev_sha = ""
+    if cached_uf.exists():
+        try:
+            prev_sha = compute_bytes_sha256(
+                read_regular_file_nofollow(cached_uf, MAX_PROUNI_SHARD_BYTES)
+            )
+        except (ValueError, OSError):
+            prev_sha = ""
 
     rel_tag, assets = _discover_release_assets(
         repo=repo,

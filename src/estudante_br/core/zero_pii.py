@@ -58,12 +58,16 @@ PDA_PROUNI_FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
 )
 
 
+_ALL_PROUNI_FORBIDDEN_PII_KEYS: frozenset[str] = (
+    frozenset(k.strip().upper() for k in FORBIDDEN_PII_KEYS) | PDA_PROUNI_FORBIDDEN_PII_KEYS
+)
+
+
 def assert_no_prouni_pii_keys(obj: Any, *, context: str = "payload") -> None:
     """Bloqueia recursivamente chaves PII (base + PDA_PROUNI) no JSON bruto."""
-    prohibited = {k.upper() for k in FORBIDDEN_PII_KEYS} | PDA_PROUNI_FORBIDDEN_PII_KEYS
     if isinstance(obj, Mapping):
         for key, value in obj.items():
-            if str(key).upper() in prohibited:
+            if str(key).strip().upper() in _ALL_PROUNI_FORBIDDEN_PII_KEYS:
                 raise ValueError(f"Violação Zero-PII em {context}: chave proibida {key!r}.")
             assert_no_prouni_pii_keys(value, context=context)
     elif isinstance(obj, (list, tuple)):

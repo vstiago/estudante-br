@@ -376,7 +376,34 @@ await assert.rejects(
   /aguarda/,
 );
 
-// 6. Payload válido descomprime exatamente 1 vez
+// 6. B1: sha256 direto sem sizeBytes, sizeBytes inválido sem sha256, UF inválida e drive C:
+await assert.rejects(
+  () => loadVerifiedProuniUf("https://example.test/data/prouni/prouni-DF.json.gz", "DF", {
+    sha256: sha,
+  }),
+  /sizeBytes obrigatório/,
+);
+await assert.rejects(
+  () => loadVerifiedProuniUf("https://example.test/data/prouni/prouni-DF.json.gz", "DF", {
+    sizeBytes: MAX_PROUNI_SHARD_BYTES,
+  }),
+  /Tamanho inválido/,
+);
+await assert.rejects(
+  () => loadVerifiedProuniUf("https://example.test/data/prouni/prouni-ZZ.json.gz", "ZZ", {
+    fetchImpl: makeFetch(okMan, bytes),
+  }),
+  /UF inválida/,
+);
+const driveEntry = { filename: "C:prouni-DF.json.gz", sha256: sha, size_bytes: buf.byteLength };
+await assert.rejects(
+  () => loadVerifiedProuniUf("https://example.test/data/prouni/prouni-DF.json.gz", "DF", {
+    fetchImpl: makeFetch({ status: "ok", ufs: { DF: driveEntry } }, bytes),
+  }),
+  /inseguro/,
+);
+
+// 7. Payload válido descomprime exatamente 1 vez
 dsCalls = 0;
 const out = await loadVerifiedProuniUf("https://example.test/data/prouni/prouni-DF.json.gz", "DF", {
   fetchImpl: makeFetch(okMan, bytes),
@@ -515,3 +542,80 @@ def test_prouni_validator_and_python_loader_security(tmp_path: Path) -> None:
         load_prouni_uf("DF", catalog_path=shard_zb)
     with pytest.raises(ValueError, match=r"excede|descompress|limite"):
         validate_prouni_catalog(man_zb, prouni_dir=zb_dir, allow_partial_ufs=True)
+
+    # 8. B2: resumo_nacional declarado no manifesto porém ausente no disco -> FileNotFoundError
+    res_miss_dir = tmp_path / "res_miss"
+    res_miss_dir.mkdir()
+    man_rm, _ = _build_synthetic_prouni_fixture(res_miss_dir, resumo_obj={"cursos": ["Direito"]})
+    (res_miss_dir / "prouni-resumo-nacional.json.gz").unlink()
+    with pytest.raises(FileNotFoundError, match="Resumo nacional ProUni ausente"):
+        validate_prouni_catalog(man_rm, prouni_dir=res_miss_dir, allow_partial_ufs=True)
+
+    # 9. Warning >= 90% de MAX_PROUNI_SHARD_BYTES sem falhar validação
+    warn_dir = tmp_path / "warn_90"
+    warn_dir.mkdir()
+    man_w, _ = _build_synthetic_prouni_fixture(warn_dir, pad_bytes=960_000)
+    # Atualiza apenas aviso sem validar payload aleatório (prouni_dir=None)
+    warn_summary = validate_prouni_catalog(man_w, prouni_dir=None, allow_partial_ufs=True)
+    assert len(warn_summary["warnings"]) == 1
+    assert "90%" in warn_summary["warnings"][0]
+
+    # 10. emec_cobertura_ies_pct como bool rejeitado
+    bool_dir = tmp_path / "emec_bool"
+    bool_dir.mkdir()
+    man_b, _ = _build_synthetic_prouni_fixture(bool_dir)
+    man_b_obj = json.loads(man_b.read_text(encoding="utf-8"))
+    man_b_obj["emec_cobertura_ies_pct"] = True
+    man_b.write_text(json.dumps(man_b_obj), encoding="utf-8")
+    with pytest.raises(ValueError, match="emec_cobertura_ies_pct"):
+        validate_prouni_catalog(man_b, prouni_dir=bool_dir, allow_partial_ufs=True)
+
+    # 11. sha256 inválido em load_prouni_manifest (pattern Pydantic)
+    bad_sha_dir = tmp_path / "bad_sha"
+    bad_sha_dir.mkdir()
+    man_bs, _ = _build_synthetic_prouni_fixture(bad_sha_dir)
+    bs_obj = json.loads(man_bs.read_text(encoding="utf-8"))
+    bs_obj["ufs"]["DF"]["sha256"] = "not-a-sha256"
+    man_bs.write_text(json.dumps(bs_obj), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"sha256|pattern"):
+        from estudante_br.core.snapshot import _parse_prouni_manifest_json
+
+        _parse_prouni_manifest_json(man_bs.read_text(encoding="utf-8"))
+
+    # 12. update_prouni_uf_snapshot recupera de shard em cache corrompido/oversized
+    from unittest.mock import patch
+
+    from estudante_br.core.snapshot import update_prouni_uf_snapshot
+
+    rec_cache = tmp_path / "rec_cache"
+    prouni_sub = rec_cache / "prouni"
+    prouni_sub.mkdir(parents=True)
+    rem_dir = tmp_path / "rem"
+    rem_dir.mkdir()
+    man_rem, shard_rem = _build_synthetic_prouni_fixture(rem_dir)
+    rem_man_bytes = man_rem.read_bytes()
+    rem_gz_bytes = shard_rem.read_bytes()
+    # Escreve shard em cache acima de 1 MiB (oversized/corrompido)
+    (prouni_sub / "prouni-DF.json.gz").write_bytes(b"x" * (MAX_PROUNI_SHARD_BYTES + 5))
+    (prouni_sub / "prouni-manifest.json").write_bytes(rem_man_bytes)
+
+    def _fake_discover(**kwargs: object) -> tuple[str, dict[str, str]]:
+        return (
+            "data-prouni-2026-2",
+            {
+                "prouni-manifest.json": "https://example.test/prouni-manifest.json",
+                "prouni-DF.json.gz": "https://example.test/prouni-DF.json.gz",
+            },
+        )
+
+    def _fake_http(url: str) -> bytes:
+        return rem_man_bytes if url.endswith(".json") else rem_gz_bytes
+
+    with (
+        patch("estudante_br.core.snapshot._discover_release_assets", side_effect=_fake_discover),
+        patch("estudante_br.core.snapshot._http_get_bytes", side_effect=_fake_http),
+    ):
+        upd = update_prouni_uf_snapshot("DF", cache_dir=rec_cache)
+    assert upd.atualizado is True
+    assert upd.sha256_anterior == ""
+    assert (prouni_sub / "prouni-DF.json.gz").read_bytes() == rem_gz_bytes
