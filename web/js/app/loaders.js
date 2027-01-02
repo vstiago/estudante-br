@@ -35,6 +35,7 @@ export const ENGINE_LOADERS = {
   cotas: () => import("../cotas.js"),
   fies: () => import("../fies.js"),
   prouni: () => import("../prouni.js"),
+  "prouni-ofertas": () => import("../prouni-ofertas.js"),
   seriados: () => import("../seriados.js"),
   olimpiadas: () => import("../olimpiadas.js"),
   "enem-proprio": () => import("../enem-proprio.js"),
@@ -211,6 +212,34 @@ export function loadStateForms() {
 /** @returns {Promise<DynamicModule>} */
 export function loadWebMcp() {
   return memoize("mod:webmcp", () => import("../webmcp.js"));
+}
+
+/**
+ * Carrega `./data/prouni-manifest.json` sob demanda com fallback gracioso `awaiting_snapshot`.
+ * @param {typeof globalThis.fetch} [fetchImpl]
+ * @returns {Promise<Record<string, any>>}
+ */
+export function loadProuniManifest(fetchImpl) {
+  const doFetch = fetchImpl ?? globalThis.fetch;
+  const loader = async () => {
+    if (typeof doFetch !== "function") {
+      return { status: "awaiting_snapshot", ufs: {}, edicoes: [] };
+    }
+    try {
+      const resp = await doFetch("./data/prouni-manifest.json");
+      if (!resp.ok) {
+        return { status: "awaiting_snapshot", ufs: {}, edicoes: [] };
+      }
+      const parsed = await resp.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return { status: "awaiting_snapshot", ufs: {}, edicoes: [] };
+      }
+      return parsed;
+    } catch {
+      return { status: "awaiting_snapshot", ufs: {}, edicoes: [] };
+    }
+  };
+  return fetchImpl ? loader() : memoize("data:prouni-manifest", loader);
 }
 
 /** @returns {void} */

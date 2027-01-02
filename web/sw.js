@@ -6,6 +6,7 @@ const CATALOG_CACHE_NAME = "estudante-br-catalogs-runtime";
 // Impede o SW de gravar shards/catálogos verificados antes da checagem SHA-256 em catalog-verified.js.
 const VERIFIED_DATA_BYPASS_PATHS = [
   "/data/escolas/",
+  "/data/prouni/",
   "./data/sisu-catalog.json.gz",
   "./data/tecnico-catalog.json.gz",
   "./data/enem-tri-curvas.json.gz",
@@ -96,6 +97,7 @@ const PRECACHE_URLS = [
   "./data/manifest.json",
   "./data/tecnico-manifest.json",
   "./data/escolas-manifest.json",
+  "./data/prouni-manifest.json",
   "./data/enem-manifest.json",
   "./data/enem-proprio-manifest.json",
   "./data/demo-pack.estudante-pack.json.gz",
@@ -129,6 +131,7 @@ self.EcoBrSw.registerServiceWorker(self, {
       p.endsWith("/data/manifest.json") ||
       p.endsWith("/data/tecnico-manifest.json") ||
       p.endsWith("/data/escolas-manifest.json") ||
+      p.endsWith("/data/prouni-manifest.json") ||
       p.endsWith("/data/enem-manifest.json") ||
       p.endsWith("/data/enem-proprio-manifest.json")
     );
