@@ -239,3 +239,339 @@ O shard reutiliza exatamente o mesmo formato compacto de tuplas já validado em 
   - `enade_ano` / `cpc_ano`: inteiro ou `null`
   - `is_enamed`: `0` (ENADE tradicional) ou `1` (avaliado via **Enamed**)
   - *Nota para ofertas EaD (`v0.16.0`):* o `CPC`/`ENADE` pertence sempre ao **curso-matriz (`co_curso`)**, nunca ao polo local.
+
+---
+
+## 4. Regras Estritas de Validação, Zero-PII & `k-anonymity`
+
+Todo manifesto e shard `prouni-uf-v1` (em produção ou fixture de teste) deve satisfazer integralmente as regras abaixo antes de publicação ou carregamento.
+
+### 4.1 Domínios Fechados & Invariantes Numéricas
+
+| Regra | Condição Obrigatória | Motivo / Referência |
+|---|---|---|
+| Edição semestral | Regex `^[0-9]{4}-[12]\Z` (ordem cronológica estrita, sem duplicatas) | Indexação determinística `YYYY-1` / `YYYY-2` |
+| Sigla UF | Uma das 27 siglas oficiais (`AC`..`TO`), coincidente com a chave em `manifest.ufs` | Previne shards órfãos ou duplicados |
+| `tipo_bolsa` | `"I"` (Integral) ou `"P"` (Parcial) | Domínio fechado do ProUni |
+| `tables.ensino[*]` | `"Presencial"`, `"Semipresencial"` ou `"EaD"` | Alinhado à classificação MEC / Decreto nº 12.456/2025 |
+| `tables.mod_codigos[*]` | `"AC"`, `"PPI"` ou `"PCD"` | Modalidades de concorrência ProUni |
+| Regime de cotas | `"fila_exclusiva"` ou `"cascata_ac"` em `regime_cotas_por_edicao` | Sinaliza quebra estrutural do Decreto nº 12.917/2026 (`2026-2+`) |
+| **Nota de corte** | `null` OU número finito (`not bool`, sem `NaN`/`Infinity`) com **`450.00 <= corte <= 1000.00`** | Piso legal de média ENEM do ProUni (Portaria Normativa MEC nº 1/2015) — **`0` é proibido** (`null` = sem inscritos/sem corte) |
+| **Vagas / Ocupação** | Inteiros estritos (`not bool`); `vagas >= 0`; em `ocupacao`, **`0 <= bolsas_ocupadas <= bolsas_ofertadas`** | Previne corrupção ou inversão de contagens |
+| **Flag `sel_proprio`** | Ausente, `null`, `0` ou `1` (inteiro estrito) | Processo seletivo próprio adicional da IES |
+| **Qualidade e-MEC** | `igc_faixa`, `enade_faixa`, `cpc_faixa` em `{1,2,3,4,5}` ou `null`; contínuos em `[0.0, 5.0]` ou `null`; `is_enamed` em `{0, 1}` | Compatível com `etl/validate_snapshot.py` |
+| ***String interning*** | Todo índice `*_idx`, chave de `mod_idx`, elemento de `semestres_ofertados` ou `polos_ead` deve ser inteiro estrito dentro dos limites do array alvo | Evita *out-of-bounds* em Python/JS |
+| **Tamanhos de vetores** | `cortes_chamada_1[m]`, `cortes_chamada_2[m]`, `cortes_lista_espera[m]` e `ocupacao[m]` têm exatamente `len(edicoes)` elementos | Alinhamento temporal garantido |
+| **JSON estrito** | Rejeitar `NaN`, `Infinity` e `-Infinity` (`parse_constant=_reject_json_constant`) | Compatibilidade estrita JSON ↔ JS |
+
+### 4.2 Integridade Criptográfica & Orçamento de Tamanho
+
+- **`filename`:** apenas nome de arquivo simples (`prouni-{UF}.json.gz`), sem `\x00`, `\`, `/`, `..`, drive ou caminho absoluto (espelha `EnemArtifactMeta._validate_filename` em `etl/validate_catalogs.py`).
+- **`sha256`:** regex `^[0-9a-f]{64}\Z`.
+- **Verificação pré-descompressão:** `len(gz_bytes) == entry.size_bytes` e `compute_bytes_sha256(gz_bytes) == entry.sha256` devem ser validados **antes** de descomprimir o payload gzip (mitigação contra *gzip bomb* e arquivos truncados/adulterados).
+- **Orçamento por shard:** `MAX_PROUNI_SHARD_BYTES = 1_048_576` (**1 MiB gzip**, estritamente menor). O compilador emite aviso preventivo ao ultrapassar `90%` (`943_718 B`, especialmente relevante para `SP` na expansão EaD da `v0.16.0`).
+- **Teto de descompressão segura:** usar `decompress_gzip_bytes_bounded(..., max_bytes=_MAX_DECOMPRESSED_CATALOG_BYTES)` (já existente em `ecobr_core.snapshots`).
+- **Proteção contra sobrescrita parcial (`v0.16.0`):** workflows de atualização devem exigir `min_offers` mínimo antes de publicar nova tag `data-prouni-YYYY-S`.
+
+### 4.3 Guarda Zero-PII Ampliada (`FORBIDDEN_PII_KEYS` + `PDA_PROUNI`)
+
+Além das chaves já bloqueadas em [`etl/schema.py`](../etl/schema.py) (`CPF`, `NOME`, `NU_INSCRICAO`, `NU_IDADE`, `TP_SEXO`, `Q001`–`Q025`, etc.), o validador ProUni (`#151` / `WBS 20.2.3`) deve bloquear recursivamente chaves oriundas do conjunto legado **`PDA_PROUNI` (2005–2020)** e sinônimos demográficos individuais:
+
+```text
+CPF_BENEFICIARIO
+CPF_BENEFICIARIO_BOLSA
+SEXO_BENEFICIARIO
+SEXO_BENEFICIARIO_BOLSA
+RACA_BENEFICIARIO
+RACA_BENEFICIARIO_BOLSA
+DT_NASCIMENTO_BENEFICIARIO
+DATA_NASCIMENTO
+BENEFICIARIO_DEFICIENTE_FISICO
+DEFICIENCIA_BENEFICIARIO
+MUNICIPIO_BENEFICIARIO
+MUNICIPIO_BENEFICIARIO_BOLSA
+SIGLA_UF_BENEFICIARIO_BOLSA
+REGIAO_BENEFICIARIO_BOLSA
+MUNICIPIO_RESIDENCIA
+UF_RESIDENCIA
+RACA_COR
+PESSOA_COM_DEFICIENCIA
+NO_BENEFICIARIO
+```
+
+### 4.4 Política `k-anonymity` (`min_group_n >= 10`)
+
+- A extração oficial solicitada via LAI (§2) já nasce agregada por oferta no SisProuni e não contém microdados pessoais.
+- **Se, em qualquer cenário futuro**, algum indicador auxiliar ou análise complementar for derivado de **microdados individuais**, é **obrigatório** aplicar supressão estatística com **`min_group_n >= 10`** (mesmo piso `MIN_ENEM_GROUP_N = 10` de `etl/validate_catalogs.py`), suprimindo qualquer célula com contagem inferior a 10 indivíduos.
+- Notas de corte oficiais publicadas pelo MEC/SESu por oferta/modalidade (dado institucional de acesso público) permanecem preservadas conforme publicadas na origem.
+
+---
+
+## 5. Compatibilidade com `etl/validate_catalogs.py` e `src/estudante_br/core/snapshot.py`
+
+O contrato `prouni-uf-v1` segue deliberadamente as convenções já consolidadas no repositório para **Escolas por UF** (`escolas-manifest.json` + `escolas-{UF}.json.gz`) e **Qualidade e-MEC** (`etl/enrich_sisu_emec.py`), minimizando código novo nas issues `#149`–`#151`.
+
+### 5.1 Modelos Pydantic Espelhados (`src/estudante_br/core/snapshot.py`)
+
+Espelhando `EscolasUfEntry` e `EscolasManifest`:
+
+- Constantes de arquivo:
+  - `PROUNI_MANIFEST_FILENAME = "prouni-manifest.json"`
+  - `PROUNI_RESUMO_NACIONAL_FILENAME = "prouni-resumo-nacional.json.gz"` *(opcional na `v0.16.0`)*
+- `ProuniUfEntry(BaseModel)` (`frozen=True, extra="ignore"` para compatibilidade futura):
+  - `uf`, `filename`, `sha256`, `size_bytes`, `total_ofertas`, `total_ies`, `ofertas_com_corte`, `qualidade_ies_cobertas`, `qualidade_cursos_cobertos`.
+- `ProuniResumoNacionalMeta(BaseModel)` *(opcional)*:
+  - `filename`, `sha256`, `size_bytes`, `total_cursos`, `updated_at`.
+- `ProuniManifest(BaseModel)` (`frozen=True, extra="ignore"`):
+  - `schema_version`, `schema` (via `Field(alias="schema")` + `populate_by_name=True`, mesmo padrão de `EnemProprioManifest`), `generated_at`, `release_tag`, `fonte`, `status`, `edicoes`, `modalidades_cobertas`, `ensino_coberto`, `regime_cotas_por_edicao`, `total_ofertas`, `total_ufs`, `emec_cobertura_ies_pct`, `ufs: dict[str, ProuniUfEntry]`, `resumo_nacional: ProuniResumoNacionalMeta | None = None`.
+
+### 5.2 Loaders & Precedência de Resolução
+
+Seguindo `load_escolas_manifest` / `load_escolas_uf` em `src/estudante_br/core/snapshot.py`:
+
+1. Argumento explícito (`catalog_path`) — valida SHA-256 se houver manifesto irmão (`prouni-manifest.json`).
+2. Variáveis de ambiente `ESTUDANTE_BR_PROUNI_MANIFEST_PATH` / `ESTUDANTE_BR_PROUNI_DIR` (com `read_regular_file_nofollow`).
+3. Cache local do usuário em `~/.cache/estudante-br/prouni/` (atualizado via `estudante-br update-data --catalog prouni --uf <UF>`).
+4. Manifesto embutido em `src/estudante_br/data/catalogs/prouni-manifest.json` (inicialmente `status = "awaiting_snapshot"`, `total_ufs = 0`, sem shards embutidos no wheel PyPI).
+
+### 5.3 Pontos de Integração no Pipeline (`etl/validate_catalogs.py`)
+
+Na issue `#151` (`WBS 20.2.3`), `validate_prouni_catalog` reutilizará diretamente os helpers existentes de `etl/validate_catalogs.py`:
+
+- `_reject_json_constant` (bloqueio de `NaN`/`Infinity`)
+- `_is_strict_int` e `_is_strict_number` (rejeição de `bool` e não-finitos)
+- `_check_interned_str` (bounds-check das 9 tabelas em `tables`)
+- `_assert_zero_pii` (com extensão das chaves `PDA_PROUNI` de §4.3)
+- `compute_bytes_sha256` / `verify_bytes_sha256` / `decompress_gzip_bytes_bounded` (de `ecobr_core.snapshots`)
+- Validação de `qualidade_ies` e `qualidade_cursos` alinhada a `etl/validate_snapshot.py` (reaproveitando `etl/emec_quality.py` extraído em `#149`)
+- Flag `--prouni-dir` em `etl/validate_catalogs.py` e bloqueio de `duckdb`/`openpyxl` no top-level de módulos runtime (importação apenas lazy em scripts ETL quando necessário).
+
+---
+
+## 6. Exemplos JSON Sintéticos Validados
+
+> **Aviso de proveniência:** Todos os exemplos abaixo são **dados estritamente sintéticos** elaborados para documentação e validação de schema. **Não representam ofertas, instituições ou notas de corte oficiais do MEC/INEP.**
+
+### 6.1 Manifesto Nacional: `prouni-manifest.json`
+
+#### (a) Estado inicial antes do primeiro snapshot (`status: "awaiting_snapshot"`)
+
+```json
+{
+  "schema_version": "1.0",
+  "schema": "prouni-uf-v1",
+  "generated_at": "2027-01-02T00:00:00Z",
+  "release_tag": "",
+  "fonte": "Aguardando primeira compilação oficial (MEC/SESu SisProuni + INEP/e-MEC)",
+  "status": "awaiting_snapshot",
+  "edicoes": [],
+  "modalidades_cobertas": [],
+  "ensino_coberto": [],
+  "regime_cotas_por_edicao": {},
+  "total_ofertas": 0,
+  "total_ufs": 0,
+  "emec_cobertura_ies_pct": null,
+  "ufs": {},
+  "resumo_nacional": null
+}
+```
+
+#### (b) Estado populado ilustrativo (1 UF sintética — `DF`)
+
+```json
+{
+  "schema_version": "1.0",
+  "schema": "prouni-uf-v1",
+  "generated_at": "2027-01-10T12:00:00Z",
+  "release_tag": "data-prouni-2026-2",
+  "fonte": "Fixture sintética curada para testes offline (não representa cortes oficiais)",
+  "status": "ok",
+  "edicoes": ["2024-2", "2025-1", "2025-2", "2026-1", "2026-2"],
+  "modalidades_cobertas": ["AC"],
+  "ensino_coberto": ["Presencial", "Semipresencial"],
+  "regime_cotas_por_edicao": {
+    "2024-2": "fila_exclusiva",
+    "2025-1": "fila_exclusiva",
+    "2025-2": "fila_exclusiva",
+    "2026-1": "fila_exclusiva",
+    "2026-2": "cascata_ac"
+  },
+  "total_ofertas": 2,
+  "total_ufs": 1,
+  "emec_cobertura_ies_pct": 100.0,
+  "ufs": {
+    "DF": {
+      "uf": "DF",
+      "filename": "prouni-DF.json.gz",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size_bytes": 612,
+      "total_ofertas": 2,
+      "total_ies": 1,
+      "ofertas_com_corte": 2,
+      "qualidade_ies_cobertas": 1,
+      "qualidade_cursos_cobertos": 2
+    }
+  },
+  "resumo_nacional": null
+}
+```
+
+### 6.2 Shard MVP (`v0.15.0`): AC Presencial & Semipresencial (sintético)
+
+Exemplo de `prouni-DF.json` antes da compressão `gzip`, contendo uma oferta **Presencial** (`Integral`) e uma **Semipresencial** (`Parcial`), com `null` representando edição sem inscritos/corte apurado (nunca `0`):
+
+```json
+{
+  "schema_version": "1.0",
+  "schema": "prouni-uf-v1",
+  "uf": "DF",
+  "generated_at": "2027-01-10T12:00:00Z",
+  "edicoes": ["2024-2", "2025-1", "2025-2", "2026-1", "2026-2"],
+  "modalidades_cobertas": ["AC"],
+  "ensino_coberto": ["Presencial", "Semipresencial"],
+  "tables": {
+    "cursos": ["Direito", "Pedagogia"],
+    "ies_sigla": ["IESEX"],
+    "ies_nome": ["Centro Universitário Exemplo (Sintético)"],
+    "campi": ["Campus Asa Norte", "Unidade Águas Claras"],
+    "municipios": ["Brasília"],
+    "municipios_ibge": [5300108],
+    "graus": ["Bacharelado", "Licenciatura"],
+    "turnos": ["Noturno", "Matutino"],
+    "ensino": ["Presencial", "Semipresencial"],
+    "mod_codigos": ["AC"]
+  },
+  "ofertas": [
+    [
+      999001, 999101, 0, 0, 0, 0, 0, 0, 0, 0, "I",
+      {
+        "vagas_ult_edicao": { "0": 4 },
+        "semestres_ofertados": { "0": [0, 1, 2, 3, 4] },
+        "cortes_chamada_1": { "0": [642.5, 650.2, 648.0, 655.4, 660.1] }
+      }
+    ],
+    [
+      999001, 999102, 1, 0, 0, 1, 0, 1, 1, 1, "P",
+      {
+        "vagas_ult_edicao": { "0": 6 },
+        "semestres_ofertados": { "0": [0, 2, 4] },
+        "cortes_chamada_1": { "0": [512.0, null, 528.4, null, 535.2] }
+      }
+    ]
+  ],
+  "qualidade_meta": {
+    "ciclo_enade": [2021, 2022, 2023, 2025],
+    "ciclo_cpc": [2021, 2022, 2023],
+    "ciclo_igc": [2021, 2022, 2023],
+    "ciclo_enamed": [2025, 2026],
+    "fonte": "Fixture sintética curada para testes offline (não representa cortes oficiais)"
+  },
+  "qualidade_ies": {
+    "999001": [4, 3.42, 2023]
+  },
+  "qualidade_cursos": {
+    "999101": [4, 2022, 4, 3.55, 2022, 0],
+    "999102": [3, 2021, 3, 2.88, 2021, 0]
+  }
+}
+```
+
+### 6.3 Shard Pós-LAI (`v0.16.0`): Cotas PPI/PcD, Múltiplas Chamadas, Ocupação, Prova Própria & Polos EaD (sintético)
+
+Mesmo schema `prouni-uf-v1`, estendido sem *breaking change* com:
+- `tables.mod_codigos = ["AC", "PPI", "PCD"]`
+- `tables.ensino` incluindo `"EaD"`
+- `cortes_chamada_2`, `cortes_lista_espera`, `ocupacao` (`[ofertadas, ocupadas]`), `sel_proprio` e `polos_ead` (índices em `tables.municipios`) dentro de `serie`:
+
+```json
+{
+  "schema_version": "1.0",
+  "schema": "prouni-uf-v1",
+  "uf": "DF",
+  "generated_at": "2027-06-15T12:00:00Z",
+  "edicoes": ["2025-2", "2026-1", "2026-2"],
+  "modalidades_cobertas": ["AC", "PPI", "PCD"],
+  "ensino_coberto": ["Presencial", "Semipresencial", "EaD"],
+  "tables": {
+    "cursos": ["Medicina", "Administração"],
+    "ies_sigla": ["IESEX"],
+    "ies_nome": ["Centro Universitário Exemplo (Sintético)"],
+    "campi": ["Campus Asa Norte", "Polo Sede DF"],
+    "municipios": ["Brasília"],
+    "municipios_ibge": [5300108],
+    "graus": ["Bacharelado"],
+    "turnos": ["Integral", "Curso a distância"],
+    "ensino": ["Presencial", "EaD"],
+    "mod_codigos": ["AC", "PPI", "PCD"]
+  },
+  "ofertas": [
+    [
+      999001, 999201, 0, 0, 0, 0, 0, 0, 0, 0, "I",
+      {
+        "vagas_ult_edicao": { "0": 2, "1": 3, "2": 1 },
+        "semestres_ofertados": { "0": [0, 1, 2], "1": [0, 1, 2], "2": [0, 1, 2] },
+        "cortes_chamada_1": {
+          "0": [782.4, 785.1, 788.6],
+          "1": [741.2, 745.0, 748.9],
+          "2": [698.5, null, 704.2]
+        },
+        "cortes_chamada_2": {
+          "0": [779.0, 781.2, 784.0],
+          "1": [736.8, 740.1, 743.5],
+          "2": [null, null, 699.1]
+        },
+        "cortes_lista_espera": {
+          "0": [775.3, null, 779.8],
+          "1": [731.4, 735.0, 738.2],
+          "2": [null, null, null]
+        },
+        "ocupacao": {
+          "0": [[2, 2], [2, 2], [2, 2]],
+          "1": [[3, 3], [3, 2], [3, 3]],
+          "2": [[1, 1], [1, 0], [1, 1]]
+        },
+        "sel_proprio": 1
+      }
+    ],
+    [
+      999001, 999202, 1, 0, 0, 1, 0, 0, 1, 1, "P",
+      {
+        "vagas_ult_edicao": { "0": 15, "1": 12 },
+        "semestres_ofertados": { "0": [0, 1, 2], "1": [0, 1, 2] },
+        "cortes_chamada_1": {
+          "0": [485.0, 490.2, 492.8],
+          "1": [468.4, 471.0, 474.6]
+        },
+        "cortes_chamada_2": {
+          "0": [472.1, null, 478.0],
+          "1": [459.2, null, 463.4]
+        },
+        "ocupacao": {
+          "0": [[15, 11], [15, 9], [15, 12]],
+          "1": [[12, 8], [12, 7], [12, 9]]
+        },
+        "sel_proprio": 0,
+        "polos_ead": [0]
+      }
+    ]
+  ],
+  "qualidade_meta": {
+    "ciclo_enade": [2021, 2022, 2023, 2025],
+    "ciclo_cpc": [2021, 2022, 2023],
+    "ciclo_igc": [2021, 2022, 2023],
+    "ciclo_enamed": [2025, 2026],
+    "fonte": "Fixture sintética curada para testes offline (não representa cortes oficiais)"
+  },
+  "qualidade_ies": {
+    "999001": [4, 3.42, 2023]
+  },
+  "qualidade_cursos": {
+    "999201": [5, 2026, 4, 3.91, 2023, 1],
+    "999202": [3, 2022, 3, 2.74, 2022, 0]
+  },
+  "polos_ead_meta": {
+    "agrupamento": "co_ies+co_curso+turno",
+    "nota_cpc_enade": "CPC/ENADE pertencem ao curso-matriz (co_curso), não ao polo local."
+  }
+}
+```
