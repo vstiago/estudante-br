@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.vstiago/estudante-br",
   "title": "estudante-br",
-  "description": "Zero-PII BR (41 tools): SISU, ENEM-USP, Cotas, FIES, Escolas+ENEM, TRI 3PL, GPS H1-H30, Redação.",
+  "description": "Zero-PII BR (42 tools): SISU, ENEM-USP, ProUni, Cotas, FIES, Escolas+ENEM, TRI 3PL, Redação.",
   "version": "0.14.0",
   "websiteUrl": "https://vstiago.github.io/estudante-br/",
   "repository": {
