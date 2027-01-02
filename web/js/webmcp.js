@@ -105,7 +105,7 @@ export function containsPiiInInput(value, seen = new Set(), opts = {}) {
 /**
  * @param {Record<string, any> | null | undefined} paramsData
  * @param {string | null | undefined} competencia
- * @returns {Record<string, any>}
+ * @returns {import("./money.js").SalarioMinimoParams & Record<string, any>}
  */
 function resolveParams(paramsData, competencia) {
   const defaultComp = paramsData?.default_competencia || "2026-12";

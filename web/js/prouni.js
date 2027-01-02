@@ -54,7 +54,7 @@ const PRIORIDADE_MAP = {
 /**
  * Avalia elegibilidade, prioridade legal (6 faixas) e cotas em cascata do ProUni.
  * @param {Record<string, any>} entrada
- * @param {Record<string, any>} params
+ * @param {import("./money.js").SalarioMinimoParams & Record<string, any>} params
  */
 export function simularProuniElegibilidade(entrada, params) {
   const competencia = params.meta.competencia;
@@ -157,7 +157,7 @@ export function simularProuniElegibilidade(entrada, params) {
   }
   if (elegivelCotaPpi || elegivelCotaPcd) {
     alertas.push(
-      `Percentual de cotas PPI/PcD no ProUni é proporcional à população da UF (${ufUp}) segundo o último censo do IBGE. Pelo Decreto nº 12.917/2026 (vigente a partir de 2026/2, revogando a fila exclusiva de 2022–2026/1), cotistas disputam primeiro a Ampla Concorrência e, se não alcançarem nota, concorrem automaticamente às bolsas reservadas.`,
+      `Percentual de cotas PPI/PcD no ProUni é proporcional à população da UF (${ufUp}) segundo o último censo do IBGE. Pelo Decreto nº 12.917/2026 (vigente a partir de 2026/2, revogando a fila exclusiva de 2022-2026/1), cotistas disputam primeiro a Ampla Concorrência e, se não alcançarem nota, concorrem automaticamente às bolsas reservadas.`,
     );
   }
   const notaMinPdm = Number(params.pe_de_meia_licenciaturas?.nota_minima_enem_media_simples ?? 650);

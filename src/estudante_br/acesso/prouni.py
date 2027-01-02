@@ -140,8 +140,7 @@ _PRIORIDADE_MAP: dict[PerfilEscolarProuni, tuple[int, str]] = {
     ),
     "bolsista_parcial_privada": (
         6,
-        "Ensino médio completo em escola privada com bolsa parcial "
-        "(6ª faixa — Lei nº 14.350/2022)",
+        "Ensino médio completo em escola privada com bolsa parcial (6ª faixa — Lei nº 14.350/2022)",
     ),
     "privada_sem_bolsa": (
         6,
@@ -229,7 +228,7 @@ def simular_prouni_elegibilidade(inp: ProuniInput) -> ProuniResult:
         alertas.append(
             f"Percentual de cotas PPI/PcD no ProUni é proporcional à população da UF ({uf_up}) "
             "segundo o último censo do IBGE. Pelo Decreto nº 12.917/2026 (vigente a partir de "
-            "2026/2, revogando a fila exclusiva de 2022–2026/1), cotistas disputam primeiro a "
+            "2026/2, revogando a fila exclusiva de 2022-2026/1), cotistas disputam primeiro a "
             "Ampla Concorrência e, se não alcançarem nota, concorrem automaticamente às bolsas "
             "reservadas."
         )
