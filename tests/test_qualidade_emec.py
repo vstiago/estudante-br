@@ -482,3 +482,147 @@ def test_emec_quality_has_no_top_level_heavy_imports() -> None:
                     assert alias.name.split(".")[0] not in {"duckdb", "openpyxl"}
             elif isinstance(node, ast.ImportFrom) and node.module:
                 assert node.module.split(".")[0] not in {"duckdb", "openpyxl"}
+
+
+def test_download_with_retries_security_and_atomic_write(tmp_path: Path) -> None:
+    import io
+    import ssl
+    import urllib.request
+    import warnings
+    from unittest.mock import patch
+
+    import pytest
+    from etl.emec_quality import download_with_retries
+
+    dest = tmp_path / "inep.xlsx"
+    # 1. Rejeita esquemas inseguros ou URL sem host
+    for bad_url in ("http://download.inep.gov.br/a.xlsx", "file:///etc/passwd", "https://"):
+        with pytest.raises(ValueError, match="https"):
+            download_with_retries(bad_url, dest)
+
+    class _FakeResp:
+        def __init__(self, data: bytes, content_length: str | None = None) -> None:
+            self._buf = io.BytesIO(data)
+            self.headers: dict[str, str] = (
+                {"Content-Length": content_length} if content_length is not None else {}
+            )
+
+        def read(self, n: int = -1) -> bytes:
+            return self._buf.read(n)
+
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+    seen_verify_modes: list[ssl.VerifyMode] = []
+
+    def _fake_urlopen(
+        req: urllib.request.Request,
+        timeout: int = 60,
+        context: ssl.SSLContext | None = None,
+    ) -> _FakeResp:
+        assert context is not None
+        seen_verify_modes.append(context.verify_mode)
+        return _FakeResp(b"0123456789")
+
+    # 2. TLS estrito por padrão + escrita atômica sem sobras .tmp
+    with patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+        out = download_with_retries(
+            "https://download.inep.gov.br/sample.xlsx", dest, retries=2, max_bytes=100
+        )
+    assert out == dest
+    assert dest.read_bytes() == b"0123456789"
+    assert seen_verify_modes == [ssl.CERT_REQUIRED]
+    assert list(tmp_path.glob("*.tmp")) == []
+
+    # 3. Estouro de max_bytes (streaming) e Content-Length limpam arquivo temporário
+    dest_big = tmp_path / "big.xlsx"
+    with (
+        patch("urllib.request.urlopen", side_effect=_fake_urlopen),
+        pytest.raises(ValueError, match="max_bytes"),
+    ):
+        download_with_retries("https://download.inep.gov.br/big.xlsx", dest_big, max_bytes=5)
+    assert not dest_big.exists()
+    assert list(tmp_path.glob("*.tmp")) == []
+
+    def _fake_cl_big(
+        req: urllib.request.Request,
+        timeout: int = 60,
+        context: ssl.SSLContext | None = None,
+    ) -> _FakeResp:
+        return _FakeResp(b"ok", content_length="999")
+
+    dest_cl = tmp_path / "cl.xlsx"
+    with (
+        patch("urllib.request.urlopen", side_effect=_fake_cl_big),
+        pytest.raises(ValueError, match="max_bytes"),
+    ):
+        download_with_retries("https://download.inep.gov.br/cl.xlsx", dest_cl, max_bytes=100)
+    assert not dest_cl.exists()
+
+    # 4. allow_insecure_tls=True emite UserWarning explícito
+    dest_warn = tmp_path / "warn.xlsx"
+    with (
+        patch("urllib.request.urlopen", side_effect=_fake_urlopen),
+        warnings.catch_warnings(record=True) as caught,
+    ):
+        warnings.simplefilter("always")
+        download_with_retries(
+            "https://download.inep.gov.br/warn.xlsx",
+            dest_warn,
+            retries=1,
+            allow_insecure_tls=True,
+        )
+    assert any(issubclass(w.category, UserWarning) for w in caught)
+
+    # 5. Sem opt-in, falha TLS nunca desativa verificação (sem CERT_NONE)
+    ssl_modes: list[ssl.VerifyMode] = []
+
+    def _fake_ssl_fail(
+        req: urllib.request.Request,
+        timeout: int = 60,
+        context: ssl.SSLContext | None = None,
+    ) -> _FakeResp:
+        assert context is not None
+        ssl_modes.append(context.verify_mode)
+        raise ssl.SSLError("cert invalid")
+
+    dest_ssl = tmp_path / "ssl_fail.xlsx"
+    with (
+        patch("urllib.request.urlopen", side_effect=_fake_ssl_fail),
+        patch("time.sleep"),
+        pytest.raises(RuntimeError, match="Falha ao baixar"),
+    ):
+        download_with_retries("https://download.inep.gov.br/ssl.xlsx", dest_ssl, retries=4)
+    assert ssl_modes == [ssl.CERT_REQUIRED] * 4
+    assert not dest_ssl.exists()
+
+
+def test_emec_coverage_ignores_none_and_reconcile_zero_co_ies() -> None:
+    from etl.emec_quality import (
+        EmecCadastroEntry,
+        EmecLookupQuery,
+        compute_emec_coverage,
+        conciliar_chaves_emec,
+    )
+
+    cov = compute_emec_coverage({1, 2}, {"1": [None, None, 2023], "2": [4, 3.5, 2023]})
+    assert cov["ies_cobertas"] == 1
+    assert cov["cobertura_pct"] == 50.0
+
+    rep = conciliar_chaves_emec(
+        [EmecLookupQuery(no_ies="X", no_curso="Y", municipio="Z", uf="DF", co_ies=0, co_curso=101)],
+        [
+            EmecCadastroEntry(
+                co_ies=10,
+                co_curso=101,
+                no_ies="IES",
+                no_curso="Direito",
+                municipio="Brasília",
+                uf="DF",
+            )
+        ],
+    )
+    assert rep.matched_by_code == 1

@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import ssl
+import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+import warnings
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -162,29 +166,90 @@ def _pick_col(row: dict[str, str | None], prefixes: tuple[str, ...]) -> str | No
     return None
 
 
-def download_with_retries(url: str, dest: Path, retries: int = 5) -> Path:
-    """Baixa arquivo INEP com retentativas e fallback para TLS estrito."""
+_MAX_DOWNLOAD_BYTES_DEFAULT = 100 * 1024 * 1024  # 100 MiB
+_DOWNLOAD_CHUNK_BYTES = 64 * 1024
+
+
+def download_with_retries(
+    url: str,
+    dest: Path,
+    retries: int = 5,
+    *,
+    max_bytes: int = _MAX_DOWNLOAD_BYTES_DEFAULT,
+    allow_insecure_tls: bool = False,
+) -> Path:
+    """Baixa arquivo INEP via HTTPS com TLS estrito por padrão, teto de bytes e escrita atômica."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        raise ValueError(f"URL inválida para download (exige https:// com host): {url!r}.")
+    if max_bytes <= 0:
+        raise ValueError(f"max_bytes deve ser positivo: {max_bytes!r}.")
+    if retries < 1:
+        raise ValueError(f"retries deve ser >= 1: {retries!r}.")
+
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and dest.stat().st_size > 0:
         return dest
 
     contexts = [ssl.create_default_context()]
-    relaxed = ssl.create_default_context()
-    relaxed.check_hostname = False
-    relaxed.verify_mode = ssl.CERT_NONE
-    contexts.append(relaxed)
+    if allow_insecure_tls:
+        warnings.warn(
+            f"allow_insecure_tls=True ativado para {url}; a verificação TLS será relaxada "
+            "apenas em fallback após falha de TLS estrito.",
+            UserWarning,
+            stacklevel=2,
+        )
+        relaxed = ssl.create_default_context()
+        relaxed.check_hostname = False
+        relaxed.verify_mode = ssl.CERT_NONE
+        contexts.append(relaxed)
 
     last_exc: Exception | None = None
     for attempt in range(retries):
         ctx = contexts[min(attempt // 2, len(contexts) - 1)]
         req = urllib.request.Request(url, headers=_HEADERS)
+        tmp_path: Path | None = None
         try:
             with urllib.request.urlopen(req, timeout=60, context=ctx) as resp:
-                dest.write_bytes(resp.read())
+                raw_cl = resp.headers.get("Content-Length") if resp.headers is not None else None
+                if raw_cl is not None:
+                    try:
+                        content_len = int(raw_cl)
+                    except ValueError:
+                        content_len = -1
+                    if content_len > max_bytes:
+                        raise ValueError(
+                            f"Download excede max_bytes ({content_len:,} > {max_bytes:,}): {url}"
+                        )
+                with tempfile.NamedTemporaryFile(
+                    mode="wb",
+                    dir=dest.parent,
+                    prefix=f".{dest.name}.",
+                    suffix=".tmp",
+                    delete=False,
+                ) as tmp_file:
+                    tmp_path = Path(tmp_file.name)
+                    total = 0
+                    while True:
+                        chunk = resp.read(_DOWNLOAD_CHUNK_BYTES)
+                        if not chunk:
+                            break
+                        total += len(chunk)
+                        if total > max_bytes:
+                            raise ValueError(
+                                f"Download excede max_bytes ({total:,} > {max_bytes:,}): {url}"
+                            )
+                        tmp_file.write(chunk)
+                    tmp_file.flush()
+            os.replace(tmp_path, dest)
+            tmp_path = None
             return dest
         except (urllib.error.URLError, TimeoutError, ssl.SSLError, OSError) as exc:
             last_exc = exc
             time.sleep(1.5 * (attempt + 1))
+        finally:
+            if tmp_path is not None and tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
     raise RuntimeError(f"Falha ao baixar {url} apos {retries} tentativas: {last_exc}")
 
 
@@ -286,7 +351,12 @@ def merge_triennial_quality(
     catalog_ies_ids: set[int] | None = None,
     catalog_course_ids: set[int] | None = None,
 ) -> tuple[dict[str, list[Any]], dict[str, list[Any]]]:
-    """Consolida série trienal (2021..2026) filtrando opcionalmente por IES e cursos."""
+    """Consolida série trienal (2021..2026) filtrando opcionalmente por IES e cursos.
+
+    Nota: ``QualityRecord.supervisao`` (Enamed 2026) é omitido aqui para preservar a tupla
+    de 6 elementos de ``qualidade_cursos`` (``prouni-uf-v1``), permanecendo disponível para
+    consumo direto no compilador ProUni (``#150``).
+    """
     ordered = sorted(records, key=lambda r: (r.year, 0 if r.kind == "enade" else 1))
 
     igc_state: dict[int, tuple[int | Literal["SC"], float | None, int]] = {}
@@ -375,7 +445,7 @@ def compute_emec_coverage(
     ies_sc = 0
     for co_ies in catalog_ies_ids:
         entry = qualidade_ies.get(str(co_ies))
-        if not entry:
+        if not entry or entry[0] is None:
             continue
         ies_cobertas += 1
         faixa = entry[0]
@@ -476,7 +546,7 @@ def conciliar_chaves_emec(
             code_cands = [
                 c
                 for c in by_code.get(query.co_curso, [])
-                if query.co_ies is None or c.co_ies == query.co_ies
+                if query.co_ies is None or query.co_ies <= 0 or c.co_ies == query.co_ies
             ]
             if len(code_cands) == 1:
                 matches.append(EmecMatch(query=query, entry=code_cands[0], method="code"))
