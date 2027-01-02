@@ -66,6 +66,7 @@ ALL_BR_UFS: frozenset[str] = frozenset(
 
 TipoBolsaFiltro = Literal["todas", "integral_100", "parcial_50"]
 ModalidadeEnsinoFiltro = Literal["todas", "Presencial", "Semipresencial", "EaD"]
+CotaAplicavelProuni = Literal["AC", "PPI", "PCD"]
 SituacaoReferenciaProuni = Literal[
     "acima_faixa_historica",
     "na_faixa_historica",
@@ -161,6 +162,10 @@ class ProuniOfertasInput(StrictZeroPIIModel):
     )
     ppi: bool = Field(default=False)
     pcd: bool = Field(default=False)
+    cota_aplicavel: CotaAplicavelProuni = Field(
+        default="AC",
+        description="Modalidade de cota para simulação em cascata AC → Cota (Dec. 12.917/2026).",
+    )
     curso_busca: str = Field(default="", max_length=120)
     municipio_busca: str = Field(default="", max_length=120)
     ies_busca: str = Field(default="", max_length=120)
@@ -210,8 +215,21 @@ class VetorDesempateProuni(BaseModel):
     )
 
 
+class ComparativoCascataProuni(BaseModel):
+    """Comparativo AC → Cota aplicável sob o regime em cascata (Decreto nº 12.917/2026)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    via_ac_situacao: SituacaoReferenciaProuni
+    via_ac_mediana: Decimal | None
+    via_cota: Literal["PPI", "PCD"]
+    via_cota_situacao: SituacaoReferenciaProuni
+    via_cota_mediana: Decimal | None
+    via_mais_acessivel: Literal["AC", "PPI", "PCD", "sem_corte"]
+
+
 class ResultadoOfertaProuni(BaseModel):
-    """Oferta ProUni comparada contra a série histórica de cortes da 1ª chamada."""
+    """Oferta ProUni comparada contra a série histórica de cortes por chamada."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -228,16 +246,23 @@ class ResultadoOfertaProuni(BaseModel):
     modalidade_ensino: str
     tipo_bolsa: Literal["integral_100", "parcial_50"]
     modalidade_concorrencia: str
+    modalidade_avaliada: str = "AC"
     vagas_ult_edicao: int
     oferta_micro: bool
     n_semestres_ofertados: int
     n_semestres_com_corte: int
     cortes_por_edicao: dict[str, Decimal | None]
+    cortes_chamada_2_por_edicao: dict[str, Decimal | None] = Field(default_factory=dict)
+    cortes_lista_espera_por_edicao: dict[str, Decimal | None] = Field(default_factory=dict)
     corte_min: Decimal | None
     corte_mediana: Decimal | None
     corte_max: Decimal | None
     margem_vs_mediana: Decimal | None
     situacao_referencia: SituacaoReferenciaProuni
+    taxa_ocupacao_ult_edicao_pct: Decimal | None = None
+    risco_nao_formacao_turma: bool = False
+    processo_seletivo_proprio: bool = False
+    comparativo_cascata: ComparativoCascataProuni | None = None
     qualidade_emec: IndicadoresQualidadeEmec | None = None
     pe_de_meia_licenciaturas: PeDeMeiaBadge | None = None
 
@@ -459,12 +484,12 @@ def _build_alerts(
             "perfis fora de escola pública integral concorrem após faixas prioritárias "
             "quando há disputa pela mesma bolsa."
         )
-    if entrada.ppi and "PPI" not in modalidades_cobertas:
+    if (entrada.ppi or entrada.cota_aplicavel == "PPI") and "PPI" not in modalidades_cobertas:
         alertas.append(
             "Escopo MVP: o snapshot carregado contém apenas cortes de Ampla Concorrência (AC); "
             "séries históricas de cotas PPI serão incluídas após resposta oficial LAI (v0.16.0)."
         )
-    if entrada.pcd and "PCD" not in modalidades_cobertas:
+    if (entrada.pcd or entrada.cota_aplicavel == "PCD") and "PCD" not in modalidades_cobertas:
         alertas.append(
             "Escopo MVP: o snapshot carregado contém apenas cortes de Ampla Concorrência (AC); "
             "séries históricas de cotas PcD serão incluídas após resposta oficial LAI (v0.16.0)."
@@ -596,6 +621,76 @@ def consultar_prouni_ofertas_com_shard(
         )
         situacao = _classificar_situacao(media, corte_min, corte_max)
 
+        cortes_c2_por_edicao: dict[str, Decimal | None] = {}
+        c2_map_raw = serie.get("cortes_chamada_2")
+        if isinstance(c2_map_raw, dict) and mod_idx_str in c2_map_raw:
+            c2_vec = c2_map_raw[mod_idx_str]
+            for idx_ed, ed_label in enumerate(edicoes_cat):
+                raw_c2 = c2_vec[idx_ed] if idx_ed < len(c2_vec) else None
+                cortes_c2_por_edicao[ed_label] = _q2(_dec(raw_c2)) if raw_c2 is not None else None
+
+        cortes_cl_por_edicao: dict[str, Decimal | None] = {}
+        cl_map_raw = serie.get("cortes_lista_espera")
+        if isinstance(cl_map_raw, dict) and mod_idx_str in cl_map_raw:
+            cl_vec = cl_map_raw[mod_idx_str]
+            for idx_ed, ed_label in enumerate(edicoes_cat):
+                raw_cl = cl_vec[idx_ed] if idx_ed < len(cl_vec) else None
+                cortes_cl_por_edicao[ed_label] = _q2(_dec(raw_cl)) if raw_cl is not None else None
+
+        taxa_ocup_pct: Decimal | None = None
+        risco_nao_form = False
+        oc_map_raw = serie.get("ocupacao")
+        if isinstance(oc_map_raw, dict) and mod_idx_str in oc_map_raw:
+            oc_vec = oc_map_raw[mod_idx_str]
+            if isinstance(oc_vec, list) and len(oc_vec) == len(edicoes_cat) and oc_vec:
+                last_pair = oc_vec[-1]
+                if isinstance(last_pair, list) and len(last_pair) == 2:
+                    oft_val, ocp_val = last_pair
+                    if oft_val is not None and ocp_val is not None:
+                        oft_i = int(oft_val)
+                        ocp_i = int(ocp_val)
+                        if oft_i > 0:
+                            taxa_ocup_pct = _q2(Decimal(ocp_i) * Decimal("100") / Decimal(oft_i))
+                        if ocp_i == 0:
+                            risco_nao_form = True
+
+        sel_proprio = bool(int(serie.get("sel_proprio") or 0) == 1)
+
+        comparativo_cascata: ComparativoCascataProuni | None = None
+        modalidade_avaliada = target_mod
+        if entrada.cota_aplicavel in {"PPI", "PCD"} and entrada.cota_aplicavel in t_mods:
+            cota_code: Literal["PPI", "PCD"] = entrada.cota_aplicavel
+            cota_idx_str = str(t_mods.index(cota_code))
+            c1_all = serie.get("cortes_chamada_1", {})
+            if isinstance(c1_all, dict) and cota_idx_str in c1_all:
+                cota_vec = c1_all[cota_idx_str]
+                cota_validos = [_q2(_dec(v)) for v in cota_vec[: len(edicoes_cat)] if v is not None]
+                cota_min = min(cota_validos) if cota_validos else None
+                cota_max = max(cota_validos) if cota_validos else None
+                cota_med = _calcular_mediana(cota_validos)
+                cota_sit = _classificar_situacao(media, cota_min, cota_max)
+                via_mais: Literal["AC", "PPI", "PCD", "sem_corte"]
+                if corte_mediana is None and cota_med is None:
+                    via_mais = "sem_corte"
+                elif corte_mediana is None:
+                    via_mais = cota_code
+                elif cota_med is None:
+                    via_mais = "AC"
+                elif cota_med < corte_mediana:
+                    via_mais = cota_code
+                else:
+                    via_mais = "AC"
+                comparativo_cascata = ComparativoCascataProuni(
+                    via_ac_situacao=situacao,
+                    via_ac_mediana=corte_mediana,
+                    via_cota=cota_code,
+                    via_cota_situacao=cota_sit,
+                    via_cota_mediana=cota_med,
+                    via_mais_acessivel=via_mais,
+                )
+                if via_mais in {"PPI", "PCD"}:
+                    modalidade_avaliada = via_mais
+
         grau_str = t_graus[gi]
         pe_de_meia: PeDeMeiaBadge | None = None
         if media is not None:
@@ -622,16 +717,23 @@ def consultar_prouni_ofertas_com_shard(
                 modalidade_ensino=ensino_str,
                 tipo_bolsa=tipo_bolsa,
                 modalidade_concorrencia=target_mod,
+                modalidade_avaliada=modalidade_avaliada,
                 vagas_ult_edicao=vagas_ult,
                 oferta_micro=vagas_ult <= 2,
                 n_semestres_ofertados=len(sem_idxs),
                 n_semestres_com_corte=len(cortes_validos),
                 cortes_por_edicao=cortes_por_edicao,
+                cortes_chamada_2_por_edicao=cortes_c2_por_edicao,
+                cortes_lista_espera_por_edicao=cortes_cl_por_edicao,
                 corte_min=corte_min,
                 corte_mediana=corte_mediana,
                 corte_max=corte_max,
                 margem_vs_mediana=margem_med,
                 situacao_referencia=situacao,
+                taxa_ocupacao_ult_edicao_pct=taxa_ocup_pct,
+                risco_nao_formacao_turma=risco_nao_form,
+                processo_seletivo_proprio=sel_proprio,
+                comparativo_cascata=comparativo_cascata,
                 qualidade_emec=qual_emec,
                 pe_de_meia_licenciaturas=pe_de_meia,
             )
@@ -742,6 +844,8 @@ def consultar_prouni_ofertas(
 
 __all__ = [
     "ALL_BR_UFS",
+    "ComparativoCascataProuni",
+    "CotaAplicavelProuni",
     "ModalidadeEnsinoFiltro",
     "ProuniEnemEdicaoInput",
     "ProuniOfertasInput",
