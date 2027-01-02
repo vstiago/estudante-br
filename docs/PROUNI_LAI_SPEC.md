@@ -93,3 +93,149 @@ Copie e cole o texto abaixo ao registrar pedido de acesso à informação na pla
 >
 > Atenciosamente,  
 > *[Identificação automática do requerente no Fala.BR]*
+
+---
+
+## 3. Contrato Normativo do Schema Compacto `prouni-uf-v1`
+
+O schema **`prouni-uf-v1`** foi projetado para operar sob as mesmas restrições de tamanho, integridade e carregamento sob demanda dos *shards* de Educação Básica (`escolas-{UF}.json.gz`):
+
+- **27 partições estaduais** (`prouni-AC.json.gz` … `prouni-TO.json.gz`) + **1 manifesto nacional** (`prouni-manifest.json`).
+- **Teto rígido por shard:** `MAX_PROUNI_SHARD_BYTES = 1_048_576` (**1 MiB gzip**), com alerta preventivo em **90%** (`943_718 B`).
+- **Fora do wheel PyPI e fora do precache do Service Worker:** os *shards* ficam publicados no GitHub Releases (`data-prouni-YYYY-S`) e/ou servidos em `web/data/prouni/` com download sob demanda apenas da UF consultada.
+- **Evolução sem *breaking change* (`v0.15.0` → `v0.16.0`):** campos extras pós-LAI vivem em slots **opcionais** (nunca alteram a posição ou o significado dos índices existentes de `ofertas` nem removem campos do MVP).
+
+### 3.1 Manifesto Nacional: `prouni-manifest.json`
+
+Publicado ao lado dos *shards* estaduais e embutido opcionalmente em `src/estudante_br/data/catalogs/prouni-manifest.json` (status inicial `"awaiting_snapshot"` enquanto o primeiro snapshot oficial não é compilado).
+
+| Campo | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `schema_version` | `string` | Sim | Versão semântica do contrato (inicialmente `"1.0"`). |
+| `schema` | `string` | Sim | Identificador fixo `"prouni-uf-v1"`. |
+| `generated_at` | `string` (ISO-8601 UTC) | Sim | Carimbo de data/hora da geração determinística (ex.: `"2027-01-10T12:00:00Z"`). |
+| `release_tag` | `string` | Sim | Tag do GitHub Release onde os *shards* estão publicados (ex.: `"data-prouni-2026-2"` ou `""` em `awaiting_snapshot`). |
+| `fonte` | `string` | Sim | Proveniência oficial dos dados (ex.: `"MEC/SESu SisProuni (LAI) + INEP/e-MEC"` ou descrição sintética em fixtures). |
+| `status` | `"ok" \| "awaiting_snapshot"` | Sim | Indica se há *shards* publicados e prontos para consulta (`"ok"`) ou se o catálogo ainda aguarda primeira compilação (`"awaiting_snapshot"`). |
+| `edicoes` | `string[]` | Sim | Lista ordenada de edições semestrais presentes (`^\d{4}-[12]$`, ex.: `["2024-1", "2024-2", "2025-1", "2025-2"]`). |
+| `modalidades_cobertas` | `string[]` | Sim | Subconjunto de `["AC", "PPI", "PCD"]` (no MVP: `["AC"]`). |
+| `ensino_coberto` | `string[]` | Sim | Subconjunto de `["Presencial", "Semipresencial", "EaD"]` (no MVP: `["Presencial", "Semipresencial"]`). |
+| `regime_cotas_por_edicao` | `object` (`edicao -> "fila_exclusiva" \| "cascata_ac"`) | Sim | Mapa que documenta a quebra estrutural do **Decreto nº 12.917/2026** (`"fila_exclusiva"` até `"2026-1"`, `"cascata_ac"` a partir de `"2026-2"`). |
+| `total_ofertas` | `int >= 0` | Sim | Soma de `total_ofertas` em todas as entradas de `ufs`. |
+| `total_ufs` | `int` (`0..27`) | Sim | Quantidade de UFs presentes em `ufs` (`27` quando `status == "ok"`, `0` em `awaiting_snapshot`). |
+| `emec_cobertura_ies_pct` | `float \| null` (`0..100`) | Sim | Percentual de IES distintas do catálogo cruzadas com indicadores e-MEC/INEP (`IGC`). |
+| `ufs` | `object` (`SG_UF -> ProuniUfEntry`) | Sim | Dicionário indexado pela sigla da UF em maiúsculas (`"AC"`, …, `"TO"`). |
+| `resumo_nacional` | `object \| null` | Opcional (`v0.16.0`) | Slot reservado para metadados do índice nacional leve (`prouni-resumo-nacional.json.gz`, `<= 64 KiB` gzip): `{filename, sha256, size_bytes, total_cursos, updated_at}`. |
+
+#### Estrutura de `ProuniUfEntry` (`manifest.ufs[SG_UF]`)
+
+| Campo | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `uf` | `string` | Sim | Sigla da UF (`2` letras maiúsculas; deve coincidir com a chave do dicionário). |
+| `filename` | `string` | Sim | Nome canônico do shard (ex.: `"prouni-SP.json.gz"`, sem `..` ou `/`). |
+| `sha256` | `string` | Sim | Hash SHA-256 hexadecimal minúsculo (`^[0-9a-f]{64}$`) do arquivo `.json.gz`. |
+| `size_bytes` | `int` (`1 <= n < 1_048_576`) | Sim | Tamanho exato em bytes do arquivo `.json.gz` (validado **antes** da descompressão). |
+| `total_ofertas` | `int >= 0` | Sim | Número de tuplas no array `ofertas` do shard. |
+| `total_ies` | `int >= 0` | Sim | Número de IES distintas em `tables.ies_sigla` / `ofertas`. |
+| `ofertas_com_corte` | `int >= 0` | Sim | Quantidade de ofertas com ao menos uma nota de corte não nula em `cortes_chamada_1`. |
+| `qualidade_ies_cobertas` | `int >= 0` | Sim | Quantidade de chaves em `qualidade_ies` no shard. |
+| `qualidade_cursos_cobertos` | `int >= 0` | Sim | Quantidade de chaves em `qualidade_cursos` no shard. |
+
+### 3.2 Shard Estadual: `prouni-{UF}.json.gz`
+
+Cada shard contém um único objeto JSON UTF-8 comprimido com `gzip` (sem `NaN`/`Infinity`):
+
+| Campo | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `schema_version` | `string` | Sim | `"1.0"`. |
+| `schema` | `string` | Sim | `"prouni-uf-v1"`. |
+| `uf` | `string` | Sim | Sigla da UF (2 letras maiúsculas). |
+| `generated_at` | `string` (ISO-8601 UTC) | Sim | Timestamp de compilação do shard. |
+| `edicoes` | `string[]` | Sim | Lista ordenada de edições semestrais indexadas no shard (`^\d{4}-[12]$`). |
+| `modalidades_cobertas` | `string[]` | Sim | Modalidades de concorrência presentes no shard (`AC`, `PPI`, `PCD`). |
+| `ensino_coberto` | `string[]` | Sim | Modalidades de ensino presentes no shard (`Presencial`, `Semipresencial`, `EaD`). |
+| `tables` | `object` | Sim | Tabelas de *string interning* (índices base `0`). |
+| `ofertas` | `array<array>` | Sim | Vetor compacto posicional de ofertas (veja §3.4). |
+| `qualidade_meta` | `object` | Sim | Metadados de ciclo dos indicadores e-MEC/INEP (veja §3.5). |
+| `qualidade_ies` | `object` | Sim | Mapa `str(CO_IES) -> [igc_faixa, igc_continuo, igc_ano]`. |
+| `qualidade_cursos` | `object` | Sim | Mapa `str(CO_CURSO) -> [enade_faixa, enade_ano, cpc_faixa, cpc_continuo, cpc_ano, is_enamed]`. |
+| `polos_ead_meta` | `object \| null` | Opcional (`v0.16.0`) | Dicionário compacto auxiliar para índices de municípios-polo caso `EaD` exija agrupamento adicional sem duplicar linhas de oferta. |
+
+### 3.3 Tabelas de *String Interning* (`tables`)
+
+Todas as strings repetitivas são armazenadas em arrays indexados a partir de `0` (arrays vazios `[]` apenas se o shard não possuir ofertas):
+
+| Chave em `tables` | Conteúdo | Exemplo |
+|---|---|---|
+| `cursos` | Nomes canônicos dos cursos | `["Direito", "Medicina", "Pedagogia"]` |
+| `ies_sigla` | Siglas das IES (string vazia `""` se ausente) | `["UNIP-DF", "UCB"]` |
+| `ies_nome` | Razão social / nome oficial da IES | `["Universidade Exemplo do DF"]` |
+| `campi` | Nomes dos locais de oferta / campi | `["Campus Asa Norte", "Polo Taguatinga"]` |
+| `municipios` | Nomes dos municípios (com código IBGE opcional em `municipios_ibge`) | `["Brasília", "Taguatinga"]` |
+| `graus` | Grau acadêmico | `["Bacharelado", "Licenciatura", "Tecnológico"]` |
+| `turnos` | Turno de oferta | `["Matutino", "Vespertino", "Noturno", "Integral", "Curso a distância"]` |
+| `ensino` | Modalidade de ensino (domínio fechado) | `["Presencial", "Semipresencial", "EaD"]` |
+| `mod_codigos` | Códigos de modalidade de concorrência (domínio fechado) | `["AC", "PPI", "PCD"]` |
+
+*Nota de extensibilidade:* `tables.municipios_ibge` (opcional, paralelo a `tables.municipios`, inteiros de 7 dígitos) pode ser preenchido na `v0.15.0`/`v0.16.0` sem quebrar consumidores que leem apenas `tables.municipios`.
+
+### 3.4 Layout Posicional de `ofertas[i]`
+
+Cada item de `ofertas` é um array posicional com **12 posições fixas (`0..11`)**. Os slots opcionais da evolução `v0.16.0` residem como chaves nomeadas opcionais dentro de `serie` (posição `11`). A separação entre `vagas_ult_edicao` e `cortes_chamada_1` impede que consumidores confundam oferta da última edição com série histórica de cortes.
+
+| Índice | Campo | Tipo | Obrigatório | Descrição |
+|---|---|---|---|---|
+| `0` | `co_ies` | `int > 0` | Sim | Código e-MEC da IES (chave em `qualidade_ies`). |
+| `1` | `co_curso` | `int > 0` | Sim | Código e-MEC do curso (chave em `qualidade_cursos`). |
+| `2` | `curso_idx` | `int >= 0` | Sim | Índice em `tables.cursos`. |
+| `3` | `ies_sigla_idx` | `int >= 0` | Sim | Índice em `tables.ies_sigla`. |
+| `4` | `ies_nome_idx` | `int >= 0` | Sim | Índice em `tables.ies_nome`. |
+| `5` | `campus_idx` | `int >= 0` | Sim | Índice em `tables.campi`. |
+| `6` | `municipio_idx` | `int >= 0` | Sim | Índice em `tables.municipios`. |
+| `7` | `grau_idx` | `int >= 0` | Sim | Índice em `tables.graus`. |
+| `8` | `turno_idx` | `int >= 0` | Sim | Índice em `tables.turnos`. |
+| `9` | `ensino_idx` | `int >= 0` | Sim | Índice em `tables.ensino` (`"Presencial"`, `"Semipresencial"` ou `"EaD"`). |
+| `10` | `tipo_bolsa` | `"I" \| "P"` | Sim | `"I"` = Integral (100%), `"P"` = Parcial (50%). |
+| `11` | `serie` | `object` | Sim | Bloco estruturado com vagas, frequência semestral, cortes da 1ª chamada e slots opcionais pós-LAI (detalhado abaixo). |
+
+#### Estrutura do objeto `serie` (`ofertas[i][11]`)
+
+Usar objeto nomeado compacto para o bloco de métricas (em vez de índices numéricos frágeis para campos opcionais) garante legibilidade, validação estrita e evolução zero-breaking entre `v0.15.0` e `v0.16.0`:
+
+| Chave | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `vagas_ult_edicao` | `object` (`mod_idx -> int >= 0`) | Sim | Bolsas ofertadas na edição mais recente do shard, indexadas por `str(mod_idx)` (índice em `tables.mod_codigos`). Ex.: `{"0": 4}` (AC). |
+| `semestres_ofertados` | `object` (`mod_idx -> int[]`) | Sim | Índices em `edicoes` nos quais houve oferta daquela modalidade (ex.: `{"0": [0, 1, 2, 3]}`). |
+| `cortes_chamada_1` | `object` (`mod_idx -> (float \| null)[]`) | Sim | Vetor alinhado a `edicoes` com nota de corte da **1ª chamada** (`450.00 <= x <= 1000.00` ou `null` = sem inscritos/sem corte na edição). |
+| `cortes_chamada_2` | `object` (`mod_idx -> (float \| null)[]`) | Opcional (`v0.16.0`) | Nota de corte da **2ª chamada**, alinhada a `edicoes`. Nunca misturada com `cortes_chamada_1`. |
+| `cortes_lista_espera` | `object` (`mod_idx -> (float \| null)[]`) | Opcional (`v0.16.0`) | Nota de corte da **Lista de Espera**, alinhada a `edicoes`. |
+| `ocupacao` | `object` (`mod_idx -> [int, int \| null][]`) | Opcional (`v0.16.0`) | Vetor alinhado a `edicoes` com pares `[bolsas_ofertadas, bolsas_ocupadas]`, onde `0 <= bolsas_ocupadas <= bolsas_ofertadas` (ou `null` se indisponível na edição). |
+| `sel_proprio` | `0 \| 1` | Opcional (`v0.16.0`) | `1` se a IES exige processo seletivo próprio adicional; `0` caso contrário; ausente/`null` quando não informado. |
+| `polos_ead` | `int[]` | Opcional (`v0.16.0`) | Índices em `tables.municipios` dos municípios-polo associados à oferta EaD agrupada por `(co_ies, co_curso, turno)` dentro da UF. |
+
+*Por que não achatar `cortes_chamada_2`/`ocupacao`/`polos_ead` em posições fixas `12..16`?* No JSON comprimido por `gzip` (deflate LZ77), chaves curtas repetidas custam poucos bytes após compressão e eliminam `null, null, null` obrigatórios no MVP `v0.15.0`, além de permitir evolução incremental sem acoplar a ordem de campos entre `v0.15.0` e `v0.16.0`.
+
+### 3.5 Qualidade e-MEC / INEP & Enamed (`qualidade_*`)
+
+O shard reutiliza exatamente o mesmo formato compacto de tuplas já validado em [`etl/enrich_sisu_emec.py`](../etl/enrich_sisu_emec.py) e [`etl/validate_snapshot.py`](../etl/validate_snapshot.py):
+
+- **`qualidade_meta`:**
+  ```json
+  {
+    "ciclo_enade": [2021, 2022, 2023, 2025],
+    "ciclo_cpc": [2021, 2022, 2023],
+    "ciclo_igc": [2021, 2022, 2023],
+    "ciclo_enamed": [2025, 2026],
+    "fonte": "INEP/MEC Indicadores de Qualidade (ENADE/Enamed, CPC e IGC)"
+  }
+  ```
+- **`qualidade_ies[str(co_ies)]`:** `[igc_faixa, igc_continuo, igc_ano]`
+  - `igc_faixa`: inteiro `1..5` ou `null`
+  - `igc_continuo`: float finito `0.0..5.0` ou `null`
+  - `igc_ano`: inteiro (ex.: `2023`) ou `null`
+- **`qualidade_cursos[str(co_curso)]`:** `[enade_faixa, enade_ano, cpc_faixa, cpc_continuo, cpc_ano, is_enamed]`
+  - `enade_faixa` / `cpc_faixa`: inteiro `1..5` ou `null`
+  - `cpc_continuo`: float finito `0.0..5.0` ou `null`
+  - `enade_ano` / `cpc_ano`: inteiro ou `null`
+  - `is_enamed`: `0` (ENADE tradicional) ou `1` (avaliado via **Enamed**)
+  - *Nota para ofertas EaD (`v0.16.0`):* o `CPC`/`ENADE` pertence sempre ao **curso-matriz (`co_curso`)**, nunca ao polo local.
