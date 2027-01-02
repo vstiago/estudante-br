@@ -22,6 +22,54 @@ ESTUDANTE_ZERO_PII_POLICY = EDUCACAO_PII_PACK.merge(BASE_ZERO_PII_POLICY).extend
 )
 FORBIDDEN_PII_KEYS: frozenset[str] = ESTUDANTE_ZERO_PII_POLICY.prohibited_keys
 
+# Chaves proibidas oriundas do legado PDA_PROUNI (2005-2020) e sinônimos individuais
+# especificados em docs/PROUNI_LAI_SPEC.md (§4.3).
+PDA_PROUNI_FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
+    {
+        "CPF_BENEFICIARIO",
+        "CPF_BENEFICIARIO_BOLSA",
+        "NU_CPF",
+        "NOME_BENEFICIARIO",
+        "NO_BENEFICIARIO",
+        "MATRICULA",
+        "EMAIL",
+        "TELEFONE",
+        "ENDERECO",
+        "LOGRADOURO",
+        "CEP",
+        "RG",
+        "SEXO_BENEFICIARIO",
+        "SEXO_BENEFICIARIO_BOLSA",
+        "RACA_BENEFICIARIO",
+        "RACA_BENEFICIARIO_BOLSA",
+        "DT_NASCIMENTO_BENEFICIARIO",
+        "DATA_NASCIMENTO",
+        "BENEFICIARIO_DEFICIENTE_FISICO",
+        "DEFICIENCIA_BENEFICIARIO",
+        "MUNICIPIO_BENEFICIARIO",
+        "MUNICIPIO_BENEFICIARIO_BOLSA",
+        "SIGLA_UF_BENEFICIARIO_BOLSA",
+        "REGIAO_BENEFICIARIO_BOLSA",
+        "MUNICIPIO_RESIDENCIA",
+        "UF_RESIDENCIA",
+        "RACA_COR",
+        "PESSOA_COM_DEFICIENCIA",
+    }
+)
+
+
+def assert_no_prouni_pii_keys(obj: Any, *, context: str = "payload") -> None:
+    """Bloqueia recursivamente chaves PII (base + PDA_PROUNI) no JSON bruto."""
+    prohibited = {k.upper() for k in FORBIDDEN_PII_KEYS} | PDA_PROUNI_FORBIDDEN_PII_KEYS
+    if isinstance(obj, Mapping):
+        for key, value in obj.items():
+            if str(key).upper() in prohibited:
+                raise ValueError(f"Violação Zero-PII em {context}: chave proibida {key!r}.")
+            assert_no_prouni_pii_keys(value, context=context)
+    elif isinstance(obj, (list, tuple)):
+        for item in obj:
+            assert_no_prouni_pii_keys(item, context=context)
+
 
 def detect_pii_in_string(value: str) -> str | None:
     """Detecta padrões estruturados de PII educacional ou geral na string."""
@@ -67,7 +115,9 @@ class StrictZeroPIIModel(BaseModel):
 __all__ = [
     "ESTUDANTE_ZERO_PII_POLICY",
     "FORBIDDEN_PII_KEYS",
+    "PDA_PROUNI_FORBIDDEN_PII_KEYS",
     "StrictZeroPIIModel",
+    "assert_no_prouni_pii_keys",
     "detect_pii_in_string",
     "scan_payload_zero_pii",
     "validate_no_pii_text",
