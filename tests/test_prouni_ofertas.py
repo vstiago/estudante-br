@@ -522,3 +522,81 @@ def test_filters_zero_pii_and_awaiting_snapshot() -> None:
     assert res_wait.status == "awaiting_snapshot"
     assert res_wait.ofertas == []
     assert any("awaiting_snapshot" in a for a in res_wait.alertas)
+
+
+def test_b1_b2_bool_rejection_exact_sum_and_median_round_half_up() -> None:
+    from estudante_br.acesso.prouni_ofertas import _calcular_mediana
+
+    shard = _synthetic_df_shard()
+
+    # B-1: media=None não fabrica badge Pé-de-Meia "0.00"
+    res_no_score = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(uf="DF", curso_busca="pedagogia"),
+        shard,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    assert res_no_score.media_simples_selecionada is None
+    assert len(res_no_score.ofertas) == 1
+    assert res_no_score.ofertas[0].pe_de_meia_licenciaturas is None
+
+    # B-2: professor_rede_publica (1ª faixa) não recebe alerta falso de prioridade inferior
+    res_prof = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(
+            uf="DF",
+            nota_media_enem=Decimal("660.00"),
+            perfil_escolar="professor_rede_publica",
+        ),
+        shard,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    assert not any("concorrem após faixas prioritárias" in a for a in res_prof.alertas)
+
+    # Rejeita bool em campos Decimal
+    with pytest.raises(ValidationError):
+        ProuniOfertasInput(uf="DF", nota_media_enem=True)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        ProuniEnemEdicaoInput(
+            ano=2026,
+            linguagens=Decimal("600"),
+            humanas=Decimal("600"),
+            natureza=Decimal("600"),
+            matematica=Decimal("600"),
+            redacao=True,  # type: ignore[arg-type]
+        )
+
+    # Soma exata evita perda por arredondamento na comparação de 2 edições
+    # 2025: soma 3250.02 (média 650.004 -> 650.00) vs 2026: soma 3250.00 (média 650.00)
+    res_exact = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(
+            uf="DF",
+            edicoes_enem=[
+                ProuniEnemEdicaoInput(
+                    ano=2025,
+                    linguagens=Decimal("650.02"),
+                    humanas=Decimal("650"),
+                    natureza=Decimal("650"),
+                    matematica=Decimal("650"),
+                    redacao=Decimal("650"),
+                ),
+                ProuniEnemEdicaoInput(
+                    ano=2026,
+                    linguagens=Decimal("600"),
+                    humanas=Decimal("600"),
+                    natureza=Decimal("600"),
+                    matematica=Decimal("600"),
+                    redacao=Decimal("850"),
+                ),
+            ],
+        ),
+        shard,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    assert res_exact.melhor_edicao_ano == 2025
+    assert res_exact.media_simples_selecionada == Decimal("650.00")
+
+    # ROUND_HALF_UP (.xx5) na mediana par: (650.00 + 650.01) / 2 = 650.005 -> 650.01
+    assert _calcular_mediana([Decimal("650.00"), Decimal("650.01")]) == Decimal("650.01")
+    assert _calcular_mediana([Decimal("650.02"), Decimal("650.03")]) == Decimal("650.03")

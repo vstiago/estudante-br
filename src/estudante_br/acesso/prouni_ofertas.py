@@ -122,6 +122,13 @@ class ProuniEnemEdicaoInput(StrictZeroPIIModel):
         description="Edições realizadas como treineiro são descartadas pelo ProUni.",
     )
 
+    @field_validator("linguagens", "humanas", "natureza", "matematica", "redacao", mode="before")
+    @classmethod
+    def _reject_bool_score(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("Nota ENEM não pode ser booleana.")
+        return value
+
 
 class ProuniOfertasInput(StrictZeroPIIModel):
     """Entrada anônima para consulta e comparação de ofertas/cortes históricos ProUni."""
@@ -164,6 +171,13 @@ class ProuniOfertasInput(StrictZeroPIIModel):
     somente_com_corte: bool = Field(default=False)
     limite: int = Field(default=30, ge=1, le=200)
     competencia: str = Field(default="2027-01")
+
+    @field_validator("nota_media_enem", "nota_redacao_enem", mode="before")
+    @classmethod
+    def _reject_bool_optional_score(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("Nota ENEM não pode ser booleana.")
+        return value
 
     @field_validator("uf")
     @classmethod
@@ -287,12 +301,11 @@ def _resolver_nota_candidato(
                     f"ENEM {ed.ano}: descartado (redação zerada — exige-se > 0)."
                 )
                 continue
-            media = _q2(
-                (ed.linguagens + ed.humanas + ed.natureza + ed.matematica + ed.redacao) / _FIVE
-            )
+            soma_exata = ed.linguagens + ed.humanas + ed.natureza + ed.matematica + ed.redacao
+            media = _q2(soma_exata / _FIVE)
             edicoes_validas.append(ed.ano)
             tie_key = (
-                media,
+                soma_exata,
                 ed.redacao,
                 ed.linguagens,
                 ed.matematica,
@@ -440,7 +453,7 @@ def _build_alerts(
         alertas.append(
             f"Média simples ({media:.2f}) abaixo do piso legal de {nota_min:.2f} pontos do ProUni."
         )
-    if entrada.perfil_escolar != "escola_publica_integral":
+    if entrada.perfil_escolar not in {"escola_publica_integral", "professor_rede_publica"}:
         alertas.append(
             "Atenção à ordem legal de prioridade (Lei nº 14.350/2022 — 6 faixas): "
             "perfis fora de escola pública integral concorrem após faixas prioritárias "
@@ -584,13 +597,15 @@ def consultar_prouni_ofertas_com_shard(
         situacao = _classificar_situacao(media, corte_min, corte_max)
 
         grau_str = t_graus[gi]
-        pe_de_meia = build_pe_de_meia_licenciaturas_badge(
-            grau=grau_str,
-            media_simples=media if media is not None else Decimal("0"),
-            elegivel_base=atende_piso,
-            pm_cfg=pm_cfg,
-            modalidade_ensino=ensino_str,
-        )
+        pe_de_meia: PeDeMeiaBadge | None = None
+        if media is not None:
+            pe_de_meia = build_pe_de_meia_licenciaturas_badge(
+                grau=grau_str,
+                media_simples=media,
+                elegivel_base=atende_piso,
+                pm_cfg=pm_cfg,
+                modalidade_ensino=ensino_str,
+            )
 
         avaliadas.append(
             ResultadoOfertaProuni(
