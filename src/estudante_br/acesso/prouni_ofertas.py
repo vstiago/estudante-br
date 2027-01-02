@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Mapping
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any, Literal
@@ -401,7 +402,9 @@ def _base_passos() -> list[ActionStep]:
         ActionStep(
             ordem=2,
             canal="Portal e-MEC",
-            acao="Conferir regularidade institucional e conceitos IGC/CPC/ENADE antes da matrícula.",
+            acao=(
+                "Conferir regularidade institucional e conceitos IGC/CPC/ENADE antes da matrícula."
+            ),
             url_oficial="https://emec.mec.gov.br",
         ),
     ]
@@ -467,7 +470,7 @@ def consultar_prouni_ofertas_com_shard(
     *,
     catalogo_origem: str,
     catalogo_sha256: str,
-    regime_cotas_por_edicao: dict[str, str] | None = None,
+    regime_cotas_por_edicao: Mapping[str, str] | None = None,
 ) -> ProuniOfertasResult:
     """Executa consulta determinística sobre um shard prouni-uf-v1 já carregado e verificado."""
     params = load_params(entrada.competencia)
