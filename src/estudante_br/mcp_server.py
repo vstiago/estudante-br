@@ -31,6 +31,13 @@ from estudante_br.acesso.prouni import ProuniInput, ProuniResult
 from estudante_br.acesso.prouni import (
     simular_prouni_elegibilidade as _simular_prouni_elegibilidade,
 )
+from estudante_br.acesso.prouni_ofertas import (
+    ProuniOfertasInput,
+    ProuniOfertasResult,
+)
+from estudante_br.acesso.prouni_ofertas import (
+    consultar_prouni_ofertas as _consultar_prouni_ofertas,
+)
 from estudante_br.acesso.seriados import SeriadoInput, SeriadoResult
 from estudante_br.acesso.seriados import (
     calcular_vestibular_seriado as _calcular_vestibular_seriado,
@@ -231,7 +238,7 @@ from estudante_br.tecnico.acesso import (
 
 
 def create_mcp_server() -> MCPServer:
-    """Cria e configura o MCPServer com 41 tools read-only, 5 resources e 7 prompts."""
+    """Cria e configura o MCPServer com 42 tools read-only, 5 resources e 7 prompts."""
     server = MCPServer(
         name="estudante-br",
         title="estudante-br (Direitos e Acesso Estudantil BR)",
@@ -726,14 +733,30 @@ def create_mcp_server() -> MCPServer:
         title="Simular Elegibilidade ProUni Completo",
         description=(
             "Verifica elegibilidade a bolsa integral (100% — até 1,5 SM) ou parcial "
-            "(50% — até 3 SM) do ProUni (Leis 11.096/2005 e 14.350/2022), ordem legal de "
-            "prioridade, cotas PPI/PcD e dispensa de renda para professores da rede pública."
+            "(50% — até 3 SM) do ProUni (Leis 11.096/2005 e 14.350/2022, Decreto 12.917/2026), "
+            "6 faixas de prioridade escolar, cotas PPI/PcD em cascata AC → cotas e dispensa "
+            "de renda para professores da rede pública."
         ),
         annotations=_READ_ONLY_ANNOTATIONS,
     )
     def simular_prouni_elegibilidade(entrada: ProuniInput) -> ProuniResult:
         """Verifica elegibilidade ao ProUni sem coletar dados pessoais identificáveis."""
         return _simular_prouni_elegibilidade(entrada)
+
+    @server.tool(
+        name="consultar_ofertas_prouni",
+        title="Consultar Ofertas e Cortes Históricos do ProUni",
+        description=(
+            "Consulta ofertas e notas de corte históricas multi-semestre do ProUni por UF "
+            "(prouni-uf-v1, Zero-PII, piso legal 450.00, desempate oficial, qualidade e-MEC/Enamed "
+            "e Pé-de-Meia Licenciaturas apenas presencial). Retorna awaiting_snapshot quando o "
+            "catálogo oficial ainda aguarda publicação LAI."
+        ),
+        annotations=_READ_ONLY_ANNOTATIONS,
+    )
+    def consultar_ofertas_prouni(entrada: ProuniOfertasInput) -> ProuniOfertasResult:
+        """Consulta ofertas e cortes históricos do ProUni sem coletar dados pessoais."""
+        return _consultar_prouni_ofertas(entrada)
 
     @server.tool(
         name="calcular_vestibular_seriado",
