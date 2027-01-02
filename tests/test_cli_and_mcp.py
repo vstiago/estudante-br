@@ -1305,3 +1305,33 @@ console.log("WEBMCP_B1_OK");
     )
     assert sec_proc.returncode == 0, f"STDERR:\n{sec_proc.stderr}\nSTDOUT:\n{sec_proc.stdout}"
     assert sec_proc.stdout.strip() == "WEBMCP_B1_OK"
+
+    # 8. CLI prouni-ofertas pós-LAI (--cota-aplicavel PPI, 3 chamadas, ocupação, prova própria)
+    lai_cat_dir = tmp_path / "prouni_lai_cli"
+    lai_cat_dir.mkdir()
+    lai_shard_dst = lai_cat_dir / "prouni_DF_lai_sample.json.gz"
+    lai_shard_dst.write_bytes((fix_dir / "prouni_DF_lai_sample.json.gz").read_bytes())
+    (lai_cat_dir / "prouni-manifest.json").write_bytes(
+        (fix_dir / "prouni_manifest_lai_sample.json").read_bytes()
+    )
+    res_lai = runner.invoke(
+        cli.main,
+        [
+            "prouni-ofertas",
+            "--uf",
+            "DF",
+            "--nota-media",
+            "640",
+            "--cota-aplicavel",
+            "PPI",
+            "--catalog-path",
+            str(lai_shard_dst),
+        ],
+    )
+    assert res_lai.exit_code == 0, res_lai.output
+    assert "2ª chamada:" in res_lai.output
+    assert "Lista de Espera:" in res_lai.output
+    assert "Processo seletivo próprio" in res_lai.output
+    assert "Risco: 0 ocupadas" in res_lai.output
+    assert "Ocupação: 66.67%" in res_lai.output
+    assert "Cascata AC->PPI:" in res_lai.output

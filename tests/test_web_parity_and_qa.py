@@ -3037,3 +3037,102 @@ def test_wbs_20_4_3_prouni_pages_build_faq_and_workflows(tmp_path: Path) -> None
     assert "cortes históricos" in prouni_html
     assert "Pé-de-Meia Licenciaturas" in prouni_html
     assert "apenas para cursos presenciais" in prouni_html
+
+
+def test_wbs_20_5_2_prouni_lai_ui_badges_and_cascade() -> None:
+    import shutil
+
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'id="prouni-ofertas-cota"' in html
+    assert 'value="PPI"' in html
+    assert 'value="PCD"' in html
+
+    node = shutil.which("node")
+    assert node is not None
+    script = r"""
+import assert from "node:assert/strict";
+import { renderProuniOfertaCardHtml } from "./web/js/app/ui-acesso-superior.js";
+
+const laiCard = renderProuniOfertaCardHtml({
+  co_ies: 999001,
+  co_curso: 999101,
+  ies_sigla: "CUEDF",
+  ies_nome: "Centro <script>x</script>",
+  curso: "Direito",
+  campus: "Campus Asa Norte",
+  municipio: "Brasília",
+  uf: "DF",
+  grau: "Bacharelado",
+  turno: "Noturno",
+  modalidade_ensino: "Presencial",
+  tipo_bolsa: "integral_100",
+  vagas_ult_edicao: 6,
+  n_semestres_ofertados: 3,
+  n_semestres_com_corte: 3,
+  cortes_por_edicao: { "2026-1": "675.00", "2026-2": "682.10" },
+  cortes_chamada_2_por_edicao: { "2026-1": "661.40", "2026-2": "664.00" },
+  cortes_lista_espera_por_edicao: { "2026-1": null, "2026-2": "652.80" },
+  corte_min: "670.50",
+  corte_mediana: "675.00",
+  corte_max: "682.10",
+  situacao_referencia: "abaixo_faixa_historica",
+  taxa_ocupacao_ult_edicao_pct: "66.67",
+  risco_nao_formacao_turma: false,
+  processo_seletivo_proprio: true,
+  comparativo_cascata: {
+    via_ac_situacao: "abaixo_faixa_historica",
+    via_ac_mediana: "675.00",
+    via_cota: "PPI",
+    via_cota_situacao: "acima_faixa_historica",
+    via_cota_mediana: "628.75",
+    via_mais_acessivel: "PPI",
+  },
+  qualidade_emec: { status_qualidade: "excelencia", enamed: false, alerta_regularidade: null },
+  pe_de_meia_licenciaturas: null,
+});
+assert.ok(!laiCard.includes("<script>"));
+assert.ok(laiCard.includes("Processo seletivo próprio"));
+assert.ok(laiCard.includes("Ocupação: 66.67%"));
+assert.ok(laiCard.includes("2ª chamada:"));
+assert.ok(laiCard.includes("Lista de Espera:"));
+assert.ok(laiCard.includes("2026-1: Sem corte"));
+assert.ok(laiCard.includes("Cascata AC → PPI"));
+
+const riskCard = renderProuniOfertaCardHtml({
+  co_ies: 999002,
+  co_curso: 999201,
+  ies_sigla: "FEDF",
+  ies_nome: "Faculdade DF",
+  curso: "Física",
+  campus: "Unidade Sul",
+  municipio: "Brasília",
+  uf: "DF",
+  grau: "Licenciatura",
+  turno: "Noturno",
+  modalidade_ensino: "Presencial",
+  tipo_bolsa: "parcial_50",
+  vagas_ult_edicao: 2,
+  n_semestres_ofertados: 1,
+  n_semestres_com_corte: 0,
+  cortes_por_edicao: { "2026-2": null },
+  cortes_chamada_2_por_edicao: {},
+  cortes_lista_espera_por_edicao: {},
+  corte_min: null,
+  corte_mediana: null,
+  corte_max: null,
+  situacao_referencia: "sem_corte_historico",
+  taxa_ocupacao_ult_edicao_pct: "0.00",
+  risco_nao_formacao_turma: true,
+  processo_seletivo_proprio: false,
+  comparativo_cascata: null,
+  qualidade_emec: null,
+  pe_de_meia_licenciaturas: null,
+});
+assert.ok(riskCard.includes("Risco: 0 bolsas ocupadas"));
+console.log("UI_LAI_OK");
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script], cwd=ROOT, text=True, capture_output=True
+    )
+    assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
+    assert proc.stdout.strip() == "UI_LAI_OK"
