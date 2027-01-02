@@ -52,12 +52,32 @@ jobs:
             -p 'escolas-*.json.gz' -p 'escolas-manifest.json' \
             -D /tmp/escolas_shards
 
+      - name: Download ProUni UF shards from GitHub Release (if published)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PROUNI_TAG="$(gh release list --limit 30 --json tagName --jq '[.[] | select(.tagName | startswith("data-prouni-"))][0].tagName // ""')"
+          if [ -n "$PROUNI_TAG" ]; then
+            echo "Baixando release ProUni: $PROUNI_TAG"
+            mkdir -p /tmp/prouni_shards
+            gh release download "$PROUNI_TAG" \
+              -p 'prouni-*.json.gz' -p 'prouni-manifest.json' \
+              -D /tmp/prouni_shards
+          else
+            echo "Nenhuma release data-prouni-* publicada ainda (awaiting_snapshot LAI)."
+          fi
+
       - name: Build static tool pages and verify sitemap
         run: |
           uv run ecobr-kit sync-web --dest web/vendor/ecobr --profile core --check
-          uv run ecobr-kit audit --web-dir web --cache-prefix estudante-br- --require-all-js-precached --require-sw-bypass /data/escolas/ --require-sw-bypass ./data/sisu-catalog.json.gz --require-sw-bypass ./data/tecnico-catalog.json.gz --require-sw-bypass ./data/enem-tri-curvas.json.gz --require-sw-bypass ./data/enem-percentis.json.gz --require-sw-bypass ./data/enem-itens-2023-2025.json.gz --require-sw-bypass ./data/enem-cadernos-2023-2025.json.gz --require-sw-bypass ./data/enem-habilidades.json.gz
+          uv run ecobr-kit audit --web-dir web --cache-prefix estudante-br- --require-all-js-precached --require-sw-bypass /data/escolas/ --require-sw-bypass /data/prouni/ --require-sw-bypass ./data/sisu-catalog.json.gz --require-sw-bypass ./data/tecnico-catalog.json.gz --require-sw-bypass ./data/enem-tri-curvas.json.gz --require-sw-bypass ./data/enem-percentis.json.gz --require-sw-bypass ./data/enem-itens-2023-2025.json.gz --require-sw-bypass ./data/enem-cadernos-2023-2025.json.gz --require-sw-bypass ./data/enem-habilidades.json.gz --require-sw-bypass ./data/enem-proprio-catalog.json.gz
           uv run python scripts/build_web_pages.py --check-sitemap
-          uv run python scripts/build_web_pages.py --output-dir _site --escolas-dir /tmp/escolas_shards
+          PROUNI_ARG=""
+          if [ -f /tmp/prouni_shards/prouni-manifest.json ]; then
+            PROUNI_ARG="--prouni-dir /tmp/prouni_shards"
+          fi
+          # shellcheck disable=SC2086
+          uv run python scripts/build_web_pages.py --output-dir _site --escolas-dir /tmp/escolas_shards $PROUNI_ARG
 
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
