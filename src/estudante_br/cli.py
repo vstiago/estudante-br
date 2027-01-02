@@ -2117,6 +2117,13 @@ def cmd_prouni(
 )
 @click.option("--ppi", is_flag=True, help="Autodeclarado preto, pardo ou indígena (PPI).")
 @click.option("--pcd", is_flag=True, help="Pessoa com deficiência (PcD).")
+@click.option(
+    "--cota-aplicavel",
+    type=click.Choice(["AC", "PPI", "PCD"]),
+    default="AC",
+    show_default=True,
+    help="Modalidade de cota para comparativo em cascata AC -> Cota (Dec. 12.917/2026).",
+)
 @click.option("--curso", default="", help="Filtro textual por nome do curso.")
 @click.option("--municipio", default="", help="Filtro textual por município.")
 @click.option("--ies", default="", help="Filtro textual por sigla/nome da IES.")
@@ -2147,6 +2154,7 @@ def cmd_prouni_ofertas(
     perfil: str,
     ppi: bool,
     pcd: bool,
+    cota_aplicavel: str,
     curso: str,
     municipio: str,
     ies: str,
@@ -2163,6 +2171,7 @@ def cmd_prouni_ofertas(
 ) -> None:
     """Consulta ofertas e notas de corte históricas do ProUni sobre shards UF."""
     from estudante_br.acesso.prouni_ofertas import (
+        CotaAplicavelProuni,
         ModalidadeEnsinoFiltro,
         ProuniOfertasInput,
         TipoBolsaFiltro,
@@ -2177,6 +2186,7 @@ def cmd_prouni_ofertas(
             perfil_escolar=cast(PerfilEscolarProuni, perfil),
             ppi=ppi,
             pcd=pcd,
+            cota_aplicavel=cast(CotaAplicavelProuni, cota_aplicavel),
             curso_busca=curso,
             municipio_busca=municipio,
             ies_busca=ies,
@@ -2217,10 +2227,37 @@ def cmd_prouni_ofertas(
                 )
                 else ""
             )
+            sp_tag = " | Processo seletivo próprio" if of.processo_seletivo_proprio else ""
+            if of.risco_nao_formacao_turma:
+                oc_tag = " | Risco: 0 ocupadas"
+            elif of.taxa_ocupacao_ult_edicao_pct is not None:
+                oc_tag = f" | Ocupação: {of.taxa_ocupacao_ult_edicao_pct}%"
+            else:
+                oc_tag = ""
             lines.append(
                 f"  - {of.curso} ({of.ies_sigla or of.ies_nome}) | {of.modalidade_ensino} · "
-                f"{of.turno} · {of.tipo_bolsa} | Faixa: {faixa} | {of.situacao_referencia}{pm_tag}"
+                f"{of.turno} · {of.tipo_bolsa} | Faixa 1ª: {faixa} | "
+                f"{of.situacao_referencia}{oc_tag}{sp_tag}{pm_tag}"
             )
+            if of.cortes_chamada_2_por_edicao:
+                c2_s = ", ".join(
+                    f"{k}:{'Sem corte' if v is None else v}"
+                    for k, v in of.cortes_chamada_2_por_edicao.items()
+                )
+                lines.append(f"      2ª chamada: {c2_s}")
+            if of.cortes_lista_espera_por_edicao:
+                cl_s = ", ".join(
+                    f"{k}:{'Sem corte' if v is None else v}"
+                    for k, v in of.cortes_lista_espera_por_edicao.items()
+                )
+                lines.append(f"      Lista de Espera: {cl_s}")
+            if of.comparativo_cascata is not None:
+                cc = of.comparativo_cascata
+                lines.append(
+                    f"      Cascata AC->{cc.via_cota}: "
+                    f"AC={cc.via_ac_mediana} vs {cc.via_cota}={cc.via_cota_mediana} "
+                    f"(mais acessível: {cc.via_mais_acessivel})"
+                )
         lines.extend(res.alertas)
         lines.append(f"Aviso legal: {res.aviso_legal}")
     _emit_model(res, as_json, lines)

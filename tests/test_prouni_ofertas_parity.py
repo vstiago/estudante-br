@@ -398,3 +398,77 @@ console.log("JS_SEC_OK");
     )
     assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
     assert proc.stdout.strip() == "JS_SEC_OK"
+
+
+def test_golden_parity_lai_cascade_calls_and_occupancy_on_df_lai_fixture() -> None:
+    node = shutil.which("node")
+    assert node is not None, "Node.js >= 22 obrigatório."
+
+    lai_gz = (FIXTURES_DIR / "prouni_DF_lai_sample.json.gz").read_bytes()
+    lai_shard: dict[str, Any] = json.loads(gzip.decompress(lai_gz).decode("utf-8"))
+    lai_manifest: dict[str, Any] = json.loads(
+        (FIXTURES_DIR / "prouni_manifest_lai_sample.json").read_text(encoding="utf-8")
+    )
+    params_2027 = json.loads((ROOT / "web/data/params.json").read_text(encoding="utf-8"))[
+        "parametros"
+    ]["2027-01"]
+    sha = hashlib.sha256(lai_gz).hexdigest()
+
+    lai_cases = [
+        ("lai_ac_default", ProuniOfertasInput(uf="DF", nota_media_enem=Decimal("670.00"))),
+        (
+            "lai_cascata_ppi",
+            ProuniOfertasInput(uf="DF", nota_media_enem=Decimal("640.00"), cota_aplicavel="PPI"),
+        ),
+        (
+            "lai_cascata_pcd",
+            ProuniOfertasInput(uf="DF", nota_media_enem=Decimal("600.00"), cota_aplicavel="PCD"),
+        ),
+        ("lai_no_score_media_none", ProuniOfertasInput(uf="DF")),
+    ]
+    payload_cases: list[dict[str, Any]] = []
+    for label, inp in lai_cases:
+        py_res = consultar_prouni_ofertas_com_shard(
+            inp,
+            lai_shard,
+            catalogo_origem="fixture:DF_lai",
+            catalogo_sha256=sha,
+            regime_cotas_por_edicao=lai_manifest["regime_cotas_por_edicao"],
+        )
+        payload_cases.append(
+            {
+                "label": label,
+                "input": inp.model_dump(mode="json"),
+                "shard": lai_shard,
+                "meta": {
+                    "catalogoOrigem": "fixture:DF_lai",
+                    "catalogoSha256": sha,
+                    "regimeCotasPorEdicao": lai_manifest["regime_cotas_por_edicao"],
+                },
+                "expected": py_res.model_dump(mode="json"),
+            }
+        )
+
+    stdin_payload = json.dumps({"params": params_2027, "cases": payload_cases}, ensure_ascii=False)
+    script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { consultarProuniOfertasComShard } from "./web/js/prouni-ofertas.js";
+
+const { params, cases } = JSON.parse(fs.readFileSync(0, "utf8"));
+for (const c of cases) {
+  const actual = consultarProuniOfertasComShard(c.input, c.shard, params, c.meta);
+  assert.deepEqual(actual, c.expected, `Divergência LAI no caso '${c.label}'`);
+}
+console.log(`GOLDEN_LAI_OK:${cases.length}`);
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        input=stdin_payload,
+        text=True,
+        capture_output=True,
+        cwd=ROOT,
+        encoding="utf-8",
+    )
+    assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
+    assert proc.stdout.strip() == f"GOLDEN_LAI_OK:{len(payload_cases)}"

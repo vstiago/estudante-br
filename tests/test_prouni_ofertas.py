@@ -600,3 +600,78 @@ def test_b1_b2_bool_rejection_exact_sum_and_median_round_half_up() -> None:
     # ROUND_HALF_UP (.xx5) na mediana par: (650.00 + 650.01) / 2 = 650.005 -> 650.01
     assert _calcular_mediana([Decimal("650.00"), Decimal("650.01")]) == Decimal("650.01")
     assert _calcular_mediana([Decimal("650.02"), Decimal("650.03")]) == Decimal("650.03")
+
+
+def test_post_lai_cascade_calls_ocupacao_and_mvp_alert() -> None:
+    shard = _synthetic_df_shard()
+
+    # cota_aplicavel="PPI" em shard MVP (apenas AC) ainda emite alerta de escopo MVP
+    res_mvp = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(uf="DF", nota_media_enem=Decimal("650.00"), cota_aplicavel="PPI"),
+        shard,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    assert any("PPI" in a and "MVP" in a for a in res_mvp.alertas)
+    assert all(o.comparativo_cascata is None for o in res_mvp.ofertas)
+    assert all(o.taxa_ocupacao_ult_edicao_pct is None for o in res_mvp.ofertas)
+    assert all(o.risco_nao_formacao_turma is False for o in res_mvp.ofertas)
+
+    # Fixture LAI completa: cascata, 3 chamadas separadas, ocupação, 0 ocupadas e prova própria
+    fix_dir = Path(__file__).resolve().parent / "fixtures"
+    lai_gz = (fix_dir / "prouni_DF_lai_sample.json.gz").read_bytes()
+    lai_shard: dict[str, Any] = json.loads(gzip.decompress(lai_gz).decode("utf-8"))
+    lai_man: dict[str, Any] = json.loads(
+        (fix_dir / "prouni_manifest_lai_sample.json").read_text(encoding="utf-8")
+    )
+
+    res_ppi = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(uf="DF", nota_media_enem=Decimal("640.00"), cota_aplicavel="PPI"),
+        lai_shard,
+        catalogo_origem="fixture:DF_lai",
+        catalogo_sha256=hashlib.sha256(lai_gz).hexdigest(),
+        regime_cotas_por_edicao=lai_man["regime_cotas_por_edicao"],
+    )
+    by_curso = {o.curso: o for o in res_ppi.ofertas}
+    assert any("12.917/2026" in a for a in res_ppi.alertas)
+    assert not any("Escopo MVP" in a for a in res_ppi.alertas)
+
+    dir_of = by_curso["Direito"]
+    assert dir_of.cortes_por_edicao["2026-2"] == Decimal("682.10")
+    assert dir_of.cortes_chamada_2_por_edicao["2026-2"] == Decimal("664.00")
+    assert dir_of.cortes_lista_espera_por_edicao["2026-2"] == Decimal("652.80")
+    assert dir_of.cortes_lista_espera_por_edicao["2026-1"] is None
+    assert dir_of.taxa_ocupacao_ult_edicao_pct == Decimal("66.67")
+    assert dir_of.risco_nao_formacao_turma is False
+    assert dir_of.processo_seletivo_proprio is False
+    assert dir_of.comparativo_cascata is not None
+    assert dir_of.comparativo_cascata.via_cota == "PPI"
+    assert dir_of.comparativo_cascata.via_ac_mediana == Decimal("675.00")
+    assert dir_of.comparativo_cascata.via_cota_mediana == Decimal("628.75")
+    assert dir_of.comparativo_cascata.via_mais_acessivel == "PPI"
+    assert dir_of.modalidade_avaliada == "PPI"
+
+    med_of = by_curso["Medicina"]
+    assert med_of.processo_seletivo_proprio is True
+    assert med_of.taxa_ocupacao_ult_edicao_pct == Decimal("100.00")
+
+    fis_of = by_curso["Física"]
+    assert fis_of.taxa_ocupacao_ult_edicao_pct == Decimal("0.00")
+    assert fis_of.risco_nao_formacao_turma is True
+
+    mat_of = by_curso["Matemática"]
+    assert mat_of.taxa_ocupacao_ult_edicao_pct == Decimal("33.33")
+    assert mat_of.risco_nao_formacao_turma is False
+
+    # Proteção divisão por zero quando ofertadas == 0
+    zero_oft = json.loads(json.dumps(lai_shard))
+    zero_oft["ofertas"] = [zero_oft["ofertas"][2]]
+    zero_oft["ofertas"][0][11]["ocupacao"]["0"][-1] = [0, 0]
+    res_z = consultar_prouni_ofertas_com_shard(
+        ProuniOfertasInput(uf="DF", nota_media_enem=Decimal("600.00")),
+        zero_oft,
+        catalogo_origem="sintetico",
+        catalogo_sha256="0" * 64,
+    )
+    assert res_z.ofertas[0].taxa_ocupacao_ult_edicao_pct is None
+    assert res_z.ofertas[0].risco_nao_formacao_turma is True
