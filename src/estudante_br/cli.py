@@ -2197,7 +2197,7 @@ def cmd_prouni_ofertas(
         ]
         for of in res.ofertas:
             faixa = (
-                f"{of.corte_min}–{of.corte_mediana}–{of.corte_max}"
+                f"{of.corte_min}-{of.corte_mediana}-{of.corte_max}"
                 if of.corte_mediana is not None
                 else "Sem corte"
             )

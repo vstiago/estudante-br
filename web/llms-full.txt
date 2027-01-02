@@ -62,7 +62,7 @@ Antes de escolher uma tool, roteie corretamente entre os três projetos irmãos:
 
 ---
 
-## 5. Catálogo Completo das 41 Tools Read-Only
+## 5. Catálogo Completo das 42 Tools Read-Only
 
 > Nota para clientes MCP `stdio`: toda tool recebe um único parâmetro objeto `entrada` seguindo estritamente o esquema Pydantic abaixo. No WebMCP do navegador (`navigator.modelContext`), o adaptador aceita tanto o objeto direto quanto `{ "entrada": { ... } }`.
 
